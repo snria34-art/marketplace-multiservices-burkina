@@ -73,6 +73,20 @@ class SellerProductsRepository {
     return _maps(rows);
   }
 
+  Future<String> createGroupBuyCampaign({
+    required String productId,
+    required num groupPrice,
+  }) async {
+    final raw = await client.rpc(
+      'create_group_buy_campaign',
+      params: {
+        'p_product_id': productId,
+        'p_group_price': groupPrice,
+      },
+    );
+    return raw.toString();
+  }
+
   Future<String> createProduct({
     required String shopId,
     required String name,

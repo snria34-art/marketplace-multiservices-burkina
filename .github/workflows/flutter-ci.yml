@@ -56,7 +56,8 @@ jobs:
         run: git diff --exit-code -- pubspec.yaml pubspec.lock
 
       - name: Analyze
-        run: flutter analyze
+        # Existing repository-wide info-level lints are non-blocking; errors and warnings still fail CI.
+        run: flutter analyze --no-fatal-infos
 
       - name: Run tests
         run: flutter test

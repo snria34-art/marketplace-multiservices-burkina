@@ -162,6 +162,77 @@ class _SellerProductsPageState
     }
   }
 
+  Future<void> _configureGroupBuy(Map<String, dynamic> product) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+
+    final productId = product['id']?.toString();
+    final regularPrice = num.tryParse(product['price']?.toString() ?? '');
+    if (productId == null || productId.isEmpty || regularPrice == null) {
+      _show('Informations du produit insuffisantes.');
+      return;
+    }
+
+    final controller = TextEditingController();
+    final groupPrice = await showDialog<num>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Configurer le prix groupé'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Prix individuel : ${regularPrice.toStringAsFixed(0)} XOF'),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Prix groupé fixe (XOF)',
+                helperText: 'Il doit être inférieur au prix individuel.',
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text('Minimum : 4 acheteurs payants • Délai : 48 heures après le premier paiement.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = num.tryParse(controller.text.trim());
+              if (value != null && value > 0 && value < regularPrice) {
+                Navigator.pop(dialogContext, value);
+              }
+            },
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || groupPrice == null) return;
+
+    try {
+      await repo.createGroupBuyCampaign(
+        productId: productId,
+        groupPrice: groupPrice,
+      );
+      if (!mounted) return;
+      setState(() => _future = _loadProducts());
+      _show('Offre groupée enregistrée. Le premier achat payé déclenchera le délai de 48 heures.');
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString().contains('group_buy_campaign_already_has_orders')
+          ? 'Cette offre a déjà des commandes. Son prix ne peut plus être modifié.'
+          : 'Configuration du regroupement impossible. Vérifiez que le produit est actif et appartient à votre boutique.';
+      _show(message);
+    }
+  }
+
   Future<void> _editStock(Map<String, dynamic> product) async {
     final repo = ref.read(sellerProductsRepositoryProvider);
     if (repo == null) return;
@@ -527,6 +598,12 @@ class _SellerProductsPageState
                             onPressed: () => _addPhotosForProduct(product['id'].toString()),
                             icon: const Icon(Icons.add_a_photo_outlined),
                             tooltip: 'Ajouter des photos et soumettre',
+                          ),
+                        if (product['status']?.toString() == 'ACTIVE')
+                          IconButton(
+                            onPressed: () => _configureGroupBuy(product),
+                            icon: const Icon(Icons.groups_outlined),
+                            tooltip: 'Configurer le prix groupé',
                           ),
                         IconButton(
                           onPressed: () => _editStock(product),

@@ -130,6 +130,27 @@ class CheckoutRepository {
     return raw.toString();
   }
 
+  Future<String> prepareGroupBuyOrder({
+    required String orderId,
+    required String groupBuyId,
+  }) async {
+    final raw = await client.rpc(
+      'prepare_group_buy_order',
+      params: {
+        'p_order_id': orderId,
+        'p_group_buy_id': groupBuyId,
+      },
+    );
+    return raw.toString();
+  }
+
+  Future<void> cancelUnpaidOrder(String orderId) async {
+    await client.rpc(
+      'cancel_unpaid_order',
+      params: {'p_order_id': orderId},
+    );
+  }
+
   Future<Map<String, dynamic>> createPaymentSession({
     required String orderId,
     required String provider,

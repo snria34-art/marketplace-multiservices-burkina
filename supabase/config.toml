@@ -2,7 +2,7 @@ project_id = "marketplace-multiservices-burkina"
 
 [db.seed]
 enabled = true
-sql_paths = ["./seed.test.sql"]
+sql_paths = ["./seed.test.sql", "./seed.demo-products.sql"]
 
 # Provider callbacks are unauthenticated at the gateway but authenticate each
 # notification inside the function using the provider signature/secret.

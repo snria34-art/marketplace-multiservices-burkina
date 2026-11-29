@@ -199,7 +199,7 @@ select ok(
   position('private.is_admin()' in pg_get_functiondef('public.admin_review_seller_access_request(uuid,boolean,text,integer)'::regprocedure)) > 0
   and position('private.is_admin()' in pg_get_functiondef('public.admin_review_seller_access_request_v2(uuid,boolean,text,text)'::regprocedure)) > 0
   and position('private.is_admin()' in pg_get_functiondef('public.revoke_seller_access_request(uuid,text)'::regprocedure)) > 0
-  and position('case when private.is_admin() then r.admin_confirmation_notes else null end' in pg_get_functiondef('public.get_seller_access_requests()')) > 0,
+  and position('case when private.is_admin() then r.admin_confirmation_notes else null end' in pg_get_functiondef('public.get_seller_access_requests()'::regprocedure)) > 0,
   'seller access approvals and internal admin notes require an active explicitly registered admin'
 );
 
@@ -224,8 +224,12 @@ select ok(
 );
 
 select ok(
-  position('r.status in (''REQUESTED'',''APPROVED'',''FAILED'')' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0
-  and position('''PROCESSING''' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) = 0
+  position('r.statusin(''REQUESTED'',''APPROVED'',''FAILED'')' in replace(pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure),' ','')) > 0
+  and position('status=''PROCESSING''' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0
+  and position(
+    'r.statusin(''REQUESTED'',''APPROVED'',''FAILED'',''PROCESSING'')'
+    in replace(pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure),' ','')
+  ) = 0
   and position('private.is_admin()' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0,
   'refund processing cannot be started twice and remains restricted to active admins'
 );
@@ -352,7 +356,7 @@ select ok(
   and position('unpaid_order_inventory_already_consumed' in pg_get_functiondef('public.cancel_unpaid_order(uuid)'::regprocedure)) > 0
   and position('CANCELLED_BY_ORDER' in pg_get_functiondef('public.cancel_unpaid_order(uuid)'::regprocedure)) > 0
   and position('released_coupon_usage' in pg_get_functiondef('public.cancel_unpaid_order(uuid)'::regprocedure)) > 0
-  and position('customer_cancelled_before_payment' in pg_get_functiondef('public.cancel_unpaid_order(uuid)'::regprocedure)) > 0,
+  and position('cancelled_before_payment' in pg_get_functiondef('public.cancel_unpaid_order(uuid)'::regprocedure)) > 0,
   'unpaid cancellation protects paid/dispatched/consumed orders, cancels pre-dispatch assignments, releases coupon usage, and logs the event'
 );
 

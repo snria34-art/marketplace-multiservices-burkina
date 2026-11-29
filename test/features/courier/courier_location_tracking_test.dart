@@ -9,7 +9,11 @@ import 'package:marketplace_multiservices_burkina/features/courier/presentation/
 
 class _NoMissionCourierRepository extends CourierRepository {
   _NoMissionCourierRepository()
-      : super(SupabaseClient('http://localhost:54321', 'test-anon-key'));
+      : this._(SupabaseClient('http://localhost:54321', 'test-anon-key'));
+
+  _NoMissionCourierRepository._(SupabaseClient client) : super(client) {
+    client.auth.stopAutoRefresh();
+  }
 
   @override
   Future<List<Map<String, dynamic>>> assignments() async => const [];

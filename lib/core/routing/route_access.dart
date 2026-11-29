@@ -34,8 +34,18 @@ bool routeRequiresAuthentication(String path) {
 String? sanitizeInternalLocation(String? value) {
   if (value == null || value.isEmpty) return null;
 
+  final rawPath = value.split('?').first.split('#').first;
+  final hasParentTraversal = rawPath.split('/').any((segment) {
+    try {
+      return Uri.decodeComponent(segment) == '..';
+    } on FormatException {
+      return true;
+    }
+  });
+
   final uri = Uri.tryParse(value);
   if (uri == null ||
+      hasParentTraversal ||
       uri.hasScheme ||
       uri.hasAuthority ||
       !uri.path.startsWith('/') ||

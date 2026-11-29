@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'demo_catalog.dart';
+
 class _CachedSignedUrl {
   const _CachedSignedUrl(this.value, this.expiresAt);
 
@@ -21,7 +23,8 @@ class CatalogRepository {
         .order('sort_order')
         .limit(50);
 
-    return _maps(rows);
+    final liveTypes = _maps(rows);
+    return liveTypes.isEmpty ? DemoCatalog.categoryTypes : liveTypes;
   }
 
   Future<List<Map<String, dynamic>>> categories() async {
@@ -34,11 +37,13 @@ class CatalogRepository {
         .order('sort_order')
         .limit(200);
 
-    return _maps(rows);
+    final liveCategories = _maps(rows);
+    return liveCategories.isEmpty ? DemoCatalog.categories : liveCategories;
   }
 
   Future<List<Map<String, dynamic>>> products({
     String? categoryId,
+    String? searchQuery,
     int offset = 0,
     int limit = 24,
   }) async {
@@ -61,11 +66,56 @@ class CatalogRepository {
       query = query.eq('category_id', categoryId);
     }
 
+    final normalizedSearch = searchQuery?.trim();
+    if (normalizedSearch != null && normalizedSearch.isNotEmpty) {
+      query = query.ilike('name', '%$normalizedSearch%');
+    }
+
     final rows = await query
         .order('created_at', ascending: false)
         .range(offset, end);
 
-    return _maps(rows);
+    final liveProducts = _maps(rows);
+    if (liveProducts.isNotEmpty || offset > 0) return liveProducts;
+
+    // Display clearly labelled fictional products only when the live catalog
+    // is empty. They are never inserted into Supabase and cannot be purchased.
+    String? categorySlug;
+    if (categoryId != null && categoryId.isNotEmpty) {
+      if (categoryId.startsWith('demo-category-')) {
+        categorySlug = categoryId.substring('demo-category-'.length);
+      } else {
+        final category = await client
+            .from('categories')
+            .select('slug')
+            .eq('id', categoryId)
+            .maybeSingle();
+        categorySlug = category?['slug']?.toString();
+        if (categorySlug == null) return const [];
+      }
+    }
+
+    return DemoCatalog.filter(
+      categorySlug: categorySlug,
+      searchQuery: normalizedSearch,
+      offset: offset,
+      limit: limit,
+    );
+  }
+
+  Future<Map<String, dynamic>?> productById(String productId) async {
+    final row = await client
+        .from('products')
+        .select(
+          'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
+          'status,is_expirable,expiry_date,created_at,'
+          'shops(name,status,verification_status,description),'
+          'product_images(storage_path,sort_order,alt_text)',
+        )
+        .eq('id', productId)
+        .eq('status', 'ACTIVE')
+        .maybeSingle();
+    return row == null ? null : Map<String, dynamic>.from(row);
   }
 
   Future<String?> productImageUrl(String storagePath) async {
