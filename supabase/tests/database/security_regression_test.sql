@@ -225,7 +225,11 @@ select ok(
 
 select ok(
   position('r.statusin(''REQUESTED'',''APPROVED'',''FAILED'')' in replace(pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure),' ','')) > 0
-  and position('''PROCESSING''' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) = 0
+  and position('status=''PROCESSING''' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0
+  and position(
+    'r.statusin(''REQUESTED'',''APPROVED'',''FAILED'',''PROCESSING'')'
+    in replace(pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure),' ','')
+  ) = 0
   and position('private.is_admin()' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0,
   'refund processing cannot be started twice and remains restricted to active admins'
 );
