@@ -58,11 +58,18 @@ jobs:
 
           db_port = free_port(55432)
           shadow_port = free_port(db_port + 1)
-          db_section = f"\\n[db]\\nport = {db_port}\\nshadow_port = {shadow_port}\\n"
-          if "[db]" in text:
+          lines = text.splitlines()
+          if any(line.strip() == "[db]" for line in lines):
               raise SystemExit("supabase/config.toml already defines [db]; review the CI port override")
-          first_line, remainder = text.split("\\n", 1)
-          config.write_text(first_line + db_section + remainder)
+          lines = lines[:1] + [
+              "",
+              "[db]",
+              f"port = {db_port}",
+              f"shadow_port = {shadow_port}",
+              "",
+          ] + lines[1:]
+          newline = chr(10)
+          config.write_text(newline.join(lines) + newline)
           print(f"Using isolated local Postgres ports: db={db_port}, shadow={shadow_port}")
           PY
 
