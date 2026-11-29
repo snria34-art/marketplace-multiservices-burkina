@@ -243,3 +243,17 @@ La migration `20261129120000_seed_burkina_mobility_categories_and_defaults.sql` 
 Elle insère également, uniquement si les clés sont absentes, les valeurs de base `BF`, `XOF`, `fr-BF` et `Africa/Ouagadougou` dans `platform_settings`. Les valeurs existantes ne sont jamais écrasées. Aucune zone géographique n'est activée automatiquement et aucun réglage de paiement n'est touché.
 
 Le test pgTAP associé vérifie la présence des 12 catégories et des quatre clés de configuration sans supposer que les valeurs d'une installation déjà configurée doivent être remplacées.
+
+
+## 13. Extension ajoutée dans le troisième commit
+
+Le backend dispose maintenant d'une première étape prudente pour l'annulation des billets : `transport_booking_cancellation_requests` et la RPC `request_transport_booking_cancellation`.
+
+La RPC :
+- exige un compte actif et l'identité du propriétaire de la réservation ;
+- n'accepte que les réservations payées/émises dont le départ est futur ;
+- refuse une demande si au moins un billet de la réservation a déjà été scanné ;
+- empêche deux demandes actives pour la même réservation ;
+- enregistre le motif et l'état de demande sans modifier le statut de réservation, les billets, les paiements ou les remboursements.
+
+Cette étape ne vaut pas encore annulation effective ni remboursement. Il reste à ajouter l'écran client, la revue administrative/compagnie, la politique figée à l'achat et le raccordement au processus financier existant après audit. Le test associé est ajouté mais n'a pas été exécuté sur une base locale.
