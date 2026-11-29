@@ -147,6 +147,70 @@ class _HomePageState extends ConsumerState<HomePage> {
         .toList();
   }
 
+  void _openAccountMenu() {
+    final client = ref.read(supabaseProvider);
+    final signedIn = client?.auth.currentUser != null;
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              leading: CircleAvatar(child: Icon(Icons.person_outline)),
+              title: Text('Votre espace'),
+              subtitle: Text('Commandes, favoris et services'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: const Text('Mes commandes'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.push('/orders');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.favorite_border),
+              title: const Text('Favoris et boutiques suivies'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.push('/follows');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline),
+              title: const Text('Messagerie'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.push('/messages');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.storefront_outlined),
+              title: const Text('Espace vendeur'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.push('/seller');
+              },
+            ),
+            if (!signedIn)
+              ListTile(
+                leading: const Icon(Icons.login),
+                title: const Text('Se connecter ou créer un compte'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  context.push('/auth');
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _addToCart(Map<String, dynamic> product) async {
     final cart = ref.read(cartRepositoryProvider);
     final client = ref.read(supabaseProvider);
@@ -318,47 +382,85 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 ),
               ),
-              if (_products.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _searchQuery.isEmpty ? 'À découvrir' : 'Résultats',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
+              SliverToBoxAdapter(
+                child: _MarketplaceDiscoveryRail(
+                  onGroupBuy: () => context.push('/group-buy'),
+                  onPromotions: () => context.push('/promotions'),
+                  onServices: () => context.push('/services'),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 18, 14, 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _searchQuery.isEmpty
+                                  ? 'Sélection du Burkina'
+                                  : 'Résultats de recherche',
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Des boutiques locales, des prix en FCFA',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                        Text(
-                          '${_products.length} articles',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+                      ),
+                      Text(
+                        '${_products.length} articles',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                    ],
                   ),
                 ),
+              ),
               if (_productsError != null && _products.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.wifi_off_outlined, size: 42),
-                          const SizedBox(height: 8),
-                          const Text('Le catalogue n’a pas pu être chargé.'),
-                          const Text(
-                            'Nos articles ne sont pas disponibles pour le moment. '
-                            'Veuillez réessayer dans quelques instants.',
-                            textAlign: TextAlign.center,
+                          Icon(
+                            Icons.cloud_off_outlined,
+                            size: 38,
+                            color: Theme.of(context).colorScheme.error,
                           ),
-                          const SizedBox(height: 12),
-                          FilledButton(
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Le catalogue est momentanément indisponible.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'Les autres services restent accessibles. Réessayez le chargement des produits.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 14),
+                          FilledButton.icon(
                             onPressed: () => _loadProducts(reset: true),
-                            child: const Text('Réessayer'),
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Réessayer'),
                           ),
                         ],
                       ),
@@ -366,10 +468,34 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 )
               else if (_products.isEmpty && !_loadingProducts)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Text('Aucun produit disponible actuellement.'),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 22),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.storefront_outlined, size: 38),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Les prochaines bonnes affaires arrivent ici.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'Découvrez dès maintenant les restaurants, les transports et les services disponibles.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 )
               else
@@ -417,7 +543,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       maxCrossAxisExtent: 220,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
-                      mainAxisExtent: 300,
+                      mainAxisExtent: 278,
                     ),
                   ),
                 ),
@@ -426,10 +552,51 @@ class _HomePageState extends ConsumerState<HomePage> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/services'),
-        icon: const Icon(Icons.apps_outlined),
-        label: const Text('Services'),
+      bottomNavigationBar: NavigationBar(
+        height: 68,
+        selectedIndex: 0,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (index) {
+          switch (index) {
+            case 0:
+              context.go('/');
+            case 1:
+              context.push('/orders');
+            case 2:
+              context.push('/promotions');
+            case 3:
+              context.push('/messages');
+            case 4:
+              _openAccountMenu();
+          }
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Accueil',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long),
+            label: 'Suivi',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.local_offer_outlined),
+            selectedIcon: Icon(Icons.local_offer),
+            label: 'Promos',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.chat_bubble_outline),
+            selectedIcon: Icon(Icons.chat_bubble),
+            label: 'Messages',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Compte',
+          ),
+        ],
       ),
     );
   }
@@ -545,6 +712,103 @@ class _HomeQuickAction extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _MarketplaceDiscoveryRail extends StatelessWidget {
+  const _MarketplaceDiscoveryRail({
+    required this.onGroupBuy,
+    required this.onPromotions,
+    required this.onServices,
+  });
+
+  final VoidCallback onGroupBuy;
+  final VoidCallback onPromotions;
+  final VoidCallback onServices;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final items = [
+      (
+        icon: Icons.groups_2_outlined,
+        title: 'Achats groupés',
+        subtitle: 'Économisez à plusieurs',
+        color: colorScheme.tertiaryContainer,
+        onTap: onGroupBuy,
+      ),
+      (
+        icon: Icons.storefront_outlined,
+        title: 'Boutiques locales',
+        subtitle: 'Découvrez les vendeurs',
+        color: colorScheme.primaryContainer,
+        onTap: onPromotions,
+      ),
+      (
+        icon: Icons.handyman_outlined,
+        title: 'Services rapides',
+        subtitle: 'Des pros près de vous',
+        color: colorScheme.secondaryContainer,
+        onTap: onServices,
+      ),
+    ];
+
+    return SizedBox(
+      height: 88,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return SizedBox(
+            width: 205,
+            child: Material(
+              color: item.color,
+              borderRadius: BorderRadius.circular(15),
+              child: InkWell(
+                onTap: item.onTap,
+                borderRadius: BorderRadius.circular(15),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 13),
+                  child: Row(
+                    children: [
+                      Icon(item.icon, size: 28),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              item.subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
