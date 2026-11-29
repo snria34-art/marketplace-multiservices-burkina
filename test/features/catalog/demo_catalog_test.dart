@@ -3,6 +3,17 @@ import 'package:marketplace_multiservices_burkina/features/catalog/data/demo_cat
 
 void main() {
   group('DemoCatalog', () {
+    test('provides ten demo category groups and forty demo subcategories', () {
+      expect(DemoCatalog.categoryTypes, hasLength(10));
+      expect(DemoCatalog.categories, hasLength(40));
+      expect(
+        DemoCatalog.categories.every(
+          (category) => category['id'].toString().startsWith('demo-category-'),
+        ),
+        isTrue,
+      );
+    });
+
     test('contains a fictional product for every commerce subcategory', () {
       expect(DemoCatalog.products, hasLength(40));
       expect(
