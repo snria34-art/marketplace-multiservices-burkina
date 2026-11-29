@@ -34,7 +34,7 @@ select ok(
 
 select ok(
   position('insert into public.refunds' in lower(
-    pg_get_functiondef('public.cancel_customer_order_before_pickup(uuid,text)'::regprocedure)) > 0
+    pg_get_functiondef('public.cancel_customer_order_before_pickup(uuid,text)'::regprocedure))) > 0
   and position('REQUESTED' in
     pg_get_functiondef('public.cancel_customer_order_before_pickup(uuid,text)'::regprocedure)) > 0,
   'paid cancellation queues the outstanding refund in the existing refund ledger'
