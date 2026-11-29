@@ -234,3 +234,12 @@ Le chantier ne peut être déclaré terminé que lorsque :
 Cette PR est une livraison initiale en brouillon et non la finalisation de tous les lots. Elle ajoute le dossier de cadrage et corrige le défaut d'émission des lignes de billets dans le RPC de réservation. Elle ne prétend pas livrer le scanner caméra, l'interface QR, les annulations/remboursements bus, les écrans d'onboarding ni la console globale. Ces travaux nécessitent un checkout local pour les dépendances, les tests Flutter et la coordination avec les changements Cloud Shell inconnus.
 
 La PR #6 reste séparée, ouverte et en brouillon ; elle n'est ni modifiée ni fusionnée. Aucune donnée Supabase distante, aucun secret, aucune configuration externe, aucun moyen de paiement et aucun déploiement n'est touché.
+
+
+## 12. Extension ajoutée dans le second commit
+
+La migration `20261129120000_seed_burkina_mobility_categories_and_defaults.sql` ajoute 12 catégories actives : taxi, moto-taxi, VTC/chauffeur privé, location de véhicules, compagnies de transport, bus/interurbain, fret/logistique, coursier/livraison, mécanicien auto, mécanicien moto, garage/réparation et dépannage routier.
+
+Elle insère également, uniquement si les clés sont absentes, les valeurs de base `BF`, `XOF`, `fr-BF` et `Africa/Ouagadougou` dans `platform_settings`. Les valeurs existantes ne sont jamais écrasées. Aucune zone géographique n'est activée automatiquement et aucun réglage de paiement n'est touché.
+
+Le test pgTAP associé vérifie la présence des 12 catégories et des quatre clés de configuration sans supposer que les valeurs d'une installation déjà configurée doivent être remplacées.

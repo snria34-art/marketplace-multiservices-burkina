@@ -21,31 +21,27 @@ select ok(
       'depannage-routier'
     ])
   ),
-  'all mobility, transport, delivery and mechanic categories are seeded'
+  'all mobility, transport, delivery and mechanic categories are present'
 );
 
-select is(
-  (select value from public.platform_settings where key = 'platform_country'),
-  to_jsonb('BF'::text),
-  'Burkina Faso country default is present'
+select ok(
+  exists (select 1 from public.platform_settings where key = 'platform_country'),
+  'country setting exists without overwriting an existing value'
 );
 
-select is(
-  (select value from public.platform_settings where key = 'platform_currency'),
-  to_jsonb('XOF'::text),
-  'XOF currency default is present'
+select ok(
+  exists (select 1 from public.platform_settings where key = 'platform_currency'),
+  'currency setting exists without overwriting an existing value'
 );
 
-select is(
-  (select value from public.platform_settings where key = 'platform_locale'),
-  to_jsonb('fr-BF'::text),
-  'French Burkina Faso locale default is present'
+select ok(
+  exists (select 1 from public.platform_settings where key = 'platform_locale'),
+  'locale setting exists without overwriting an existing value'
 );
 
-select is(
-  (select value from public.platform_settings where key = 'platform_timezone'),
-  to_jsonb('Africa/Ouagadougou'::text),
-  'Ouagadougou timezone default is present'
+select ok(
+  exists (select 1 from public.platform_settings where key = 'platform_timezone'),
+  'timezone setting exists without overwriting an existing value'
 );
 
 select * from finish();
