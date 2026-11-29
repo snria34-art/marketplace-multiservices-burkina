@@ -1066,10 +1066,45 @@ class _CatalogHeaderDelegate extends SliverPersistentHeaderDelegate {
                   final type = types[index];
                   final id = type['id']?.toString();
 
-                  return ChoiceChip(
-                    selected: id == selectedTypeId,
-                    onSelected: (_) => onTypeSelected(id),
-                    label: Text(type['name']?.toString() ?? ''),
+                  final selected = id == selectedTypeId;
+                  final primary = Theme.of(context).colorScheme.primary;
+
+                  return InkWell(
+                    onTap: () => onTypeSelected(id),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: Text(
+                                type['name']?.toString() ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                      color: selected
+                                          ? primary
+                                          : Theme.of(context).colorScheme.onSurface,
+                                      fontWeight: selected
+                                          ? FontWeight.w900
+                                          : FontWeight.w600,
+                                    ),
+                              ),
+                            ),
+                          ),
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            height: 3,
+                            width: selected ? 34 : 12,
+                            decoration: BoxDecoration(
+                              color: selected ? primary : Colors.transparent,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   );
                 },
               ),
@@ -1095,12 +1130,28 @@ class _CatalogHeaderDelegate extends SliverPersistentHeaderDelegate {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          CircleAvatar(
-                            radius: 28,
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: selected
+                                  ? Theme.of(context).colorScheme.primaryContainer
+                                  : Theme.of(context).colorScheme.surfaceContainerHighest,
+                              border: Border.all(
+                                color: selected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context).colorScheme.outlineVariant,
+                                width: selected ? 2 : 0.7,
+                              ),
+                            ),
                             child: Icon(
-                              selected
-                                  ? Icons.check
-                                  : Icons.category_outlined,
+                              _iconForCategory(category['slug']?.toString()),
+                              color: selected
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                              size: 25,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -1122,6 +1173,89 @@ class _CatalogHeaderDelegate extends SliverPersistentHeaderDelegate {
         ),
       ),
     );
+  }
+
+  IconData _iconForCategory(String? slug) {
+    switch (slug) {
+      case 'nouveautes':
+        return Icons.new_releases_outlined;
+      case 'bonnes-affaires':
+      case 'promotions':
+        return Icons.local_offer_outlined;
+      case 'ventes-flash':
+        return Icons.bolt_outlined;
+      case 'achats-groupes':
+        return Icons.groups_2_outlined;
+      case 'vetements':
+        return Icons.checkroom_outlined;
+      case 'chaussures':
+      case 'sacs-accessoires':
+        return Icons.shopping_bag_outlined;
+      case 'bijoux-montres':
+        return Icons.diamond_outlined;
+      case 'telephones':
+        return Icons.phone_android_outlined;
+      case 'informatique':
+        return Icons.computer_outlined;
+      case 'television-audio':
+        return Icons.headphones_outlined;
+      case 'accessoires-electroniques':
+        return Icons.devices_other_outlined;
+      case 'meubles':
+        return Icons.chair_outlined;
+      case 'cuisine':
+        return Icons.kitchen_outlined;
+      case 'decoration':
+        return Icons.palette_outlined;
+      case 'electromenager':
+        return Icons.blender_outlined;
+      case 'epicerie':
+        return Icons.shopping_basket_outlined;
+      case 'fruits-legumes':
+        return Icons.eco_outlined;
+      case 'boissons':
+        return Icons.local_cafe_outlined;
+      case 'produits-frais':
+        return Icons.set_meal_outlined;
+      case 'cosmetiques':
+      case 'soins-corps':
+        return Icons.spa_outlined;
+      case 'parfums':
+        return Icons.air_outlined;
+      case 'coiffure':
+        return Icons.content_cut_outlined;
+      case 'cereales':
+        return Icons.grain_outlined;
+      case 'semences':
+        return Icons.grass_outlined;
+      case 'elevage':
+        return Icons.pets_outlined;
+      case 'materiel-agricole':
+        return Icons.agriculture_outlined;
+      case 'pieces-auto':
+      case 'pieces-moto':
+        return Icons.settings_outlined;
+      case 'pneus':
+        return Icons.tire_repair_outlined;
+      case 'accessoires-auto-moto':
+        return Icons.two_wheeler_outlined;
+      case 'fitness':
+      case 'sports':
+        return Icons.fitness_center_outlined;
+      case 'jouets':
+        return Icons.toys_outlined;
+      case 'loisirs':
+        return Icons.sports_esports_outlined;
+      case 'livres':
+        return Icons.menu_book_outlined;
+      case 'fournitures-scolaires':
+      case 'papeterie':
+        return Icons.edit_note_outlined;
+      case 'materiel-bureau':
+        return Icons.business_center_outlined;
+      default:
+        return Icons.category_outlined;
+    }
   }
 
   @override
