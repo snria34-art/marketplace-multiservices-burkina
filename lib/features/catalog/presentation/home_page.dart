@@ -935,8 +935,8 @@ class _MarketplaceDiscoveryRail extends StatelessWidget {
       ),
       (
         icon: Icons.storefront_outlined,
-        title: 'Boutiques locales',
-        subtitle: 'Découvrez les vendeurs',
+        title: 'Offres des boutiques',
+        subtitle: 'Bons plans locaux',
         color: colorScheme.primaryContainer,
         onTap: onPromotions,
       ),
