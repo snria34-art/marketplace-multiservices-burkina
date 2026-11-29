@@ -3,6 +3,107 @@
 class DemoCatalog {
   DemoCatalog._();
 
+  static const Map<String, String> _typeNames = {
+    'a-la-une': 'À la une',
+    'mode-accessoires': 'Mode',
+    'electronique': 'Électronique',
+    'maison-cuisine': 'Maison',
+    'alimentation': 'Alimentation',
+    'beaute-soins': 'Beauté',
+    'agriculture': 'Agriculture',
+    'auto-moto': 'Auto & moto',
+    'sports-loisirs': 'Sports & loisirs',
+    'livres-bureau': 'Livres & bureau',
+  };
+
+  static const Map<String, Map<String, String>> _taxonomy = {
+    'a-la-une': {
+      'nouveautes': 'Nouveautés',
+      'bonnes-affaires': 'Bonnes affaires',
+      'ventes-flash': 'Ventes flash',
+      'achats-groupes': 'Achats groupés',
+    },
+    'mode-accessoires': {
+      'vetements': 'Vêtements',
+      'chaussures': 'Chaussures',
+      'sacs-accessoires': 'Sacs & accessoires',
+      'bijoux-montres': 'Bijoux & montres',
+    },
+    'electronique': {
+      'telephones': 'Téléphones',
+      'informatique': 'Informatique',
+      'television-audio': 'Télévision & audio',
+      'accessoires-electroniques': 'Accessoires électroniques',
+    },
+    'maison-cuisine': {
+      'meubles': 'Meubles',
+      'cuisine': 'Cuisine',
+      'decoration': 'Décoration',
+      'electromenager': 'Électroménager',
+    },
+    'alimentation': {
+      'epicerie': 'Épicerie',
+      'fruits-legumes': 'Fruits & légumes',
+      'boissons': 'Boissons',
+      'produits-frais': 'Produits frais',
+    },
+    'beaute-soins': {
+      'cosmetiques': 'Cosmétiques',
+      'soins-corps': 'Soins du corps',
+      'parfums': 'Parfums',
+      'coiffure': 'Coiffure',
+    },
+    'agriculture': {
+      'cereales': 'Céréales',
+      'semences': 'Semences',
+      'elevage': 'Élevage',
+      'materiel-agricole': 'Matériel agricole',
+    },
+    'auto-moto': {
+      'pieces-auto': 'Pièces auto',
+      'pieces-moto': 'Pièces moto',
+      'pneus': 'Pneus',
+      'accessoires-auto-moto': 'Accessoires auto-moto',
+    },
+    'sports-loisirs': {
+      'fitness': 'Fitness',
+      'sports': 'Sports',
+      'jouets': 'Jouets',
+      'loisirs': 'Loisirs',
+    },
+    'livres-bureau': {
+      'livres': 'Livres',
+      'fournitures-scolaires': 'Fournitures scolaires',
+      'papeterie': 'Papeterie',
+      'materiel-bureau': 'Matériel de bureau',
+    },
+  };
+
+  static final List<Map<String, dynamic>> categoryTypes = [
+    for (final entry in _typeNames.entries)
+      {
+        'id': 'demo-type-${entry.key}',
+        'name': entry.value,
+        'slug': entry.key,
+        'is_active': true,
+        'sort_order': _typeNames.keys.toList().indexOf(entry.key) * 10,
+      },
+  ];
+
+  static final List<Map<String, dynamic>> categories = [
+    for (final type in _taxonomy.entries)
+      for (final category in type.value.entries)
+        {
+          'id': 'demo-category-${category.key}',
+          'category_type_id': 'demo-type-${type.key}',
+          'parent_id': null,
+          'name': category.value,
+          'slug': category.key,
+          'is_active': true,
+          'sort_order': type.value.keys.toList().indexOf(category.key) * 10,
+        },
+  ];
+
   static final List<Map<String, dynamic>> products = [
     _p('nouveautes','Sac Faso Élégance',18500,22000,'Mode Kady','Sac urbain inspiré des tissus du Burkina.'),
     _p('bonnes-affaires','Ventilateur rechargeable 16 pouces',22500,28000,'Électro Wendpanga','Ventilateur rechargeable pour les périodes de chaleur.'),
