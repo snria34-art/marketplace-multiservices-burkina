@@ -8,7 +8,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
-import '../../cart/data/cart_repository.dart';
 import '../../group_buy/data/group_buy_repository.dart';
 
 class ProductDetailsPage extends ConsumerStatefulWidget {

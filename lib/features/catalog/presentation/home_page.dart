@@ -700,7 +700,7 @@ class _ProductCard extends StatelessWidget {
     );
     final hasDiscount = compareAt != null && compareAt > price && compareAt > 0;
     final discountPercent =
-        hasDiscount ? ((compareAt! - price) / compareAt! * 100).round() : 0;
+        hasDiscount ? ((compareAt - price) / compareAt * 100).round() : 0;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -793,7 +793,7 @@ class _ProductCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      '${compareAt!.toStringAsFixed(0)}',
+                      '${compareAt.toStringAsFixed(0)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
