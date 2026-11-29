@@ -266,8 +266,8 @@ begin
           for update
         loop
           select
-            coalesce(sum(r.amount), 0),
-            coalesce(bool_or(r.status in ('REQUESTED','APPROVED','PENDING','PROCESSING','FAILED')), false)
+            coalesce(sum(r.amount) filter (where r.status = 'COMPLETED'), 0),
+            coalesce(bool_or(r.status in ('REQUESTED','APPROVED','PENDING','PROCESSING')), false)
           into v_refunded, v_refund_inflight
           from public.refunds r
           where r.payment_id = v_payment.id
