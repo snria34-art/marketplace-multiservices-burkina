@@ -23,7 +23,8 @@ class CatalogRepository {
         .order('sort_order')
         .limit(50);
 
-    return _maps(rows);
+    final liveTypes = _maps(rows);
+    return liveTypes.isEmpty ? DemoCatalog.categoryTypes : liveTypes;
   }
 
   Future<List<Map<String, dynamic>>> categories() async {
@@ -36,7 +37,8 @@ class CatalogRepository {
         .order('sort_order')
         .limit(200);
 
-    return _maps(rows);
+    final liveCategories = _maps(rows);
+    return liveCategories.isEmpty ? DemoCatalog.categories : liveCategories;
   }
 
   Future<List<Map<String, dynamic>>> products({
@@ -80,13 +82,17 @@ class CatalogRepository {
     // is empty. They are never inserted into Supabase and cannot be purchased.
     String? categorySlug;
     if (categoryId != null && categoryId.isNotEmpty) {
-      final category = await client
-          .from('categories')
-          .select('slug')
-          .eq('id', categoryId)
-          .maybeSingle();
-      categorySlug = category?['slug']?.toString();
-      if (categorySlug == null) return const [];
+      if (categoryId.startsWith('demo-category-')) {
+        categorySlug = categoryId.substring('demo-category-'.length);
+      } else {
+        final category = await client
+            .from('categories')
+            .select('slug')
+            .eq('id', categoryId)
+            .maybeSingle();
+        categorySlug = category?['slug']?.toString();
+        if (categorySlug == null) return const [];
+      }
     }
 
     return DemoCatalog.filter(
