@@ -1,6 +1,6 @@
 begin;
 
-select plan(7);
+select plan(8);
 
 select ok(
   to_regprocedure('public.get_my_group_buy_order_status(uuid)') is not null,
@@ -44,6 +44,14 @@ select ok(
   and position('PREPARING' in pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure)) > 0
   and position('READY_FOR_PICKUP' in pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure)) > 0,
   'expiry cancels acknowledged and prepared orders before any courier pickup'
+);
+
+select ok(
+  position('filter (where r.status = ''COMPLETED'')' in
+    pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure)) > 0
+  and position('''FAILED''' in
+    pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure)) = 0,
+  'failed refund attempts are not mistaken for completed refunds or permanent in-flight requests'
 );
 
 select * from finish();
