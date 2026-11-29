@@ -121,6 +121,15 @@ using (private.auth_user_owns_shop(shop_id))
 with check (private.auth_user_owns_shop(shop_id));
 
 revoke select on table public.sellers from public, anon, authenticated;
+revoke select (
+  id,
+  user_id,
+  business_name,
+  business_phone,
+  verification_status,
+  created_at,
+  updated_at
+) on table public.sellers from public, anon, authenticated;
 grant select (id) on table public.sellers to anon;
 grant select (
   id,

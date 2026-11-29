@@ -10,7 +10,11 @@ select ok(
 select ok(
   has_column_privilege('anon', 'public.sellers', 'id', 'SELECT')
   and not has_column_privilege('anon', 'public.sellers', 'user_id', 'SELECT')
-  and not has_column_privilege('anon', 'public.sellers', 'business_phone', 'SELECT'),
+  and not has_column_privilege('anon', 'public.sellers', 'business_name', 'SELECT')
+  and not has_column_privilege('anon', 'public.sellers', 'business_phone', 'SELECT')
+  and not has_column_privilege('anon', 'public.sellers', 'verification_status', 'SELECT')
+  and not has_column_privilege('anon', 'public.sellers', 'created_at', 'SELECT')
+  and not has_column_privilege('anon', 'public.sellers', 'updated_at', 'SELECT'),
   'anonymous catalog clients can reference seller IDs but cannot read seller identity or contact columns'
 );
 
