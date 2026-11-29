@@ -328,3 +328,12 @@ Ces tests ont été écrits mais doivent encore être exécutés sur une base lo
 La migration `20261129153000_block_group_buy_dispatch_until_success.sql` ajoute des triggers serveur sur les commandes, groupes de commandes, colis et affectations de livraison. Toute transition vers préparation, prêt à récupérer, affectation, prise en charge ou livraison est refusée pour une commande groupée tant que le lien de commande n'est pas PAID et que la campagne n'est pas SUCCESS. Ce garde-fou couvre les RPC habituelles et les mises à jour directes qui passeraient par ces tables.
 
 Test associé : `supabase/tests/database/group_buy_dispatch_guard_test.sql`.
+
+
+### Annulation des commandes non payées et expiration après confirmation vendeur
+
+La migration `20261129154000_close_group_buy_slots_on_unpaid_order_cancellation.sql` ajoute un trigger de synchronisation : dès qu'une commande passe à CANCELLED, tout lien d'achat groupé encore PENDING_PAYMENT passe à CANCELLED. Cela couvre l'annulation client, l'échec du paiement et le worker d'expiration ; une capture tardive reste traitée par le webhook existant comme un remboursement à mettre en file, sans ressusciter le groupe.
+
+Le worker d'expiration annule aussi le parent de commande quand il est dans l'un des états PENDING_PAYMENT, PAID, CONFIRMED, PREPARING ou READY_FOR_PICKUP, tant qu'aucun colis n'a été récupéré/expédié. Le test pgTAP vérifie explicitement les états CONFIRMED, PREPARING et READY_FOR_PICKUP.
+
+Le workflow GitHub `Supabase database tests` est désormais déclenché automatiquement sur les PR qui touchent aux migrations, tests SQL ou configuration Supabase. Il lance Supabase local, applique les migrations et exécute les tests pgTAP ; il n'utilise aucune base distante.

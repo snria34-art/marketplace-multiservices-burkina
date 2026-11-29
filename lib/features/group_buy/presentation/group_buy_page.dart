@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -19,11 +22,56 @@ class GroupBuyPage extends ConsumerStatefulWidget {
 
 class _GroupBuyPageState extends ConsumerState<GroupBuyPage> {
   late Future<List<Map<String, dynamic>>> _future;
+  RealtimeChannel? _channel;
 
   @override
   void initState() {
     super.initState();
     _future = _load();
+    _subscribeToCampaignChanges();
+  }
+
+  void _subscribeToCampaignChanges() {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+
+    try {
+      _channel = client
+          .channel('group-buy-discovery')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'group_buys',
+            callback: (_) {
+              if (mounted) setState(() => _future = _load());
+            },
+          )
+          .subscribe();
+    } catch (_) {
+      // Pull-to-refresh remains available if Realtime is unavailable.
+    }
+  }
+
+  Future<void> _removeChannelSafely(
+    SupabaseClient client,
+    RealtimeChannel channel,
+  ) async {
+    try {
+      await client.removeChannel(channel);
+    } catch (_) {
+      // Best-effort cleanup as the discovery screen closes.
+    }
+  }
+
+  @override
+  void dispose() {
+    final client = ref.read(supabaseProvider);
+    final channel = _channel;
+    _channel = null;
+    if (client != null && channel != null) {
+      unawaited(_removeChannelSafely(client, channel));
+    }
+    super.dispose();
   }
 
   Future<List<Map<String, dynamic>>> _load() {

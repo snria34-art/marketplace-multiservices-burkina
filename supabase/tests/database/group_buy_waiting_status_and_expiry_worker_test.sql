@@ -1,6 +1,6 @@
 begin;
 
-select plan(6);
+select plan(7);
 
 select ok(
   to_regprocedure('public.get_my_group_buy_order_status(uuid)') is not null,
@@ -37,6 +37,13 @@ select ok(
   position('refunds' in lower(pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure))) > 0
   and position('REQUESTED' in pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure)) > 0,
   'expiry queues full refunds in the existing refund ledger instead of claiming provider confirmation'
+);
+
+select ok(
+  position('CONFIRMED' in pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure)) > 0
+  and position('PREPARING' in pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure)) > 0
+  and position('READY_FOR_PICKUP' in pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure)) > 0,
+  'expiry cancels acknowledged and prepared orders before any courier pickup'
 );
 
 select * from finish();

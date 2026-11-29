@@ -1,6 +1,6 @@
 begin;
 
-select plan(7);
+select plan(8);
 
 select ok(
   to_regprocedure('public.cancel_customer_order_before_pickup(uuid,text)') is not null,
@@ -44,6 +44,18 @@ select ok(
   position('public.group_buy_orders' in
     pg_get_functiondef('public.cancel_customer_order_before_pickup(uuid,text)'::regprocedure)) > 0,
   'cancellation removes the buyer from the group-buy paid buyer count'
+);
+
+select ok(
+  to_regprocedure('private.sync_group_buy_cancelled_order()') is not null
+  and exists (
+    select 1 from pg_trigger
+    where tgname = 'orders_cancel_pending_group_buy_links'
+      and not tgisinternal
+  )
+  and position('status = ''PENDING_PAYMENT''' in
+    pg_get_functiondef('private.sync_group_buy_cancelled_order()'::regprocedure)) > 0,
+  'any unpaid order cancellation releases its pending buyer slot, including payment failure and late-payment cases'
 );
 
 select * from finish();

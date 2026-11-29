@@ -316,7 +316,9 @@ begin
       update public.orders
       set status = 'CANCELLED', updated_at = now()
       where id = v_link.order_id
-        and status::text in ('PENDING_PAYMENT','PAID');
+        and status::text in (
+          'PENDING_PAYMENT','PAID','CONFIRMED','PREPARING','READY_FOR_PICKUP'
+        );
 
       insert into public.order_events(order_id, actor_id, status, metadata)
       values(
