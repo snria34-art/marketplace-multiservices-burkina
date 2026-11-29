@@ -243,6 +243,16 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final discountedProducts = _products.where((product) {
+      final price = num.tryParse(product['price']?.toString() ?? '');
+      final compareAt = num.tryParse(
+        product['compare_at_price']?.toString() ?? '',
+      );
+      return price != null && compareAt != null && compareAt > price;
+    }).take(6).toList(growable: false);
+
+    final catalog = ref.read(catalogRepositoryProvider);
+
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 12,
@@ -389,6 +399,17 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onServices: () => context.push('/services'),
                 ),
               ),
+              if (discountedProducts.isNotEmpty && catalog != null)
+                SliverToBoxAdapter(
+                  child: _PriceDropRail(
+                    products: discountedProducts,
+                    resolveImage: catalog.productImageUrl,
+                    onOpen: (product) => context.push(
+                      '/products/' + product['id'].toString(),
+                    ),
+                    onSeeAll: () => context.push('/promotions'),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 18, 14, 8),
@@ -718,6 +739,174 @@ class _HomeQuickAction extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PriceDropRail extends StatelessWidget {
+  const _PriceDropRail({
+    required this.products,
+    required this.resolveImage,
+    required this.onOpen,
+    required this.onSeeAll,
+  });
+
+  final List<Map<String, dynamic>> products;
+  final Future<String?> Function(String storagePath) resolveImage;
+  final ValueChanged<Map<String, dynamic>> onOpen;
+  final VoidCallback onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Prix réduits',
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Les promotions réellement publiées par les boutiques',
+                      style: textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: onSeeAll,
+                child: const Text('Tout voir'),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 190,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            scrollDirection: Axis.horizontal,
+            itemCount: products.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final product = products[index];
+              final price = num.tryParse(
+                    product['price']?.toString() ?? '',
+                  ) ??
+                  0;
+              final compareAt = num.tryParse(
+                product['compare_at_price']?.toString() ?? '',
+              )!;
+              final discount = compareAt > 0
+                  ? ((compareAt - price) / compareAt * 100).round()
+                  : 0;
+              final rawImages = product['product_images'];
+              final firstImage = rawImages is List &&
+                      rawImages.isNotEmpty &&
+                      rawImages.first is Map
+                  ? Map<String, dynamic>.from(rawImages.first as Map)
+                  : const <String, dynamic>{};
+              final path = firstImage['storage_path']?.toString();
+
+              return SizedBox(
+                width: 136,
+                child: Card(
+                  clipBehavior: Clip.antiAlias,
+                  elevation: 1,
+                  child: InkWell(
+                    onTap: () => onOpen(product),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (path == null || path.isEmpty)
+                                const _ProductImagePlaceholder()
+                              else
+                                FutureBuilder<String?>(
+                                  future: resolveImage(path),
+                                  builder: (context, snapshot) {
+                                    final url = snapshot.data;
+                                    if (url == null || url.isEmpty) {
+                                      return const _ProductImagePlaceholder();
+                                    }
+                                    return Image.network(
+                                      url,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          const _ProductImagePlaceholder(),
+                                    );
+                                  },
+                                ),
+                              Positioned(
+                                top: 6,
+                                left: 6,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).colorScheme.error,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 3,
+                                    ),
+                                    child: Text(
+                                      '-$discount%',
+                                      style: TextStyle(
+                                        color: Theme.of(context).colorScheme.onError,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 5, 8, 1),
+                          child: Text(
+                            product['name']?.toString() ?? 'Produit',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelMedium,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 7),
+                          child: Text(
+                            '${price.toStringAsFixed(0)} XOF',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelLarge?.copyWith(
+                              color: Theme.of(context).colorScheme.error,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
