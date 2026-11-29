@@ -1,6 +1,6 @@
 begin;
 
-select plan(7);
+select plan(9);
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.sellers'::regclass),
@@ -106,6 +106,60 @@ select ok(
   ),
   'seller product and shop mutations also use the scoped ownership helper'
 );
+
+
+select ok(
+  not exists (
+    select 1
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('products', 'shops')
+      and cmd = 'SELECT'
+      and 'anon' = any(roles)
+      and coalesce(qual, '') ilike '%sellers%'
+  ),
+  'anonymous product and shop policies never query the private sellers table'
+);
+
+set local role anon;
+
+select lives_ok(
+  $catalog$
+    select
+      p.id,
+      p.shop_id,
+      p.category_id,
+      p.name,
+      p.price,
+      sh.name as shop_name,
+      sh.status as shop_status,
+      images.product_images
+    from public.products p
+    left join lateral (
+      select s.name, s.status
+      from public.shops s
+      where s.id = p.shop_id
+      limit 1
+    ) sh on true
+    left join lateral (
+      select coalesce(
+        json_agg(image_row),
+        '[]'::json
+      ) as product_images
+      from (
+        select pi.storage_path, pi.sort_order, pi.alt_text
+        from public.product_images pi
+        where pi.product_id = p.id
+      ) image_row
+    ) images on true
+    where p.status = 'ACTIVE'
+    order by p.created_at desc
+    limit 24
+  $catalog$,
+  'anonymous visitor can load product cards, shop labels and product images without private seller privileges'
+);
+
+reset role;
 
 select * from finish();
 rollback;
