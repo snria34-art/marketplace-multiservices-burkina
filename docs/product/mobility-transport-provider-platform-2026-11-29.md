@@ -270,3 +270,61 @@ Les privilèges sur `public.sellers` sont limités par colonne : les clients ano
 L'accueil Flutter ajoute une recherche par nom de produit, un bandeau promotionnel, des raccourcis avant la grille, une présentation plus dense des articles, les prix barrés/réductions lorsque `compare_at_price` est défini, et déplace les grands raccourcis de modules après le catalogue. Les détails SQL internes ne sont plus affichés tels quels au client.
 
 Test associé : `supabase/tests/database/sellers_catalog_select_privileges_test.sql`. Il couvre l'activation RLS, les droits par colonne, le helper propriétaire et les policies lecture/écriture. Le test pgTAP et le build Flutter doivent encore être exécutés ; aucune migration n'a été appliquée à Supabase distant.
+
+
+## 15. Achat groupé après paiement (29 novembre 2026)
+
+### Règles de l'offre
+
+- Le vendeur configure un prix groupé fixe, strictement inférieur au prix individuel, sur un produit actif.
+- Le nombre minimum est de quatre acheteurs distincts au total ; le premier acheteur est comptabilisé.
+- Les clics, vues, liens copiés et invitations ne sont jamais comptés comme des achats.
+- Seules les commandes reliées à une offre groupée et confirmées payées par le webhook serveur sont comptabilisées.
+- Le premier paiement confirmé initialise la fenêtre de 48 heures.
+- Une offre existante qui a déjà atteint son seuil reste consultable et peut recevoir d'autres commandes au prix groupé.
+- Le client peut commander sur une offre ouverte existante sans autorisation du créateur du groupe.
+- Si le seuil n'est pas atteint à l'échéance, le traitement automatique annule les commandes non expédiées, libère les réservations de stock et crée une demande de remboursement intégral dans le ledger existant.
+
+### Parcours client
+
+1. Fiche produit : galerie, prix individuel, offre groupée fixe, nombre d'acheteurs confirmés et activité anonymisée.
+2. Le client choisit « Commander au prix groupé » ; le panier doit contenir uniquement le produit de l'offre pour cette commande.
+3. Le checkout crée la commande existante ; la RPC `prepare_group_buy_order` revalide le propriétaire, le produit, la campagne et le prix serveur, puis actualise les lignes et le total avant la création de la session de paiement.
+4. Le webhook habituel confirme le paiement. Le trigger enregistre le véritable acheteur et démarre la fenêtre de 48 heures au premier paiement confirmé.
+5. Dans les détails de la commande, l'état « Votre commande groupée est en attente » affiche les acheteurs payants, les places manquantes, l'échéance et le bouton « Partager le produit ».
+6. L'activité publique renvoie uniquement l'étiquette générique « Acheteur confirmé » et l'heure ; elle ne révèle ni nom complet, ni téléphone, ni identifiant client.
+7. Lorsque quatre acheteurs distincts sont confirmés, le regroupement passe à SUCCESS ; l'écran annonce « Regroupement réussi ».
+
+### Annulation avant récupération par le livreur
+
+- Le client peut annuler les commandes encore en attente de paiement ou payées/préparées/prêtes à être récupérées, si aucun colis de la commande n'a été récupéré par le livreur.
+- Le formulaire propose des motifs prédéfinis et un commentaire facultatif.
+- Le serveur verrouille les lignes dans l'ordre paiement, affectation, colis puis commande et vérifie à nouveau l'état avant toute mutation.
+- Après récupération (PICKED_UP), pendant le trajet (IN_TRANSIT) ou après livraison, l'annulation directe est interdite ; le parcours de retour/litige existant s'applique.
+- Si le paiement a été confirmé, le système crée une demande de remboursement du solde dû dans `public.refunds`. Un statut REQUESTED/PROCESSING ne signifie pas que le prestataire de paiement a déjà restitué l'argent : le suivi doit attendre la confirmation externe existante.
+- Les acheteurs annulés sont retirés du compteur actif. Une campagne qui avait déjà atteint SUCCESS conserve son succès historique pour ne pas annuler les commandes restantes du groupe.
+
+### Sécurité et vérification
+
+Les tests pgTAP associés sont :
+- `supabase/tests/database/paid_group_buy_order_lifecycle_test.sql`
+- `supabase/tests/database/group_buy_campaign_discovery_and_activity_test.sql`
+- `supabase/tests/database/group_buy_waiting_status_and_expiry_worker_test.sql`
+- `supabase/tests/database/customer_cancel_before_pickup_and_refund_queue_test.sql`
+
+Ces tests ont été écrits mais doivent encore être exécutés sur une base locale isolée. Aucun déploiement Supabase distant, aucune migration de production et aucun remboursement réel ne sont effectués par cette branche.
+
+## 16. Limites avant activation en production
+
+- Appliquer les migrations dans l'ordre sur une base Supabase de test, puis exécuter tous les tests pgTAP.
+- Vérifier sur sandbox les paiements, les callbacks idempotents, les achats groupés à plusieurs comptes et la remise à jour du compteur après annulation.
+- Confirmer la configuration de `pg_cron` ; si l'extension n'est pas disponible, fournir un ordonnanceur fiable pour appeler le worker d'expiration.
+- Raccorder le statut REQUESTED au processus de remboursement existant et tester la confirmation réelle par le prestataire ; ne pas marquer un remboursement COMPLETED sur simple insertion SQL.
+- Valider la compilation et les tests Flutter sur le checkout de l'utilisateur avant fusion. Les changements locaux Cloud Shell non poussés ne sont pas visibles dans cette PR et devront être réconciliés.
+
+
+### Garde-fou de préparation et de départ
+
+La migration `20261129153000_block_group_buy_dispatch_until_success.sql` ajoute des triggers serveur sur les commandes, groupes de commandes, colis et affectations de livraison. Toute transition vers préparation, prêt à récupérer, affectation, prise en charge ou livraison est refusée pour une commande groupée tant que le lien de commande n'est pas PAID et que la campagne n'est pas SUCCESS. Ce garde-fou couvre les RPC habituelles et les mises à jour directes qui passeraient par ces tables.
+
+Test associé : `supabase/tests/database/group_buy_dispatch_guard_test.sql`.

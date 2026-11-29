@@ -54,6 +54,7 @@ declare
   v_quantity integer;
   v_order_group_id uuid;
   v_link_id uuid;
+  v_existing_link_id uuid;
   v_new_subtotal numeric;
 begin
   perform private.require_active_account();
@@ -76,6 +77,21 @@ begin
   if v_order.status::text <> 'PENDING_PAYMENT' then
     raise exception 'order_not_payable' using errcode = '22023';
   end if;
+
+  -- A retry of the same checkout/order must reuse its existing group link,
+  -- even if a payment intent was already created by the previous attempt.
+  select gbo.id into v_existing_link_id
+  from public.group_buy_orders gbo
+  where gbo.order_id = p_order_id
+    and gbo.group_buy_id = p_group_buy_id
+    and gbo.customer_id = v_user
+    and gbo.status = 'PENDING_PAYMENT'
+  for update;
+
+  if v_existing_link_id is not null then
+    return v_existing_link_id;
+  end if;
+
   if coalesce(v_order.discount_total, 0) <> 0 then
     raise exception 'group_buy_coupon_not_supported' using errcode = '22023';
   end if;

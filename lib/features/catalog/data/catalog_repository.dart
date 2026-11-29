@@ -74,6 +74,21 @@ class CatalogRepository {
     return _maps(rows);
   }
 
+  Future<Map<String, dynamic>?> productById(String productId) async {
+    final row = await client
+        .from('products')
+        .select(
+          'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
+          'status,is_expirable,expiry_date,created_at,'
+          'shops(name,status,verification_status,description),'
+          'product_images(storage_path,sort_order,alt_text)',
+        )
+        .eq('id', productId)
+        .eq('status', 'ACTIVE')
+        .maybeSingle();
+    return row == null ? null : Map<String, dynamic>.from(row);
+  }
+
   Future<String?> productImageUrl(String storagePath) async {
     final path = storagePath.trim();
     if (path.isEmpty) return null;

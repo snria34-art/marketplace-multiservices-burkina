@@ -10,9 +10,11 @@ class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
     super.key,
     required this.cartId,
+    this.groupBuyId,
   });
 
   final String cartId;
+  final String? groupBuyId;
 
   @override
   ConsumerState<CheckoutPage> createState() => _CheckoutPageState();
@@ -238,6 +240,22 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         idempotencyKey: _idempotencyKey,
       );
       if (!mounted) return;
+
+      if (widget.groupBuyId != null && widget.groupBuyId!.isNotEmpty) {
+        try {
+          await repo.prepareGroupBuyOrder(
+            orderId: orderId,
+            groupBuyId: widget.groupBuyId!,
+          );
+        } catch (error) {
+          try {
+            await repo.cancelUnpaidOrder(orderId);
+          } catch (_) {
+            // Keep the original group-buy validation error visible.
+          }
+          rethrow;
+        }
+      }
 
       final paymentSession = await repo.createPaymentSession(
         orderId: orderId,

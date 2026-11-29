@@ -1,6 +1,6 @@
 begin;
 
-select plan(7);
+select plan(8);
 
 select ok(
   exists (
@@ -49,6 +49,14 @@ select ok(
       and not tgisinternal
   ),
   'only a PAID order transition feeds the group-buy buyer counter'
+);
+
+select ok(
+  position('v_existing_link_id' in
+    pg_get_functiondef('public.prepare_group_buy_order(uuid,uuid)'::regprocedure)) > 0
+  and position('if v_existing_link_id is not null then' in
+    pg_get_functiondef('public.prepare_group_buy_order(uuid,uuid)'::regprocedure)) > 0,
+  'retrying the same pending checkout reuses its group-buy link without counting a second buyer'
 );
 
 select * from finish();

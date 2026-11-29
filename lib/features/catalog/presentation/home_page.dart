@@ -404,6 +404,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                               ? Future.value(null)
                               : catalog.productImageUrl(storagePath),
                           onAdd: () => _addToCart(product),
+                          onOpen: () => context.push(
+                            '/products/' + product['id'].toString(),
+                          ),
                         );
                       },
                       childCount:
@@ -677,11 +680,13 @@ class _ProductCard extends StatelessWidget {
     required this.product,
     required this.imageUrl,
     required this.onAdd,
+    required this.onOpen,
   });
 
   final Map<String, dynamic> product;
   final Future<String?> imageUrl;
   final VoidCallback onAdd;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -707,8 +712,10 @@ class _ProductCard extends StatelessWidget {
         children: [
           Expanded(
             flex: 6,
-            child: FutureBuilder<String?>(
-              future: imageUrl,
+            child: InkWell(
+              onTap: onOpen,
+              child: FutureBuilder<String?>(
+                future: imageUrl,
               builder: (context, snapshot) {
                 final url = snapshot.data;
                 if (url == null || url.isEmpty) {
@@ -751,15 +758,19 @@ class _ProductCard extends StatelessWidget {
                   ],
                 );
               },
+              ),
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 3),
-            child: Text(
-              product['name']?.toString() ?? 'Produit',
+            child: InkWell(
+              onTap: onOpen,
+              child: Text(
+                product['name']?.toString() ?? 'Produit',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600, height: 1.2),
+                style: const TextStyle(fontWeight: FontWeight.w600, height: 1.2),
+              ),
             ),
           ),
           Padding(

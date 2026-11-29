@@ -129,7 +129,8 @@ returns table(
   ends_at timestamptz,
   first_paid_at timestamptz,
   group_deadline_at timestamptz,
-  status text
+  status text,
+  activity jsonb
 )
 language sql
 stable
@@ -153,7 +154,24 @@ as $function$
     gb.ends_at,
     gb.first_paid_at,
     gb.group_deadline_at,
-    gb.status
+    gb.status,
+    coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'label', 'Acheteur confirmé',
+          'paid_at', recent.paid_at
+        )
+        order by recent.paid_at desc
+      )
+      from (
+        select gbo.paid_at
+        from public.group_buy_orders gbo
+        where gbo.group_buy_id = gb.id
+          and gbo.status = 'PAID'
+        order by gbo.paid_at desc
+        limit 6
+      ) recent
+    ), '[]'::jsonb)
   from public.group_buys gb
   join public.products p on p.id = gb.product_id
   join public.shops sh on sh.id = p.shop_id
@@ -173,6 +191,38 @@ $function$;
 
 revoke all on function public.get_open_group_buys(uuid) from public;
 grant execute on function public.get_open_group_buys(uuid) to anon, authenticated;
+
+do $realtime$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'group_buys'
+     ) then
+    alter publication supabase_realtime add table public.group_buys;
+  end if;
+end;
+$realtime$;
+
+-- Keep only current campaigns visible to Realtime readers; the activity feed
+-- itself is returned by the definer RPC with generic labels and no buyer PII.
+drop policy if exists group_buys_public_read on public.group_buys;
+create policy group_buys_public_read
+on public.group_buys
+for select to anon, authenticated
+using (
+  status in ('OPEN','SUCCESS')
+  and starts_at <= now()
+  and ends_at > now()
+  and (
+    group_deadline_at is null
+    or group_deadline_at > now()
+    or status = 'SUCCESS'
+  )
+);
+grant select on table public.group_buys to anon, authenticated;
 
 create or replace function public.get_my_group_buy_order_status(p_order_id uuid)
 returns table(

@@ -5,42 +5,58 @@ class GroupBuyRepository {
 
   final SupabaseClient client;
 
-  Future<List<Map<String, dynamic>>> active() async {
-    final now = DateTime.now().toUtc().toIso8601String();
-
-    final rows = await client
-        .from('group_buys')
-        .select(
-          'id,product_id,seller_id,title,target_quantity,current_quantity,'
-          'group_price,starts_at,ends_at,status',
-        )
-        .eq('status', 'OPEN')
-        .lte('starts_at', now)
-        .gt('ends_at', now)
-        .order('ends_at')
-        .limit(100);
-
-    return (rows as List)
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
+  Future<List<Map<String, dynamic>>> active({String? productId}) async {
+    final rows = await client.rpc(
+      'get_open_group_buys',
+      params: {'p_product_id': productId},
+    );
+    return _maps(rows);
   }
 
-  Future<String> join({
-    required String groupBuyId,
-    int quantity = 1,
+  Future<String> createCampaign({
+    required String productId,
+    required num groupPrice,
   }) async {
-    if (quantity <= 0 || quantity > 1000) {
-      throw ArgumentError('Quantité invalide.');
-    }
-
-    final result = await client.rpc(
-      'join_group_buy',
+    final raw = await client.rpc(
+      'create_group_buy_campaign',
       params: {
-        'p_group_buy_id': groupBuyId,
-        'p_quantity': quantity,
+        'p_product_id': productId,
+        'p_group_price': groupPrice,
       },
     );
+    return raw.toString();
+  }
 
-    return result.toString();
+  Future<String> prepareOrder({
+    required String orderId,
+    required String groupBuyId,
+  }) async {
+    final raw = await client.rpc(
+      'prepare_group_buy_order',
+      params: {
+        'p_order_id': orderId,
+        'p_group_buy_id': groupBuyId,
+      },
+    );
+    return raw.toString();
+  }
+
+  Future<Map<String, dynamic>?> myOrderStatus(String orderId) async {
+    final raw = await client.rpc(
+      'get_my_group_buy_order_status',
+      params: {'p_order_id': orderId},
+    );
+    if (raw is List && raw.isNotEmpty && raw.first is Map) {
+      return Map<String, dynamic>.from(raw.first as Map);
+    }
+    return null;
+  }
+
+  List<Map<String, dynamic>> _maps(dynamic rows) {
+    if (rows is! List) return const [];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
   }
 }

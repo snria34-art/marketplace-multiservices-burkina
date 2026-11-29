@@ -1,6 +1,6 @@
 begin;
 
-select plan(6);
+select plan(7);
 
 select ok(
   to_regprocedure('public.create_group_buy_campaign(uuid,numeric)') is not null,
@@ -35,9 +35,19 @@ select ok(
 select ok(
   position('Acheteur confirmé' in
     pg_get_functiondef('public.get_my_group_buy_order_status(uuid)'::regprocedure)) > 0
-  and position('customer_id' in
-    pg_get_functiondef('public.get_my_group_buy_order_status(uuid)'::regprocedure)) > 0,
-  'activity exposes generic buyer labels rather than customer identities'
+  and position('Acheteur confirmé' in
+    pg_get_functiondef('public.get_open_group_buys(uuid)'::regprocedure)) > 0,
+  'both customer and public activity feeds expose generic buyer labels, not identities'
+);
+
+select ok(
+  exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'group_buys'
+  ),
+  'group-buy progress is published for realtime product updates'
 );
 
 select * from finish();

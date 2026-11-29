@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -55,6 +56,24 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
 
     if (!mounted) return;
 
+    String? groupBuyId;
+    try {
+      final groupBuyRows = await client.rpc(
+        'get_my_group_buy_order_status',
+        params: {'p_order_id': widget.orderId},
+      );
+      if (groupBuyRows is List &&
+          groupBuyRows.isNotEmpty &&
+          groupBuyRows.first is Map) {
+        groupBuyId =
+            (groupBuyRows.first as Map)['group_buy_id']?.toString();
+      }
+    } catch (_) {
+      // The order page remains usable if the optional group-buy RPC is absent.
+    }
+
+    if (!mounted) return;
+
     try {
       var channel = client
           .channel('order-payment-' + widget.orderId)
@@ -100,6 +119,23 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               setState(() => _future = _load());
             },
           );
+
+      if (groupBuyId != null && groupBuyId.isNotEmpty) {
+        channel = channel.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'group_buys',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: groupBuyId,
+          ),
+          callback: (_) {
+            if (!mounted) return;
+            setState(() => _future = _load());
+          },
+        );
+      }
 
       for (final groupId in orderGroupIds) {
         channel = channel.onPostgresChanges(
@@ -169,6 +205,22 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         .eq('customer_id', user.id)
         .single();
 
+    Map<String, dynamic>? groupBuy;
+    try {
+      final groupBuyRows = await client.rpc(
+        'get_my_group_buy_order_status',
+        params: {'p_order_id': widget.orderId},
+      );
+      if (groupBuyRows is List &&
+          groupBuyRows.isNotEmpty &&
+          groupBuyRows.first is Map) {
+        groupBuy = Map<String, dynamic>.from(groupBuyRows.first as Map);
+      }
+    } catch (_) {
+      // Older databases without the optional group-buy migration still
+      // keep the normal order-details screen usable.
+    }
+
     final groups = await client
         .from('order_groups')
         .select(
@@ -176,6 +228,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         )
         .eq('order_id', widget.orderId)
         .order('created_at');
+
+    var canCancel = false;
+    try {
+      canCancel = await client.rpc(
+        'get_my_order_cancel_eligibility',
+        params: {'p_order_id': widget.orderId},
+      ) == true;
+    } catch (_) {
+      // Keep order details available on databases without the cancellation migration.
+    }
 
     final returns = await client
         .from('returns')
@@ -243,6 +305,256 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       refunds: refunds,
       payment: payment,
       deliveryEvidence: deliveryEvidence,
+      groupBuy: groupBuy,
+      canCancel: canCancel,
+    );
+  }
+
+  Future<void> _cancelOrder() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+
+    final reasons = <String>[
+      'Je n’ai pas réussi à compléter le regroupement',
+      'J’ai changé d’avis',
+      'J’ai commandé par erreur',
+      'Le délai de préparation est trop long',
+      'Je ne souhaite plus acheter cet article',
+      'Autre motif',
+    ];
+    var selectedReason = reasons.first;
+    final commentController = TextEditingController();
+
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Annuler ma commande'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Pourquoi souhaitez-vous annuler cette commande ?'),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedReason,
+                  isExpanded: true,
+                  items: reasons
+                      .map((reason) => DropdownMenuItem(
+                            value: reason,
+                            child: Text(reason),
+                          ))
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selectedReason = value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: commentController,
+                  maxLines: 3,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    labelText: 'Commentaire (facultatif)',
+                    hintText: 'Expliquez votre situation…',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'L’annulation est possible uniquement avant la récupération du colis par le livreur. Le remboursement sera suivi séparément.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Retour'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, {
+                'reason': selectedReason,
+                'comment': commentController.text.trim(),
+              }),
+              child: const Text('Confirmer l’annulation'),
+            ),
+          ],
+        ),
+      ),
+    );
+    commentController.dispose();
+    if (!mounted || result == null) return;
+
+    final fullReason = [
+      result['reason'] ?? '',
+      if ((result['comment'] ?? '').isNotEmpty) result['comment']!,
+    ].where((part) => part.isNotEmpty).join(' — ');
+
+    try {
+      await client.rpc(
+        'cancel_customer_order_before_pickup',
+        params: {
+          'p_order_id': widget.orderId,
+          'p_reason': fullReason,
+        },
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Commande annulée. Le remboursement éventuel est en cours de traitement.',
+          ),
+        ),
+      );
+      setState(() => _future = _load());
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString().contains('order_already_picked_up')
+          ? 'Le colis a déjà été récupéré par le livreur. L’annulation n’est plus possible.'
+          : 'Annulation impossible. Vérifiez le statut de la commande et réessayez.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
+  }
+
+  Future<void> _shareGroupBuy(Map<String, dynamic> groupBuy) async {
+    final productId = groupBuy['product_id']?.toString();
+    if (productId == null || productId.isEmpty) return;
+
+    final origin = Uri.base.origin;
+    final base = origin.startsWith('http')
+        ? origin
+        : 'https://marketplace-multiservices-burkina.vercel.app';
+    final link = Uri.parse(base).replace(path: '/products/$productId').toString();
+    final title = groupBuy['group_title']?.toString() ?? 'cet produit';
+    final price = groupBuy['group_price']?.toString() ?? '';
+    final message =
+        'Un regroupement est en cours pour $title au prix de $price XOF sur Marketplace Burkina : $link';
+
+    await Clipboard.setData(ClipboardData(text: message));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Lien copié. Vous pouvez partager le regroupement.')),
+    );
+
+    try {
+      final whatsapp = Uri.https('wa.me', '/', {'text': message});
+      await launchUrl(whatsapp, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // The invitation text stays available in the clipboard.
+    }
+  }
+
+  Widget _groupBuyCard(Map<String, dynamic> groupBuy) {
+    final buyers = int.tryParse(groupBuy['paid_buyers']?.toString() ?? '') ?? 0;
+    final minimum = int.tryParse(groupBuy['minimum_buyers']?.toString() ?? '') ?? 4;
+    final missing = (minimum - buyers).clamp(0, minimum);
+    final status = groupBuy['group_status']?.toString() ?? 'OPEN';
+    final orderStatus = groupBuy['order_status']?.toString() ?? '';
+    final success = status == 'SUCCESS' || buyers >= minimum;
+    final cancelled = orderStatus == 'CANCELLED';
+    final failed = status == 'FAILED';
+    final deadline = DateTime.tryParse(
+      groupBuy['group_deadline_at']?.toString() ?? '',
+    );
+    final activityRaw = groupBuy['activity'];
+    final activity = activityRaw is List
+        ? activityRaw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+        : const <Map<String, dynamic>>[];
+
+    final title = orderStatus == 'PENDING_PAYMENT'
+        ? 'Paiement du regroupement en attente'
+        : cancelled
+            ? 'Commande groupée annulée'
+            : success
+                ? 'Regroupement réussi'
+                : failed
+                    ? 'Regroupement terminé'
+                    : 'Votre commande groupée est en attente';
+
+    return Card(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  success ? Icons.check_circle : failed ? Icons.info_outline : Icons.groups_outlined,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (orderStatus == 'PENDING_PAYMENT')
+              const Text('Finalisez le paiement pour confirmer votre achat groupé.')
+            else if (cancelled)
+              const Text('Cette commande a été annulée. Consultez la section Remboursements pour suivre la restitution du paiement.')
+            else if (success)
+              const Text('Le minimum de quatre acheteurs payants est atteint. Votre commande groupée est validée.')
+            else if (failed)
+              const Text('Le regroupement n’a pas atteint le minimum. Le remboursement est suivi dans la section Remboursements.')
+            else ...[
+              Text('Il manque $missing acheteur(s). Objectif : $minimum acheteurs payants.'),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: minimum <= 0 ? 0 : (buyers / minimum).clamp(0, 1).toDouble(),
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                deadline == null
+                    ? 'Le délai de 48 heures commence au premier paiement confirmé.'
+                    : 'Échéance : ${deadline.toLocal()}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (activity.isNotEmpty) ...[
+                const Divider(height: 18),
+                const Text('Activité des acheteurs'),
+                for (final entry in activity.take(4))
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(
+                      radius: 15,
+                      child: Icon(Icons.person_outline, size: 17),
+                    ),
+                    title: Text(entry['label']?.toString() ?? 'Acheteur confirmé'),
+                    subtitle: Text(entry['paid_at']?.toString() ?? ''),
+                    trailing: const Icon(Icons.check_circle, color: Colors.green, size: 18),
+                  ),
+              ],
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _shareGroupBuy(groupBuy),
+                  icon: const Icon(Icons.share_outlined),
+                  label: const Text('Partager le produit'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -702,6 +1014,19 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
               ),
+              if (data.groupBuy != null)
+                _groupBuyCard(data.groupBuy!),
+              if (data.canCancel) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _cancelOrder,
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('Annuler ma commande'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ],
               if (data.payment != null)
                 Card(
                   child: ListTile(
@@ -961,6 +1286,8 @@ class _OrderDetails {
     required this.payment,
     required this.refunds,
     required this.deliveryEvidence,
+    this.groupBuy,
+    required this.canCancel,
   });
 
   final Map<String, dynamic> order;
@@ -970,6 +1297,8 @@ class _OrderDetails {
   final Map<String, dynamic>? payment;
   final List<Map<String, dynamic>> refunds;
   final List<Map<String, dynamic>> deliveryEvidence;
+  final Map<String, dynamic>? groupBuy;
+  final bool canCancel;
 }
 
 class _ReviewForm {
