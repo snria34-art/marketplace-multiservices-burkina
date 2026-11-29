@@ -1329,7 +1329,18 @@ class _ProductCard extends StatelessWidget {
               builder: (context, snapshot) {
                 final url = snapshot.data;
                 if (url == null || url.isEmpty) {
-                  return const _ProductImagePlaceholder();
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const _ProductImagePlaceholder(),
+                      if (product['is_demo'] == true)
+                        const Positioned(
+                          top: 8,
+                          left: 8,
+                          child: _DemoProductBadge(),
+                        ),
+                    ],
+                  );
                 }
                 return Stack(
                   fit: StackFit.expand,
@@ -1340,6 +1351,12 @@ class _ProductCard extends StatelessWidget {
                       errorBuilder: (_, __, ___) =>
                           const _ProductImagePlaceholder(),
                     ),
+                    if (product['is_demo'] == true)
+                      const Positioned(
+                        top: 8,
+                        left: 8,
+                        child: _DemoProductBadge(),
+                      ),
                     if (hasDiscount)
                       Positioned(
                         top: 8,
@@ -1375,11 +1392,24 @@ class _ProductCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 3),
             child: InkWell(
               onTap: onOpen,
-              child: Text(
-                product['name']?.toString() ?? 'Produit',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600, height: 1.2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (product['is_demo'] == true)
+                    Text(
+                      'ARTICLE FICTIF',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Theme.of(context).colorScheme.tertiary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                  Text(
+                    product['name']?.toString() ?? 'Produit',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600, height: 1.2),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1437,6 +1467,31 @@ class _ProductCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DemoProductBadge extends StatelessWidget {
+  const _DemoProductBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          'DÉMO',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onTertiaryContainer,
+            fontWeight: FontWeight.w900,
+            fontSize: 11,
+          ),
+        ),
       ),
     );
   }
