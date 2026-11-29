@@ -695,7 +695,7 @@ class _ProductCard extends StatelessWidget {
     );
     final hasDiscount = compareAt != null && compareAt > price && compareAt > 0;
     final discountPercent =
-        hasDiscount ? ((compareAt! - price) / compareAt * 100).round() : 0;
+        hasDiscount ? ((compareAt! - price) / compareAt! * 100).round() : 0;
 
     return Card(
       margin: EdgeInsets.zero,

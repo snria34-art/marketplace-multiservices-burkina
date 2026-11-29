@@ -26,7 +26,12 @@ select ok(
 select ok(
   (select prosecdef from pg_proc where oid = 'private.auth_user_owns_shop(uuid)'::regprocedure)
   and pg_get_userbyid((select proowner from pg_proc where oid = 'private.auth_user_owns_shop(uuid)'::regprocedure)) = 'postgres'
-  and position('search_path=""' in pg_get_functiondef('private.auth_user_owns_shop(uuid)'::regprocedure)) > 0
+  and exists (
+    select 1
+    from pg_proc p, unnest(coalesce(p.proconfig, array[]::text[])) cfg
+    where p.oid = 'private.auth_user_owns_shop(uuid)'::regprocedure
+      and cfg = 'search_path=""'
+  )
   and has_function_privilege('authenticated', 'private.auth_user_owns_shop(uuid)', 'EXECUTE')
   and not has_function_privilege('anon', 'private.auth_user_owns_shop(uuid)', 'EXECUTE'),
   'shop ownership helper is a locked-down security definer available only to authenticated policy evaluation'
