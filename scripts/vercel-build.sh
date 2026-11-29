@@ -27,6 +27,8 @@ if [[ ! -x "${SDK_ROOT}/bin/flutter" ]]; then
   mv "${TMP_DIR}/unpack/flutter" "${SDK_ROOT}"
 fi
 
+git config --global --add safe.directory "${SDK_ROOT}"
+
 export PATH="${SDK_ROOT}/bin:${PATH}"
 export CI=true
 flutter config --enable-web
