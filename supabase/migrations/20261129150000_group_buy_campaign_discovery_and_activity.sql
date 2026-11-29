@@ -27,14 +27,20 @@ begin
     raise exception 'group_buy_price_invalid' using errcode = '22023';
   end if;
 
-  select p, s.id
-    into v_product, v_seller_id
+  select p.*
+    into v_product
   from public.products p
   join public.shops sh on sh.id = p.shop_id
   join public.sellers s on s.id = sh.seller_id
   where p.id = p_product_id
     and s.user_id = v_user
   for update of p;
+
+  if found then
+    select sh.seller_id into v_seller_id
+    from public.shops sh
+    where sh.id = v_product.shop_id;
+  end if;
 
   if not found then
     raise exception 'product_not_owned' using errcode = '42501';
