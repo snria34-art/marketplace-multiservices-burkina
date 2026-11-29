@@ -39,6 +39,7 @@ class CatalogRepository {
 
   Future<List<Map<String, dynamic>>> products({
     String? categoryId,
+    String? searchQuery,
     int offset = 0,
     int limit = 24,
   }) async {
@@ -59,6 +60,11 @@ class CatalogRepository {
 
     if (categoryId != null && categoryId.isNotEmpty) {
       query = query.eq('category_id', categoryId);
+    }
+
+    final normalizedSearch = searchQuery?.trim();
+    if (normalizedSearch != null && normalizedSearch.isNotEmpty) {
+      query = query.ilike('name', '%$normalizedSearch%');
     }
 
     final rows = await query

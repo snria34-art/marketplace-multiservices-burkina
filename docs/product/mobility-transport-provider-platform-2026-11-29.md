@@ -257,3 +257,16 @@ La RPC :
 - enregistre le motif et l'état de demande sans modifier le statut de réservation, les billets, les paiements ou les remboursements.
 
 Cette étape ne vaut pas encore annulation effective ni remboursement. Il reste à ajouter l'écran client, la revue administrative/compagnie, la politique figée à l'achat et le raccordement au processus financier existant après audit. Le test associé est ajouté mais n'a pas été exécuté sur une base locale.
+
+
+## 14. Correction du catalogue et évolution de l'accueil (29 novembre 2026)
+
+Les policies historiques de lecture des produits et des boutiques interrogeaient directement `public.sellers` afin de vérifier la propriété d'une boutique. Avec les privilèges SQL minimaux des rôles API, cette dépendance peut provoquer `permission denied for table sellers (42501)` pendant le chargement du catalogue.
+
+La migration `20261129133000_restore_public_catalog_after_seller_privilege_hardening.sql` remplace ces sous-requêtes par `private.auth_user_owns_shop(uuid)`, fonction `SECURITY DEFINER` limitée à l'utilisateur connecté, détenue par `postgres` et utilisant un `search_path` vide. Elle sépare la visibilité publique des boutiques et produits actifs/vérifiés de la lecture authentifiée du propriétaire ou d'un accès vendeur explicitement autorisé. Les opérations de création/modification utilisent le même contrôle propriétaire.
+
+Les privilèges sur `public.sellers` sont limités par colonne : les clients anonymes peuvent uniquement référencer l'identifiant vendeur ; les utilisateurs authentifiés peuvent lire les colonnes de leur propre profil vendeur via RLS. Aucun accès anonyme à `user_id` ou au téléphone n'est accordé et aucune policy RLS n'est désactivée.
+
+L'accueil Flutter ajoute une recherche par nom de produit, un bandeau promotionnel, des raccourcis avant la grille, une présentation plus dense des articles, les prix barrés/réductions lorsque `compare_at_price` est défini, et déplace les grands raccourcis de modules après le catalogue. Les détails SQL internes ne sont plus affichés tels quels au client.
+
+Test associé : `supabase/tests/database/sellers_catalog_select_privileges_test.sql`. Il couvre l'activation RLS, les droits par colonne, le helper propriétaire et les policies lecture/écriture. Le test pgTAP et le build Flutter doivent encore être exécutés ; aucune migration n'a été appliquée à Supabase distant.

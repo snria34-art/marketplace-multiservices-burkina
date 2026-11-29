@@ -16,6 +16,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   final _scrollController = ScrollController();
+  final _searchController = TextEditingController();
 
   late Future<_CatalogMetadata> _metadataFuture;
   List<Map<String, dynamic>> _products = [];
@@ -26,6 +27,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   bool _hasMore = true;
   int _productRequestId = 0;
   String? _productsError;
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -39,6 +41,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -91,6 +94,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     try {
       final rows = await repo.products(
         categoryId: _selectedCategoryId,
+        searchQuery: _searchQuery,
         offset: _page * 24,
         limit: 24,
       );
@@ -177,7 +181,50 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Marketplace Burkina'),
+        titleSpacing: 12,
+        title: SizedBox(
+          height: 42,
+          child: TextField(
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (value) {
+              setState(() => _searchQuery = value.trim());
+              _loadProducts(reset: true);
+            },
+            decoration: InputDecoration(
+              hintText: 'Rechercher un produit...',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _searchQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Effacer la recherche',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                        _loadProducts(reset: true);
+                      },
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+              filled: true,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: 'Panier',
@@ -230,7 +277,67 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onCategorySelected: _selectCategory,
                 ),
               ),
-              const ServiceModuleSliver(),
+              SliverToBoxAdapter(
+                child: _MarketplacePromoBanner(
+                  onTap: () => context.push('/promotions'),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 88,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: 4,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (context, index) {
+                      final actions = [
+                        _HomeQuickAction(
+                          icon: Icons.local_offer_outlined,
+                          label: 'Promotions',
+                          onTap: () => context.push('/promotions'),
+                        ),
+                        _HomeQuickAction(
+                          icon: Icons.restaurant_outlined,
+                          label: 'Restaurants',
+                          onTap: () => context.push('/restaurants'),
+                        ),
+                        _HomeQuickAction(
+                          icon: Icons.directions_bus_outlined,
+                          label: 'Transport',
+                          onTap: () => context.push('/transport'),
+                        ),
+                        _HomeQuickAction(
+                          icon: Icons.inventory_2_outlined,
+                          label: 'Colis',
+                          onTap: () => context.push('/parcels'),
+                        ),
+                      ];
+                      return actions[index];
+                    },
+                  ),
+                ),
+              ),
+              if (_products.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _searchQuery.isEmpty ? 'À découvrir' : 'Résultats',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ),
+                        Text(
+                          '${_products.length} articles',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (_productsError != null && _products.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
@@ -243,10 +350,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                           const Icon(Icons.wifi_off_outlined, size: 42),
                           const SizedBox(height: 8),
                           const Text('Le catalogue n’a pas pu être chargé.'),
-                          Text(
-                            _productsError!,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
+                          const Text(
+                            'Nos articles ne sont pas disponibles pour le moment. '
+                            'Veuillez réessayer dans quelques instants.',
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 12),
@@ -308,10 +414,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                       maxCrossAxisExtent: 220,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
-                      mainAxisExtent: 320,
+                      mainAxisExtent: 300,
                     ),
                   ),
                 ),
+              const ServiceModuleSliver(),
             ],
           );
         },
@@ -320,6 +427,121 @@ class _HomePageState extends ConsumerState<HomePage> {
         onPressed: () => context.push('/services'),
         icon: const Icon(Icons.apps_outlined),
         label: const Text('Services'),
+      ),
+    );
+  }
+}
+
+class _MarketplacePromoBanner extends StatelessWidget {
+  const _MarketplacePromoBanner({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      child: Material(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: SizedBox(
+            height: 112,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Les bonnes affaires du Burkina',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: colors.onPrimaryContainer,
+                              ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'Découvrez les offres des boutiques locales',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: colors.onPrimaryContainer,
+                              ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'Voir les promotions  ›',
+                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                color: colors.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Icon(
+                    Icons.local_mall_outlined,
+                    size: 48,
+                    color: colors.onPrimaryContainer,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeQuickAction extends StatelessWidget {
+  const _HomeQuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 82,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircleAvatar(
+              radius: 25,
+              backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+              child: Icon(
+                icon,
+                color: Theme.of(context).colorScheme.onSecondaryContainer,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -353,10 +575,12 @@ class _CatalogHeaderDelegate extends SliverPersistentHeaderDelegate {
   final ValueChanged<String?> onCategorySelected;
 
   @override
-  double get minExtent => 152;
+  double get minExtent =>
+      types.isEmpty && categories.isEmpty ? 0 : 152;
 
   @override
-  double get maxExtent => 152;
+  double get maxExtent =>
+      types.isEmpty && categories.isEmpty ? 0 : 152;
 
   @override
   Widget build(
@@ -465,13 +689,24 @@ class _ProductCard extends StatelessWidget {
     final shop = rawShop is Map
         ? Map<String, dynamic>.from(rawShop)
         : const <String, dynamic>{};
+    final price = num.tryParse(product['price']?.toString() ?? '') ?? 0;
+    final compareAt = num.tryParse(
+      product['compare_at_price']?.toString() ?? '',
+    );
+    final hasDiscount = compareAt != null && compareAt > price && compareAt > 0;
+    final discountPercent =
+        hasDiscount ? ((compareAt! - price) / compareAt * 100).round() : 0;
 
     return Card(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
+            flex: 6,
             child: FutureBuilder<String?>(
               future: imageUrl,
               builder: (context, snapshot) {
@@ -479,33 +714,88 @@ class _ProductCard extends StatelessWidget {
                 if (url == null || url.isEmpty) {
                   return const _ProductImagePlaceholder();
                 }
-                return Image.network(
-                  url,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) =>
-                      const _ProductImagePlaceholder(),
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) =>
+                          const _ProductImagePlaceholder(),
+                    ),
+                    if (hasDiscount)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.error,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              '-$discountPercent%',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.onError,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 );
               },
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 3),
             child: Text(
               product['name']?.toString() ?? 'Produit',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(fontWeight: FontWeight.w600, height: 1.2),
             ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              (product['price']?.toString() ?? '0') + ' XOF',
-              style: Theme.of(context).textTheme.titleMedium,
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    '${price.toStringAsFixed(0)} XOF',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                if (hasDiscount) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      '${compareAt!.toStringAsFixed(0)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+            padding: const EdgeInsets.fromLTRB(10, 2, 6, 6),
             child: Row(
               children: [
                 Expanded(
@@ -517,9 +807,10 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
+                  visualDensity: VisualDensity.compact,
                   tooltip: 'Ajouter au panier',
                   onPressed: onAdd,
-                  icon: const Icon(Icons.add_shopping_cart_outlined),
+                  icon: const Icon(Icons.add_shopping_cart_outlined, size: 20),
                 ),
               ],
             ),
