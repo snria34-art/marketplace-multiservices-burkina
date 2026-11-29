@@ -212,6 +212,15 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Future<void> _addToCart(Map<String, dynamic> product) async {
+    if (product['is_demo'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Article fictif de démonstration : achat désactivé.'),
+        ),
+      );
+      return;
+    }
+
     final cart = ref.read(cartRepositoryProvider);
     final client = ref.read(supabaseProvider);
 
@@ -244,6 +253,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   Widget build(BuildContext context) {
     final discountedProducts = _products.where((product) {
+      if (product['is_demo'] == true) return false;
       final price = num.tryParse(product['price']?.toString() ?? '');
       final compareAt = num.tryParse(
         product['compare_at_price']?.toString() ?? '',
@@ -551,9 +561,17 @@ class _HomePageState extends ConsumerState<HomePage> {
                               ? Future.value(null)
                               : catalog.productImageUrl(storagePath),
                           onAdd: () => _addToCart(product),
-                          onOpen: () => context.push(
-                            '/products/' + product['id'].toString(),
-                          ),
+                          onOpen: () {
+                            if (product['is_demo'] == true) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Fiche fictive : cet article sert uniquement à présenter la catégorie.'),
+                                ),
+                              );
+                              return;
+                            }
+                            context.push('/products/' + product['id'].toString());
+                          },
                         );
                       },
                       childCount:
