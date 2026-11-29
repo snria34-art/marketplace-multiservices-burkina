@@ -3,7 +3,7 @@
 class DemoCatalog {
   DemoCatalog._();
 
-  static const List<Map<String, dynamic>> products = [
+  static final List<Map<String, dynamic>> products = [
     _p('nouveautes','Sac Faso Élégance',18500,22000,'Mode Kady','Sac urbain inspiré des tissus du Burkina.'),
     _p('bonnes-affaires','Ventilateur rechargeable 16 pouces',22500,28000,'Électro Wendpanga','Ventilateur rechargeable pour les périodes de chaleur.'),
     _p('ventes-flash','Mixeur multifonction 2 bols',16500,21000,'Maison pratique BF','Mixeur de cuisine compact à deux bols.'),
