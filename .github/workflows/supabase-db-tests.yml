@@ -37,6 +37,35 @@ jobs:
       - name: Type-check Supabase Edge Functions
         run: deno check supabase/functions/*/index.ts
 
+      - name: Select free local database ports
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import socket
+
+          config = Path("supabase/config.toml")
+          text = config.read_text()
+
+          def free_port(start: int) -> int:
+              for candidate in range(start, start + 200):
+                  with socket.socket() as sock:
+                      try:
+                          sock.bind(("127.0.0.1", candidate))
+                          return candidate
+                      except OSError:
+                          continue
+              raise RuntimeError("No free local Supabase database port found")
+
+          db_port = free_port(55432)
+          shadow_port = free_port(db_port + 1)
+          db_section = f"\\n[db]\\nport = {db_port}\\nshadow_port = {shadow_port}\\n"
+          if "[db]" in text:
+              raise SystemExit("supabase/config.toml already defines [db]; review the CI port override")
+          first_line, remainder = text.split("\\n", 1)
+          config.write_text(first_line + db_section + remainder)
+          print(f"Using isolated local Postgres ports: db={db_port}, shadow={shadow_port}")
+          PY
+
       - name: Start local Supabase
         run: supabase start
 

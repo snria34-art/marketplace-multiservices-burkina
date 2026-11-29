@@ -106,10 +106,28 @@ class _ProductDetailsPageState extends ConsumerState<ProductDetailsPage> {
     final groups = await GroupBuyRepository(client).active(
       productId: widget.productId,
     );
+
+    var reviews = <Map<String, dynamic>>[];
+    try {
+      final rows = await client
+          .from('reviews')
+          .select('id,rating,body,created_at')
+          .eq('product_id', widget.productId)
+          .eq('status', 'PUBLISHED')
+          .order('created_at', ascending: false)
+          .limit(40);
+      reviews = (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+    } catch (_) {
+      // Product details remain available if public reviews are temporarily unavailable.
+    }
+
     return _ProductDetailsData(
       product: product,
       images: images,
       groupBuys: groups,
+      reviews: reviews,
     );
   }
 
@@ -226,6 +244,109 @@ class _ProductDetailsPageState extends ConsumerState<ProductDetailsPage> {
     } catch (_) {
       // The link remains copied even when WhatsApp is not installed.
     }
+  }
+
+  Widget _reviewsSection(List<Map<String, dynamic>> reviews) {
+    final total = reviews.length;
+    final average = total == 0
+        ? 0.0
+        : reviews.fold<double>(
+              0,
+              (sum, review) =>
+                  sum + (int.tryParse(review['rating']?.toString() ?? '') ?? 0),
+            ) /
+            total;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Avis clients', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          if (total == 0)
+            const Text(
+              'Aucun avis publié pour le moment. Les avis vérifiés apparaîtront ici après modération.',
+            )
+          else ...[
+            Row(
+              children: [
+                Text(
+                  average.toStringAsFixed(1),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+                const SizedBox(width: 8),
+                Row(
+                  children: List.generate(
+                    5,
+                    (index) => Icon(
+                      index < average.round()
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      size: 19,
+                      color: Theme.of(context).colorScheme.tertiary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text('$total avis'),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final review in reviews)
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Row(
+                            children: List.generate(
+                              5,
+                              (index) => Icon(
+                                index <
+                                        (int.tryParse(
+                                              review['rating']?.toString() ?? '',
+                                            ) ??
+                                            0)
+                                    ? Icons.star_rounded
+                                    : Icons.star_outline_rounded,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.tertiary,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            DateTime.tryParse(
+                                      review['created_at']?.toString() ?? '',
+                                    )
+                                    ?.toLocal()
+                                    .toString()
+                                    .split('.')
+                                    .first ??
+                                '',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                      if ((review['body']?.toString() ?? '').trim().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(review['body'].toString()),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
@@ -408,6 +529,7 @@ class _ProductDetailsPageState extends ConsumerState<ProductDetailsPage> {
                       : 'Aucune description supplémentaire.',
                 ),
               ),
+              _reviewsSection(data.reviews),
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: FilledButton.icon(
@@ -532,9 +654,11 @@ class _ProductDetailsData {
     required this.product,
     required this.images,
     required this.groupBuys,
+    required this.reviews,
   });
 
   final Map<String, dynamic> product;
   final List<String> images;
   final List<Map<String, dynamic>> groupBuys;
+  final List<Map<String, dynamic>> reviews;
 }
