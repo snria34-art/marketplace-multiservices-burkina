@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(10);
 
 select ok(
   exists (
@@ -57,6 +57,27 @@ select ok(
   and position('if v_existing_link_id is not null then' in
     pg_get_functiondef('public.prepare_group_buy_order(uuid,uuid)'::regprocedure)) > 0,
   'retrying the same pending checkout reuses its group-buy link without counting a second buyer'
+);
+
+select ok(
+  exists (
+    select 1 from pg_indexes
+    where schemaname='public'
+      and tablename='group_buy_orders'
+      and indexname='group_buy_orders_active_customer_unique'
+      and indexdef like '%PENDING_PAYMENT%PAID%REFUND_PENDING%'
+  ),
+  'a cancelled pre-payment attempt does not permanently block a customer rejoining an offer'
+);
+
+select ok(
+  to_regprocedure('private.mark_group_buy_order_refunded()') is not null
+  and exists (
+    select 1 from pg_trigger
+    where tgname='refunds_mark_group_buy_order_refunded'
+      and not tgisinternal
+  ),
+  'a provider-confirmed refund releases the buyer campaign slot'
 );
 
 select * from finish();

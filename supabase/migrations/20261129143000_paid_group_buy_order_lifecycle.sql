@@ -20,12 +20,17 @@ create table if not exists public.group_buy_orders (
   status text not null default 'PENDING_PAYMENT'
     check (status in ('PENDING_PAYMENT','PAID','CANCELLED','REFUND_PENDING','REFUNDED')),
   created_at timestamptz not null default now(),
-  paid_at timestamptz,
-  unique (group_buy_id, customer_id)
+  paid_at timestamptz
 );
 
 create index if not exists group_buy_orders_group_status_idx
   on public.group_buy_orders(group_buy_id, status, paid_at);
+
+-- A buyer can retry after a pre-payment cancellation or after a confirmed
+-- refund, but cannot hold two live paid/pending entries in the same campaign.
+create unique index if not exists group_buy_orders_active_customer_unique
+  on public.group_buy_orders(group_buy_id, customer_id)
+  where status in ('PENDING_PAYMENT','PAID','REFUND_PENDING');
 
 alter table public.group_buy_orders enable row level security;
 revoke all on table public.group_buy_orders from public, anon, authenticated;
@@ -142,7 +147,7 @@ begin
     select 1 from public.group_buy_orders
     where group_buy_id = p_group_buy_id
       and customer_id = v_user
-      and status <> 'CANCELLED'
+      and status in ('PENDING_PAYMENT','PAID','REFUND_PENDING')
   ) then
     raise exception 'customer_already_has_group_buy_order' using errcode = '23505';
   end if;
@@ -259,5 +264,36 @@ revoke all on function public.join_group_buy(uuid,integer)
   from public, anon, authenticated;
 grant execute on function public.join_group_buy(uuid,integer)
   to service_role;
+
+
+
+create or replace function private.mark_group_buy_order_refunded()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.status = 'COMPLETED'
+     and old.status is distinct from 'COMPLETED' then
+    update public.group_buy_orders
+    set status = 'REFUNDED'
+    where order_id = new.order_id
+      and status = 'REFUND_PENDING';
+  end if;
+  return new;
+end;
+$function$;
+
+alter function private.mark_group_buy_order_refunded() owner to postgres;
+revoke all on function private.mark_group_buy_order_refunded()
+  from public, anon, authenticated;
+
+drop trigger if exists refunds_mark_group_buy_order_refunded on public.refunds;
+create trigger refunds_mark_group_buy_order_refunded
+after update of status on public.refunds
+for each row
+when (new.status = 'COMPLETED' and old.status is distinct from 'COMPLETED')
+execute function private.mark_group_buy_order_refunded();
 
 commit;
