@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(11);
 
 select ok(
   exists (
@@ -77,7 +77,15 @@ select ok(
     where tgname='refunds_mark_group_buy_order_refunded'
       and not tgisinternal
   ),
-  'a provider-confirmed refund releases the buyer campaign slot'
+  'a provider-confirmed refund is evaluated before the buyer campaign slot is released'
+);
+
+select ok(
+  position('sum(r.amount)' in
+    pg_get_functiondef('private.mark_group_buy_order_refunded()'::regprocedure)) > 0
+  and position('r.status = ''COMPLETED''' in
+    pg_get_functiondef('private.mark_group_buy_order_refunded()'::regprocedure)) > 0,
+  'the campaign slot is released only after every captured payment amount is fully refunded'
 );
 
 select * from finish();

@@ -275,7 +275,25 @@ set search_path = ''
 as $function$
 begin
   if new.status = 'COMPLETED'
-     and old.status is distinct from 'COMPLETED' then
+     and old.status is distinct from 'COMPLETED'
+     and exists (
+       select 1
+       from public.payments p
+       where p.order_id = new.order_id
+         and p.status in ('SUCCEEDED','PARTIALLY_REFUNDED','REFUNDED')
+     )
+     and not exists (
+       select 1
+       from public.payments p
+       where p.order_id = new.order_id
+         and p.status in ('SUCCEEDED','PARTIALLY_REFUNDED','REFUNDED')
+         and (
+           select coalesce(sum(r.amount), 0)
+           from public.refunds r
+           where r.payment_id = p.id
+             and r.status = 'COMPLETED'
+         ) < p.amount
+     ) then
     update public.group_buy_orders
     set status = 'REFUNDED'
     where order_id = new.order_id
