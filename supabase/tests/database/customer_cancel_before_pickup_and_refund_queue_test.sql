@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(9);
 
 select ok(
   to_regprocedure('public.cancel_customer_order_before_pickup(uuid,text)') is not null,
@@ -56,6 +56,14 @@ select ok(
   and position('status = ''PENDING_PAYMENT''' in
     pg_get_functiondef('private.sync_group_buy_cancelled_order()'::regprocedure)) > 0,
   'any unpaid order cancellation releases its pending buyer slot, including payment failure and late-payment cases'
+);
+
+select ok(
+  position('filter (where r.status = ''COMPLETED'')' in
+    pg_get_functiondef('public.cancel_customer_order_before_pickup(uuid,text)'::regprocedure)) > 0
+  and position('''FAILED''' in
+    pg_get_functiondef('public.cancel_customer_order_before_pickup(uuid,text)'::regprocedure)) = 0,
+  'failed refund attempts remain retryable and do not reduce the confirmed refunded amount'
 );
 
 select * from finish();
