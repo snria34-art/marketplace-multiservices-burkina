@@ -130,7 +130,7 @@ revoke select (
   created_at,
   updated_at
 ) on table public.sellers from public, anon, authenticated;
-grant select (id) on table public.sellers to anon;
+grant select (id, business_name, verification_status) on table public.sellers to anon;
 grant select (
   id,
   user_id,
