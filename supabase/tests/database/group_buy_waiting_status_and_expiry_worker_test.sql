@@ -47,10 +47,10 @@ select ok(
 );
 
 select ok(
-  position('filter (where r.status = ''COMPLETED'')' in
-    pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure)) > 0
-  and position('''FAILED''' in
-    pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure)) = 0,
+  position('filter (where r.status = ''completed'')' in
+    lower(pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure))) > 0
+  and position('''failed''' in
+    lower(pg_get_functiondef('private.expire_group_buy_campaigns_internal()'::regprocedure))) = 0,
   'failed refund attempts are not mistaken for completed refunds or permanent in-flight requests'
 );
 
