@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'demo_catalog.dart';
+
 class _CachedSignedUrl {
   const _CachedSignedUrl(this.value, this.expiresAt);
 
@@ -71,7 +73,28 @@ class CatalogRepository {
         .order('created_at', ascending: false)
         .range(offset, end);
 
-    return _maps(rows);
+    final liveProducts = _maps(rows);
+    if (liveProducts.isNotEmpty || offset > 0) return liveProducts;
+
+    // Display clearly labelled fictional products only when the live catalog
+    // is empty. They are never inserted into Supabase and cannot be purchased.
+    String? categorySlug;
+    if (categoryId != null && categoryId.isNotEmpty) {
+      final category = await client
+          .from('categories')
+          .select('slug')
+          .eq('id', categoryId)
+          .maybeSingle();
+      categorySlug = category?['slug']?.toString();
+      if (categorySlug == null) return const [];
+    }
+
+    return DemoCatalog.filter(
+      categorySlug: categorySlug,
+      searchQuery: normalizedSearch,
+      offset: offset,
+      limit: limit,
+    );
   }
 
   Future<Map<String, dynamic>?> productById(String productId) async {
