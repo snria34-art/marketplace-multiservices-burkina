@@ -560,14 +560,19 @@ class _HomePageState extends ConsumerState<HomePage> {
           switch (index) {
             case 0:
               context.go('/');
+              break;
             case 1:
               context.push('/orders');
+              break;
             case 2:
               context.push('/promotions');
+              break;
             case 3:
               context.push('/messages');
+              break;
             case 4:
               _openAccountMenu();
+              break;
           }
         },
         destinations: const [
