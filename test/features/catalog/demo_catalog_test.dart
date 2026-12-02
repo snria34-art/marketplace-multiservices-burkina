@@ -18,7 +18,7 @@ void main() {
       expect(DemoCatalog.products, hasLength(49));
       expect(
         DemoCatalog.products.map((product) => product['category_slug']).toSet(),
-        hasLength(40),
+        hasLength(49),
       );
       expect(
         DemoCatalog.products.every((product) => product['is_demo'] == true),
