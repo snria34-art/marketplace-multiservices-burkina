@@ -24,6 +24,9 @@ Ce document complète `audit-etape0-2026-12-02.md`, qui est en partie dépassé
 | GB-02 | Aucun lien entre achat groupé, commande et paiement ; aucun remboursement si le groupe échoue | Trigger sur `orders` ; clôture toutes les 5 min ; demande de remboursement intégral pour chaque payé | idem | Appliqué |
 | GB-03 | Un vendeur pouvait préparer/expédier une commande groupée avant que le groupe soit complet | Garde sur `orders` et `order_groups` (`group_buy_not_complete`) | tests 13, 14, 23, 29 | Appliqué |
 | GB-04 | Pas de prix groupé par produit côté vendeur | `products.group_price / group_target / group_duration_hours` + `set_product_group_offer` (code personnel exigé) | tests 32–36 | Appliqué |
+| GB-05 | Durée des groupes choisie par le vendeur | Décision du propriétaire : **24 h pour tous** (contrainte en base) | test 37 | Appliqué (`20261202191636`) |
+| GB-06 | Personne n'était prévenu de l'état d'un groupe | Notifications : lancé, nouvel acheteur, réussi (clients + fournisseur), non complété | tests 38–41 | Appliqué (`20261202191841`) |
+| GB-07 | Le fournisseur et ses agents voyaient les commandes groupées incomplètes comme « à préparer » | État du groupe par commande (`seller_group_buy_order_states`) ; préparateur et livreur ne voient que les groupes complets | essai local : préparateur 3, manager 7 | Appliqué (`20261202192025`, `20261202192112`) |
 | CAT-01 | Catalogue vide | 24 familles / 210 sous-catégories, idempotent | comptage en ligne 24/210 | Appliqué |
 | CAT-02 | L'App ne chargeait que 200 catégories (210 désormais) et les mélangeait | Limite 1000, tri par famille, libellé « Famille › Sous-catégorie » côté vendeur | revue de code | Dans l'App |
 | DRIFT-01 | 17 migrations appliquées en ligne mais absentes du dépôt | Exportées telles quelles depuis `supabase_migrations.schema_migrations` | fichiers `20261115…` à `20261202115739…` | Dépôt aligné |
@@ -54,6 +57,6 @@ Vérification en ligne après application : 3 colonnes produit, 3 colonnes parti
 
 1. Premier administrateur : après l'inscription du propriétaire dans l'App.
 2. Données de démonstration : elles ont besoin d'un compte vendeur réel (une boutique est liée à un utilisateur) ; à créer après l'inscription du propriétaire, marquées « Démo ».
-3. Partage d'un achat groupé : écran « Mes achats groupés » + lien d'invitation (`my_group_buys` est prêt côté serveur ; le domaine du lien doit être choisi).
+3. Lien d'invitation cliquable : l'invitation est aujourd'hui un message copié ; un lien qui ouvre directement l'App demande un nom de domaine.
 4. Compiler et tester l'App avec Flutter (aucun SDK n'était disponible pour cet audit : contrôle de syntaxe seulement).
 5. Documents à fournir : signature des webhooks Wave et CinetPay, position fiscale TVA (CGI 2026 art. 334).
