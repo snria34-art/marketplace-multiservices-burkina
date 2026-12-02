@@ -39,6 +39,18 @@ class _AccountPageState extends ConsumerState<AccountPage> {
       final bucket = OrderBucket.of(order);
       if (bucket != null) counts[bucket] = (counts[bucket] ?? 0) + 1;
     }
+    // Achat groupé : mes groupes payés encore en cours (à partager).
+    try {
+      final mine = await client!.rpc('my_group_buys');
+      if (mine is List) {
+        final waiting = mine.whereType<Map>().where(
+              (g) => g['status'] == 'OPEN' && g['my_status'] == 'PAID',
+            );
+        if (waiting.isNotEmpty) counts[OrderBucket.group] = waiting.length;
+      }
+    } catch (_) {
+      // Le compteur est un confort : ne bloque pas la page.
+    }
     return counts;
   }
 
@@ -199,7 +211,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                                 color: const Color(0xFF555555),
                                 badge: counts[bucket] ?? 0,
                                 onTap: () => bucket == OrderBucket.group
-                                    ? context.push('/group-buy')
+                                    ? context.push('/group-buy?onglet=mes')
                                     : context.push(
                                         '/orders?etape=${bucket.name}',
                                       ),
@@ -218,7 +230,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   (Icons.confirmation_number, 'Mes bons', '/promotions'),
                   (Icons.storefront, 'Boutiques suivies', '/follows'),
                   (Icons.notifications, 'Notifications', '/notifications'),
-                  (Icons.groups_2, 'Achats groupés', '/group-buy'),
+                  (Icons.groups_2, 'Mes achats groupés', '/group-buy?onglet=mes'),
                   (Icons.currency_exchange, 'Remboursements',
                       '/orders?etape=refund'),
                 ],

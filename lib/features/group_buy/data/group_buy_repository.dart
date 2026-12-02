@@ -24,4 +24,14 @@ class GroupBuyRepository {
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
   }
+
+  /// Mes participations (payées, en attente de paiement, remboursées…).
+  Future<List<Map<String, dynamic>>> mine() async {
+    if (client.auth.currentUser == null) return const [];
+    final rows = await client.rpc('my_group_buys');
+    if (rows is! List) return const [];
+    return rows
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
 }

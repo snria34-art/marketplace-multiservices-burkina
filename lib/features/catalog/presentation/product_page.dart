@@ -47,9 +47,12 @@ class _ProductData {
 /// description, et barre d'achat basse (Boutique · Panier · Service client ·
 /// Achat seul · Achat groupé).
 class ProductPage extends ConsumerStatefulWidget {
-  const ProductPage({super.key, required this.productId});
+  const ProductPage({super.key, required this.productId, this.groupId});
 
   final String productId;
+
+  /// Groupe reçu par invitation : affiché en premier s'il est encore ouvert.
+  final String? groupId;
 
   @override
   ConsumerState<ProductPage> createState() => _ProductPageState();
@@ -109,9 +112,20 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     return _ProductData(
       product: product,
       imageUrls: (results[0] as List<String?>).whereType<String>().toList(),
-      groups: results[1] as List<Map<String, dynamic>>,
+      groups: _invitedFirst(results[1] as List<Map<String, dynamic>>),
       reviews: results[2] as List<Map<String, dynamic>>,
     );
+  }
+
+  List<Map<String, dynamic>> _invitedFirst(List<Map<String, dynamic>> groups) {
+    final id = widget.groupId;
+    if (id == null) return groups;
+    final invited = groups.where((g) => g['group_buy_id']?.toString() == id);
+    if (invited.isEmpty) return groups;
+    return [
+      ...invited,
+      ...groups.where((g) => g['group_buy_id']?.toString() != id),
+    ];
   }
 
   bool _requireLogin() {

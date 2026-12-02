@@ -121,6 +121,36 @@ class _NotificationsPageState
     }
   }
 
+  /// Écran à ouvrir pour une notification (null = rester ici).
+  static String? routeFor(Map<String, dynamic> item) {
+    final type = item['type']?.toString() ?? '';
+    final data = item['data'] is Map
+        ? Map<String, dynamic>.from(item['data'] as Map)
+        : const <String, dynamic>{};
+    final orderId = data['order_id']?.toString();
+    if (type == 'group_buy_seller_ready') return '/seller/orders';
+    if (type.startsWith('group_buy_')) return '/group-buy?onglet=mes';
+    if (orderId != null && orderId.isNotEmpty) return '/orders/' + orderId;
+    return null;
+  }
+
+  static String _when(Object? value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year} à '
+        '${two(date.hour)} h ${two(date.minute)}';
+  }
+
+  Future<void> _open(Map<String, dynamic> item) async {
+    if (item['read_at'] == null) {
+      await _markRead(item['id'].toString());
+    }
+    if (!mounted) return;
+    final route = routeFor(item);
+    if (route != null) context.push(route);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (ref.watch(supabaseProvider)?.auth.currentUser == null) {
@@ -208,11 +238,9 @@ class _NotificationsPageState
                   subtitle: Text(
                     (item['body']?.toString() ?? '') +
                         '\n' +
-                        (item['created_at']?.toString() ?? ''),
+                        _when(item['created_at']),
                   ),
-                  onTap: unread
-                      ? () => _markRead(item['id'].toString())
-                      : null,
+                  onTap: () => _open(item),
                 ),
               );
             },

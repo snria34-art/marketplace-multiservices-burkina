@@ -261,6 +261,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/product/:productId',
         builder: (_, state) => ProductPage(
           productId: state.pathParameters['productId'] ?? '',
+          groupId: state.uri.queryParameters['groupe'],
         ),
       ),
       GoRoute(
@@ -314,7 +315,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/group-buy',
-        builder: (_, __) => const GroupBuyPage(),
+        builder: (_, state) => GroupBuyPage(
+          initialTab: state.uri.queryParameters['onglet'] == 'mes' ? 1 : 0,
+        ),
       ),
       GoRoute(
         path: '/services',
