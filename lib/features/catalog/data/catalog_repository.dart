@@ -119,6 +119,35 @@ class CatalogRepository {
     return _maps(rows);
   }
 
+  /// Achats groupés en cours avec un aperçu des participants
+  /// (photo + prénom raccourci, jamais le nom complet).
+  Future<List<Map<String, dynamic>>> groupBuyPreviews(String productId) async {
+    final rows = await client.rpc(
+      'group_buy_public_previews',
+      params: {'p_product_id': productId},
+    );
+    final result = <Map<String, dynamic>>[];
+    for (final raw in (rows is List ? rows : const [])) {
+      final row = Map<String, dynamic>.from(raw as Map);
+      final people = <Map<String, dynamic>>[];
+      for (final rawPerson in (row['participants'] is List
+          ? row['participants'] as List
+          : const [])) {
+        final person = Map<String, dynamic>.from(rawPerson as Map);
+        final avatar = person['avatar_url']?.toString() ?? '';
+        person['avatar_url'] = avatar.isEmpty
+            ? null
+            : avatar.startsWith('http')
+                ? avatar
+                : client.storage.from('avatars').getPublicUrl(avatar);
+        people.add(person);
+      }
+      row['participants'] = people;
+      result.add(row);
+    }
+    return result;
+  }
+
   /// Derniers avis publiés du produit.
   Future<List<Map<String, dynamic>>> productReviews(
     String productId, {

@@ -104,7 +104,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
           return null;
         }
       })),
-      safe(() => catalog.openGroupBuys(widget.productId)),
+      safe(() => catalog.groupBuyPreviews(widget.productId)),
       safe(() => catalog.productReviews(widget.productId)),
     ]);
 
@@ -160,7 +160,9 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     if (repo == null) return;
     setState(() => _busy = true);
     try {
-      await repo.join(groupBuyId: group['id'].toString());
+      await repo.join(
+        groupBuyId: (group['group_buy_id'] ?? group['id']).toString(),
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Vous avez rejoint l’achat groupé.')),
@@ -484,10 +486,9 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                   const Icon(Icons.local_fire_department, color: _C.red),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      '${data.groups.length} achat(s) groupé(s) en cours sur '
-                      'ce produit',
-                      style: const TextStyle(fontSize: 15),
+                    child: const Text(
+                      'Achat groupé en cours : commandez pour le rejoindre',
+                      style: TextStyle(fontSize: 15),
                     ),
                   ),
                   FilledButton(
@@ -618,11 +619,10 @@ class _PriceBand extends StatelessWidget {
               color: const Color(0xFFFFE14D),
               alignment: Alignment.center,
               padding: const EdgeInsets.all(8),
-              child: Text(
-                'Achat groupé\nobjectif '
-                '${group!['target_quantity']}',
+              child: const Text(
+                'Achat groupé\nen cours',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   color: Color(0xFF7A2E00),
                   fontWeight: FontWeight.w900,
                   fontSize: 16,
@@ -664,7 +664,7 @@ class _GroupSection extends StatelessWidget {
               child: Row(
                 children: [
                   Text(
-                    'Achats groupés en cours',
+                    'Rejoignez un achat groupé',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 18,
@@ -729,9 +729,15 @@ class _GroupRowState extends State<_GroupRow> {
   @override
   Widget build(BuildContext context) {
     final g = widget.group;
-    final target = (g['target_quantity'] as num?)?.toInt() ?? 0;
-    final current = (g['current_quantity'] as num?)?.toInt() ?? 0;
-    final missing = (target - current).clamp(0, target);
+    final people = (g['participants'] is List
+            ? g['participants'] as List
+            : const [])
+        .whereType<Map>()
+        .toList();
+    final names = people
+        .map((p) => p['name']?.toString() ?? 'Acheteur')
+        .take(2)
+        .join(', ');
     final ends = DateTime.tryParse(g['ends_at']?.toString() ?? '');
     final left = ends == null
         ? Duration.zero
@@ -746,39 +752,123 @@ class _GroupRowState extends State<_GroupRow> {
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
       child: Row(
         children: [
-          const CircleAvatar(
-            radius: 22,
-            backgroundColor: Color(0xFFFDECEC),
-            child: Icon(Icons.groups_2, color: _C.red),
+          // Photos des participants qui se chevauchent
+          SizedBox(
+            width: 76,
+            height: 44,
+            child: Stack(
+              children: [
+                // Le plus récent (en tête de liste) est dessiné en dernier,
+                // donc au premier plan, à droite.
+                for (var i = people.length.clamp(1, 3) - 1; i >= 0; i--)
+                  Positioned(
+                    left: (people.length.clamp(1, 3) - 1 - i) * 16.0,
+                    child: _Avatar(
+                      url: i < people.length
+                          ? people[i]['avatar_url']?.toString()
+                          : null,
+                      name: i < people.length
+                          ? people[i]['name']?.toString()
+                          : null,
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Il manque $missing ${missing > 1 ? 'personnes' : 'personne'}',
+                  names.isEmpty ? 'Achat groupé' : names,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 16),
                 ),
-                Text(
-                  'Fin dans $countdown',
-                  style: const TextStyle(color: _C.red, fontSize: 14),
+                const SizedBox(height: 2),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: _C.red.withValues(alpha: 0.5)),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Text(
+                    'Achat groupé en cours',
+                    style: TextStyle(color: _C.red, fontSize: 12),
+                  ),
                 ),
               ],
             ),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: _C.red,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                countdown,
+                style: const TextStyle(color: _C.red, fontSize: 13),
               ),
-            ),
-            onPressed: widget.busy || left.isNegative ? null : widget.onJoin,
-            child: const Text('Rejoindre'),
+              const SizedBox(height: 4),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _C.red,
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                onPressed:
+                    widget.busy || left.isNegative ? null : widget.onJoin,
+                child: const Text('Rejoindre'),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({this.url, this.name});
+
+  final String? url;
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = (name == null || name!.isEmpty || name == 'Acheteur')
+        ? null
+        : name!.characters.first.toUpperCase();
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 2),
+        color: const Color(0xFFFDECEC),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: url != null
+          ? Image.network(
+              url!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Icon(Icons.person, color: _C.red),
+            )
+          : Center(
+              child: initial == null
+                  ? const Icon(Icons.person, color: _C.red)
+                  : Text(
+                      initial,
+                      style: const TextStyle(
+                        color: _C.red,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                      ),
+                    ),
+            ),
     );
   }
 }
