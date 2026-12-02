@@ -199,6 +199,22 @@ class _OrdersTab extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (o['group_buy_status'] != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          o['group_buy_status'] == 'SUCCESS'
+                              ? 'Achat groupé complet : à préparer'
+                              : o['group_buy_status'] == 'OPEN'
+                                  ? 'Achat groupé en cours : ne pas préparer'
+                                  : 'Achat groupé non complété : ne pas expédier',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: o['group_buy_status'] == 'SUCCESS'
+                                ? const Color(0xFF1FA83C)
+                                : const Color(0xFFE08A00),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 6),
                       Text(items.isEmpty ? '—' : items),
                       if (o['subtotal'] != null) ...[

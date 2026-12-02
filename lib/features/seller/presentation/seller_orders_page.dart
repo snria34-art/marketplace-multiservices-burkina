@@ -56,9 +56,57 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
         .order('created_at', ascending: false)
         .limit(200);
 
-    return (groups as List)
+    final rows = (groups as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+
+    // État d'achat groupé de mes commandes (sans identité des acheteurs).
+    try {
+      final states = await client.rpc('seller_group_buy_order_states');
+      if (states is List) {
+        final byOrder = <String, Map<String, dynamic>>{};
+        for (final raw in states.whereType<Map>()) {
+          byOrder[raw['order_id'].toString()] = Map<String, dynamic>.from(raw);
+        }
+        for (final row in rows) {
+          final state = byOrder[row['order_id']?.toString()];
+          if (state != null) row['group_buy'] = state;
+        }
+      }
+    } catch (_) {
+      // Information complémentaire : la liste reste utilisable sans elle.
+    }
+    return rows;
+  }
+
+  static const _statusLabels = {
+    'PENDING_PAYMENT': 'En attente de paiement',
+    'PAID': 'Payée',
+    'CONFIRMED': 'Confirmée',
+    'PREPARING': 'En préparation',
+    'READY_FOR_PICKUP': 'Prête pour le livreur',
+    'PARTIALLY_FULFILLED': 'Partiellement traitée',
+    'IN_TRANSIT': 'En livraison',
+    'DELIVERED': 'Livrée',
+    'CANCELLED': 'Annulée',
+    'REFUNDED': 'Remboursée',
+    'DISPUTED': 'En litige',
+  };
+
+  static String? _groupBuyLine(Map<String, dynamic> group) {
+    final g = group['group_buy'];
+    if (g is! Map) return null;
+    switch (g['group_status']) {
+      case 'SUCCESS':
+        return 'Achat groupé complet : à préparer';
+      case 'OPEN':
+        return 'Achat groupé en cours (${g['paid_count']}/${g['target']} payés) : '
+            'ne pas préparer avant qu’il soit complet';
+      case 'FAILED':
+        return 'Achat groupé non complété : ne pas expédier (remboursement)';
+      default:
+        return 'Achat groupé : ne pas préparer';
+    }
   }
 
   @override
@@ -150,10 +198,15 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                       'Commande : ' +
                           (group['order_id']?.toString() ?? '-') +
                           '\nÉtat : ' +
-                          (group['status']?.toString() ?? '-') +
+                          (_statusLabels[group['status']?.toString()] ??
+                              group['status']?.toString() ??
+                              '-') +
                           ' • Sous-total : ' +
                           (group['subtotal']?.toString() ?? '0') +
-                          ' XOF',
+                          ' FCFA' +
+                          (_groupBuyLine(group) == null
+                              ? ''
+                              : '\n' + _groupBuyLine(group)!),
                     ),
                     children: [
                       for (final rawItem in items)
@@ -172,11 +225,11 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                                     (item['quantity']?.toString() ?? '0') +
                                     ' • ' +
                                     (item['unit_price']?.toString() ?? '0') +
-                                    ' XOF',
+                                    ' FCFA',
                               ),
                               trailing: Text(
                                 (item['total_price']?.toString() ?? '0') +
-                                    ' XOF',
+                                    ' FCFA',
                               ),
                             );
                           },
