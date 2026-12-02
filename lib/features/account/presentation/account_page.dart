@@ -228,6 +228,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                 color: _red,
                 items: [
                   (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
+                  (Icons.card_giftcard, 'Parrainage', '/parrainage'),
                   (Icons.confirmation_number, 'Mes bons', '/promotions'),
                   (Icons.storefront, 'Favoris et boutiques suivies', '/follows'),
                   (Icons.notifications, 'Notifications', '/notifications'),

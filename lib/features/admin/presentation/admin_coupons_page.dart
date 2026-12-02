@@ -15,6 +15,121 @@ class AdminCouponsPage extends ConsumerStatefulWidget {
 
 class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
   late Future<List<Map<String, dynamic>>> _future = _load();
+  Map<String, dynamic>? _referral;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReferral();
+  }
+
+  Future<void> _loadReferral() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      final d = await client.rpc('admin_referral_overview');
+      if (mounted && d is Map) setState(() => _referral = Map<String, dynamic>.from(d));
+    } catch (_) {}
+  }
+
+  Future<void> _editReferral() async {
+    final s = _referral?['settings'] is Map
+        ? Map<String, dynamic>.from(_referral!['settings'] as Map)
+        : <String, dynamic>{};
+    String v(String k) => '${(num.tryParse('${s[k]}') ?? 0).round()}';
+    final fields = {
+      'referee_amount': TextEditingController(text: v('referee_amount')),
+      'referee_min_order': TextEditingController(text: v('referee_min_order')),
+      'referrer_amount': TextEditingController(text: v('referrer_amount')),
+      'referrer_min_order': TextEditingController(text: v('referrer_min_order')),
+      'max_rewards': TextEditingController(text: '${s['max_rewards_per_referrer'] ?? 50}'),
+    };
+    var active = s['active'] == true;
+    const labels = {
+      'referee_amount': 'Coupon du filleul (FCFA)',
+      'referee_min_order': 'Achat minimum du filleul (FCFA)',
+      'referrer_amount': 'Coupon du parrain (FCFA)',
+      'referrer_min_order': 'Achat minimum du parrain (FCFA)',
+      'max_rewards': 'Récompenses max par parrain',
+    };
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setLocal) => AlertDialog(
+          title: const Text('Programme de parrainage'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: active,
+                  onChanged: (x) => setLocal(() => active = x),
+                  title: const Text('Programme ouvert'),
+                ),
+                for (final e in fields.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TextField(
+                      controller: e.value,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: labels[e.key]),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                const Text('Les coupons de parrainage sont payés par la plateforme.',
+                    style: TextStyle(fontSize: 12, color: Colors.black54)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Enregistrer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final values = {
+      for (final e in fields.entries) e.key: num.tryParse(e.value.text.trim()) ?? 0,
+    };
+    for (final c in fields.values) {
+      c.dispose();
+    }
+    if (ok != true || !mounted) return;
+    final confirmed = await confirmWithPersonalCode(context, ref,
+        reason: 'Réglage du parrainage : confirmez avec votre code.');
+    if (!confirmed || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      await client.rpc('admin_set_referral_program', params: {
+        'p_active': active,
+        'p_referee_amount': values['referee_amount'],
+        'p_referee_min_order': values['referee_min_order'],
+        'p_referrer_amount': values['referrer_amount'],
+        'p_referrer_min_order': values['referrer_min_order'],
+        'p_max_rewards': values['max_rewards']!.toInt(),
+      });
+      await _loadReferral();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Parrainage enregistré.')));
+    } catch (e) {
+      if (!mounted) return;
+      final t = e.toString();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t.contains('referral_amounts_required')
+            ? 'Indiquez au moins un montant de coupon.'
+            : _message(e)),
+      ));
+    }
+  }
 
   Future<List<Map<String, dynamic>>> _load() async {
     final client = ref.read(supabaseProvider);
@@ -207,6 +322,21 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
                     ),
                   ),
                 ),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.card_giftcard),
+                    title: Text(
+                      'Parrainage : ${(_referral?['settings'] is Map && (_referral!['settings'] as Map)['active'] == true) ? 'ouvert' : 'fermé'}',
+                    ),
+                    subtitle: Text(
+                      'Filleuls ${_referral?['referrals'] ?? 0} • récompensés '
+                      '${_referral?['rewarded'] ?? 0} • coût ${_referral?['cost'] ?? 0} FCFA',
+                    ),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: _editReferral,
+                  ),
+                ),
+                const SizedBox(height: 8),
                 if (list.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(24),
