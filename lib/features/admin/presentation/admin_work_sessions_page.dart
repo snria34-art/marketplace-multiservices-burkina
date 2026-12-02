@@ -182,7 +182,8 @@ class _AdminWorkSessionsPageState extends ConsumerState<AdminWorkSessionsPage> {
                         subtitle: Text(
                           '$roles\n${row['work_date']} · arrivée ${_time(row['started_at'])}'
                           ' · dernière activité ${_time(row['last_seen_at'])}'
-                          ' · ${row['unlock_count']} ouverture(s)',
+                          ' · ${row['unlock_count']} ouverture(s)'
+                          '${row['ended_at'] != null ? ' · départ ${_time(row['ended_at'])}${row['end_reason'] == 'AUTO_CLOSE' ? ' (fermeture auto)' : ''}' : ''}',
                         ),
                         isThreeLine: true,
                         trailing: Column(

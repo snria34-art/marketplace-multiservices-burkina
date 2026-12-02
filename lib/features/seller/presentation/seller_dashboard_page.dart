@@ -139,6 +139,11 @@ class _SellerDashboardPageState
             onPressed: () => context.push('/seller/shop'),
             icon: const Icon(Icons.storefront_outlined),
           ),
+          IconButton(
+            tooltip: 'Mes agents et horaires',
+            onPressed: () => context.push('/seller/agents'),
+            icon: const Icon(Icons.badge_outlined),
+          ),
           const AccountSessionActionButton(),
         ],
       ),

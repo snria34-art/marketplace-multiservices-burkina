@@ -16,6 +16,9 @@ import '../providers/repository_providers.dart';
 // comparent à un hachage bcrypt : il n'est jamais stocké en clair.
 // =============================================================================
 
+/// Demande au verrou de se refermer (fin de journée, invitation acceptée…).
+final personalCodeRelock = ValueNotifier<int>(0);
+
 class PersonalCodeRepository {
   PersonalCodeRepository(this.client);
 
@@ -29,6 +32,10 @@ class PersonalCodeRepository {
       'p_new_code': newCode,
       'p_current_code': currentCode,
     });
+  }
+
+  Future<void> endMyWorkDay() async {
+    await client.rpc('end_my_work_day');
   }
 
   Future<Map<String, dynamic>> verify(String code, {required String purpose}) async =>
@@ -216,7 +223,7 @@ class PersonalCodePadState extends State<PersonalCodePad> {
 // -----------------------------------------------------------------------------
 // Verrou global de l'App pour les comptes professionnels
 // -----------------------------------------------------------------------------
-enum _GateMode { loading, open, setup, confirm, unlock, reset, resetConfirm }
+enum _GateMode { loading, open, setup, confirm, unlock, reset, resetConfirm, dayClosed }
 
 class PersonalCodeGate extends ConsumerStatefulWidget {
   const PersonalCodeGate({super.key, required this.child});
@@ -239,11 +246,26 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
   bool _busy = false;
   DateTime? _pausedAt;
   StreamSubscription<AuthState>? _authSubscription;
+  Timer? _closeTimer;
+  DateTime? _closedAt;
+
+  void _onRelock() => _refresh(force: true);
+
+  /// Programme la fermeture automatique à l'heure de descente du fournisseur.
+  void _scheduleClose(Object? closesAt) {
+    _closeTimer?.cancel();
+    final at = DateTime.tryParse(closesAt?.toString() ?? '');
+    if (at == null) return;
+    final delay = at.difference(DateTime.now().toUtc());
+    if (delay.isNegative) return;
+    _closeTimer = Timer(delay + const Duration(seconds: 5), () => _refresh(force: true));
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    personalCodeRelock.addListener(_onRelock);
     _authSubscription = ref
         .read(supabaseProvider)
         ?.auth
@@ -254,6 +276,8 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
 
   @override
   void dispose() {
+    _closeTimer?.cancel();
+    personalCodeRelock.removeListener(_onRelock);
     _authSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -296,16 +320,20 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
     try {
       final status = await repo.status();
       if (!mounted) return;
+      _scheduleClose(status['closes_at']);
       setState(() {
         _error = status['locked_until'] != null
             ? _lockMessage(status['locked_until'])
             : null;
         _info = null;
+        _closedAt = DateTime.tryParse(status['closes_at']?.toString() ?? '')?.toLocal();
         _mode = status['required'] != true
             ? _GateMode.open
-            : status['has_code'] == true
-                ? _GateMode.unlock
-                : _GateMode.setup;
+            : status['day_closed'] == true
+                ? _GateMode.dayClosed
+                : status['has_code'] == true
+                    ? _GateMode.unlock
+                    : _GateMode.setup;
       });
     } catch (_) {
       // Sans vérification possible, on reste verrouillé (fermé par défaut).
@@ -367,6 +395,7 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
         return;
       case _GateMode.loading:
       case _GateMode.open:
+      case _GateMode.dayClosed:
         return;
     }
   }
@@ -380,6 +409,7 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
         _error = null;
         _firstEntry = null;
       });
+      _scheduleClose(result['closes_at']);
       if (result['first_unlock_today'] == true) {
         final started = DateTime.tryParse(result['day_started_at']?.toString() ?? '')
             ?.toLocal();
@@ -391,6 +421,15 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
           );
         }
       }
+      return;
+    }
+    if (result['day_closed'] == true) {
+      setState(() {
+        _closedAt =
+            DateTime.tryParse(result['closed_at']?.toString() ?? '')?.toLocal();
+        _mode = _GateMode.dayClosed;
+        _error = null;
+      });
       return;
     }
     setState(() {
@@ -418,6 +457,52 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
   @override
   Widget build(BuildContext context) {
     if (_mode == _GateMode.open) return widget.child;
+
+    if (_mode == _GateMode.dayClosed) {
+      final at = _closedAt;
+      final hour = at == null
+          ? ''
+          : ' à ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+      return Stack(
+        children: [
+          ExcludeSemantics(child: AbsorbPointer(child: widget.child)),
+          Positioned.fill(
+            child: Material(
+              color: Colors.white,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.nightlight_round,
+                          size: 56, color: Color(0xFFE5322D)),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Journée terminée',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Votre fournisseur a fermé l’App$hour. '
+                        'Elle rouvrira demain. Bon repos !',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 16, color: Color(0xFF555555)),
+                      ),
+                      const SizedBox(height: 24),
+                      TextButton(
+                        onPressed: _busy ? null : _signOut,
+                        child: const Text('Se déconnecter'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     final (title, subtitle) = switch (_mode) {
       _GateMode.setup => (

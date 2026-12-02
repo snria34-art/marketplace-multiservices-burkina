@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
 
 class AdminRefundsPage extends ConsumerStatefulWidget {
   const AdminRefundsPage({super.key});
@@ -155,6 +156,13 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
     String success,
   ) async {
     if (_working) return;
+    // Décision financière : code personnel exigé (contrôlé aussi côté serveur).
+    final confirmed = await confirmWithPersonalCode(
+      context,
+      ref,
+      reason: 'Confirmez cette décision de remboursement avec votre code.',
+    );
+    if (!confirmed || !mounted) return;
     setState(() => _working = true);
 
     try {

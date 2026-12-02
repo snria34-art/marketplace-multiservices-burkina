@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 
 /// Paramètres du compte. La déconnexion est ici, en bas de page.
@@ -39,6 +40,8 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
+          if (user != null) const _EndDayTile(),
+          const SizedBox(height: 8),
           if (user != null)
             const Material(
               color: Colors.white,
@@ -58,6 +61,77 @@ class SettingsPage extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// « Terminer ma journée » : visible seulement pour les comptes professionnels.
+class _EndDayTile extends ConsumerStatefulWidget {
+  const _EndDayTile();
+
+  @override
+  ConsumerState<_EndDayTile> createState() => _EndDayTileState();
+}
+
+class _EndDayTileState extends ConsumerState<_EndDayTile> {
+  late final Future<Map<String, dynamic>?> _status = _load();
+
+  Future<Map<String, dynamic>?> _load() async {
+    try {
+      return await ref.read(personalCodeRepositoryProvider)?.status();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _endDay() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Terminer ma journée ?'),
+        content: const Text(
+          'Votre heure de départ est enregistrée et l’App se verrouille.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Terminer'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    try {
+      await ref.read(personalCodeRepositoryProvider)?.endMyWorkDay();
+      personalCodeRelock.value++;
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(personalCodeError(error))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _status,
+      builder: (context, snapshot) {
+        if (snapshot.data?['required'] != true) return const SizedBox.shrink();
+        return Material(
+          color: Colors.white,
+          child: ListTile(
+            leading: const Icon(Icons.logout, color: Color(0xFFE5322D)),
+            title: const Text('Terminer ma journée'),
+            subtitle: const Text('Enregistre votre heure de départ'),
+            onTap: _endDay,
+          ),
+        );
+      },
     );
   }
 }

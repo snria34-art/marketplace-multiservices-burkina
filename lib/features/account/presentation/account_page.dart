@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
+import '../../seller/presentation/seller_staff_page.dart' show staffRoleLabels;
 import '../../../core/widgets/main_bottom_bar.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../checkout/presentation/orders_page.dart';
@@ -121,6 +123,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   ],
                 ),
               ),
+              if (user != null) const _StaffInvitationCard(),
               // ---- Bandeau bons de réduction
               Container(
                 color: Colors.white,
@@ -311,6 +314,113 @@ class _Shortcut extends StatelessWidget {
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 13, color: Color(0xFF444444)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Invitation d'un fournisseur à devenir son agent.
+class _StaffInvitationCard extends ConsumerStatefulWidget {
+  const _StaffInvitationCard();
+
+  @override
+  ConsumerState<_StaffInvitationCard> createState() =>
+      _StaffInvitationCardState();
+}
+
+class _StaffInvitationCardState extends ConsumerState<_StaffInvitationCard> {
+  Map<String, dynamic>? _invitation;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final raw = await ref.read(supabaseProvider)?.rpc('my_staff_invitation');
+      if (mounted) {
+        setState(() => _invitation = raw is Map ? Map<String, dynamic>.from(raw) : null);
+      }
+    } catch (_) {
+      // Pas d'invitation affichée si la vérification échoue.
+    }
+  }
+
+  Future<void> _answer(bool accept) async {
+    final invitation = _invitation;
+    if (invitation == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(supabaseProvider)?.rpc('answer_staff_invitation', params: {
+        'p_id': invitation['id'],
+        'p_accept': accept,
+      });
+      if (!mounted) return;
+      setState(() => _invitation = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(accept
+              ? 'Vous êtes maintenant agent. Créez votre code personnel.'
+              : 'Invitation refusée.'),
+        ),
+      );
+      // Agent : le code personnel devient obligatoire tout de suite.
+      if (accept) personalCodeRelock.value++;
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Réponse impossible : $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final invitation = _invitation;
+    if (invitation == null) return const SizedBox.shrink();
+    final role = staffRoleLabels[invitation['role']] ?? invitation['role'];
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: Card(
+        color: const Color(0xFFEAF7EC),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${invitation['seller_name']} vous invite comme $role',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'En acceptant, vous aurez votre propre code personnel et votre '
+                'journée sera pointée.',
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: _busy ? null : () => _answer(false),
+                    child: const Text('Refuser'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: _busy ? null : () => _answer(true),
+                    child: const Text('Accepter'),
+                  ),
+                ],
               ),
             ],
           ),
