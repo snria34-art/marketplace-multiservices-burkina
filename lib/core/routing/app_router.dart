@@ -62,6 +62,8 @@ import '../../features/admin/presentation/admin_review_moderation_page.dart';
 import '../../features/admin/presentation/admin_accounts_page.dart';
 import '../../features/admin/presentation/admin_refunds_page.dart';
 import '../../features/admin/presentation/admin_finance_page.dart';
+import '../../features/admin/presentation/admin_partners_page.dart';
+import '../../features/account/presentation/partner_page.dart';
 import '../../features/admin/presentation/admin_dispatch_page.dart';
 
 class _AuthRefreshListenable extends ChangeNotifier {
@@ -164,7 +166,10 @@ Future<String?> _guardRoute(
           .eq('user_id', user.id)
           .maybeSingle();
 
-      if (!hasSellerRole || sellerProfile == null) {
+      // Un vendeur en attente de validation peut déjà préparer sa boutique ;
+      // le reste de l'espace vendeur s'ouvre après validation (rôle SELLER).
+      final pendingShopSetup = path == '/seller/shop' && sellerProfile != null;
+      if (!pendingShopSetup && (!hasSellerRole || sellerProfile == null)) {
         return '/access-status?reason=seller_required';
       }
     }
@@ -253,6 +258,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/seller/agents',
         builder: (_, __) => const SellerStaffPage(),
+      ),
+      GoRoute(
+        path: '/admin/partenaires',
+        builder: (_, __) => const AdminPartnersPage(),
+      ),
+      GoRoute(
+        path: '/partenaire',
+        builder: (_, __) => const PartnerPage(),
       ),
       GoRoute(
         path: '/admin/finance',

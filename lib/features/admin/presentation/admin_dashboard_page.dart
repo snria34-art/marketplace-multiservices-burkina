@@ -435,6 +435,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/partenaires'),
+                icon: const Icon(Icons.how_to_reg_outlined),
+                label: const Text('Valider vendeurs et livreurs'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/finance'),
                 icon: const Icon(Icons.account_balance_outlined),
                 label: const Text('Finances et commissions'),

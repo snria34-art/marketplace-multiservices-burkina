@@ -62,11 +62,13 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
     } catch (error) {
       if (!mounted) return;
       final text = error.toString();
-      final message = _errors.entries
-              .where((e) => text.contains(e.key))
-              .map((e) => e.value)
-              .firstOrNull ??
-          'Impossible de prendre la mission : $text';
+      var message = 'Impossible de prendre la mission : $text';
+      for (final e in _errors.entries) {
+        if (text.contains(e.key)) {
+          message = e.value;
+          break;
+        }
+      }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       setState(() {
         _busyId = null;

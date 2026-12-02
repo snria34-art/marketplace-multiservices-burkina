@@ -19,9 +19,9 @@ class AccessStatusPage extends ConsumerWidget {
       case 'moderator_required':
         return 'Cette page est réservée aux modérateurs autorisés du catalogue et des avis.';
       case 'seller_required':
-        return 'Cette page est réservée aux comptes vendeurs autorisés.';
+        return 'Cette page est réservée aux vendeurs validés. Faites votre demande dans « Devenir vendeur ou livreur » ; l’espace s’ouvre après validation.';
       case 'courier_required':
-        return 'Cette page est réservée aux livreurs autorisés.';
+        return 'Cette page est réservée aux livreurs validés. Faites votre demande dans « Devenir vendeur ou livreur ».';
       default:
         return 'Nous ne pouvons pas vérifier vos autorisations pour le moment. Réessayez plus tard.';
     }
@@ -48,6 +48,13 @@ class AccessStatusPage extends ConsumerWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
+                if (reason == 'seller_required' || reason == 'courier_required') ...[
+                  FilledButton(
+                    onPressed: () => context.go('/partenaire'),
+                    child: const Text('Devenir vendeur ou livreur'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 FilledButton.icon(
                   onPressed: () async {
                     if (client == null) {

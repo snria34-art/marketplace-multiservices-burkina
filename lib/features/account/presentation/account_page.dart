@@ -231,6 +231,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   (Icons.storefront, 'Boutiques suivies', '/follows'),
                   (Icons.notifications, 'Notifications', '/notifications'),
                   (Icons.groups_2, 'Mes achats groupés', '/group-buy?onglet=mes'),
+                  (Icons.handshake, 'Devenir vendeur ou livreur', '/partenaire'),
                   (Icons.currency_exchange, 'Remboursements',
                       '/orders?etape=refund'),
                 ],
