@@ -447,6 +447,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/coupons'),
+                icon: const Icon(Icons.local_offer_outlined),
+                label: const Text('Coupons plateforme'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/livraisons'),
                 icon: const Icon(Icons.delivery_dining_outlined),
                 label: const Text('Affecter les livreurs'),

@@ -94,7 +94,7 @@ class CatalogRepository {
         .select(
           'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
           'group_price,group_target,status,is_expirable,expiry_date,created_at,'
-          'shops(id,name,status),product_images(storage_path,sort_order,alt_text)',
+          'shops(id,name,status,handling_hours),product_images(storage_path,sort_order,alt_text)',
         )
         .eq('id', productId)
         .eq('status', 'ACTIVE')
@@ -147,6 +147,18 @@ class CatalogRepository {
       params: {'p_product_id': productId},
     );
     return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Coupons utilisables sur ce produit (boutique et plateforme).
+  Future<List<Map<String, dynamic>>> productCoupons(String productId) async {
+    final data = await client.rpc(
+      'product_coupons',
+      params: {'p_product_id': productId},
+    );
+    return [
+      for (final c in (data is List ? data : const []))
+        if (c is Map) Map<String, dynamic>.from(c),
+    ];
   }
 
   /// Achats groupés en cours avec un aperçu des participants

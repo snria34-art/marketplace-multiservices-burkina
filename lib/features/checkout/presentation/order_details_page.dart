@@ -703,6 +703,36 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
               ),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  child: Column(
+                    children: [
+                      for (final line in [
+                        ('Articles', order['subtotal']),
+                        ('Livraison', order['delivery_fee']),
+                        if ((num.tryParse('${order['discount_total']}') ?? 0) > 0)
+                          ('Remise coupon', '−${order['discount_total']}'),
+                        ('Total payé', order['total']),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(line.$1)),
+                              Text('${line.$2 ?? 0} FCFA',
+                                  style: TextStyle(
+                                    fontWeight: line.$1 == 'Total payé'
+                                        ? FontWeight.w700
+                                        : FontWeight.normal,
+                                  )),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
               DeliveryCodeCard(orderId: widget.orderId),
               if (data.payment != null)
                 Card(

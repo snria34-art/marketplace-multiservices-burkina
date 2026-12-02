@@ -236,6 +236,7 @@ class _BalanceCard extends StatelessWidget {
               _line('Ventes', f(b['gross_sales'])),
               _line('Commissions', '− ${f(b['commissions'])}'),
               _line('Remboursements', '− ${f(b['refunds'])}'),
+              _line('Coupons de la boutique', '− ${f(b['coupons'])}'),
               _line('Déjà versé', '− ${f(b['paid_out'])}'),
             ],
           ],

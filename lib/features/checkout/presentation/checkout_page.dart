@@ -39,6 +39,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   // Prestataire par défaut ; le routage définitif doit venir du serveur.
   static const _paymentProvider = 'CINETPAY';
   final TextEditingController _couponController = TextEditingController();
+  Map<String, dynamic>? _couponPreview;
+  String? _couponError;
+  bool _couponLoading = false;
   bool _loading = false;
   bool _quoteLoading = false;
   bool _quoteError = false;
@@ -320,6 +323,60 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
   }
 
+  static const _couponErrors = {
+    'coupon_invalid': 'Code inconnu ou désactivé.',
+    'coupon_not_started': 'Ce coupon n’est pas encore valable.',
+    'coupon_expired': 'Ce coupon a expiré.',
+    'coupon_exhausted': 'Ce coupon a atteint son nombre d’utilisations.',
+    'coupon_already_used': 'Vous avez déjà utilisé ce coupon.',
+    'coupon_not_applicable': 'Ce coupon ne concerne aucun produit de votre panier.',
+    'coupon_minimum_not_reached': 'Montant minimum du coupon non atteint.',
+  };
+
+  String? _couponMessage(Object error) {
+    final text = error.toString();
+    for (final e in _couponErrors.entries) {
+      if (text.contains(e.key)) {
+        final hint = RegExp(r'Minimum [0-9.]+ FCFA').firstMatch(text)?.group(0);
+        return e.key == 'coupon_minimum_not_reached' && hint != null
+            ? '${e.value} ($hint)'
+            : e.value;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _applyCoupon() async {
+    final code = _couponController.text.trim();
+    if (code.isEmpty) {
+      setState(() {
+        _couponPreview = null;
+        _couponError = null;
+      });
+      return;
+    }
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    setState(() => _couponLoading = true);
+    try {
+      final data = await client.rpc('preview_coupon',
+          params: {'p_cart_id': widget.cartId, 'p_code': code});
+      if (!mounted) return;
+      setState(() {
+        _couponPreview = data is Map ? Map<String, dynamic>.from(data) : null;
+        _couponError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _couponPreview = null;
+        _couponError = _couponMessage(error) ?? 'Coupon refusé : $error';
+      });
+    } finally {
+      if (mounted) setState(() => _couponLoading = false);
+    }
+  }
+
   static const _groupErrors = {
     'group_buy_unavailable':
         'Cet achat groupé vient de se terminer. Revenez à la fiche produit pour en rejoindre ou en lancer un autre.',
@@ -340,6 +397,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       return 'Un produit du panier n’atteint pas son minimum de commande. '
           'Augmentez la quantité dans le panier.';
     }
+    final coupon = _couponMessage(error);
+    if (coupon != null) return coupon;
     for (final entry in _groupErrors.entries) {
       if (text.contains(entry.key)) return entry.value;
     }
@@ -491,12 +550,44 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 controller: _couponController,
                 enabled: !_loading,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
+                onChanged: (_) {
+                  if (_couponPreview != null || _couponError != null) {
+                    setState(() {
+                      _couponPreview = null;
+                      _couponError = null;
+                    });
+                  }
+                },
+                onSubmitted: (_) => _applyCoupon(),
+                decoration: InputDecoration(
                   labelText: 'Code coupon (optionnel)',
                   hintText: 'Ex. PROMO10',
-                  prefixIcon: Icon(Icons.local_offer_outlined),
+                  prefixIcon: const Icon(Icons.local_offer_outlined),
+                  errorText: _couponError,
+                  suffixIcon: TextButton(
+                    onPressed: _loading || _couponLoading ? null : _applyCoupon,
+                    child: Text(_couponLoading ? '…' : 'Appliquer'),
+                  ),
                 ),
               ),
+              if (_couponPreview != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.check_circle, color: Colors.green),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Remise ${_couponPreview!['scope'] == 'PLATFORM' ? 'plateforme' : 'boutique'} : '
+                          '−${_couponPreview!['discount']} FCFA'
+                          '${_quote?['customer_fee'] == null ? '' : '\nÀ payer : ${(num.tryParse('${_couponPreview!['subtotal']}') ?? 0) + (num.tryParse('${_quote!['customer_fee']}') ?? 0) - (num.tryParse('${_couponPreview!['discount']}') ?? 0)} FCFA (livraison comprise)'}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
               const SizedBox(height: 18),
               Text(

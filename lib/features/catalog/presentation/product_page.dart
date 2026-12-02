@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -26,6 +27,14 @@ String _compact(int n) {
   return '$text k';
 }
 
+/// « Expédié sous 24 h » / « sous 2 jours ».
+String _handlingText(Object? raw) {
+  final h = int.tryParse('$raw') ?? 48;
+  if (h <= 24) return 'Expédié par la boutique sous $h h';
+  final days = (h / 24).ceil();
+  return 'Expédié par la boutique sous $days jours';
+}
+
 String _xof(Object? raw) {
   final value = raw is num ? raw : num.tryParse(raw?.toString() ?? '');
   if (value == null) return '—';
@@ -46,11 +55,13 @@ class _ProductData {
     required this.reviews,
     this.buyOptions = const {},
     this.groupSummary = const {},
+    this.coupons = const [],
   });
 
   final Map<String, dynamic> product;
   final Map<String, dynamic> buyOptions;
   final Map<String, dynamic> groupSummary;
+  final List<Map<String, dynamic>> coupons;
   final List<String> imageUrls;
   final List<Map<String, dynamic>> groups;
   final List<Map<String, dynamic>> reviews;
@@ -122,6 +133,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       safe(() => catalog.productReviews(widget.productId)),
       catalog.buyOptions(widget.productId).catchError((_) => <String, dynamic>{}),
       catalog.groupSummary(widget.productId).catchError((_) => <String, dynamic>{}),
+      safe(() => catalog.productCoupons(widget.productId)),
     ]);
 
     return _ProductData(
@@ -131,6 +143,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       reviews: results[2] as List<Map<String, dynamic>>,
       buyOptions: results[3] as Map<String, dynamic>,
       groupSummary: results[4] as Map<String, dynamic>,
+      coupons: results[5] as List<Map<String, dynamic>>,
     );
   }
 
@@ -362,6 +375,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                   int.tryParse('${data.groupSummary['shop_group_sold']}') ?? 0,
             ),
           ),
+          if (data.coupons.isNotEmpty)
+            SliverToBoxAdapter(child: _CouponStrip(coupons: data.coupons)),
           if (_needsPicker(data.buyOptions))
             SliverToBoxAdapter(
               child: _BuyOptionsBar(
@@ -436,13 +451,36 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             child: Container(
               color: Colors.white,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: const Wrap(
-                spacing: 14,
-                runSpacing: 6,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Guarantee('Paiement sécurisé', highlight: true),
-                  _Guarantee('Remboursé si le groupe échoue'),
-                  _Guarantee('Livraison suivie'),
+                  Row(
+                    children: [
+                      const Icon(Icons.local_shipping_outlined,
+                          color: Color(0xFF1A9A3C)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _handlingText(shop['handling_hours']),
+                          style: const TextStyle(
+                            color: Color(0xFF1A9A3C),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Wrap(
+                    spacing: 14,
+                    runSpacing: 6,
+                    children: [
+                      _Guarantee('Paiement sécurisé', highlight: true),
+                      _Guarantee('Remboursé si le groupe échoue'),
+                      _Guarantee('Livraison suivie'),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -1111,6 +1149,69 @@ class _ReviewsSection extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Coupons de la boutique et de la plateforme : un appui copie le code,
+/// à saisir au paiement.
+class _CouponStrip extends StatelessWidget {
+  const _CouponStrip({required this.coupons});
+
+  final List<Map<String, dynamic>> coupons;
+
+  String _label(Map<String, dynamic> c) {
+    final value = num.tryParse('${c['discount_value']}') ?? 0;
+    final min = num.tryParse('${c['min_order_amount']}') ?? 0;
+    final off = c['discount_type'] == 'PERCENT'
+        ? '−${value.round()} %'
+        : '−${_xof(value)} F';
+    final scope = c['scope'] == 'PLATFORM' ? 'Plateforme' : 'Boutique';
+    return min > 0 ? '$scope $off dès ${_xof(min)} F' : '$scope $off sans minimum';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      child: SizedBox(
+        height: 36,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final c in coupons.take(6))
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: InkWell(
+                  onTap: () async {
+                    await Clipboard.setData(
+                        ClipboardData(text: c['code']?.toString() ?? ''));
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                            'Code ${c['code']} copié : collez-le au paiement.'),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: _C.red),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      _label(c),
+                      style: const TextStyle(color: _C.red, fontSize: 14),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

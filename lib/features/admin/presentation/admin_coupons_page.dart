@@ -1,0 +1,274 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
+
+/// Coupons plateforme : la remise est payée par la plateforme (charge),
+/// utilisable dans toutes les boutiques.
+class AdminCouponsPage extends ConsumerStatefulWidget {
+  const AdminCouponsPage({super.key});
+
+  @override
+  ConsumerState<AdminCouponsPage> createState() => _AdminCouponsPageState();
+}
+
+class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
+  late Future<List<Map<String, dynamic>>> _future = _load();
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return const [];
+    final data = await client.rpc('admin_list_platform_coupons');
+    return [
+      for (final c in (data is List ? data : const []))
+        if (c is Map) Map<String, dynamic>.from(c),
+    ];
+  }
+
+  static const _errors = {
+    'coupon_code_invalid': 'Code : 3 à 32 lettres, chiffres, - ou _.',
+    'coupon_code_taken': 'Ce code existe déjà.',
+    'percent_too_high': 'Remise en % : 90 % maximum.',
+    'discount_above_minimum': 'La remise doit être inférieure au minimum d’achat.',
+    'coupon_dates_invalid': 'Dates invalides.',
+    'personal_code_required': 'Code personnel requis.',
+    'admin_required': 'Réservé aux administrateurs.',
+  };
+
+  String _message(Object e) {
+    final t = e.toString();
+    for (final x in _errors.entries) {
+      if (t.contains(x.key)) return x.value;
+    }
+    return 'Erreur : $t';
+  }
+
+  Future<void> _create() async {
+    final form = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _CouponForm(),
+    );
+    if (form == null || !mounted) return;
+    final ok = await confirmWithPersonalCode(context, ref,
+        reason: 'Un coupon plateforme est payé par la plateforme. Confirmez avec votre code.');
+    if (!ok || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      await client.rpc('admin_create_platform_coupon', params: {
+        'p_code': form['code'],
+        'p_discount_type': form['type'],
+        'p_discount_value': form['value'],
+        'p_min_order_amount': form['min'],
+        'p_max_uses': form['max'],
+        'p_starts_at': DateTime.now().toUtc().toIso8601String(),
+        'p_ends_at': DateTime.now()
+            .toUtc()
+            .add(Duration(days: form['days'] as int))
+            .toIso8601String(),
+      });
+      if (!mounted) return;
+      setState(() => _future = _load());
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Coupon créé.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_message(e))));
+    }
+  }
+
+  Future<void> _toggle(Map<String, dynamic> c, bool active) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      await client.rpc('admin_set_platform_coupon_active',
+          params: {'p_coupon_id': c['id'], 'p_active': active});
+      if (mounted) setState(() => _future = _load());
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_message(e))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Coupons plateforme')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _create,
+        icon: const Icon(Icons.add),
+        label: const Text('Nouveau coupon'),
+      ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            return Center(child: Text(_message(snap.error!)));
+          }
+          final list = snap.data ?? const [];
+          return RefreshIndicator(
+            onRefresh: () async => setState(() => _future = _load()),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+              children: [
+                const Card(
+                  color: Color(0xFFFFF7E0),
+                  child: Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text(
+                      'La remise d’un coupon plateforme est payée par la plateforme : '
+                      'les vendeurs reçoivent leur prix complet. Les coupons de boutique, '
+                      'eux, sont payés par le vendeur.',
+                    ),
+                  ),
+                ),
+                if (list.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('Aucun coupon plateforme.', textAlign: TextAlign.center),
+                  ),
+                for (final c in list)
+                  Card(
+                    child: SwitchListTile(
+                      value: c['active'] == true,
+                      onChanged: (v) => _toggle(c, v),
+                      title: Text('${c['code']}'),
+                      subtitle: Text(
+                        '${c['discount_type'] == 'PERCENT' ? '−${c['discount_value']} %' : '−${c['discount_value']} FCFA'}'
+                        ' • min ${c['min_order_amount']} FCFA'
+                        '\nUtilisé ${c['used_count']}/${c['max_uses'] ?? '∞'}'
+                        ' • Coût ${c['cost']} FCFA'
+                        '\nFin : ${(c['ends_at'] ?? '').toString().split('T').first}',
+                      ),
+                      isThreeLine: true,
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _CouponForm extends StatefulWidget {
+  const _CouponForm();
+
+  @override
+  State<_CouponForm> createState() => _CouponFormState();
+}
+
+class _CouponFormState extends State<_CouponForm> {
+  final _code = TextEditingController();
+  final _value = TextEditingController();
+  final _min = TextEditingController(text: '0');
+  final _max = TextEditingController();
+  final _days = TextEditingController(text: '30');
+  String _type = 'FIXED';
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final c in [_code, _value, _min, _max, _days]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    final code = _code.text.trim().toUpperCase();
+    final value = num.tryParse(_value.text.trim());
+    final min = num.tryParse(_min.text.trim()) ?? 0;
+    final max = _max.text.trim().isEmpty ? null : int.tryParse(_max.text.trim());
+    final days = int.tryParse(_days.text.trim()) ?? 0;
+    String? e;
+    if (!RegExp(r'^[A-Z0-9_-]{3,32}$').hasMatch(code)) {
+      e = 'Code : 3 à 32 lettres, chiffres, - ou _.';
+    } else if (value == null || value <= 0) {
+      e = 'Valeur de remise invalide.';
+    } else if (_type == 'PERCENT' && value > 90) {
+      e = '90 % maximum.';
+    } else if (_type == 'FIXED' && min > 0 && value >= min) {
+      e = 'La remise doit être inférieure au minimum d’achat.';
+    } else if (_max.text.trim().isNotEmpty && (max == null || max <= 0)) {
+      e = 'Nombre d’utilisations invalide.';
+    } else if (days < 1 || days > 365) {
+      e = 'Durée entre 1 et 365 jours.';
+    }
+    if (e != null) {
+      setState(() => _error = e);
+      return;
+    }
+    Navigator.pop(context, {
+      'code': code,
+      'type': _type,
+      'value': value,
+      'min': min,
+      'max': max,
+      'days': days,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    InputDecoration d(String l) =>
+        InputDecoration(labelText: l, border: const OutlineInputBorder());
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Nouveau coupon plateforme', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _code,
+              textCapitalization: TextCapitalization.characters,
+              decoration: d('Code (ex. BIENVENUE)'),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'FIXED', label: Text('Montant FCFA')),
+                ButtonSegment(value: 'PERCENT', label: Text('Pourcentage')),
+              ],
+              selected: {_type},
+              onSelectionChanged: (v) => setState(() => _type = v.first),
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: _value, keyboardType: TextInputType.number,
+                decoration: d(_type == 'PERCENT' ? 'Remise (%)' : 'Remise (FCFA)')),
+            const SizedBox(height: 10),
+            TextField(controller: _min, keyboardType: TextInputType.number,
+                decoration: d('Achat minimum (FCFA, 0 = sans minimum)')),
+            const SizedBox(height: 10),
+            TextField(controller: _max, keyboardType: TextInputType.number,
+                decoration: d('Utilisations maximum (vide = illimité)')),
+            const SizedBox(height: 10),
+            TextField(controller: _days, keyboardType: TextInputType.number,
+                decoration: d('Durée (jours)')),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_error!, style: const TextStyle(color: Colors.red)),
+              ),
+            const SizedBox(height: 12),
+            const Text('Chaque client ne peut utiliser un coupon qu’une fois.',
+                style: TextStyle(color: Colors.black54, fontSize: 12)),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: _save, child: const Text('Créer')),
+          ],
+        ),
+      ),
+    );
+  }
+}

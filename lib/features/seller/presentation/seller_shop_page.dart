@@ -40,7 +40,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
     final rows = await client
         .from('shops')
         .select(
-          'id,name,description,phone,address,logo_url,cover_url,status,verification_status,created_at,updated_at',
+          'id,name,description,phone,address,logo_url,cover_url,status,verification_status,handling_hours,created_at,updated_at',
         )
         .eq('seller_id', sellerId)
         .order('created_at')
@@ -48,6 +48,53 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
 
     if ((rows as List).isEmpty) return null;
     return Map<String, dynamic>.from(rows.first as Map);
+  }
+
+  Future<void> _editHandling(Map<String, dynamic> shop) async {
+    const choices = [6, 12, 24, 48, 72, 120];
+    final hours = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'En combien de temps expédiez-vous une commande payée ?',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            for (final h in choices)
+              ListTile(
+                title: Text(h < 24 ? 'Sous $h heures' : 'Sous ${h ~/ 24} jour${h >= 48 ? 's' : ''}'),
+                trailing: '${shop['handling_hours']}' == '$h'
+                    ? const Icon(Icons.check, color: Colors.green)
+                    : null,
+                onTap: () => Navigator.pop(context, h),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (hours == null || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      await client.rpc('seller_set_handling_hours',
+          params: {'p_shop_id': shop['id'], 'p_hours': hours});
+      if (!mounted) return;
+      setState(() => _future = _load());
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Délai d’expédition enregistré.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Enregistrement impossible : $error')),
+      );
+    }
   }
 
   Future<void> _edit(Map<String, dynamic>? current) async {
@@ -173,6 +220,16 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
               ListTile(
                 leading: const Icon(Icons.location_on_outlined),
                 title: Text(shop['address']?.toString() ?? 'Non renseignée'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.local_shipping_outlined),
+                title: Text(
+                    'Délai d’expédition : ${shop['handling_hours'] ?? 48} h'),
+                subtitle: const Text(
+                    'Temps maximum pour préparer une commande payée. '
+                    'Affiché aux clients sur vos produits.'),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () => _editHandling(shop),
               ),
               const SizedBox(height: 12),
               FilledButton.icon(

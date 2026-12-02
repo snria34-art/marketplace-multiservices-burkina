@@ -61,6 +61,7 @@ import '../../features/admin/presentation/admin_platform_health_page.dart';
 import '../../features/admin/presentation/admin_review_moderation_page.dart';
 import '../../features/admin/presentation/admin_accounts_page.dart';
 import '../../features/admin/presentation/admin_refunds_page.dart';
+import '../../features/admin/presentation/admin_coupons_page.dart';
 import '../../features/admin/presentation/admin_finance_page.dart';
 import '../../features/admin/presentation/admin_partners_page.dart';
 import '../../features/account/presentation/partner_page.dart';
@@ -287,6 +288,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/finance',
         builder: (_, __) => const AdminFinancePage(),
+      ),
+      GoRoute(
+        path: '/admin/coupons',
+        builder: (_, __) => const AdminCouponsPage(),
       ),
       GoRoute(
         path: '/admin/livraisons',
