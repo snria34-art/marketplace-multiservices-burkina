@@ -82,6 +82,7 @@ class _SellerStaffPageState extends ConsumerState<SellerStaffPage> {
     setState(() => _busy = true);
     try {
       await action();
+      if (!mounted) return;
       _toast(success);
       setState(() => _staff = _loadStaff());
     } catch (error) {
