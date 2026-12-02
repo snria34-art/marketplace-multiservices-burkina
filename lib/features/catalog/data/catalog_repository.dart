@@ -43,6 +43,7 @@ class CatalogRepository {
 
   Future<List<Map<String, dynamic>>> products({
     String? categoryId,
+    String? searchQuery,
     int offset = 0,
     int limit = 24,
   }) async {
@@ -51,6 +52,25 @@ class CatalogRepository {
     }
 
     final end = offset + limit - 1;
+    final normalizedSearch = searchQuery?.trim();
+
+    // Demo category IDs are synthetic strings, not Supabase UUIDs.
+    // Resolve them locally, and only when the real active catalogue is empty.
+    if (categoryId != null && categoryId.startsWith('demo-category-')) {
+      final activeCatalogProbe = await client
+          .from('products')
+          .select('id')
+          .eq('status', 'ACTIVE')
+          .limit(1);
+      if ((activeCatalogProbe as List).isNotEmpty) return const [];
+
+      return DemoCatalog.filter(
+        categorySlug: categoryId.substring('demo-category-'.length),
+        searchQuery: normalizedSearch,
+        offset: offset,
+        limit: limit,
+      );
+    }
 
     var query = client
         .from('products')
@@ -63,6 +83,9 @@ class CatalogRepository {
 
     if (categoryId != null && categoryId.isNotEmpty) {
       query = query.eq('category_id', categoryId);
+    }
+    if (normalizedSearch != null && normalizedSearch.isNotEmpty) {
+      query = query.ilike('name', '%$normalizedSearch%');
     }
 
     final rows = await query
@@ -84,9 +107,7 @@ class CatalogRepository {
 
     String? categorySlug;
     if (categoryId != null && categoryId.isNotEmpty) {
-      if (categoryId.startsWith('demo-category-')) {
-        categorySlug = categoryId.substring('demo-category-'.length);
-      } else {
+      {
         final category = await client
             .from('categories')
             .select('slug')
