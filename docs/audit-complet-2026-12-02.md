@@ -86,3 +86,11 @@ Vérification en ligne après application : 3 colonnes produit, 3 colonnes parti
 | Index en double sur les achats groupés | **Supprimé (SEC-04)** |
 | Liens profonds `marketplaceburkina://orders/…` (retour de paiement) | Normalisés dans le routeur ; lien d'invitation `marketplaceburkina://product/<id>?groupe=<id>` ajouté |
 | Règles de lecture restaurant en double | Surcoût léger, sans risque : à fusionner plus tard |
+
+### 2e passe (22 h)
+| Point | Résultat |
+|---|---|
+| Codes de retrait / livraison à 6 chiffres sans limite d'essais (un livreur pouvait deviner le code client) | **Corrigé et vérifié en ligne** : 5 essais faux → blocage 30 min, admins prévenus |
+| L'admin ne pouvait pas ouvrir les pièces des vendeurs | **Corrigé** : lecture admin sur le stockage `documents` |
+| Code personnel (agents, admin) | Déjà protégé contre les essais répétés |
+| Stockage : produits, boutiques, preuves de livraison, ordonnances | Règles par propriétaire / admin : conformes |
