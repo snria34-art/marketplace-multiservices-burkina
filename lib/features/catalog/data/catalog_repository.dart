@@ -39,6 +39,8 @@ class CatalogRepository {
 
   Future<List<Map<String, dynamic>>> products({
     String? categoryId,
+    Iterable<String>? categoryIds,
+    String? search,
     int offset = 0,
     int limit = 24,
   }) async {
@@ -59,6 +61,22 @@ class CatalogRepository {
 
     if (categoryId != null && categoryId.isNotEmpty) {
       query = query.eq('category_id', categoryId);
+    } else if (categoryIds != null) {
+      final ids = categoryIds.where((id) => id.isNotEmpty).toList();
+      // Onglet sans catégorie : aucun produit plutôt que tout le catalogue.
+      if (ids.isEmpty) return const [];
+      query = query.inFilter('category_id', ids);
+    }
+
+    final term = search?.trim() ?? '';
+    if (term.isNotEmpty) {
+      if (term.length > 80) throw ArgumentError('Recherche trop longue.');
+      // Les jokers saisis par l'utilisateur sont neutralisés.
+      final escaped = term
+          .replaceAll(r'\', r'\\')
+          .replaceAll('%', r'\%')
+          .replaceAll('_', r'\_');
+      query = query.ilike('name', '%$escaped%');
     }
 
     final rows = await query
