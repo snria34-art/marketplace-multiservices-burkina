@@ -9,6 +9,7 @@ import '../../core/navigation/app_navigation.dart';
 import '../../core/providers/repository_providers.dart';
 import '../../features/auth/presentation/access_status_page.dart';
 import '../../features/account/presentation/account_page.dart';
+import '../../features/admin/presentation/admin_work_sessions_page.dart';
 import '../../features/account/presentation/settings_page.dart';
 import '../../features/catalog/presentation/product_page.dart';
 import 'route_access.dart';
@@ -237,6 +238,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: '/moi', builder: (_, __) => const AccountPage()),
+      GoRoute(
+        path: '/admin/connexions',
+        builder: (_, __) => const AdminWorkSessionsPage(),
+      ),
       GoRoute(path: '/parametres', builder: (_, __) => const SettingsPage()),
       GoRoute(
         path: '/product/:productId',

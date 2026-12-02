@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/security/personal_code.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/seller_repository.dart';
@@ -73,6 +74,14 @@ class _SellerDashboardPageState
 
     final repo = ref.read(sellerRepositoryProvider);
     if (repo == null) return;
+
+    // Action sensible : code personnel exigé (vérifié aussi côté serveur).
+    final confirmed = await confirmWithPersonalCode(
+      context,
+      ref,
+      reason: 'Confirmez la demande de retrait avec votre code personnel.',
+    );
+    if (!confirmed || !mounted) return;
 
     try {
       final payoutId = await repo.requestPayout(

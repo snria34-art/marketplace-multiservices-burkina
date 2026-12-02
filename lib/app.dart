@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/routing/app_router.dart';
+import 'core/security/personal_code.dart';
 
 class MarketplaceApp extends ConsumerWidget {
   const MarketplaceApp({super.key});
@@ -25,6 +26,9 @@ class MarketplaceApp extends ConsumerWidget {
         ),
       ),
       routerConfig: router,
+      // Comptes professionnels : code personnel à chaque ouverture.
+      builder: (context, child) =>
+          PersonalCodeGate(child: child ?? const SizedBox.shrink()),
     );
   }
 }
