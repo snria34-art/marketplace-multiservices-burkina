@@ -95,6 +95,83 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
     }
   }
 
+  Future<void> _setOptions(Map<String, dynamic> c,
+      {String? visibility, bool? firstOrder}) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      await client.rpc('set_coupon_options', params: {
+        'p_coupon_id': c['id'],
+        'p_visibility': visibility ?? c['visibility'] ?? 'PUBLIC',
+        'p_first_order_only': firstOrder ?? c['first_order_only'] == true,
+      });
+      if (mounted) setState(() => _future = _load());
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_message(e))));
+    }
+  }
+
+  Future<void> _grant(Map<String, dynamic> c) async {
+    final phone = TextEditingController();
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Offrir ${c['code']}'),
+        content: TextField(
+          controller: phone,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'Téléphone du client',
+            hintText: 'Ex. 70 00 00 00',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'all'),
+            child: const Text('À tous les clients'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, 'one'),
+            child: const Text('À ce client'),
+          ),
+        ],
+      ),
+    );
+    final number = phone.text.trim();
+    phone.dispose();
+    if (choice == null || !mounted) return;
+    if (choice == 'all') {
+      final ok = await confirmWithPersonalCode(context, ref,
+          reason: 'Offrir ce coupon à tous les clients : confirmez avec votre code.');
+      if (!ok || !mounted) return;
+    }
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      final n = await client.rpc('admin_grant_coupon', params: {
+        'p_coupon_id': c['id'],
+        'p_phone': choice == 'one' ? number : null,
+        'p_all': choice == 'all',
+      });
+      if (!mounted) return;
+      setState(() => _future = _load());
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Coupon offert à $n client(s).')));
+    } catch (e) {
+      if (!mounted) return;
+      final t = e.toString();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t.contains('customer_not_found')
+            ? 'Aucun client avec ce numéro.'
+            : t.contains('phone_required')
+                ? 'Saisissez un numéro de téléphone.'
+                : _message(e)),
+      ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -137,7 +214,9 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
                   ),
                 for (final c in list)
                   Card(
-                    child: SwitchListTile(
+                    child: Column(
+                      children: [
+                        SwitchListTile(
                       value: c['active'] == true,
                       onChanged: (v) => _toggle(c, v),
                       title: Text('${c['code']}'),
@@ -149,6 +228,34 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
                         '\nFin : ${(c['ends_at'] ?? '').toString().split('T').first}',
                       ),
                       isThreeLine: true,
+                    ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              FilterChip(
+                                label: const Text('Privé'),
+                                selected: c['visibility'] == 'PRIVATE',
+                                onSelected: (v) => _setOptions(c,
+                                    visibility: v ? 'PRIVATE' : 'PUBLIC'),
+                              ),
+                              FilterChip(
+                                label: const Text('1re commande'),
+                                selected: c['first_order_only'] == true,
+                                onSelected: (v) => _setOptions(c, firstOrder: v),
+                              ),
+                              if (c['active'] == true)
+                                ActionChip(
+                                  avatar: const Icon(Icons.send, size: 18),
+                                  label: Text('Offrir (${c['recipients'] ?? 0})'),
+                                  onPressed: () => _grant(c),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
               ],

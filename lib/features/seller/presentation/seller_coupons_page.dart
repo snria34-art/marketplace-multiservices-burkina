@@ -39,7 +39,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
     final rows = await client
         .from('coupons')
         .select(
-          'id,code,discount_type,discount_value,min_order_amount,max_uses,used_count,starts_at,ends_at,active',
+          'id,code,discount_type,discount_value,min_order_amount,max_uses,used_count,starts_at,ends_at,active,visibility,first_order_only',
         )
         .eq('seller_id', sellerId)
         .order('ends_at', ascending: false)
@@ -83,6 +83,66 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Coupon refusé : ' + error.toString())),
+      );
+    }
+  }
+
+  Future<void> _setOptions(Map<String, dynamic> coupon,
+      {String? visibility, bool? firstOrder}) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      await client.rpc('set_coupon_options', params: {
+        'p_coupon_id': coupon['id'],
+        'p_visibility': visibility ?? coupon['visibility'] ?? 'PUBLIC',
+        'p_first_order_only': firstOrder ?? coupon['first_order_only'] == true,
+      });
+      if (mounted) setState(() => _future = _load());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Modification refusée : $error')),
+      );
+    }
+  }
+
+  Future<void> _grant(Map<String, dynamic> coupon) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Offrir ${coupon['code']} à mes clients ?'),
+        content: const Text(
+          'Tous les clients qui ont déjà acheté dans votre boutique recevront '
+          'le coupon et une notification. La remise sera à votre charge.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Offrir'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      final n = await client.rpc('seller_grant_coupon',
+          params: {'p_coupon_id': coupon['id']});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(n == 0
+            ? 'Aucun nouveau client à qui l’offrir.'
+            : 'Coupon offert à $n client(s).'),
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Envoi impossible : $error')),
       );
     }
   }
@@ -150,8 +210,11 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
               final used = coupon['used_count']?.toString() ?? '0';
               final max = coupon['max_uses']?.toString() ?? '∞';
 
+              final private = coupon['visibility'] == 'PRIVATE';
               return Card(
-                child: SwitchListTile(
+                child: Column(
+                  children: [
+                    SwitchListTile(
                   title: Text(coupon['code']?.toString() ?? 'COUPON'),
                   subtitle: Text(
                     type +
@@ -166,6 +229,35 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
                   ),
                   value: coupon['active'] == true,
                   onChanged: (value) => _toggle(coupon, value),
+                ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          FilterChip(
+                            label: const Text('Privé'),
+                            tooltip: 'Réservé aux clients à qui vous l’offrez',
+                            selected: private,
+                            onSelected: (v) => _setOptions(coupon,
+                                visibility: v ? 'PRIVATE' : 'PUBLIC'),
+                          ),
+                          FilterChip(
+                            label: const Text('1re commande'),
+                            selected: coupon['first_order_only'] == true,
+                            onSelected: (v) => _setOptions(coupon, firstOrder: v),
+                          ),
+                          if (coupon['active'] == true)
+                            ActionChip(
+                              avatar: const Icon(Icons.send, size: 18),
+                              label: const Text('Offrir à mes clients'),
+                              onPressed: () => _grant(coupon),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               );
             },

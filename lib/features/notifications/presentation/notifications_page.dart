@@ -129,6 +129,7 @@ class _NotificationsPageState
         : const <String, dynamic>{};
     final orderId = data['order_id']?.toString();
     if (type == 'group_buy_seller_ready') return '/seller/orders';
+    if (type == 'coupon_granted') return '/mes-coupons';
     if (type.startsWith('group_buy_')) return '/group-buy?onglet=mes';
     if (orderId != null && orderId.isNotEmpty) return '/orders/' + orderId;
     return null;

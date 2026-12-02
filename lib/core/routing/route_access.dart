@@ -17,6 +17,7 @@ bool routeRequiresAuthentication(String path) {
   return _matchesRoute(path, '/cart') ||
       _matchesRoute(path, '/agent') ||
       _matchesRoute(path, '/partenaire') ||
+      _matchesRoute(path, '/mes-coupons') ||
       _matchesRoute(path, '/checkout') ||
       _matchesRoute(path, '/checkout-groupe') ||
       _matchesRoute(path, '/orders') ||

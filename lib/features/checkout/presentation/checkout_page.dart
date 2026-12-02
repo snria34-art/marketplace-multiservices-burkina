@@ -331,6 +331,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     'coupon_already_used': 'Vous avez déjà utilisé ce coupon.',
     'coupon_not_applicable': 'Ce coupon ne concerne aucun produit de votre panier.',
     'coupon_minimum_not_reached': 'Montant minimum du coupon non atteint.',
+    'coupon_first_order_only': 'Ce coupon est réservé à la première commande.',
   };
 
   String? _couponMessage(Object error) {

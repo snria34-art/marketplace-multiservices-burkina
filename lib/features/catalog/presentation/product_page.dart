@@ -1168,7 +1168,8 @@ class _CouponStrip extends StatelessWidget {
         ? '−${value.round()} %'
         : '−${_xof(value)} F';
     final scope = c['scope'] == 'PLATFORM' ? 'Plateforme' : 'Boutique';
-    return min > 0 ? '$scope $off dès ${_xof(min)} F' : '$scope $off sans minimum';
+    final first = c['first_order_only'] == true ? ' (1re commande)' : '';
+    return (min > 0 ? '$scope $off dès ${_xof(min)} F' : '$scope $off sans minimum') + first;
   }
 
   @override
