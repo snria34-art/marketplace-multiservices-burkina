@@ -435,6 +435,18 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/finance'),
+                icon: const Icon(Icons.account_balance_outlined),
+                label: const Text('Finances et commissions'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/livraisons'),
+                icon: const Icon(Icons.delivery_dining_outlined),
+                label: const Text('Affecter les livreurs'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: _sendPushTest,
                 icon: const Icon(Icons.notifications_active_outlined),
                 label: const Text('Tester une notification push'),

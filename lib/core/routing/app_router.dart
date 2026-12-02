@@ -61,6 +61,8 @@ import '../../features/admin/presentation/admin_platform_health_page.dart';
 import '../../features/admin/presentation/admin_review_moderation_page.dart';
 import '../../features/admin/presentation/admin_accounts_page.dart';
 import '../../features/admin/presentation/admin_refunds_page.dart';
+import '../../features/admin/presentation/admin_finance_page.dart';
+import '../../features/admin/presentation/admin_dispatch_page.dart';
 
 class _AuthRefreshListenable extends ChangeNotifier {
   _AuthRefreshListenable(SupabaseClient? client) {
@@ -251,6 +253,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/seller/agents',
         builder: (_, __) => const SellerStaffPage(),
+      ),
+      GoRoute(
+        path: '/admin/finance',
+        builder: (_, __) => const AdminFinancePage(),
+      ),
+      GoRoute(
+        path: '/admin/livraisons',
+        builder: (_, __) => const AdminDispatchPage(),
       ),
       GoRoute(
         path: '/admin/connexions',

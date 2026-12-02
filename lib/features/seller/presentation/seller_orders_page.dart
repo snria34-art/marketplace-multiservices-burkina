@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import 'widgets/order_group_actions.dart';
+import 'widgets/ready_packages_card.dart';
 
 class SellerOrdersPage extends ConsumerStatefulWidget {
   const SellerOrdersPage({super.key});
@@ -179,9 +181,11 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
             },
             child: ListView.separated(
               padding: const EdgeInsets.all(12),
-              itemCount: groups.length,
+              itemCount: groups.length + 1,
               separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (_, index) {
+              itemBuilder: (_, rawIndex) {
+                if (rawIndex == 0) return const ReadyPackagesCard();
+                final index = rawIndex - 1;
                 final group = groups[index];
                 final shop = group['shops'] is Map
                     ? Map<String, dynamic>.from(group['shops'] as Map)
@@ -208,6 +212,8 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                               ? ''
                               : '\n' + _groupBuyLine(group)!),
                     ),
+                    initiallyExpanded: const {'PAID', 'CONFIRMED', 'PREPARING'}
+                        .contains(group['status']),
                     children: [
                       for (final rawItem in items)
                         Builder(
@@ -234,6 +240,14 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                             );
                           },
                         ),
+                      OrderGroupActions(
+                        orderGroupId: group['id'].toString(),
+                        status: group['status']?.toString() ?? '',
+                        groupBuyStatus: group['group_buy'] is Map
+                            ? (group['group_buy'] as Map)['group_status']?.toString()
+                            : null,
+                        onChanged: () => setState(() => _future = _load()),
+                      ),
                     ],
                   ),
                 );

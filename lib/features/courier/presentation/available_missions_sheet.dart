@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/providers/repository_providers.dart';
+
+/// Missions disponibles : colis prêts sans livreur. Le premier qui prend la mission l'obtient.
+Future<bool> showAvailableMissions(BuildContext context) async {
+  final taken = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => const FractionallySizedBox(
+      heightFactor: 0.85,
+      child: _AvailableMissions(),
+    ),
+  );
+  return taken == true;
+}
+
+class _AvailableMissions extends ConsumerStatefulWidget {
+  const _AvailableMissions();
+
+  @override
+  ConsumerState<_AvailableMissions> createState() => _AvailableMissionsState();
+}
+
+class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
+  late Future<List<Map<String, dynamic>>> _future = _load();
+  String? _busyId;
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return const [];
+    final rows = await client.rpc('courier_available_packages');
+    if (rows is! List) return const [];
+    return rows.map((r) => Map<String, dynamic>.from(r as Map)).toList();
+  }
+
+  static const _errors = {
+    'courier_mission_limit_reached':
+        'Vous avez déjà 3 missions en cours : terminez-en une d’abord.',
+    'package_already_assigned': 'Un autre livreur vient de prendre cette mission.',
+    'package_not_ready_for_assignment': 'Ce colis n’est plus disponible.',
+    'courier_role_required': 'Votre compte n’est pas un compte livreur.',
+  };
+
+  Future<void> _claim(Map<String, dynamic> row) async {
+    final client = ref.read(supabaseProvider);
+    final id = row['package_id']?.toString();
+    if (client == null || id == null) return;
+    setState(() => _busyId = id);
+    try {
+      await client.rpc('courier_claim_package', params: {'p_package_id': id});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Mission acceptée. Allez à la boutique : le vendeur vous donnera le code de retrait.',
+          ),
+        ),
+      );
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      final text = error.toString();
+      final message = _errors.entries
+              .where((e) => text.contains(e.key))
+              .map((e) => e.value)
+              .firstOrNull ??
+          'Impossible de prendre la mission : $text';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      setState(() {
+        _busyId = null;
+        _future = _load();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        ListTile(
+          title: const Text(
+            'Missions disponibles',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+          ),
+          trailing: IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () => setState(() => _future = _load()),
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return Center(child: Text('Erreur : ${snapshot.error}'));
+              }
+              final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+              if (rows.isEmpty) {
+                return const Center(child: Text('Aucune mission pour le moment.'));
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.all(12),
+                itemCount: rows.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final r = rows[i];
+                  final busy = _busyId == r['package_id']?.toString();
+                  return Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.storefront_outlined),
+                      title: Text(r['shop_name']?.toString() ?? 'Boutique'),
+                      subtitle: Text(
+                        '${r['shop_address'] ?? ''}\n'
+                        'Vers : ${r['city'] ?? '—'} • Livraison ${r['delivery_fee'] ?? 0} FCFA',
+                      ),
+                      isThreeLine: true,
+                      trailing: busy
+                          ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : FilledButton(
+                              onPressed: _busyId == null ? () => _claim(r) : null,
+                              child: const Text('Prendre'),
+                            ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

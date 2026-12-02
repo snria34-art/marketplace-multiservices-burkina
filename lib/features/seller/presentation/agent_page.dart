@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'widgets/order_group_actions.dart';
+import 'widgets/ready_packages_card.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -169,10 +172,11 @@ class _OrdersTab extends StatelessWidget {
           onRefresh: () async => onRefresh(),
           child: ListView.separated(
             padding: const EdgeInsets.all(12),
-            itemCount: orders.length,
+            itemCount: orders.length + 1,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (_, i) {
-              final o = orders[i];
+            itemBuilder: (_, rawIndex) {
+              if (rawIndex == 0) return const ReadyPackagesCard();
+              final o = orders[rawIndex - 1];
               final items = (o['items'] is List ? o['items'] as List : const [])
                   .whereType<Map>()
                   .map((it) => '${it['quantity']} × ${it['name']}')
@@ -222,6 +226,12 @@ class _OrdersTab extends StatelessWidget {
                         Text(_xof(o['subtotal']),
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                       ],
+                      OrderGroupActions(
+                        orderGroupId: '${o['id']}',
+                        status: '${o['status']}',
+                        groupBuyStatus: o['group_buy_status']?.toString(),
+                        onChanged: onRefresh,
+                      ),
                       if (address is Map) ...[
                         const SizedBox(height: 6),
                         Row(

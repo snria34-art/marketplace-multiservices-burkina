@@ -10,6 +10,7 @@ import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/courier_repository.dart';
+import 'available_missions_sheet.dart';
 
 final courierRepositoryProvider = Provider<CourierRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -404,6 +405,12 @@ class _CourierPageState extends ConsumerState<CourierPage> {
     super.dispose();
   }
 
+  Future<void> _openMissions() async {
+    final taken = await showAvailableMissions(context);
+    if (!mounted || !taken) return;
+    setState(() => _future = _load());
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -429,6 +436,11 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                         : Icons.location_off_outlined,
                   ),
           ),
+          IconButton(
+            tooltip: 'Missions disponibles',
+            icon: const Icon(Icons.add_task),
+            onPressed: _openMissions,
+          ),
           const AccountSessionActionButton(),
         ],
       ),
@@ -449,8 +461,19 @@ class _CourierPageState extends ConsumerState<CourierPage> {
               snapshot.data ?? const <Map<String, dynamic>>[];
 
           if (items.isEmpty) {
-            return const Center(
-              child: Text('Aucune livraison affectée.'),
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Aucune livraison en cours.'),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _openMissions,
+                    icon: const Icon(Icons.add_task),
+                    label: const Text('Voir les missions disponibles'),
+                  ),
+                ],
+              ),
             );
           }
 
