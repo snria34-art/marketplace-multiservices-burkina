@@ -83,10 +83,10 @@ class _GroupBuyPageState extends ConsumerState<GroupBuyPage> {
     final price = group['group_price']?.toString() ?? '';
     final productId = group['product_id']?.toString() ?? '';
     final groupId = group['group_buy_id']?.toString() ?? '';
+    final link = 'marketplaceburkina://product/$productId?groupe=$groupId';
     final text = 'Rejoins mon achat groupé sur Marketplace Burkina : « $name » '
         'à $price FCFA au lieu du prix normal. Le groupe dure 24 h et seuls '
-        'ceux qui paient comptent. Dans l’App : Achats groupés, ou le code '
-        'produit $productId (groupe $groupId).';
+        'ceux qui paient comptent. Ouvre ce lien sur ton téléphone : $link';
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

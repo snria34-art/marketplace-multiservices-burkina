@@ -89,10 +89,27 @@ String _loginLocation(GoRouterState state) {
   ).toString();
 }
 
+/// Liens profonds marketplaceburkina://orders/<id>, ://product/<id>?groupe=…
+/// Selon la plateforme, l'hôte (orders, product…) peut arriver séparé du chemin :
+/// on reconstruit l'adresse interne /orders/<id>, /product/<id>…
+String? normalizeDeepLink(Uri uri) {
+  if (uri.scheme != 'marketplaceburkina' || uri.host.isEmpty) return null;
+  // Récupération de mot de passe : gérée par Supabase (jeton), ne pas toucher.
+  if (uri.host == 'auth') return null;
+  const allowedHosts = {'orders', 'notifications', 'product', 'group-buy'};
+  if (!allowedHosts.contains(uri.host)) return '/';
+  final rest = uri.path == '/' ? '' : uri.path;
+  final query = uri.hasQuery ? '?${uri.query}' : '';
+  return sanitizeInternalLocation('/${uri.host}$rest$query') ?? '/';
+}
+
 Future<String?> _guardRoute(
   SupabaseClient? client,
   GoRouterState state,
 ) async {
+  final deepLink = normalizeDeepLink(state.uri);
+  if (deepLink != null) return deepLink;
+
   final path = state.matchedLocation;
 
   if (path == '/access-status') return null;

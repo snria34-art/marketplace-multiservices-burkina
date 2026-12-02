@@ -60,3 +60,29 @@ Vérification en ligne après application : 3 colonnes produit, 3 colonnes parti
 3. Lien d'invitation cliquable : l'invitation est aujourd'hui un message copié ; un lien qui ouvre directement l'App demande un nom de domaine.
 4. Compiler et tester l'App avec Flutter (aucun SDK n'était disponible pour cet audit : contrôle de syntaxe seulement).
 5. Documents à fournir : signature des webhooks Wave et CinetPay, position fiscale TVA (CGI 2026 art. 334).
+
+## 6. Audit externe et interne (2 décembre, 21 h 50)
+
+### Externe (ce qu'un inconnu peut faire sans compte)
+| Point | Résultat |
+|---|---|
+| Tables lisibles sans compte | Catalogue public uniquement (produits actifs de boutiques vérifiées, catégories, promotions, menus…) ; aucune donnée client |
+| Écriture sans compte | **Faille : `spatial_ref_sys` modifiable et vidable** (droits accordés par supabase_admin) → bloquée par déclencheur (correctif SEC-01) |
+| Webhook CinetPay | Signature HMAC + re-vérification auprès de CinetPay (montant, devise) : conforme |
+| Webhook Wave | Signature HMAC horodatée (5 min) : conforme. Amélioration possible : contrôler que le paiement ciblé est bien un paiement Wave |
+| Page de retour de paiement | Aucune donnée sensible, lien encodé : conforme |
+| Stockage | Seul `avatars` est public ; documents et preuves privés |
+| Secrets dans l'App | Aucun : clés passées par `--dart-define`, `.env` ignoré |
+| Android | Signature de publication obligatoire, pas de trafic en clair. À justifier sur Google Play : localisation en arrière-plan (livreurs) |
+| Codes promo | Les codes actifs sont lisibles par tous : acceptable s'ils sont publics ; ne pas créer de codes « privés » |
+
+### Interne
+| Point | Résultat |
+|---|---|
+| Fonctions de l'App (plpgsql_check) | 0 erreur |
+| App ↔ base | 154 fonctions, 152 jeux de paramètres, 264 colonnes : conformes |
+| Prix d'achat groupé modifiable sans code par l'API | **Corrigé (SEC-02)** |
+| Document vendeur créé « vérifié » par le vendeur | **Corrigé (SEC-03)** : toujours « en attente » |
+| Index en double sur les achats groupés | **Supprimé (SEC-04)** |
+| Liens profonds `marketplaceburkina://orders/…` (retour de paiement) | Normalisés dans le routeur ; lien d'invitation `marketplaceburkina://product/<id>?groupe=<id>` ajouté |
+| Règles de lecture restaurant en double | Surcoût léger, sans risque : à fusionner plus tard |
