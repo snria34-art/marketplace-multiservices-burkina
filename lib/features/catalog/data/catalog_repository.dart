@@ -139,6 +139,16 @@ class CatalogRepository {
     return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
   }
 
+  /// Résumé achat groupé : personnes en train de grouper, places restantes,
+  /// achats groupés réussis de la boutique.
+  Future<Map<String, dynamic>> groupSummary(String productId) async {
+    final data = await client.rpc(
+      'product_group_summary',
+      params: {'p_product_id': productId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
   /// Achats groupés en cours avec un aperçu des participants
   /// (photo + prénom raccourci, jamais le nom complet).
   Future<List<Map<String, dynamic>>> groupBuyPreviews(String productId) async {

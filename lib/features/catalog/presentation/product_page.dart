@@ -18,6 +18,14 @@ class _C {
   static const page = Color(0xFFF4F4F4);
 }
 
+/// Nombre court : 1 200 -> « 1,2 k », 19 000 -> « 19 k ».
+String _compact(int n) {
+  if (n < 1000) return '$n';
+  final k = n / 1000;
+  final text = k >= 10 ? k.round().toString() : k.toStringAsFixed(1).replaceAll('.', ',');
+  return '$text k';
+}
+
 String _xof(Object? raw) {
   final value = raw is num ? raw : num.tryParse(raw?.toString() ?? '');
   if (value == null) return '—';
@@ -37,10 +45,12 @@ class _ProductData {
     required this.groups,
     required this.reviews,
     this.buyOptions = const {},
+    this.groupSummary = const {},
   });
 
   final Map<String, dynamic> product;
   final Map<String, dynamic> buyOptions;
+  final Map<String, dynamic> groupSummary;
   final List<String> imageUrls;
   final List<Map<String, dynamic>> groups;
   final List<Map<String, dynamic>> reviews;
@@ -111,6 +121,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       safe(() => catalog.groupBuyPreviews(widget.productId)),
       safe(() => catalog.productReviews(widget.productId)),
       catalog.buyOptions(widget.productId).catchError((_) => <String, dynamic>{}),
+      catalog.groupSummary(widget.productId).catchError((_) => <String, dynamic>{}),
     ]);
 
     return _ProductData(
@@ -119,6 +130,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       groups: _invitedFirst(results[1] as List<Map<String, dynamic>>),
       reviews: results[2] as List<Map<String, dynamic>>,
       buyOptions: results[3] as Map<String, dynamic>,
+      groupSummary: results[4] as Map<String, dynamic>,
     );
   }
 
@@ -345,6 +357,9 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                   ? compareAt
                   : null,
               group: group,
+              offerGroupPrice: offerGroupPrice,
+              shopGroupSold:
+                  int.tryParse('${data.groupSummary['shop_group_sold']}') ?? 0,
             ),
           ),
           if (_needsPicker(data.buyOptions))
@@ -410,6 +425,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             SliverToBoxAdapter(
               child: _GroupSection(
                 groups: data.groups,
+                summary: data.groupSummary,
+                onSeeAll: () => context.push('/group-buy'),
                 busy: _busy,
                 onJoin: _joinGroup,
               ),
@@ -600,16 +617,23 @@ class _PriceBand extends StatelessWidget {
     required this.price,
     required this.compareAt,
     required this.group,
+    this.offerGroupPrice,
+    this.shopGroupSold = 0,
   });
 
   final Object? price;
   final num? compareAt;
   final Map<String, dynamic>? group;
+  final Object? offerGroupPrice;
+  final int shopGroupSold;
 
   @override
   Widget build(BuildContext context) {
-    final groupPrice = group?['group_price'];
+    final groupPrice = group?['group_price'] ?? offerGroupPrice;
     final mainPrice = groupPrice ?? price;
+    final saving = groupPrice == null
+        ? 0
+        : (num.tryParse('$price') ?? 0) - (num.tryParse('$groupPrice') ?? 0);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -645,6 +669,24 @@ class _PriceBand extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (saving > 0)
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'Économie ${_xof(saving)} FCFA',
+                        style: const TextStyle(
+                          color: _C.red,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
                   if (groupPrice != null || compareAt != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -666,19 +708,21 @@ class _PriceBand extends StatelessWidget {
               ),
             ),
           ),
-          if (group != null)
+          if (group != null || shopGroupSold > 0)
             Container(
               width: 120,
               color: const Color(0xFFFFE14D),
               alignment: Alignment.center,
               padding: const EdgeInsets.all(8),
-              child: const Text(
-                'Achat groupé\nen cours',
+              child: Text(
+                shopGroupSold > 0
+                    ? 'Boutique :\n${_compact(shopGroupSold)} achats\ngroupés réussis'
+                    : 'Achat groupé\nen cours',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Color(0xFF7A2E00),
                   fontWeight: FontWeight.w900,
-                  fontSize: 16,
+                  fontSize: 15,
                 ),
               ),
             ),
@@ -693,11 +737,28 @@ class _GroupSection extends StatelessWidget {
     required this.groups,
     required this.busy,
     required this.onJoin,
+    this.summary = const {},
+    this.onSeeAll,
   });
 
   final List<Map<String, dynamic>> groups;
+  final Map<String, dynamic> summary;
+  final VoidCallback? onSeeAll;
   final bool busy;
   final ValueChanged<Map<String, dynamic>> onJoin;
+
+  int get _people => int.tryParse('${summary['people_grouping']}') ?? 0;
+
+  int? _remaining(Map<String, dynamic> g) {
+    final list = summary['groups'];
+    if (list is! List) return null;
+    for (final s in list) {
+      if (s is Map && s['group_buy_id']?.toString() == g['group_buy_id']?.toString()) {
+        return int.tryParse('${s['remaining']}');
+      }
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -712,20 +773,37 @@ class _GroupSection extends StatelessWidget {
         padding: const EdgeInsets.all(3),
         child: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(12, 8, 12, 10),
-              child: Row(
-                children: [
-                  Text(
-                    'Rejoignez un achat groupé',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      fontStyle: FontStyle.italic,
+            InkWell(
+              onTap: onSeeAll,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 6, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: _people > 0
+                                  ? '$_people personne${_people > 1 ? 's' : ''} en train de grouper, '
+                                  : 'Achat groupé : ',
+                            ),
+                            const TextSpan(
+                              text: 'rejoignez vite',
+                              style: TextStyle(color: Color(0xFFFFE14D)),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                    const Icon(Icons.chevron_right, color: Colors.white),
+                  ],
+                ),
               ),
             ),
             Container(
@@ -736,7 +814,12 @@ class _GroupSection extends StatelessWidget {
               child: Column(
                 children: [
                   for (final g in groups.take(3))
-                    _GroupRow(group: g, busy: busy, onJoin: () => onJoin(g)),
+                    _GroupRow(
+                      group: g,
+                      remaining: _remaining(g),
+                      busy: busy,
+                      onJoin: () => onJoin(g),
+                    ),
                 ],
               ),
             ),
@@ -752,9 +835,11 @@ class _GroupRow extends StatefulWidget {
     required this.group,
     required this.busy,
     required this.onJoin,
+    this.remaining,
   });
 
   final Map<String, dynamic> group;
+  final int? remaining;
   final bool busy;
   final VoidCallback onJoin;
 
@@ -768,7 +853,8 @@ class _GroupRowState extends State<_GroupRow> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+    // Compte à rebours au dixième de seconde, comme sur les grandes plateformes.
+    _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (mounted) setState(() {});
     });
   }
@@ -799,7 +885,7 @@ class _GroupRowState extends State<_GroupRow> {
     final countdown = left.isNegative
         ? 'Terminé'
         : '${two(left.inHours)}:${two(left.inMinutes % 60)}:'
-            '${two(left.inSeconds % 60)}';
+            '${two(left.inSeconds % 60)}.${(left.inMilliseconds % 1000) ~/ 100}';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
@@ -847,9 +933,13 @@ class _GroupRowState extends State<_GroupRow> {
                     border: Border.all(color: _C.red.withValues(alpha: 0.5)),
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: const Text(
-                    'Achat groupé en cours',
-                    style: TextStyle(color: _C.red, fontSize: 12),
+                  child: Text(
+                    widget.remaining == null
+                        ? 'Achat groupé en cours'
+                        : widget.remaining == 0
+                            ? 'Groupe complet'
+                            : 'Plus que ${widget.remaining} place${widget.remaining! > 1 ? 's' : ''}',
+                    style: const TextStyle(color: _C.red, fontSize: 12),
                   ),
                 ),
               ],
@@ -859,9 +949,16 @@ class _GroupRowState extends State<_GroupRow> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
+              const Text(
+                'Se termine dans',
+                style: TextStyle(color: _C.red, fontSize: 12),
+              ),
               Text(
                 countdown,
-                style: const TextStyle(color: _C.red, fontSize: 13),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
               ),
               const SizedBox(height: 4),
               FilledButton(
@@ -874,7 +971,8 @@ class _GroupRowState extends State<_GroupRow> {
                 ),
                 onPressed:
                     widget.busy || left.isNegative ? null : widget.onJoin,
-                child: const Text('Rejoindre'),
+                child: const Text('Rejoindre\ndirectement',
+                    textAlign: TextAlign.center),
               ),
             ],
           ),
@@ -1083,6 +1181,10 @@ class _BuyBar extends StatelessWidget {
   final VoidCallback onBuyAlone;
   final VoidCallback onGroup;
 
+  num get _saving => groupPrice == null
+      ? 0
+      : (num.tryParse('$price') ?? 0) - (num.tryParse('$groupPrice') ?? 0);
+
   @override
   Widget build(BuildContext context) {
     Widget small(IconData icon, String label, VoidCallback onTap) => Expanded(
@@ -1147,7 +1249,9 @@ class _BuyBar extends StatelessWidget {
               big(
                 _C.red,
                 groupPrice != null ? '${_xof(groupPrice)} F' : 'Ajouter',
-                groupPrice != null ? 'Achat groupé' : 'au panier',
+                groupPrice != null
+                    ? (_saving > 0 ? 'Éco. ${_xof(_saving)} · Grouper' : 'Achat groupé')
+                    : 'au panier',
                 onGroup,
                 5,
               ),
