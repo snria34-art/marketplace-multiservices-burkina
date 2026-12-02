@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'demo_catalog.dart';
+
 class _CachedSignedUrl {
   const _CachedSignedUrl(this.value, this.expiresAt);
 
@@ -21,7 +23,8 @@ class CatalogRepository {
         .order('sort_order')
         .limit(50);
 
-    return _maps(rows);
+    final liveTypes = _maps(rows);
+    return liveTypes.isEmpty ? DemoCatalog.categoryTypes : liveTypes;
   }
 
   Future<List<Map<String, dynamic>>> categories() async {
@@ -34,7 +37,8 @@ class CatalogRepository {
         .order('sort_order')
         .limit(200);
 
-    return _maps(rows);
+    final liveCategories = _maps(rows);
+    return liveCategories.isEmpty ? DemoCatalog.categories : liveCategories;
   }
 
   Future<List<Map<String, dynamic>>> products({
@@ -65,7 +69,40 @@ class CatalogRepository {
         .order('created_at', ascending: false)
         .range(offset, end);
 
-    return _maps(rows);
+    final liveProducts = _maps(rows);
+    if (liveProducts.isNotEmpty) return liveProducts;
+
+    // Keep demo listings out of a catalogue that already contains real offers.
+    // The probe is intentionally unfiltered so a category/search miss never
+    // causes fictional products to be mixed with real merchant inventory.
+    final activeCatalogProbe = await client
+        .from('products')
+        .select('id')
+        .eq('status', 'ACTIVE')
+        .limit(1);
+    if ((activeCatalogProbe as List).isNotEmpty) return const [];
+
+    String? categorySlug;
+    if (categoryId != null && categoryId.isNotEmpty) {
+      if (categoryId.startsWith('demo-category-')) {
+        categorySlug = categoryId.substring('demo-category-'.length);
+      } else {
+        final category = await client
+            .from('categories')
+            .select('slug')
+            .eq('id', categoryId)
+            .maybeSingle();
+        categorySlug = category?['slug']?.toString();
+        if (categorySlug == null) return const [];
+      }
+    }
+
+    return DemoCatalog.filter(
+      categorySlug: categorySlug,
+      searchQuery: normalizedSearch,
+      offset: offset,
+      limit: limit,
+    );
   }
 
   Future<String?> productImageUrl(String storagePath) async {
