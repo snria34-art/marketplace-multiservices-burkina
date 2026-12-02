@@ -20,10 +20,10 @@ Ce document complète `audit-etape0-2026-12-02.md`, qui est en partie dépassé
 
 | Réf. | Défaut | Correction | Preuve | État en ligne |
 |---|---|---|---|---|
-| GB-01 | `join_group_buy` comptait un participant **sans paiement** et pouvait déclarer le groupe réussi | Achat groupé = commande payée (`checkout_group_buy`) ; compté à la confirmation du paiement ; groupe lancé invisible jusqu'au paiement de son créateur ; ancienne fonction fermée | `supabase/tests/manual/group_buy_paid_scenarios.sql` : 36/36 | **En attente d'accord** (migration `20261202220000`) |
-| GB-02 | Aucun lien entre achat groupé, commande et paiement ; aucun remboursement si le groupe échoue | Trigger sur `orders` ; clôture toutes les 5 min ; demande de remboursement intégral pour chaque payé | idem | **En attente d'accord** |
-| GB-03 | Un vendeur pouvait préparer/expédier une commande groupée avant que le groupe soit complet | Garde sur `orders` et `order_groups` (`group_buy_not_complete`) | tests 13, 14, 23, 29 | **En attente d'accord** |
-| GB-04 | Pas de prix groupé par produit côté vendeur | `products.group_price / group_target / group_duration_hours` + `set_product_group_offer` (code personnel exigé) | tests 32–36 | **En attente d'accord** |
+| GB-01 | `join_group_buy` comptait un participant **sans paiement** et pouvait déclarer le groupe réussi | Achat groupé = commande payée (`checkout_group_buy`) ; compté à la confirmation du paiement ; groupe lancé invisible jusqu'au paiement de son créateur ; ancienne fonction fermée | `supabase/tests/manual/group_buy_paid_scenarios.sql` : 36/36 | Appliqué (migration `20261202191252`) |
+| GB-02 | Aucun lien entre achat groupé, commande et paiement ; aucun remboursement si le groupe échoue | Trigger sur `orders` ; clôture toutes les 5 min ; demande de remboursement intégral pour chaque payé | idem | Appliqué |
+| GB-03 | Un vendeur pouvait préparer/expédier une commande groupée avant que le groupe soit complet | Garde sur `orders` et `order_groups` (`group_buy_not_complete`) | tests 13, 14, 23, 29 | Appliqué |
+| GB-04 | Pas de prix groupé par produit côté vendeur | `products.group_price / group_target / group_duration_hours` + `set_product_group_offer` (code personnel exigé) | tests 32–36 | Appliqué |
 | CAT-01 | Catalogue vide | 24 familles / 210 sous-catégories, idempotent | comptage en ligne 24/210 | Appliqué |
 | CAT-02 | L'App ne chargeait que 200 catégories (210 désormais) et les mélangeait | Limite 1000, tri par famille, libellé « Famille › Sous-catégorie » côté vendeur | revue de code | Dans l'App |
 | DRIFT-01 | 17 migrations appliquées en ligne mais absentes du dépôt | Exportées telles quelles depuis `supabase_migrations.schema_migrations` | fichiers `20261115…` à `20261202115739…` | Dépôt aligné |
@@ -49,9 +49,11 @@ Les règles `active_account_guard` (163) sont bien **restrictives**, donc aucun 
 
 ## 5. Ce qui reste à faire
 
-1. **Appliquer la migration `20261202220000_group_buy_paid_participation`** en production (accord du propriétaire requis). Les écrans Flutter livrés lisent déjà `products.group_price` : sans cette migration, l'accueil et la fiche produit afficheront une erreur.
-2. Premier administrateur : après l'inscription du propriétaire dans l'App.
-3. Données de démonstration : elles ont besoin d'un compte vendeur réel (une boutique est liée à un utilisateur) ; à créer après l'inscription du propriétaire, marquées « Démo ».
-4. Partage d'un achat groupé : écran « Mes achats groupés » + lien d'invitation (`my_group_buys` est prêt côté serveur ; le domaine du lien doit être choisi).
-5. Compiler et tester l'App avec Flutter (aucun SDK n'était disponible pour cet audit : contrôle de syntaxe seulement).
-6. Documents à fournir : signature des webhooks Wave et CinetPay, position fiscale TVA (CGI 2026 art. 334).
+Vérification en ligne après application : 3 colonnes produit, 3 colonnes participants, 8 fonctions, 3 déclencheurs, tâche de clôture toutes les 5 min ; un visiteur non connecté ne peut pas commander et un client ne peut pas clore un groupe.
+
+
+1. Premier administrateur : après l'inscription du propriétaire dans l'App.
+2. Données de démonstration : elles ont besoin d'un compte vendeur réel (une boutique est liée à un utilisateur) ; à créer après l'inscription du propriétaire, marquées « Démo ».
+3. Partage d'un achat groupé : écran « Mes achats groupés » + lien d'invitation (`my_group_buys` est prêt côté serveur ; le domaine du lien doit être choisi).
+4. Compiler et tester l'App avec Flutter (aucun SDK n'était disponible pour cet audit : contrôle de syntaxe seulement).
+5. Documents à fournir : signature des webhooks Wave et CinetPay, position fiscale TVA (CGI 2026 art. 334).
