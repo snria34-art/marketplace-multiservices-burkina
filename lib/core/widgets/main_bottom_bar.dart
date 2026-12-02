@@ -42,7 +42,13 @@ class MainBottomBar extends StatelessWidget {
             children: [
               Icon(active ? activeIcon : icon, color: color, size: 28),
               const SizedBox(height: 2),
-              Text(label, style: TextStyle(fontSize: 12, color: color)),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+                style: TextStyle(fontSize: 12, color: color),
+              ),
             ],
           ),
         ),
@@ -81,7 +87,9 @@ class MainBottomBar extends StatelessWidget {
                       ),
                       SizedBox(height: 3),
                       Text(
-                        'Mes réductions',
+                        'Réductions',
+                        maxLines: 1,
+                        softWrap: false,
                         style: TextStyle(fontSize: 12, color: _grey),
                       ),
                     ],

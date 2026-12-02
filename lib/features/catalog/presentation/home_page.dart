@@ -625,7 +625,9 @@ class _GroupBuyBanner extends StatelessWidget {
         ),
         child: Column(
           children: [
-            const Text.rich(
+            const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
               TextSpan(
                 children: [
                   TextSpan(text: 'Achetez à 4 · '),
@@ -638,10 +640,11 @@ class _GroupBuyBanner extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 24,
+                fontSize: 22,
                 fontWeight: FontWeight.w900,
                 fontStyle: FontStyle.italic,
               ),
+            ),
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -773,6 +776,7 @@ class _CategoryIconGrid extends StatelessWidget {
                 Text(
                   category['name']?.toString() ?? '',
                   maxLines: 1,
+                  textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
@@ -827,13 +831,18 @@ class _ShortcutRow extends StatelessWidget {
                       child: Icon(icon, color: Colors.white, size: 28),
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF444444),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF444444),
+                          ),
+                        ),
                       ),
                     ),
                   ],
