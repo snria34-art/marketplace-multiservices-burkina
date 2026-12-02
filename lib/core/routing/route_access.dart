@@ -34,6 +34,13 @@ bool routeRequiresAuthentication(String path) {
 String? sanitizeInternalLocation(String? value) {
   if (value == null || value.isEmpty) return null;
 
+  // Uri.parse normalise « /orders/../admin » en « /admin » : la traversée doit
+  // être détectée sur la valeur brute, avant normalisation.
+  final rawPath = value.split(RegExp(r'[?#]')).first;
+  if (rawPath.split('/').any((segment) => segment == '..' || segment == '.')) {
+    return null;
+  }
+
   final uri = Uri.tryParse(value);
   if (uri == null ||
       uri.hasScheme ||
@@ -47,4 +54,19 @@ String? sanitizeInternalLocation(String? value) {
   }
 
   return uri.toString();
+}
+
+/// Destination interne d'une notification (`data.route`), ou `null`.
+///
+/// Les routes d'authentification sont refusées en plus des règles de
+/// [sanitizeInternalLocation].
+String? notificationTargetLocation(dynamic data) {
+  if (data is! Map) return null;
+  final location = sanitizeInternalLocation(data['route']?.toString());
+  if (location == null) return null;
+  final path = Uri.parse(location).path;
+  if (path == '/auth' || path.startsWith('/auth/') || path == '/recovery') {
+    return null;
+  }
+  return location;
 }

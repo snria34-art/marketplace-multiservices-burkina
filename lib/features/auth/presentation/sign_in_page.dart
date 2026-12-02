@@ -116,6 +116,22 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                   : (_signUp ? 'Créer le compte' : 'Se connecter'),
             ),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _loading
+                ? null
+                : () {
+                    final from = GoRouterState.of(context).uri.queryParameters['from'];
+                    context.push(
+                      Uri(
+                        path: '/auth/phone',
+                        queryParameters: from == null ? null : {'from': from},
+                      ).toString(),
+                    );
+                  },
+            icon: const Icon(Icons.sms_outlined),
+            label: const Text('Continuer avec mon numéro (+226)'),
+          ),
           if (!_signUp)
             TextButton(
               onPressed: _loading

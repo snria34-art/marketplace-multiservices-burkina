@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../models/refund_allocation.dart';
+import 'admin_refund_allocation_page.dart';
 
 class AdminRefundsPage extends ConsumerStatefulWidget {
   const AdminRefundsPage({super.key});
@@ -28,9 +30,26 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
 
     final rows = await client.rpc('get_admin_refunds');
     if (rows is! List) return const [];
-    return rows
+    final items = rows
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+
+    // Le dossier comptable reste PENDING_ALLOCATION jusqu'à la comptabilisation :
+    // on distingue « à ventiler » de « ventilé, à comptabiliser ».
+    for (final item in items) {
+      if (item['accounting_status']?.toString() != 'PENDING_ALLOCATION') continue;
+      final status = item['refund_status']?.toString();
+      if (status != 'APPROVED' && status != 'PROCESSING' && status != 'COMPLETED') continue;
+      try {
+        item['allocations_balanced'] = await client.rpc(
+          'get_refund_allocation_status',
+          params: {'p_refund_id': item['refund_id']},
+        ) == true;
+      } catch (_) {
+        item['allocations_balanced'] = false;
+      }
+    }
+    return items;
   }
 
   Future<void> _refresh() async {
@@ -137,6 +156,41 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
       'Remboursement fournisseur confirmé.',
     );
   }
+  Future<void> _allocate(String refundId, dynamic amount) async {
+    final parsed = parseXofAmount(amount);
+    if (parsed == null || parsed <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Montant du remboursement invalide.')),
+      );
+      return;
+    }
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AdminRefundAllocationPage(refundId: refundId, refundAmount: parsed),
+      ),
+    );
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ventilation enregistrée.')),
+      );
+      setState(() => _future = _load());
+    }
+  }
+
+  Future<void> _reconcile(String refundId) async {
+    await _runAction(
+      () async {
+        final client = ref.read(supabaseProvider);
+        if (client == null) throw StateError('Connexion Supabase indisponible.');
+        return await client.rpc(
+          'reconcile_refund_accounting',
+          params: {'p_refund_id': refundId},
+        );
+      },
+      'Écritures vendeur comptabilisées.',
+    );
+  }
+
   Future<void> _execute(String refundId) async {
     final client = ref.read(supabaseProvider);
     if (client == null) return;
@@ -212,6 +266,10 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
               final amount = row['amount']?.toString() ?? '0';
               final reason = row['reason']?.toString() ?? '';
               final id = row['refund_id']?.toString() ?? '';
+              final accounting = row['accounting_status']?.toString();
+              final pendingAccounting = accounting == 'PENDING_ALLOCATION';
+              final allocated = row['allocations_balanced'] == true;
+              final needsAllocation = pendingAccounting && !allocated;
 
               return Card(
                 child: ListTile(
@@ -235,6 +293,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                         status +
                         ' • Fournisseur : ' +
                         provider +
+                        (accounting == null ? '' : ' • Comptabilité : ' + accounting) +
                         '\n' +
                         reason,
                   ),
@@ -245,6 +304,8 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                       if (value == 'reject') _reject(id);
                       if (value == 'execute') _execute(id);
                       if (value == 'manual_complete') _completeManual(id);
+                      if (value == 'allocate') _allocate(id, row['amount']);
+                      if (value == 'reconcile') _reconcile(id);
                     },
                     itemBuilder: (_) => [
                       if (status == 'REQUESTED')
@@ -256,6 +317,17 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                         const PopupMenuItem(
                           value: 'reject',
                           child: Text('Refuser'),
+                        ),
+                      if (needsAllocation &&
+                          (status == 'APPROVED' || status == 'PROCESSING' || status == 'COMPLETED'))
+                        const PopupMenuItem(
+                          value: 'allocate',
+                          child: Text('Ventiler par article'),
+                        ),
+                      if (pendingAccounting && allocated && status == 'COMPLETED')
+                        const PopupMenuItem(
+                          value: 'reconcile',
+                          child: Text('Comptabiliser (ledger vendeur)'),
                         ),
                       if (status == 'APPROVED' || status == 'FAILED' || status == 'PROCESSING')
                         const PopupMenuItem(

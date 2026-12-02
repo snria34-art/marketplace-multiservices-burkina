@@ -85,3 +85,12 @@ Les tests Flutter ne sont pas confirmés exécutés dans cette session ; GitHub 
 - SMTP de production : non configuré / non vérifié.
 - Phone OTP : non activé, fournisseur SMS et coût à décider.
 - Tests sur appareils : à exécuter.
+
+## Connexion par SMS (+226) — décembre 2026
+
+L'écran `/auth/phone` (bouton « Continuer avec mon numéro (+226) » sur la page de connexion) appelle `signInWithOtp(phone:)` puis `verifyOTP(type: sms)`.
+
+- Seuls les mobiles burkinabè à 8 chiffres commençant par 5, 6 ou 7 sont acceptés et envoyés au format `+226XXXXXXXX`.
+- Tant qu'aucun fournisseur SMS n'est configuré, Supabase refuse l'envoi : l'écran affiche « La connexion par SMS n'est pas encore activée » et aucun compte n'est créé.
+- **Activation (manuelle, payante) :** Supabase Dashboard > Authentication > Sign In / Providers > Phone : activer, choisir le fournisseur (Twilio, MessageBird, Vonage, Textlocal…), renseigner ses identifiants, puis vérifier la couverture et le tarif vers le Burkina Faso (+226). Régler la limite d'envoi SMS (Authentication > Rate Limits) pour plafonner le coût.
+- Tests : `test/core/auth/burkina_phone_number_test.dart` (normalisation, code à 6 chiffres, messages d'erreur). Aucun SMS réel n'a été envoyé.

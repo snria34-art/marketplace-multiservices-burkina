@@ -9,7 +9,15 @@ import 'package:marketplace_multiservices_burkina/features/courier/presentation/
 
 class _NoMissionCourierRepository extends CourierRepository {
   _NoMissionCourierRepository()
-      : super(SupabaseClient('http://localhost:54321', 'test-anon-key'));
+      : super(
+          SupabaseClient(
+            'http://localhost:54321',
+            'test-anon-key',
+            // Sans cela, GoTrue démarre un timer périodique de rafraîchissement
+            // qui reste en attente à la fin du test.
+            authOptions: const AuthClientOptions(autoRefreshToken: false),
+          ),
+        );
 
   @override
   Future<List<Map<String, dynamic>>> assignments() async => const [];

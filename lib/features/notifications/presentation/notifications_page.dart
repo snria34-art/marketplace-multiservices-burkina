@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/routing/route_access.dart';
 
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
@@ -121,6 +122,15 @@ class _NotificationsPageState
     }
   }
 
+  /// Marque comme lue puis ouvre l'écran ciblé. La route vient de la base :
+  /// elle est filtrée pour n'accepter qu'un chemin interne de l'application.
+  Future<void> _open(Map<String, dynamic> item, bool unread) async {
+    if (unread) await _markRead(item['id'].toString());
+    if (!mounted) return;
+    final location = notificationTargetLocation(item['data']);
+    if (location != null) context.push(location);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (ref.watch(supabaseProvider)?.auth.currentUser == null) {
@@ -210,9 +220,7 @@ class _NotificationsPageState
                         '\n' +
                         (item['created_at']?.toString() ?? ''),
                   ),
-                  onTap: unread
-                      ? () => _markRead(item['id'].toString())
-                      : null,
+                  onTap: () => _open(item, unread),
                 ),
               );
             },
