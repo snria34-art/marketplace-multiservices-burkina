@@ -308,9 +308,14 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           evidenceType: 'PICKUP',
         );
         if (!mounted) return;
-        final code = await _askCode('Code de retrait', 4);
-        if (!mounted || code == null) return;
-        await repo.confirmPickup(packageId: packageId, pickupCode: code);
+        var confirmed = false;
+        while (!confirmed) {
+          final code = await _askCode('Code de retrait (donné par le vendeur)', 4);
+          if (!mounted || code == null) return;
+          confirmed = await repo.confirmPickup(packageId: packageId, pickupCode: code);
+          if (!mounted) return;
+          if (!confirmed) _showWrongCode();
+        }
       } else if (action == 'start') {
         await repo.start(packageId);
       } else if (action == 'deliver') {
@@ -334,9 +339,14 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           personConsent: privacy['person_consent'] ?? false,
         );
         if (!mounted) return;
-        final code = await _askCode('Code de confirmation du client', 6);
-        if (!mounted || code == null) return;
-        await repo.confirmDelivery(packageId: packageId, deliveryCode: code);
+        var confirmed = false;
+        while (!confirmed) {
+          final code = await _askCode('Code de livraison (donné par le client)', 6);
+          if (!mounted || code == null) return;
+          confirmed = await repo.confirmDelivery(packageId: packageId, deliveryCode: code);
+          if (!mounted) return;
+          if (!confirmed) _showWrongCode();
+        }
       }
 
       if (!mounted) return;
@@ -357,8 +367,14 @@ class _CourierPageState extends ConsumerState<CourierPage> {
       );
     } catch (error) {
       if (!mounted) return;
+      final text = error.toString();
+      final message = text.contains('code_attempts_locked')
+          ? 'Trop d’essais faux : ce code est bloqué 30 minutes. L’administration est prévenue.'
+          : text.contains('pickup_photo_required') || text.contains('delivery_photo_required')
+              ? 'La photo du colis est obligatoire avant le code.'
+              : 'Action impossible : ' + text;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Action impossible : ' + error.toString())),
+        SnackBar(content: Text(message)),
       );
     }
   }
@@ -403,6 +419,16 @@ class _CourierPageState extends ConsumerState<CourierPage> {
   void dispose() {
     _locationSubscription?.cancel();
     super.dispose();
+  }
+
+  void _showWrongCode() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Code incorrect. Après 5 essais faux, le code est bloqué 30 minutes.',
+        ),
+      ),
+    );
   }
 
   Future<void> _openMissions() async {

@@ -98,24 +98,29 @@ class CourierRepository {
     }
   }
 
-  Future<void> confirmPickup({
+  /// true si le code est bon ; false si le code est faux.
+  Future<bool> confirmPickup({
     required String packageId,
     required String pickupCode,
   }) async {
-    await client.rpc('confirm_package_pickup', params: {
+    final result = await client.rpc('confirm_package_pickup', params: {
       'p_package_id': packageId,
       'p_pickup_code': pickupCode,
     });
+    // Le serveur renvoie NULL quand le code est faux (essai compté, 5 maximum).
+    return result != null;
   }
 
-  Future<void> confirmDelivery({
+  /// true si le code est bon ; false si le code est faux.
+  Future<bool> confirmDelivery({
     required String packageId,
     required String deliveryCode,
   }) async {
-    await client.rpc('confirm_package_delivery', params: {
+    final result = await client.rpc('confirm_package_delivery', params: {
       'p_package_id': packageId,
       'p_delivery_code': deliveryCode,
     });
+    return result != null;
   }
 
   Future<void> recordLocation({
