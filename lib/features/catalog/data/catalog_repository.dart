@@ -31,8 +31,9 @@ class CatalogRepository {
           'id,category_type_id,parent_id,name,slug,icon_url,image_url,is_active,sort_order',
         )
         .eq('is_active', true)
+        .order('category_type_id')
         .order('sort_order')
-        .limit(200);
+        .limit(1000);
 
     return _maps(rows);
   }
@@ -54,7 +55,7 @@ class CatalogRepository {
         .from('products')
         .select(
           'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
-          'status,is_expirable,expiry_date,created_at,'
+          'group_price,group_target,status,is_expirable,expiry_date,created_at,'
           'shops(name,status),product_images(storage_path,sort_order,alt_text)',
         )
         .eq('status', 'ACTIVE');
@@ -92,7 +93,7 @@ class CatalogRepository {
         .from('products')
         .select(
           'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
-          'status,is_expirable,expiry_date,created_at,'
+          'group_price,group_target,status,is_expirable,expiry_date,created_at,'
           'shops(id,name,status),product_images(storage_path,sort_order,alt_text)',
         )
         .eq('id', productId)

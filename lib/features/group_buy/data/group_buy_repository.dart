@@ -24,23 +24,4 @@ class GroupBuyRepository {
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
   }
-
-  Future<String> join({
-    required String groupBuyId,
-    int quantity = 1,
-  }) async {
-    if (quantity <= 0 || quantity > 1000) {
-      throw ArgumentError('Quantité invalide.');
-    }
-
-    final result = await client.rpc(
-      'join_group_buy',
-      params: {
-        'p_group_buy_id': groupBuyId,
-        'p_quantity': quantity,
-      },
-    );
-
-    return result.toString();
-  }
 }

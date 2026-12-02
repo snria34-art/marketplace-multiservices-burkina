@@ -130,6 +130,48 @@ class CheckoutRepository {
     return raw.toString();
   }
 
+  /// Devis d'un achat groupé (prix groupé + livraison d'une seule boutique).
+  Future<Map<String, dynamic>> quoteGroupBuy({
+    required String productId,
+    required Map<String, dynamic> address,
+    int quantity = 1,
+  }) async {
+    final raw = await client.rpc(
+      'quote_group_buy',
+      params: {
+        'p_product_id': productId,
+        'p_delivery_address': {'id': address['id']},
+        'p_quantity': quantity,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    throw StateError('Le devis de l’achat groupé est invalide.');
+  }
+
+  /// Commande en achat groupé : rejoint [groupBuyId] ou, sans groupe,
+  /// rejoint le groupe ouvert du produit ou en lance un nouveau.
+  /// L'acheteur ne compte dans le groupe qu'après paiement confirmé.
+  Future<Map<String, dynamic>> checkoutGroupBuy({
+    required String productId,
+    required String addressId,
+    required String idempotencyKey,
+    String? groupBuyId,
+    int quantity = 1,
+  }) async {
+    final raw = await client.rpc(
+      'checkout_group_buy',
+      params: {
+        'p_product_id': productId,
+        'p_delivery_address': {'id': addressId},
+        'p_idempotency_key': idempotencyKey,
+        'p_group_buy_id': groupBuyId,
+        'p_quantity': quantity,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    throw StateError('Réponse de commande groupée invalide.');
+  }
+
   Future<Map<String, dynamic>> createPaymentSession({
     required String orderId,
     required String provider,

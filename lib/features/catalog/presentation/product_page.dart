@@ -7,8 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'widgets/product_grid.dart';
-import '../../group_buy/presentation/group_buy_page.dart'
-    show groupBuyRepositoryProvider;
 
 class _C {
   static const red = Color(0xFFE5322D);
@@ -154,28 +152,14 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     }
   }
 
-  Future<void> _joinGroup(Map<String, dynamic> group) async {
+  /// Achat groupé : on passe toujours par le paiement.
+  /// Avec [group] : rejoindre ce groupe. Sans : rejoindre le groupe ouvert
+  /// du produit ou en lancer un (à partager après paiement).
+  void _joinGroup(Map<String, dynamic>? group) {
     if (_busy || !_requireLogin()) return;
-    final repo = ref.read(groupBuyRepositoryProvider);
-    if (repo == null) return;
-    setState(() => _busy = true);
-    try {
-      await repo.join(
-        groupBuyId: (group['group_buy_id'] ?? group['id']).toString(),
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vous avez rejoint l’achat groupé.')),
-      );
-      setState(() => _future = _load());
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Impossible de rejoindre le groupe : $error')),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final id = group == null ? null : (group['group_buy_id'] ?? group['id'])?.toString();
+    final query = id == null ? '' : '?groupe=' + Uri.encodeQueryComponent(id);
+    context.push('/checkout-groupe/' + widget.productId + query);
   }
 
   @override
@@ -215,6 +199,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
   Widget _buildPage(_ProductData data) {
     final p = data.product;
     final group = data.groups.isEmpty ? null : data.groups.first;
+    // Prix groupé : celui du groupe en cours, sinon l'offre du vendeur.
+    final offerGroupPrice = group?['group_price'] ?? p['group_price'];
     final price = p['price'];
     final compareAt = num.tryParse(p['compare_at_price']?.toString() ?? '');
     final priceNum = num.tryParse(price?.toString() ?? '');
@@ -501,13 +487,13 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             ),
           _BuyBar(
             price: price,
-            groupPrice: group?['group_price'],
+            groupPrice: offerGroupPrice,
             busy: _busy,
             onShop: () => context.push('/follows'),
             onCart: () => context.push('/cart'),
             onSupport: () => context.push('/messages'),
             onBuyAlone: () => _addToCart(thenOpenCart: true),
-            onGroup: group == null
+            onGroup: offerGroupPrice == null
                 ? () => _addToCart(thenOpenCart: false)
                 : () => _joinGroup(group),
           ),

@@ -34,15 +34,54 @@ class SellerProductsRepository {
     return _maps(rows);
   }
 
+  /// Sous-catégories actives, rangées par famille puis par ordre.
+  /// Chaque ligne porte `label` = « Famille › Sous-catégorie ».
   Future<List<Map<String, dynamic>>> categories() async {
     final rows = await client
         .from('categories')
-        .select('id,name,slug')
+        .select('id,name,slug,sort_order,category_types(name,sort_order)')
         .eq('is_active', true)
-        .order('sort_order')
-        .limit(200);
+        .limit(1000);
 
-    return _maps(rows);
+    final list = _maps(rows);
+    int typeOrder(Map<String, dynamic> row) {
+      final t = row['category_types'];
+      return t is Map ? (int.tryParse('${t['sort_order']}') ?? 0) : 1 << 30;
+    }
+
+    String typeName(Map<String, dynamic> row) {
+      final t = row['category_types'];
+      return t is Map ? (t['name']?.toString() ?? '') : '';
+    }
+
+    list.sort((a, b) {
+      final byType = typeOrder(a).compareTo(typeOrder(b));
+      if (byType != 0) return byType;
+      return (int.tryParse('${a['sort_order']}') ?? 0)
+          .compareTo(int.tryParse('${b['sort_order']}') ?? 0);
+    });
+    for (final row in list) {
+      final family = typeName(row);
+      final name = row['name']?.toString() ?? 'Catégorie';
+      row['label'] = family.isEmpty ? name : '$family › $name';
+    }
+    return list;
+  }
+
+  /// Offre d'achat groupé d'un produit. `groupPrice == null` la désactive.
+  /// Demande un code personnel récent (comme tout changement de prix).
+  Future<void> setGroupOffer({
+    required String productId,
+    required num? groupPrice,
+    int groupTarget = 2,
+    int durationHours = 24,
+  }) async {
+    await client.rpc('set_product_group_offer', params: {
+      'p_product_id': productId,
+      'p_group_price': groupPrice,
+      'p_group_target': groupTarget,
+      'p_duration_hours': durationHours,
+    });
   }
 
   Future<List<Map<String, dynamic>>> products() async {
@@ -64,7 +103,7 @@ class SellerProductsRepository {
     final rows = await client
         .from('products')
         .select(
-          'id,shop_id,category_id,name,slug,description,price,status,is_expirable,expiry_date,created_at,shops(name),inventory(quantity,reserved_quantity,updated_at)',
+          'id,shop_id,category_id,name,slug,description,price,group_price,group_target,group_duration_hours,status,is_expirable,expiry_date,created_at,shops(name),inventory(quantity,reserved_quantity,updated_at)',
         )
         .inFilter('shop_id', shopIds)
         .order('created_at', ascending: false)

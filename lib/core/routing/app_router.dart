@@ -234,6 +234,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '/checkout-groupe/:productId',
+        builder: (_, state) => CheckoutPage.groupBuy(
+          productId: state.pathParameters['productId'] ?? '',
+          groupBuyId: state.uri.queryParameters['groupe'],
+        ),
+      ),
+      GoRoute(
         path: '/orders',
         builder: (_, state) => OrdersPage(
           bucket: OrderBucket.byName(state.uri.queryParameters['etape']),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/group_buy_repository.dart';
@@ -29,11 +30,10 @@ class _GroupBuyPageState extends ConsumerState<GroupBuyPage> {
     return ref.read(groupBuyRepositoryProvider)?.active() ?? const [];
   }
 
-  Future<void> _join(Map<String, dynamic> group) async {
-    final repository = ref.read(groupBuyRepositoryProvider);
+  /// Rejoindre = commander et payer au prix groupé (seuls les payés comptent).
+  void _join(Map<String, dynamic> group) {
     final client = ref.read(supabaseProvider);
-
-    if (repository == null || client?.auth.currentUser == null) {
+    if (client?.auth.currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Connectez-vous pour rejoindre un achat groupé.'),
@@ -41,30 +41,12 @@ class _GroupBuyPageState extends ConsumerState<GroupBuyPage> {
       );
       return;
     }
-
-    try {
-      await repository.join(
-        groupBuyId: group['id'].toString(),
-      );
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Participation enregistrée.')),
-      );
-
-      setState(() => future = _load());
-    } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Impossible de rejoindre : ' + error.toString(),
-          ),
-        ),
-      );
-    }
+    final productId = group['product_id']?.toString();
+    final groupId = group['id']?.toString();
+    if (productId == null || groupId == null) return;
+    context.push(
+      '/checkout-groupe/' + productId + '?groupe=' + Uri.encodeQueryComponent(groupId),
+    );
   }
 
   @override
@@ -102,23 +84,20 @@ class _GroupBuyPageState extends ConsumerState<GroupBuyPage> {
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (_, index) {
                 final group = groups[index];
-                final target =
-                    int.tryParse(group['target_quantity']?.toString() ?? '') ??
-                        0;
-                final current =
-                    int.tryParse(group['current_quantity']?.toString() ?? '') ??
-                        0;
-
                 return Card(
                   child: ListTile(
                     title: Text(
                       group['title']?.toString() ?? 'Achat groupé',
                     ),
                     subtitle: Text(
-                      '$current / $target unités • ' +
+                      'Achat groupé en cours • ' +
                           (group['group_price']?.toString() ?? '0') +
-                          ' XOF',
+                          ' FCFA',
                     ),
+                    onTap: () {
+                      final id = group['product_id']?.toString();
+                      if (id != null) context.push('/product/' + id);
+                    },
                     trailing: FilledButton(
                       onPressed: () => _join(group),
                       child: const Text('Rejoindre'),

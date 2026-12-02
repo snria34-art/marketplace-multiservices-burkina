@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
 import '../data/seller_products_repository.dart';
 
 final sellerProductsRepositoryProvider =
@@ -159,6 +160,43 @@ class _SellerProductsPageState
           ? 'Création impossible. Vérifiez les informations et réessayez.'
           : 'Produit créé en brouillon, mais les photos ou la validation ont échoué. Ne recréez pas ce produit : réessayez d’ajouter les photos depuis la liste.';
       _show(message);
+    }
+  }
+
+  Future<void> _editGroupOffer(Map<String, dynamic> product) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    final result = await showDialog<_GroupOfferResult>(
+      context: context,
+      builder: (_) => _GroupOfferDialog(product: product),
+    );
+    if (!mounted || result == null) return;
+
+    final ok = await confirmWithPersonalCode(
+      context,
+      ref,
+      reason: 'Modifier le prix d’achat groupé',
+    );
+    if (!mounted || !ok) return;
+
+    try {
+      await repo.setGroupOffer(
+        productId: product['id'].toString(),
+        groupPrice: result.price,
+        groupTarget: result.target,
+        durationHours: result.hours,
+      );
+      if (!mounted) return;
+      _show(result.price == null
+          ? 'Achat groupé désactivé pour ce produit.'
+          : 'Achat groupé enregistré.');
+      setState(() => _future = _loadProducts());
+    } catch (error) {
+      if (!mounted) return;
+      final text = error.toString();
+      _show(text.contains('products_group_offer_valid')
+          ? 'Le prix groupé doit être inférieur au prix normal.'
+          : 'Enregistrement impossible : ' + text);
     }
   }
 
@@ -533,6 +571,16 @@ class _SellerProductsPageState
                           icon: const Icon(Icons.edit_outlined),
                           tooltip: 'Modifier le stock',
                         ),
+                        IconButton(
+                          onPressed: () => _editGroupOffer(product),
+                          icon: Icon(
+                            Icons.groups_outlined,
+                            color: product['group_price'] == null
+                                ? null
+                                : const Color(0xFFE5322D),
+                          ),
+                          tooltip: 'Achat groupé',
+                        ),
                       ],
                     ),
                   ),
@@ -637,6 +685,7 @@ class _NewProductDialogState extends State<_NewProductDialog> {
               ),
             ),
             DropdownButtonFormField<String?>(
+              isExpanded: true,
               initialValue: _categoryId,
               decoration: const InputDecoration(labelText: 'Catégorie'),
               items: [
@@ -648,7 +697,10 @@ class _NewProductDialogState extends State<_NewProductDialog> {
                   (category) => DropdownMenuItem<String?>(
                     value: category['id'].toString(),
                     child: Text(
-                      category['name']?.toString() ?? 'Catégorie',
+                      category['label']?.toString() ??
+                          category['name']?.toString() ??
+                          'Catégorie',
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
@@ -723,6 +775,126 @@ class _NewProductDialogState extends State<_NewProductDialog> {
           },
           child: const Text('Créer'),
         ),
+      ],
+    );
+  }
+}
+
+class _GroupOfferResult {
+  const _GroupOfferResult(this.price, this.target, this.hours);
+  final num? price;
+  final int target;
+  final int hours;
+}
+
+/// Réglage de l'achat groupé : prix, nombre d'acheteurs payés, durée.
+class _GroupOfferDialog extends StatefulWidget {
+  const _GroupOfferDialog({required this.product});
+  final Map<String, dynamic> product;
+
+  @override
+  State<_GroupOfferDialog> createState() => _GroupOfferDialogState();
+}
+
+class _GroupOfferDialogState extends State<_GroupOfferDialog> {
+  late final TextEditingController _price;
+  late int _target;
+  late int _hours;
+  String? _error;
+
+  static const _durations = [6, 12, 24, 48, 72];
+
+  @override
+  void initState() {
+    super.initState();
+    _price = TextEditingController(
+      text: widget.product['group_price']?.toString() ?? '',
+    );
+    _target = int.tryParse('${widget.product['group_target']}') ?? 2;
+    _hours = int.tryParse('${widget.product['group_duration_hours']}') ?? 24;
+    if (!_durations.contains(_hours)) _hours = 24;
+  }
+
+  @override
+  void dispose() {
+    _price.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final normal = num.tryParse('${widget.product['price']}') ?? 0;
+    final value = num.tryParse(_price.text.trim().replaceAll(' ', ''));
+    if (value == null || value <= 0) {
+      setState(() => _error = 'Indiquez un prix groupé en FCFA.');
+      return;
+    }
+    if (value >= normal) {
+      setState(() => _error = 'Le prix groupé doit être inférieur à $normal FCFA.');
+      return;
+    }
+    Navigator.pop(context, _GroupOfferResult(value, _target, _hours));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.product['group_price'] != null;
+    return AlertDialog(
+      title: const Text('Achat groupé'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Prix normal : ${widget.product['price']} FCFA'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _price,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Prix groupé (FCFA)',
+                errorText: _error,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text('Acheteurs payés nécessaires : $_target'),
+            Slider(
+              value: _target.toDouble(),
+              min: 2,
+              max: 10,
+              divisions: 8,
+              label: '$_target',
+              onChanged: (v) => setState(() => _target = v.round()),
+            ),
+            DropdownButtonFormField<int>(
+              initialValue: _hours,
+              decoration: const InputDecoration(labelText: 'Durée du groupe'),
+              items: [
+                for (final h in _durations)
+                  DropdownMenuItem(value: h, child: Text('$h heures')),
+              ],
+              onChanged: (v) => setState(() => _hours = v ?? 24),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Le groupe démarre au paiement du premier acheteur. S’il '
+              'n’est pas complet à temps, les acheteurs sont remboursés.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        if (active)
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(context, _GroupOfferResult(null, _target, _hours)),
+            child: const Text('Désactiver'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Enregistrer')),
       ],
     );
   }

@@ -10,9 +10,22 @@ class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
     super.key,
     required this.cartId,
-  });
+  }) : groupProductId = null,
+       groupBuyId = null;
+
+  /// Paiement d'un achat groupé : rejoindre [groupBuyId] ou lancer un groupe.
+  const CheckoutPage.groupBuy({
+    super.key,
+    required String productId,
+    this.groupBuyId,
+  }) : cartId = '',
+       groupProductId = productId;
 
   final String cartId;
+  final String? groupProductId;
+  final String? groupBuyId;
+
+  bool get isGroupBuy => groupProductId != null;
 
   @override
   ConsumerState<CheckoutPage> createState() => _CheckoutPageState();
@@ -93,6 +106,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final repo = ref.read(checkoutRepositoryProvider);
     if (repo == null) {
       return Future.error(StateError('Service indisponible.'));
+    }
+
+    if (widget.isGroupBuy) {
+      return repo.quoteGroupBuy(
+        productId: widget.groupProductId!,
+        address: address,
+      );
     }
 
     return repo.calculateDeliveryFee(
@@ -229,15 +249,26 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       );
       if (!mounted) return;
 
-      final orderId = await repo.checkout(
-        cartId: widget.cartId,
-        addressId: addressId,
-        deliveryFee: fee,
-        couponCode: _couponController.text.trim().isEmpty
-            ? null
-            : _couponController.text.trim(),
-        idempotencyKey: _idempotencyKey,
-      );
+      final String orderId;
+      if (widget.isGroupBuy) {
+        final result = await repo.checkoutGroupBuy(
+          productId: widget.groupProductId!,
+          addressId: addressId,
+          idempotencyKey: _idempotencyKey,
+          groupBuyId: widget.groupBuyId,
+        );
+        orderId = result['order_id'].toString();
+      } else {
+        orderId = await repo.checkout(
+          cartId: widget.cartId,
+          addressId: addressId,
+          deliveryFee: fee,
+          couponCode: _couponController.text.trim().isEmpty
+              ? null
+              : _couponController.text.trim(),
+          idempotencyKey: _idempotencyKey,
+        );
+      }
       if (!mounted) return;
 
       final paymentSession = await repo.createPaymentSession(
@@ -282,17 +313,43 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Checkout impossible : ' + error.toString())),
+        SnackBar(content: Text(_checkoutError(error))),
       );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
+  static const _groupErrors = {
+    'group_buy_unavailable':
+        'Cet achat groupé vient de se terminer. Revenez à la fiche produit pour en rejoindre ou en lancer un autre.',
+    'group_buy_already_joined': 'Vous faites déjà partie de cet achat groupé.',
+    'group_buy_payment_pending':
+        'Un paiement est déjà en attente pour ce groupe : terminez-le depuis Mes commandes.',
+    'group_buy_not_offered': 'Ce produit n’est pas proposé en achat groupé.',
+    'group_buy_variant_not_eligible':
+        'Cette variante n’est pas disponible au prix groupé.',
+    'insufficient_inventory': 'Stock insuffisant pour ce produit.',
+    'delivery_pricing_not_configured':
+        'La livraison n’est pas encore configurée pour cette zone.',
+  };
+
+  String _checkoutError(Object error) {
+    final text = error.toString();
+    for (final entry in _groupErrors.entries) {
+      if (text.contains(entry.key)) return entry.value;
+    }
+    return 'Commande impossible : ' + text;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Finaliser la commande')),
+      appBar: AppBar(
+        title: Text(
+          widget.isGroupBuy ? 'Achat groupé' : 'Finaliser la commande',
+        ),
+      ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _addressesFuture,
         builder: (context, snapshot) {
@@ -320,6 +377,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              if (widget.isGroupBuy) _GroupBuyNotice(
+                joining: widget.groupBuyId != null,
+                unitPrice: _quote?['unit_price'],
+                total: _quote?['total'],
+              ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -379,7 +441,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
                   subtitle: Text(
                     distance == null
-                        ? 'Sélectionnez une adresse'
+                        ? (fee == null
+                            ? 'Sélectionnez une adresse'
+                            : 'Livraison depuis la boutique')
                         : 'Distance : ' +
                             distance +
                             ' km • ' +
@@ -412,6 +476,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     ),
                   ),
                 ),
+              if (!widget.isGroupBuy) ...[
               const SizedBox(height: 18),
               Text(
                 'Code promotionnel',
@@ -428,6 +493,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   prefixIcon: Icon(Icons.local_offer_outlined),
                 ),
               ),
+              ],
               const SizedBox(height: 18),
               Text(
                 'Paiement',
@@ -455,12 +521,64 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 label: Text(
                   _loading
                       ? 'Traitement…'
-                      : 'Créer la commande et le paiement',
+                      : widget.isGroupBuy
+                          ? 'Payer et participer'
+                          : 'Créer la commande et le paiement',
                 ),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Rappel des règles de l'achat groupé avant le paiement.
+class _GroupBuyNotice extends StatelessWidget {
+  const _GroupBuyNotice({
+    required this.joining,
+    required this.unitPrice,
+    required this.total,
+  });
+
+  final bool joining;
+  final Object? unitPrice;
+  final Object? total;
+
+  @override
+  Widget build(BuildContext context) {
+    final price = unitPrice == null ? null : '${unitPrice} FCFA';
+    return Card(
+      color: const Color(0xFFFFF7E0),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              joining ? 'Vous rejoignez un achat groupé' : 'Achat groupé',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            if (price != null) Text('Prix groupé : ' + price),
+            if (total != null) Text('Total avec livraison : ${total} FCFA'),
+            const SizedBox(height: 6),
+            Text(
+              joining
+                  ? 'Vous comptez dans le groupe dès que votre paiement est confirmé.'
+                  : 'S’il n’y a pas de groupe ouvert, vous en lancez un : '
+                      'partagez-le après le paiement. Seuls les acheteurs '
+                      'qui ont payé comptent.',
+            ),
+            const Text(
+              'Si le groupe n’est pas complet à temps, vous êtes '
+              'remboursé intégralement.',
+            ),
+          ],
+        ),
       ),
     );
   }
