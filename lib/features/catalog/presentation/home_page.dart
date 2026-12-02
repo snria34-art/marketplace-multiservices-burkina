@@ -144,6 +144,14 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Future<void> _addToCart(Map<String, dynamic> product) async {
+    if (product['is_demo'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Article fictif de démonstration : achat désactivé.'),
+        ),
+      );
+      return;
+    }
     final cart = ref.read(cartRepositoryProvider);
     final client = ref.read(supabaseProvider);
 
@@ -461,6 +469,12 @@ class _ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDemo = product['is_demo'] == true;
+    final isExpirable = product['is_expirable'] == true;
+    final rawExpiryDate = product['expiry_date']?.toString();
+    final expiryLabel = rawExpiryDate == null || rawExpiryDate.isEmpty
+        ? null
+        : rawExpiryDate.split('T').first;
     final rawShop = product['shops'];
     final shop = rawShop is Map
         ? Map<String, dynamic>.from(rawShop)
@@ -497,6 +511,40 @@ class _ProductCard extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
+          if (isDemo)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    child: Text(
+                      'DÉMO • ARTICLE FICTIF • NON VENDABLE',
+                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (isExpirable && expiryLabel != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              child: Text(
+                'Date courte • échéance indicative : $expiryLabel',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Text(
@@ -517,9 +565,15 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Ajouter au panier',
-                  onPressed: onAdd,
-                  icon: const Icon(Icons.add_shopping_cart_outlined),
+                  tooltip: isDemo
+                      ? 'Article fictif : achat désactivé'
+                      : 'Ajouter au panier',
+                  onPressed: isDemo ? null : onAdd,
+                  icon: Icon(
+                    isDemo
+                        ? Icons.visibility_outlined
+                        : Icons.add_shopping_cart_outlined,
+                  ),
                 ),
               ],
             ),
