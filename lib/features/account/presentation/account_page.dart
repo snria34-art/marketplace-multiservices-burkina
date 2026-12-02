@@ -229,7 +229,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                 items: [
                   (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
                   (Icons.confirmation_number, 'Mes bons', '/promotions'),
-                  (Icons.storefront, 'Boutiques suivies', '/follows'),
+                  (Icons.storefront, 'Favoris et boutiques suivies', '/follows'),
                   (Icons.notifications, 'Notifications', '/notifications'),
                   (Icons.groups_2, 'Mes achats groupés', '/group-buy?onglet=mes'),
                   (Icons.handshake, 'Devenir vendeur ou livreur', '/partenaire'),

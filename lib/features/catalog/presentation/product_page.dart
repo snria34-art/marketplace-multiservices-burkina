@@ -89,6 +89,12 @@ class _ProductPageState extends ConsumerState<ProductPage> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    _loadFavorite();
+  }
+
+  @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
@@ -166,6 +172,57 @@ class _ProductPageState extends ConsumerState<ProductPage> {
   }
 
   _ProductData? _data;
+  bool? _favorite;
+
+  Future<void> _loadFavorite() async {
+    final client = ref.read(supabaseProvider);
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    try {
+      final rows = await client
+          .from('product_favorites')
+          .select('product_id')
+          .eq('product_id', widget.productId)
+          .eq('user_id', user.id)
+          .limit(1);
+      if (mounted) setState(() => _favorite = (rows as List).isNotEmpty);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (!_requireLogin()) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final before = _favorite ?? false;
+    setState(() => _favorite = !before); // affichage immédiat
+    try {
+      await client.rpc('toggle_product_favorite',
+          params: {'p_product_id': widget.productId});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(before ? 'Retiré de vos favoris.' : 'Ajouté à vos favoris.'),
+        action: before
+            ? null
+            : SnackBarAction(label: 'Voir', onPressed: () => context.push('/follows')),
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _favorite = before);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Favori non enregistré. Réessayez.')),
+      );
+    }
+  }
+
+  Future<void> _share() async {
+    final link = 'marketplaceburkina://product/${widget.productId}';
+    await Clipboard.setData(ClipboardData(
+        text: '${_data?.product['name'] ?? 'Produit'} sur Marketplace Burkina : $link'));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Lien copié : collez-le dans WhatsApp ou un SMS.')),
+    );
+  }
 
   /// Le sélecteur s'ouvre s'il y a des variantes, un minimum ou des paliers.
   bool _needsPicker(Map<String, dynamic> o) {
@@ -336,6 +393,25 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                       onTap: () => context.canPop()
                           ? context.pop()
                           : context.go('/'),
+                    ),
+                  ),
+                  Positioned(
+                    top: MediaQuery.paddingOf(context).top + 8,
+                    right: 10,
+                    child: Row(
+                      children: [
+                        _RoundButton(
+                          icon: _favorite == true ? Icons.favorite : Icons.favorite_border,
+                          tooltip: 'Favori',
+                          onTap: _toggleFavorite,
+                        ),
+                        const SizedBox(width: 8),
+                        _RoundButton(
+                          icon: Icons.ios_share,
+                          tooltip: 'Partager',
+                          onTap: _share,
+                        ),
+                      ],
                     ),
                   ),
                   if (data.imageUrls.length > 1)
