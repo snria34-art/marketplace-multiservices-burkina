@@ -67,7 +67,7 @@ Vérification en ligne après application : 3 colonnes produit, 3 colonnes parti
 | Point | Résultat |
 |---|---|
 | Tables lisibles sans compte | Catalogue public uniquement (produits actifs de boutiques vérifiées, catégories, promotions, menus…) ; aucune donnée client |
-| Écriture sans compte | **Faille : `spatial_ref_sys` modifiable et vidable** (droits accordés par supabase_admin) → bloquée par déclencheur (correctif SEC-01) |
+| Écriture sans compte | Faille `spatial_ref_sys` modifiable et vidable → **corrigée et vérifiée en ligne** (écriture anonyme refusée : read_only_reference_table) |
 | Webhook CinetPay | Signature HMAC + re-vérification auprès de CinetPay (montant, devise) : conforme |
 | Webhook Wave | Signature HMAC horodatée (5 min) : conforme. Amélioration possible : contrôler que le paiement ciblé est bien un paiement Wave |
 | Page de retour de paiement | Aucune donnée sensible, lien encodé : conforme |
