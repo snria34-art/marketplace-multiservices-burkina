@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/media/video_preview_controller_factory.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../models/item_refund_selection.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -307,53 +308,104 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       );
     }
   }
-  Future<void> _requestRefund(num maxAmount) async {
-    final amountController = TextEditingController(text: maxAmount.toString());
+  Future<void> _requestRefund(List<Map<String, dynamic>> groups) async {
+    final selection = ItemRefundSelection(RefundableItem.fromGroups(groups));
+    if (selection.items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Aucun article remboursable sur cette commande.')),
+      );
+      return;
+    }
     final reasonController = TextEditingController();
-    final values = await showDialog<bool>(
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Demander un remboursement'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: amountController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Montant (XOF)'),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Demander un remboursement'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                const Text('Choisissez les articles et quantités concernés.'),
+                const SizedBox(height: 8),
+                for (final item in selection.items)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(item.name),
+                    subtitle: Text(
+                      '${item.shopName != null ? '${item.shopName} • ' : ''}'
+                      '${item.quantity} acheté(s) • ${item.lineTotal} F',
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Retirer',
+                          onPressed: selection.quantityOf(item.orderItemId) > 0
+                              ? () => setDialogState(() => selection.setQuantity(
+                                    item.orderItemId,
+                                    selection.quantityOf(item.orderItemId) - 1,
+                                  ))
+                              : null,
+                          icon: const Icon(Icons.remove_circle_outline),
+                        ),
+                        Text('${selection.quantityOf(item.orderItemId)}'),
+                        IconButton(
+                          tooltip: 'Ajouter',
+                          onPressed: selection.quantityOf(item.orderItemId) < item.quantity
+                              ? () => setDialogState(() => selection.setQuantity(
+                                    item.orderItemId,
+                                    selection.quantityOf(item.orderItemId) + 1,
+                                  ))
+                              : null,
+                          icon: const Icon(Icons.add_circle_outline),
+                        ),
+                      ],
+                    ),
+                  ),
+                const Divider(),
+                Text(
+                  'Montant estimé : ${selection.estimatedTotal} F',
+                  style: Theme.of(dialogContext).textTheme.titleMedium,
+                ),
+                const Text(
+                  'Le montant exact est calculé par la plateforme. '
+                  'Les frais de livraison sont traités par le support si besoin.',
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: reasonController,
+                  maxLines: 3,
+                  maxLength: 1000,
+                  decoration: const InputDecoration(labelText: 'Motif'),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: reasonController,
-              maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Motif'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: selection.isEmpty ? null : () => Navigator.pop(dialogContext, true),
+              child: const Text('Envoyer'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Envoyer'),
-          ),
-        ],
       ),
     );
-    final amount = num.tryParse(amountController.text.trim());
     final reason = reasonController.text.trim();
-    amountController.dispose();
     reasonController.dispose();
-    if (!mounted || values != true || amount == null || amount <= 0 || amount > maxAmount) return;
+    if (!mounted || confirmed != true || selection.isEmpty) return;
 
     try {
       final client = ref.read(supabaseProvider);
       if (client == null) throw StateError('Service indisponible.');
-      await client.rpc('request_refund', params: {
+      await client.rpc('request_item_refund', params: {
         'p_order_id': widget.orderId,
-        'p_amount': amount,
+        'p_items': selection.toPayload(),
         'p_reason': reason.isEmpty ? null : reason,
       });
       if (!mounted) return;
@@ -364,10 +416,11 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Remboursement refusé : ' + error.toString())),
+        SnackBar(content: Text(describeItemRefundError(error))),
       );
     }
   }
+
   Future<void> _openDispute() async {
     final controller = TextEditingController();
     final reason = await showDialog<String>(
@@ -825,9 +878,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
-                  onPressed: () => _requestRefund(
-                    num.tryParse(order['total']?.toString() ?? '0') ?? 0,
-                  ),
+                  onPressed: () => _requestRefund(data.groups),
                   icon: const Icon(Icons.currency_exchange_outlined),
                   label: const Text('Demander un remboursement'),
                 ),

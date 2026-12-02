@@ -43,6 +43,7 @@ class _AdminRefundAllocationPageState extends ConsumerState<AdminRefundAllocatio
   List<_LineState> _lines = const [];
   final _platformAmount = TextEditingController(text: '0');
   bool _saving = false;
+  bool _prefilledFromCustomer = false;
 
   @override
   void initState() {
@@ -87,6 +88,29 @@ class _AdminRefundAllocationPageState extends ConsumerState<AdminRefundAllocatio
     }
 
     _lines = candidates.map((c) => _LineState(c.withProductName(names[c.orderItemId]))).toList();
+
+    // Préremplissage avec les articles choisis par le client. L'admin reste
+    // libre de corriger : seule la ventilation validée fait foi.
+    try {
+      final requested = await client.rpc(
+        'get_refund_request_items',
+        params: {'p_refund_id': widget.refundId},
+      );
+      if (requested is List) {
+        for (final row in requested.whereType<Map>()) {
+          final itemId = row['order_item_id']?.toString();
+          final quantity = parseXofAmount(row['quantity']);
+          final amount = parseXofAmount(row['requested_amount']);
+          final line = _lines.where((l) => l.candidate.orderItemId == itemId).firstOrNull;
+          if (line == null || quantity == null || amount == null) continue;
+          line.quantity = quantity.clamp(0, line.candidate.orderedQuantity);
+          line.amount.text = amount.toString();
+        }
+        _prefilledFromCustomer = requested.isNotEmpty;
+      }
+    } catch (_) {
+      // Ancienne demande sans détail d'articles : saisie manuelle.
+    }
     return _lines;
   }
 
@@ -196,6 +220,11 @@ class _AdminRefundAllocationPageState extends ConsumerState<AdminRefundAllocatio
                       '${balanced ? '' : ' • reste ${widget.refundAmount - total} F'}'),
                 ),
               ),
+              if (_prefilledFromCustomer)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Text('Prérempli avec les articles choisis par le client.'),
+                ),
               const SizedBox(height: 8),
               for (final line in _lines)
                 Card(
