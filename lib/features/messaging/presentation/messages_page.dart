@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/messaging_repository.dart';
 
@@ -213,6 +214,13 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   }
 }
 
+const _conversationLabels = {
+  'GENERAL': 'Discussion',
+  'ORDER': 'Commande',
+  'SUPPORT': 'Service client',
+  'ADMINISTRATION': 'Administration',
+};
+
 class _ConversationList extends StatelessWidget {
   const _ConversationList({
     required this.future,
@@ -224,46 +232,108 @@ class _ConversationList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget channel(IconData icon, Color color, String title, String subtitle,
+            String route) =>
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          leading: CircleAvatar(
+            radius: 26,
+            backgroundColor: color,
+            child: Icon(icon, color: Colors.white),
+          ),
+          title: Row(
+            children: [
+              Flexible(
+                child: Text(title,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  border: Border.all(color: const Color(0xFFE5322D)),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: const Text('Officiel',
+                    style: TextStyle(color: Color(0xFFE5322D), fontSize: 11)),
+              ),
+            ],
+          ),
+          subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+          onTap: () => context.push(route),
+        );
+
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
+        final items = snapshot.data ?? const <Map<String, dynamic>>[];
+        final loading = snapshot.connectionState == ConnectionState.waiting;
 
-        final items =
-            snapshot.data ?? const <Map<String, dynamic>>[];
-
-        if (items.isEmpty) {
-          return const Center(
-            child: Text('Aucune conversation.'),
-          );
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.all(12),
-          itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
-          itemBuilder: (_, index) {
-            final item = items[index];
-
-            return Card(
-              child: ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.chat_outlined),
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Material(
+                color: Colors.white,
+                child: Column(
+                  children: [
+                    channel(Icons.local_offer, const Color(0xFFF0554E),
+                        'Bons et promotions', 'Vos réductions du moment', '/promotions'),
+                    const Divider(height: 1, indent: 82),
+                    channel(Icons.receipt_long, const Color(0xFFF5A623),
+                        'Suivi de commandes', 'Paiements, préparations, livraisons', '/orders'),
+                    const Divider(height: 1, indent: 82),
+                    channel(Icons.notifications, const Color(0xFF1E6FD9),
+                        'Notifications', 'Toutes vos alertes', '/notifications'),
+                  ],
                 ),
-                title: Text(
-                  item['type']?.toString() ?? 'Conversation',
-                ),
-                subtitle: Text(
-                  item['order_id'] == null
-                      ? 'Conversation générale'
-                      : 'Commande : ' + item['order_id'].toString(),
-                ),
-                onTap: () => onOpen(item['id'].toString()),
               ),
-            );
-          },
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 8)),
+            if (loading)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              )
+            else if (items.isEmpty)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Center(child: Text('Aucune conversation pour le moment.')),
+                ),
+              )
+            else
+              SliverList.separated(
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const Divider(height: 1, indent: 82),
+                itemBuilder: (_, index) {
+                  final item = items[index];
+                  final type = item['type']?.toString() ?? 'GENERAL';
+                  return Material(
+                    color: Colors.white,
+                    child: ListTile(
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      leading: const CircleAvatar(
+                        radius: 26,
+                        backgroundColor: Color(0xFFF1F1F1),
+                        child: Icon(Icons.chat_outlined, color: Color(0xFF555555)),
+                      ),
+                      title: Text(_conversationLabels[type] ?? 'Conversation',
+                          style: const TextStyle(fontSize: 17)),
+                      subtitle: Text(
+                        item['order_id'] == null
+                            ? 'Conversation générale'
+                            : 'Commande ${item['order_id'].toString().substring(0, 8).toUpperCase()}',
+                      ),
+                      onTap: () => onOpen(item['id'].toString()),
+                    ),
+                  );
+                },
+              ),
+            const RecommendedProductsSliver(),
+          ],
         );
       },
     );

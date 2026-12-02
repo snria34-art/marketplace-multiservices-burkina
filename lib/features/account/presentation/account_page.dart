@@ -124,6 +124,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                 ),
               ),
               if (user != null) const _StaffInvitationCard(),
+              if (user != null) const _AgentEntry(),
               // ---- Bandeau bons de réduction
               Container(
                 color: Colors.white,
@@ -426,6 +427,53 @@ class _StaffInvitationCardState extends ConsumerState<_StaffInvitationCard> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Accès à l'espace agent, affiché seulement pour les agents d'un fournisseur.
+class _AgentEntry extends ConsumerStatefulWidget {
+  const _AgentEntry();
+
+  @override
+  ConsumerState<_AgentEntry> createState() => _AgentEntryState();
+}
+
+class _AgentEntryState extends ConsumerState<_AgentEntry> {
+  late final Future<Object?> _context = _load();
+
+  Future<Object?> _load() async {
+    try {
+      return await ref.read(supabaseProvider)?.rpc('agent_context');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Object?>(
+      future: _context,
+      builder: (context, snapshot) {
+        final ctx = snapshot.data;
+        if (ctx is! Map) return const SizedBox.shrink();
+        final role = staffRoleLabels[ctx['role']] ?? ctx['role'];
+        return Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Material(
+            color: const Color(0xFFEAF1FD),
+            borderRadius: BorderRadius.circular(12),
+            child: ListTile(
+              leading: const Icon(Icons.badge, color: Color(0xFF1E6FD9)),
+              title: Text('Espace agent · ${ctx['seller_name']}'),
+              subtitle: Text('$role · commandes et stock'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/agent'),
+            ),
+          ),
+        );
+      },
     );
   }
 }

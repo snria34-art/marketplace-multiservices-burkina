@@ -23,7 +23,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   String? _selectedAddressId;
   Map<String, dynamic>? _selectedAddress;
   Map<String, dynamic>? _quote;
-  String _paymentProvider = 'CINETPAY';
+  // Prestataire par défaut ; le routage définitif doit venir du serveur.
+  static const _paymentProvider = 'CINETPAY';
   final TextEditingController _couponController = TextEditingController();
   bool _loading = false;
   bool _quoteLoading = false;
@@ -433,28 +434,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: _paymentProvider,
-                decoration: const InputDecoration(
-                  labelText: 'Opérateur',
+              // Le client ne choisit pas le prestataire : le routage
+              // (CinetPay, Wave…) est décidé côté serveur (§14 du cahier).
+              const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.phone_android),
+                title: Text('Mobile Money'),
+                subtitle: Text(
+                  'Orange Money, Moov Money ou Wave : vous choisirez votre '
+                  'opérateur sur la page de paiement sécurisée.',
                 ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'CINETPAY',
-                    child: Text('Orange Money / Moov Money'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'WAVE',
-                    child: Text('Wave'),
-                  ),
-                ],
-                onChanged: _loading
-                    ? null
-                    : (value) {
-                        if (value != null) {
-                          setState(() => _paymentProvider = value);
-                        }
-                      },
               ),
               const SizedBox(height: 18),
               FilledButton.icon(
