@@ -9,7 +9,7 @@
 --   l'heure de descente (et s'il s'applique la règle à lui-même).
 -- • Code exigé côté serveur : ajout/retrait d'agent, réglage de la descente,
 --   validation de remboursement par l'administration, changement de prix.
--- Dépend de 20261202180000_personal_access_codes.sql
+-- Dépend de 20261202183856_personal_access_codes.sql
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------

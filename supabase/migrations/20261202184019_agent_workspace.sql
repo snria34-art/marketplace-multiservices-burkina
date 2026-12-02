@@ -9,7 +9,7 @@
 --   CAISSIER      toutes                               oui       non       oui
 --   PREPARATEUR   payées → prêtes à enlever            non       non       oui
 --   LIVREUR       prêtes à enlever → en livraison      non       oui       non
--- Dépend de 20261202190000_shop_staff_and_work_policy.sql
+-- Dépend de 20261202184003_shop_staff_and_work_policy.sql
 -- =============================================================================
 
 create or replace function private.agent_membership(p_user uuid)
