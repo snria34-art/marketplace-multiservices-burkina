@@ -6,7 +6,7 @@ create or replace function as_user(u uuid) returns void language sql as $$ selec
 
 insert into auth.users values ('a0000000-0000-0000-0000-00000000000a'),('b0000000-0000-0000-0000-00000000000b'),('c0000000-0000-0000-0000-00000000000c'),('d0000000-0000-0000-0000-00000000000d');
 insert into profiles(id, first_name) values ('a0000000-0000-0000-0000-00000000000a','Aminata'),('b0000000-0000-0000-0000-00000000000b','Bo'),('c0000000-0000-0000-0000-00000000000c','Clément'),('d0000000-0000-0000-0000-00000000000d','Désiré');
-insert into sellers(id) values ('50000000-0000-0000-0000-000000000005');
+insert into sellers(id, user_id) values ('50000000-0000-0000-0000-000000000005','d0000000-0000-0000-0000-00000000000d');
 insert into shops(id, seller_id, location) values ('60000000-0000-0000-0000-000000000006','50000000-0000-0000-0000-000000000005','x');
 insert into products(id, shop_id, name, price, group_price, group_target, group_duration_hours) values
  ('70000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000006','Ventilateur',10000,7000,3,24),
@@ -123,6 +123,11 @@ create temp table r36 as select err($$select set_product_group_offer('70000000-0
 select t('36 désactivation', (select e from r36)='no_error' and (select group_price from products where id='70000000-0000-0000-0000-000000000003') is null);
 
 select t('37 durée toujours 24 h (48 refusé en direct)', err($$update products set group_duration_hours=48 where id='70000000-0000-0000-0000-000000000001'$$) like '%products_group_offer_valid%');
+
+select t('38 notif : groupe lancé (A)', (select count(*) from notifications where type='group_buy_started' and user_id='a0000000-0000-0000-0000-00000000000a')>=1);
+select t('39 notif : A prévenu quand B puis C paient (B seul, C complète)', (select count(*) from notifications where type='group_buy_joined' and user_id='a0000000-0000-0000-0000-00000000000a')=1);
+select t('40 notif : 3 payés + fournisseur prévenus de la réussite', (select count(*) from notifications where type='group_buy_success')=3 and (select count(*) from notifications where type='group_buy_seller_ready')=1);
+select t('41 notif : échec annoncé aux payés', (select count(*) from notifications where type='group_buy_failed' and user_id='a0000000-0000-0000-0000-00000000000a')=1);
 
 select n, case when ok then 'OK ' else 'ÉCHEC' end, name from results order by n;
 select count(*) filter (where ok) || '/' || count(*) as total from results;

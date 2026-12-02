@@ -31,3 +31,4 @@ create function reserve_variant_inventory(p uuid, v uuid, q int) returns boolean
 create function private.owned_seller_id(u uuid) returns uuid language sql stable as $$ select id from public.sellers where user_id = u limit 1 $$;
 create function private.require_recent_code() returns void language plpgsql as $$ begin if coalesce(current_setting('test.code', true),'') <> 'ok' then raise exception 'personal_code_required'; end if; end $$;
 alter table products add column updated_at timestamptz;
+create table notifications(id uuid primary key default gen_random_uuid(), user_id uuid not null, type text not null, title text not null, body text, data jsonb not null default '{}', created_at timestamptz default now());
