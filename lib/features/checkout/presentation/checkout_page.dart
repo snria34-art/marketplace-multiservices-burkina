@@ -336,6 +336,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   String _checkoutError(Object error) {
     final text = error.toString();
+    if (text.contains('min_order_not_reached')) {
+      return 'Un produit du panier n’atteint pas son minimum de commande. '
+          'Augmentez la quantité dans le panier.';
+    }
     for (final entry in _groupErrors.entries) {
       if (text.contains(entry.key)) return entry.value;
     }

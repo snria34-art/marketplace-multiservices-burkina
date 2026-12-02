@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'widgets/product_grid.dart';
+import 'widgets/variant_picker_sheet.dart';
 
 class _C {
   static const red = Color(0xFFE5322D);
@@ -35,9 +36,11 @@ class _ProductData {
     required this.imageUrls,
     required this.groups,
     required this.reviews,
+    this.buyOptions = const {},
   });
 
   final Map<String, dynamic> product;
+  final Map<String, dynamic> buyOptions;
   final List<String> imageUrls;
   final List<Map<String, dynamic>> groups;
   final List<Map<String, dynamic>> reviews;
@@ -107,6 +110,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       })),
       safe(() => catalog.groupBuyPreviews(widget.productId)),
       safe(() => catalog.productReviews(widget.productId)),
+      catalog.buyOptions(widget.productId).catchError((_) => <String, dynamic>{}),
     ]);
 
     return _ProductData(
@@ -114,6 +118,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       imageUrls: (results[0] as List<String?>).whereType<String>().toList(),
       groups: _invitedFirst(results[1] as List<Map<String, dynamic>>),
       reviews: results[2] as List<Map<String, dynamic>>,
+      buyOptions: results[3] as Map<String, dynamic>,
     );
   }
 
@@ -135,8 +140,43 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     return false;
   }
 
+  _ProductData? _data;
+
+  /// Le sélecteur s'ouvre s'il y a des variantes, un minimum ou des paliers.
+  bool _needsPicker(Map<String, dynamic> o) {
+    final variants = o['variants'];
+    final tiers = o['tiers'];
+    final min = int.tryParse('${o['min_order_qty']}') ?? 1;
+    return (variants is List && variants.isNotEmpty) ||
+        (tiers is List && tiers.isNotEmpty) ||
+        min > 1;
+  }
+
   Future<void> _addToCart({required bool thenOpenCart}) async {
     if (_busy || !_requireLogin()) return;
+    final data = _data;
+    if (data != null && _needsPicker(data.buyOptions)) {
+      final added = await showVariantPicker(
+        context,
+        productId: widget.productId,
+        productName: data.product['name']?.toString() ?? 'Produit',
+        basePrice: num.tryParse('${data.product['price']}') ?? 0,
+        options: data.buyOptions,
+        fallbackImageUrl: data.imageUrls.isEmpty ? null : data.imageUrls.first,
+      );
+      if (!mounted || !added) return;
+      if (thenOpenCart) {
+        context.push('/cart');
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Ajouté au panier.'),
+            action: SnackBarAction(label: 'Voir', onPressed: () => context.push('/cart')),
+          ),
+        );
+      }
+      return;
+    }
     final cart = ref.read(cartRepositoryProvider);
     if (cart == null) return;
     setState(() => _busy = true);
@@ -158,8 +198,13 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       }
     } catch (error) {
       if (!mounted) return;
+      final text = error.toString();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Impossible d’ajouter le produit : $error')),
+        SnackBar(
+          content: Text(text.contains('min_order_not_reached')
+              ? 'Ce produit a un minimum de commande.'
+              : 'Impossible d’ajouter le produit : $text'),
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -197,6 +242,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
           );
         }
         final data = snapshot.data;
+        _data = data;
         if (data == null) {
           return Scaffold(
             appBar: AppBar(),
@@ -301,6 +347,13 @@ class _ProductPageState extends ConsumerState<ProductPage> {
               group: group,
             ),
           ),
+          if (_needsPicker(data.buyOptions))
+            SliverToBoxAdapter(
+              child: _BuyOptionsBar(
+                options: data.buyOptions,
+                onTap: () => _addToCart(thenOpenCart: false),
+              ),
+            ),
           // ---- Titre, badges, description courte
           SliverToBoxAdapter(
             child: Container(
@@ -960,6 +1013,49 @@ class _ReviewsSection extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Bandeau « Conditionnements · minimum · prix de gros » (style 1688).
+class _BuyOptionsBar extends StatelessWidget {
+  const _BuyOptionsBar({required this.options, required this.onTap});
+
+  final Map<String, dynamic> options;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final variants = options['variants'] is List ? options['variants'] as List : const [];
+    final tiers = options['tiers'] is List ? options['tiers'] as List : const [];
+    final min = int.tryParse('${options['min_order_qty']}') ?? 1;
+    final parts = <String>[
+      if (variants.isNotEmpty) '${variants.length} conditionnement(s)',
+      if (min > 1) 'Minimum $min',
+      if (tiers.isNotEmpty)
+        'Jusqu’à −${(tiers.last as Map)['discount_percent']} % dès ${(tiers.last as Map)['min_qty']}',
+    ];
+    return Material(
+      color: Colors.white,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.inventory_2_outlined, color: Color(0xFFFF6A00)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(parts.join(' · '),
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              const Text('Choisir', style: TextStyle(color: Color(0xFFFF6A00))),
+              const Icon(Icons.chevron_right, color: Color(0xFF8C8C8C)),
+            ],
+          ),
+        ),
       ),
     );
   }

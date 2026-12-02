@@ -120,6 +120,25 @@ class CatalogRepository {
     return _maps(rows);
   }
 
+  /// Options d'achat : variantes (conditionnements), minimum de commande,
+  /// paliers de prix dégressifs.
+  Future<Map<String, dynamic>> buyOptions(String productId) async {
+    final data = await client.rpc(
+      'product_buy_options',
+      params: {'p_product_id': productId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Vendeur : variantes, photos du produit, minimum et paliers.
+  Future<Map<String, dynamic>> sellerVariants(String productId) async {
+    final data = await client.rpc(
+      'seller_product_variants',
+      params: {'p_product_id': productId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
   /// Achats groupés en cours avec un aperçu des participants
   /// (photo + prénom raccourci, jamais le nom complet).
   Future<List<Map<String, dynamic>>> groupBuyPreviews(String productId) async {

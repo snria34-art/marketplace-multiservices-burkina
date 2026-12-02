@@ -1,0 +1,646 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
+import 'seller_products_page.dart' show sellerProductsRepositoryProvider;
+
+/// Vendeur : conditionnements (variantes avec photo, prix, stock),
+/// minimum de commande et prix dégressifs par quantité.
+class SellerVariantsPage extends ConsumerStatefulWidget {
+  const SellerVariantsPage({
+    super.key,
+    required this.productId,
+    required this.productName,
+    required this.basePrice,
+  });
+
+  final String productId;
+  final String productName;
+  final num basePrice;
+
+  @override
+  ConsumerState<SellerVariantsPage> createState() => _SellerVariantsPageState();
+}
+
+class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
+  Map<String, dynamic>? _data;
+  final Map<String, String> _imageUrls = {};
+  Object? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  List<Map<String, dynamic>> _list(String key) =>
+      (_data?[key] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+  Future<void> _reload() async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    try {
+      final data = await repo.variants(widget.productId);
+      if (!mounted) return;
+      setState(() {
+        _data = data;
+        _error = null;
+      });
+      final catalog = ref.read(catalogRepositoryProvider);
+      if (catalog == null) return;
+      for (final img in _list('images')) {
+        final id = img['id'].toString();
+        if (_imageUrls.containsKey(id)) continue;
+        try {
+          final url = await catalog.productImageUrl(img['path'].toString());
+          if (mounted) setState(() => _imageUrls[id] = url);
+        } catch (_) {}
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  String _message(Object e) {
+    final t = e.toString();
+    if (t.contains('personal_code') || t.contains('recent_code')) {
+      return 'Code personnel requis pour modifier un prix.';
+    }
+    if (t.contains('product_not_owned')) {
+      return 'Ce produit ne vous appartient pas.';
+    }
+    if (t.contains('price_invalid')) return 'Prix invalide.';
+    if (t.contains('variant_name_invalid')) return 'Nom de conditionnement invalide.';
+    if (t.contains('image_not_of_product')) return 'Cette photo n’appartient pas au produit.';
+    if (t.contains('tiers_invalid')) return 'Paliers invalides.';
+    if (t.contains('min_order')) return 'Minimum de commande invalide (1 à 10 000).';
+    return 'Erreur : $t';
+  }
+
+  Future<void> _run(Future<void> Function() action, String ok) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
+      await _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _addPhoto() async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (file == null) return;
+    await _run(
+      () => repo.uploadProductImage(
+          productId: widget.productId, file: file, imageRole: 'PRODUCT'),
+      'Photo ajoutée.',
+    );
+  }
+
+  Future<void> _editVariant([Map<String, dynamic>? v]) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    final result = await showModalBottomSheet<_VariantForm>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _VariantEditor(
+        variant: v,
+        images: _list('images'),
+        imageUrls: _imageUrls,
+        basePrice: widget.basePrice,
+        nextOrder: _list('variants').length,
+      ),
+    );
+    if (result == null || !mounted) return;
+    final oldPrice = v == null ? null : num.tryParse('${v['price']}');
+    final priceChanged = v != null && result.price != oldPrice;
+    if (priceChanged) {
+      final ok = await confirmWithPersonalCode(context, ref,
+          reason: 'Confirmez le changement de prix avec votre code personnel.');
+      if (!ok || !mounted) return;
+    }
+    await _run(
+      () async {
+        await repo.saveVariant(
+          productId: widget.productId,
+          variantId: v?['id']?.toString(),
+          name: result.name,
+          price: result.price,
+          imageId: result.imageId,
+          sortOrder: result.sortOrder,
+          active: result.active,
+          initialStock: result.initialStock,
+        );
+      },
+      v == null ? 'Conditionnement ajouté.' : 'Conditionnement modifié.',
+    );
+  }
+
+  Future<void> _editRules() async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    final currentMin = int.tryParse('${_data?['min_order_qty']}') ?? 1;
+    final currentTiers = _list('tiers');
+    final result = await showModalBottomSheet<_RulesForm>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _RulesEditor(minOrder: currentMin, tiers: currentTiers),
+    );
+    if (result == null || !mounted) return;
+    String norm(List<Map<String, dynamic>> l) =>
+        l.map((t) => '${int.tryParse('${t['min_qty']}')}:${num.tryParse('${t['discount_percent']}')}').join(',');
+    final tiersChanged = norm(currentTiers) != norm(result.tiers);
+    if (tiersChanged) {
+      final ok = await confirmWithPersonalCode(context, ref,
+          reason: 'Les prix de gros sont des prix : confirmez avec votre code personnel.');
+      if (!ok || !mounted) return;
+    }
+    await _run(
+      () => repo.setSalesRules(
+        productId: widget.productId,
+        minOrderQty: result.minOrder,
+        tiers: [
+          for (final t in result.tiers)
+            {
+              'min_qty': int.parse('${t['min_qty']}'),
+              'discount_percent': num.parse('${t['discount_percent']}'),
+            },
+        ],
+      ),
+      'Règles de vente enregistrées.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final variants = _list('variants');
+    final tiers = _list('tiers');
+    final min = int.tryParse('${_data?['min_order_qty']}') ?? 1;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Conditionnements et gros'),
+        bottom: _busy
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(3),
+                child: LinearProgressIndicator(minHeight: 3),
+              )
+            : null,
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _busy || _data == null ? null : () => _editVariant(),
+        icon: const Icon(Icons.add),
+        label: const Text('Conditionnement'),
+      ),
+      body: _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_message(_error!), textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    OutlinedButton(onPressed: _reload, child: const Text('Réessayer')),
+                  ],
+                ),
+              ),
+            )
+          : _data == null
+              ? const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(
+                  onRefresh: _reload,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+                    children: [
+                      Text(widget.productName,
+                          style: Theme.of(context).textTheme.titleMedium),
+                      Text('Prix de base : ${widget.basePrice.round()} FCFA',
+                          style: const TextStyle(color: Colors.black54)),
+                      const SizedBox(height: 12),
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.sell_outlined),
+                          title: Text('Minimum de commande : $min'),
+                          subtitle: Text(tiers.isEmpty
+                              ? 'Aucun prix de gros'
+                              : tiers
+                                  .map((t) => 'dès ${t['min_qty']} : −${t['discount_percent']} %')
+                                  .join('\n')),
+                          trailing: const Icon(Icons.edit_outlined),
+                          onTap: _busy ? null : _editRules,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text('Photos du produit (${_list('images').length})',
+                                style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                          TextButton.icon(
+                            onPressed: _busy ? null : _addPhoto,
+                            icon: const Icon(Icons.add_a_photo_outlined),
+                            label: const Text('Ajouter'),
+                          ),
+                        ],
+                      ),
+                      SizedBox(
+                        height: 72,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            for (final img in _list('images'))
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: _thumb(_imageUrls[img['id'].toString()], 72),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text('Conditionnements (${variants.length})',
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      if (variants.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Text(
+                            'Aucun conditionnement. Ajoutez par exemple « Carton de 12 », '
+                            '« Sac de 25 kg », « Unité ». Chaque conditionnement a sa photo, '
+                            'son prix et son stock.',
+                            style: TextStyle(color: Colors.black54),
+                          ),
+                        ),
+                      for (final v in variants)
+                        Card(
+                          child: ListTile(
+                            leading: _thumb(_imageUrls[v['image_id']?.toString()], 48),
+                            title: Text('${v['name']}'),
+                            subtitle: Text(
+                              '${v['price'] == null ? 'Prix de base' : '${num.tryParse('${v['price']}')?.round()} FCFA'}'
+                              ' • Stock ${v['stock'] ?? 0} • Réservé ${v['reserved'] ?? 0}'
+                              '${v['active'] == false ? ' • Masqué' : ''}',
+                            ),
+                            trailing: const Icon(Icons.edit_outlined),
+                            onTap: _busy ? null : () => _editVariant(v),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+    );
+  }
+}
+
+Widget _thumb(String? url, double size) => ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: size,
+        height: size,
+        color: const Color(0xFFF2F2F2),
+        child: url == null
+            ? const Icon(Icons.image_outlined, color: Colors.black38)
+            : Image.network(url, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)),
+      ),
+    );
+
+class _VariantForm {
+  const _VariantForm(this.name, this.price, this.imageId, this.sortOrder,
+      this.active, this.initialStock);
+  final String name;
+  final num? price;
+  final String? imageId;
+  final int sortOrder;
+  final bool active;
+  final int initialStock;
+}
+
+class _VariantEditor extends StatefulWidget {
+  const _VariantEditor({
+    required this.variant,
+    required this.images,
+    required this.imageUrls,
+    required this.basePrice,
+    required this.nextOrder,
+  });
+
+  final Map<String, dynamic>? variant;
+  final List<Map<String, dynamic>> images;
+  final Map<String, String> imageUrls;
+  final num basePrice;
+  final int nextOrder;
+
+  @override
+  State<_VariantEditor> createState() => _VariantEditorState();
+}
+
+class _VariantEditorState extends State<_VariantEditor> {
+  late final _name = TextEditingController(text: widget.variant?['name']?.toString() ?? '');
+  late final _price = TextEditingController(
+      text: widget.variant?['price'] == null
+          ? ''
+          : '${num.tryParse('${widget.variant!['price']}')?.round() ?? ''}');
+  late final _stock = TextEditingController(text: '0');
+  late final _order = TextEditingController(
+      text: '${widget.variant?['sort_order'] ?? widget.nextOrder}');
+  late String? _imageId = widget.variant?['image_id']?.toString();
+  late bool _active = widget.variant?['active'] != false;
+  String? _error;
+
+  bool get _isNew => widget.variant == null;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _price.dispose();
+    _stock.dispose();
+    _order.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    if (name.length < 2) {
+      setState(() => _error = 'Nom trop court.');
+      return;
+    }
+    final priceText = _price.text.trim().replaceAll(' ', '');
+    final price = priceText.isEmpty ? null : num.tryParse(priceText);
+    if (priceText.isNotEmpty && (price == null || price < 0)) {
+      setState(() => _error = 'Prix invalide.');
+      return;
+    }
+    final stock = int.tryParse(_stock.text.trim()) ?? -1;
+    if (_isNew && stock < 0) {
+      setState(() => _error = 'Stock invalide.');
+      return;
+    }
+    Navigator.pop(
+      context,
+      _VariantForm(name, price, _imageId, int.tryParse(_order.text.trim()) ?? 0,
+          _active, _isNew ? stock : 0),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(_isNew ? 'Nouveau conditionnement' : 'Modifier le conditionnement',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _name,
+              decoration: const InputDecoration(
+                  labelText: 'Nom (ex. Carton de 12)', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _price,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Prix (FCFA)',
+                helperText: 'Vide = prix de base (${widget.basePrice.round()} FCFA)',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (_isNew) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _stock,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    labelText: 'Stock initial', border: OutlineInputBorder()),
+              ),
+            ],
+            const SizedBox(height: 10),
+            TextField(
+              controller: _order,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                  labelText: 'Ordre d’affichage', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            const Text('Photo du conditionnement'),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 72,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Aucune'),
+                    selected: _imageId == null,
+                    onSelected: (_) => setState(() => _imageId = null),
+                  ),
+                  const SizedBox(width: 8),
+                  for (final img in widget.images)
+                    GestureDetector(
+                      onTap: () => setState(() => _imageId = img['id'].toString()),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: _imageId == img['id'].toString()
+                                ? const Color(0xFFFF6A00)
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
+                        child: _thumb(widget.imageUrls[img['id'].toString()], 64),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (widget.images.isEmpty)
+              const Text('Ajoutez d’abord des photos au produit.',
+                  style: TextStyle(color: Colors.black54, fontSize: 12)),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _active,
+              onChanged: (v) => setState(() => _active = v),
+              title: const Text('Visible par les acheteurs'),
+            ),
+            if (!_isNew)
+              const Text('Pour changer le stock, utilisez « Modifier le stock ».',
+                  style: TextStyle(color: Colors.black54, fontSize: 12)),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_error!, style: const TextStyle(color: Colors.red)),
+              ),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _save, child: const Text('Enregistrer')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RulesForm {
+  const _RulesForm(this.minOrder, this.tiers);
+  final int minOrder;
+  final List<Map<String, dynamic>> tiers;
+}
+
+class _RulesEditor extends StatefulWidget {
+  const _RulesEditor({required this.minOrder, required this.tiers});
+  final int minOrder;
+  final List<Map<String, dynamic>> tiers;
+
+  @override
+  State<_RulesEditor> createState() => _RulesEditorState();
+}
+
+class _RulesEditorState extends State<_RulesEditor> {
+  late final _min = TextEditingController(text: '${widget.minOrder}');
+  late final List<(TextEditingController, TextEditingController)> _rows = [
+    for (final t in widget.tiers)
+      (
+        TextEditingController(text: '${t['min_qty']}'),
+        TextEditingController(text: '${t['discount_percent']}'),
+      ),
+  ];
+  String? _error;
+
+  @override
+  void dispose() {
+    _min.dispose();
+    for (final r in _rows) {
+      r.$1.dispose();
+      r.$2.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    final min = int.tryParse(_min.text.trim());
+    if (min == null || min < 1 || min > 10000) {
+      setState(() => _error = 'Minimum entre 1 et 10 000.');
+      return;
+    }
+    final tiers = <Map<String, dynamic>>[];
+    final seen = <int>{};
+    for (final r in _rows) {
+      final q = int.tryParse(r.$1.text.trim());
+      final p = num.tryParse(r.$2.text.trim().replaceAll(',', '.'));
+      if (q == null && p == null) continue;
+      if (q == null || q < 2 || q > 100000 || p == null || p <= 0 || p > 90) {
+        setState(() => _error = 'Chaque palier : quantité ≥ 2 et remise entre 0 et 90 %.');
+        return;
+      }
+      if (!seen.add(q)) {
+        setState(() => _error = 'Deux paliers ont la même quantité.');
+        return;
+      }
+      tiers.add({'min_qty': q, 'discount_percent': p});
+    }
+    tiers.sort((a, b) => (a['min_qty'] as int).compareTo(b['min_qty'] as int));
+    for (var i = 1; i < tiers.length; i++) {
+      if ((tiers[i]['discount_percent'] as num) <= (tiers[i - 1]['discount_percent'] as num)) {
+        setState(() => _error = 'La remise doit augmenter avec la quantité.');
+        return;
+      }
+    }
+    Navigator.pop(context, _RulesForm(min, tiers));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Minimum et prix de gros', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _min,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Minimum de commande (toutes variantes)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Paliers de remise (6 maximum)'),
+            for (var i = 0; i < _rows.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _rows[i].$1,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                            labelText: 'Dès (quantité)', border: OutlineInputBorder()),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _rows[i].$2,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                            labelText: 'Remise %', border: OutlineInputBorder()),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => setState(() {
+                        final r = _rows.removeAt(i);
+                        r.$1.dispose();
+                        r.$2.dispose();
+                      }),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+                ),
+              ),
+            if (_rows.length < 6)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() =>
+                      _rows.add((TextEditingController(), TextEditingController()))),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Ajouter un palier'),
+                ),
+              ),
+            if (_error != null)
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _save, child: const Text('Enregistrer')),
+          ],
+        ),
+      ),
+    );
+  }
+}

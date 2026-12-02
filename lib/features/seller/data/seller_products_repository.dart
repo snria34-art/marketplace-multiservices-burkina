@@ -209,6 +209,50 @@ class SellerProductsRepository {
     }
   }
 
+  /// Variantes, photos, minimum et paliers d'un produit du vendeur.
+  Future<Map<String, dynamic>> variants(String productId) async {
+    final data = await client.rpc('seller_product_variants',
+        params: {'p_product_id': productId});
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Crée (variantId null) ou modifie une variante.
+  Future<String?> saveVariant({
+    required String productId,
+    String? variantId,
+    required String name,
+    num? price,
+    String? imageId,
+    int sortOrder = 0,
+    bool active = true,
+    int initialStock = 0,
+  }) async {
+    final id = await client.rpc('seller_save_variant', params: {
+      'p_product_id': productId,
+      'p_variant_id': variantId,
+      'p_name': name,
+      'p_price': price,
+      'p_image_id': imageId,
+      'p_sort_order': sortOrder,
+      'p_active': active,
+      'p_initial_stock': initialStock,
+    });
+    return id?.toString();
+  }
+
+  /// Minimum de commande et paliers [{min_qty, discount_percent}].
+  Future<void> setSalesRules({
+    required String productId,
+    required int minOrderQty,
+    required List<Map<String, num>> tiers,
+  }) async {
+    await client.rpc('seller_set_sales_rules', params: {
+      'p_product_id': productId,
+      'p_min_order_qty': minOrderQty,
+      'p_tiers': tiers,
+    });
+  }
+
   Future<void> submitForReview(String productId) async {
     await client.rpc('submit_seller_product_for_review', params: {
       'p_product_id': productId,

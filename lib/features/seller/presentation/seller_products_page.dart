@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../data/seller_products_repository.dart';
+import 'seller_variants_page.dart';
 
 final sellerProductsRepositoryProvider =
     Provider<SellerProductsRepository?>((ref) {
@@ -579,6 +580,19 @@ class _SellerProductsPageState
                                 : const Color(0xFFE5322D),
                           ),
                           tooltip: 'Achat groupé',
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => SellerVariantsPage(
+                                productId: product['id'].toString(),
+                                productName: product['name']?.toString() ?? 'Produit',
+                                basePrice: num.tryParse('${product['price']}') ?? 0,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.inventory_2_outlined),
+                          tooltip: 'Conditionnements et prix de gros',
                         ),
                       ],
                     ),

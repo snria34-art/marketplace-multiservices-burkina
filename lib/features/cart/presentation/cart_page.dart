@@ -142,6 +142,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                         icon: const Icon(Icons.lock_outline),
                         label: const Text('Choisir la livraison et payer'),
                       );
+                      // Les prix de gros éventuels sont appliqués au paiement.
                     }
 
                     final item =
@@ -158,7 +159,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                           product['name']?.toString() ?? 'Produit',
                         ),
                         subtitle: Text(
-                          (item['unit_price']?.toString() ?? '0') + ' XOF',
+                          (item['product_variants'] is Map
+                                  ? '${(item['product_variants'] as Map)['name']}\n'
+                                  : '') +
+                              (item['unit_price']?.toString() ?? '0') +
+                              ' XOF',
                         ),
                         trailing: SizedBox(
                           width: 176,
