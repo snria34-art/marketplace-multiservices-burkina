@@ -1,0 +1,970 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/providers/repository_providers.dart';
+import '../../../core/widgets/app_error_view.dart';
+import '../../group_buy/presentation/group_buy_page.dart'
+    show groupBuyRepositoryProvider;
+
+class _C {
+  static const red = Color(0xFFE5322D);
+  static const redSoft = Color(0xFFF4A6A3);
+  static const green = Color(0xFF1FA83C);
+  static const yellow = Color(0xFFFFF6C9);
+  static const muted = Color(0xFF8C8C8C);
+  static const page = Color(0xFFF4F4F4);
+}
+
+String _xof(Object? raw) {
+  final value = raw is num ? raw : num.tryParse(raw?.toString() ?? '');
+  if (value == null) return '—';
+  final digits = value.round().abs().toString();
+  final out = StringBuffer(value < 0 ? '-' : '');
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(' ');
+    out.write(digits[i]);
+  }
+  return out.toString();
+}
+
+class _ProductData {
+  const _ProductData({
+    required this.product,
+    required this.imageUrls,
+    required this.groups,
+    required this.reviews,
+  });
+
+  final Map<String, dynamic> product;
+  final List<String> imageUrls;
+  final List<Map<String, dynamic>> groups;
+  final List<Map<String, dynamic>> reviews;
+}
+
+/// Fiche produit : galerie, prix, achats groupés en cours, avis, boutique,
+/// description, et barre d'achat basse (Boutique · Panier · Service client ·
+/// Achat seul · Achat groupé).
+class ProductPage extends ConsumerStatefulWidget {
+  const ProductPage({super.key, required this.productId});
+
+  final String productId;
+
+  @override
+  ConsumerState<ProductPage> createState() => _ProductPageState();
+}
+
+class _ProductPageState extends ConsumerState<ProductPage> {
+  late Future<_ProductData?> _future = _load();
+  final _pageController = PageController();
+  int _imageIndex = 0;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  Future<_ProductData?> _load() async {
+    final catalog = ref.read(catalogRepositoryProvider);
+    if (catalog == null) return null;
+
+    final product = await catalog.product(widget.productId);
+    if (product == null) return null;
+
+    final rawImages = product['product_images'];
+    final images = (rawImages is List ? rawImages : const [])
+        .whereType<Map>()
+        .toList()
+      ..sort((a, b) => ((a['sort_order'] as num?) ?? 0)
+          .compareTo((b['sort_order'] as num?) ?? 0));
+
+    // Les blocs secondaires ne doivent jamais bloquer la fiche produit.
+    Future<List<Map<String, dynamic>>> safe(
+      Future<List<Map<String, dynamic>>> Function() load,
+    ) async {
+      try {
+        return await load();
+      } catch (_) {
+        return const [];
+      }
+    }
+
+    final results = await Future.wait([
+      Future.wait(images.map((image) async {
+        final path = image['storage_path']?.toString();
+        if (path == null) return null;
+        try {
+          return await catalog.productImageUrl(path);
+        } catch (_) {
+          return null;
+        }
+      })),
+      safe(() => catalog.openGroupBuys(widget.productId)),
+      safe(() => catalog.productReviews(widget.productId)),
+    ]);
+
+    return _ProductData(
+      product: product,
+      imageUrls: (results[0] as List<String?>).whereType<String>().toList(),
+      groups: results[1] as List<Map<String, dynamic>>,
+      reviews: results[2] as List<Map<String, dynamic>>,
+    );
+  }
+
+  bool _requireLogin() {
+    final user = ref.read(supabaseProvider)?.auth.currentUser;
+    if (user != null) return true;
+    context.push('/auth?from=/product/${widget.productId}');
+    return false;
+  }
+
+  Future<void> _addToCart({required bool thenOpenCart}) async {
+    if (_busy || !_requireLogin()) return;
+    final cart = ref.read(cartRepositoryProvider);
+    if (cart == null) return;
+    setState(() => _busy = true);
+    try {
+      await cart.addToCart(productId: widget.productId);
+      if (!mounted) return;
+      if (thenOpenCart) {
+        context.push('/cart');
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Produit ajouté au panier.'),
+            action: SnackBarAction(
+              label: 'Voir',
+              onPressed: () => context.push('/cart'),
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible d’ajouter le produit : $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _joinGroup(Map<String, dynamic> group) async {
+    if (_busy || !_requireLogin()) return;
+    final repo = ref.read(groupBuyRepositoryProvider);
+    if (repo == null) return;
+    setState(() => _busy = true);
+    try {
+      await repo.join(groupBuyId: group['id'].toString());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vous avez rejoint l’achat groupé.')),
+      );
+      setState(() => _future = _load());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible de rejoindre le groupe : $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<_ProductData?>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator(color: _C.red)),
+          );
+        }
+        if (snapshot.hasError) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: AppErrorView(
+              message: 'Impossible de charger ce produit : ${snapshot.error}',
+              onRetry: () => setState(() => _future = _load()),
+            ),
+          );
+        }
+        final data = snapshot.data;
+        if (data == null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const Center(
+              child: Text('Ce produit n’est plus disponible.'),
+            ),
+          );
+        }
+        return _buildPage(data);
+      },
+    );
+  }
+
+  Widget _buildPage(_ProductData data) {
+    final p = data.product;
+    final group = data.groups.isEmpty ? null : data.groups.first;
+    final price = p['price'];
+    final compareAt = num.tryParse(p['compare_at_price']?.toString() ?? '');
+    final priceNum = num.tryParse(price?.toString() ?? '');
+    final shop = p['shops'] is Map
+        ? Map<String, dynamic>.from(p['shops'] as Map)
+        : const <String, dynamic>{};
+    final description = p['description']?.toString().trim() ?? '';
+    final expiry = p['is_expirable'] == true ? p['expiry_date']?.toString() : null;
+
+    return Scaffold(
+      backgroundColor: _C.page,
+      body: CustomScrollView(
+        slivers: [
+          // ---- Galerie
+          SliverToBoxAdapter(
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: data.imageUrls.isEmpty
+                        ? const ColoredBox(
+                            color: Color(0xFFEFEFEF),
+                            child: Icon(Icons.image_outlined,
+                                size: 72, color: _C.muted),
+                          )
+                        : PageView.builder(
+                            controller: _pageController,
+                            itemCount: data.imageUrls.length,
+                            onPageChanged: (i) =>
+                                setState(() => _imageIndex = i),
+                            itemBuilder: (_, i) => Image.network(
+                              data.imageUrls[i],
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.broken_image_outlined,
+                                  size: 60,
+                                  color: _C.muted),
+                            ),
+                          ),
+                  ),
+                  Positioned(
+                    top: MediaQuery.paddingOf(context).top + 8,
+                    left: 10,
+                    child: _RoundButton(
+                      icon: Icons.arrow_back_ios_new,
+                      tooltip: 'Retour',
+                      onTap: () => context.canPop()
+                          ? context.pop()
+                          : context.go('/'),
+                    ),
+                  ),
+                  if (data.imageUrls.length > 1)
+                    Positioned(
+                      right: 12,
+                      bottom: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.black45,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          '${_imageIndex + 1}/${data.imageUrls.length}',
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 15),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          // ---- Bandeau prix
+          SliverToBoxAdapter(
+            child: _PriceBand(
+              price: price,
+              compareAt: compareAt != null &&
+                      priceNum != null &&
+                      compareAt > priceNum
+                  ? compareAt
+                  : null,
+              group: group,
+            ),
+          ),
+          // ---- Titre, badges, description courte
+          SliverToBoxAdapter(
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (expiry != null)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF7EC),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'Anti-gaspi · à consommer avant le $expiry',
+                        style: const TextStyle(
+                          color: Color(0xFF157A2B),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  Text(
+                    p['name']?.toString() ?? 'Produit',
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
+                    ),
+                  ),
+                  if (description.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF8A6D3B),
+                        fontSize: 15,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          // ---- Achats groupés en cours
+          if (data.groups.isNotEmpty)
+            SliverToBoxAdapter(
+              child: _GroupSection(
+                groups: data.groups,
+                busy: _busy,
+                onJoin: _joinGroup,
+              ),
+            ),
+          // ---- Garanties
+          SliverToBoxAdapter(
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              child: const Wrap(
+                spacing: 14,
+                runSpacing: 6,
+                children: [
+                  _Guarantee('Paiement sécurisé', highlight: true),
+                  _Guarantee('Remboursé si le groupe échoue'),
+                  _Guarantee('Livraison suivie'),
+                ],
+              ),
+            ),
+          ),
+          // ---- Avis
+          SliverToBoxAdapter(
+            child: _ReviewsSection(reviews: data.reviews),
+          ),
+          // ---- Boutique
+          SliverToBoxAdapter(
+            child: Container(
+              margin: const EdgeInsets.only(top: 8),
+              color: Colors.white,
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2F6FDB),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.storefront,
+                        color: Colors.white, size: 30),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      shop['name']?.toString() ?? 'Boutique',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // ---- Détails
+          if (description.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Container(
+                margin: const EdgeInsets.only(top: 8),
+                color: Colors.white,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Détails du produit',
+                      style: TextStyle(fontSize: 19),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      description,
+                      style: const TextStyle(fontSize: 16, height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          // ---- Images de présentation (galerie en grand)
+          if (data.imageUrls.length > 1)
+            SliverList.builder(
+              itemCount: data.imageUrls.length - 1,
+              itemBuilder: (_, i) => Image.network(
+                data.imageUrls[i + 1],
+                fit: BoxFit.fitWidth,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          // ---- Explication des prix (transparence)
+          SliverToBoxAdapter(
+            child: Container(
+              margin: const EdgeInsets.only(top: 8),
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+              child: const Text(
+                'Prix seul : prix payé en achetant seul.\n'
+                'Prix groupé : prix payé si le groupe atteint son objectif ; '
+                'sinon vous êtes remboursé intégralement.\n'
+                'Prix barré : prix affiché auparavant par le vendeur, donné '
+                'à titre indicatif.\n'
+                'Le prix final est celui affiché à la validation du panier.',
+                style: TextStyle(
+                  color: Color(0xFF666666),
+                  fontSize: 14,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+        ],
+      ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (group != null)
+            Container(
+              color: _C.yellow,
+              padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.local_fire_department, color: _C.red),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${data.groups.length} achat(s) groupé(s) en cours sur '
+                      'ce produit',
+                      style: const TextStyle(fontSize: 15),
+                    ),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: _C.red),
+                    onPressed: _busy ? null : () => _joinGroup(group),
+                    child: const Text('Rejoindre'),
+                  ),
+                ],
+              ),
+            ),
+          _BuyBar(
+            price: price,
+            groupPrice: group?['group_price'],
+            busy: _busy,
+            onShop: () => context.push('/follows'),
+            onCart: () => context.push('/cart'),
+            onSupport: () => context.push('/messages'),
+            onBuyAlone: () => _addToCart(thenOpenCart: true),
+            onGroup: group == null
+                ? () => _addToCart(thenOpenCart: false)
+                : () => _joinGroup(group),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black38,
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        icon: Icon(icon, color: Colors.white, size: 20),
+      ),
+    );
+  }
+}
+
+class _PriceBand extends StatelessWidget {
+  const _PriceBand({
+    required this.price,
+    required this.compareAt,
+    required this.group,
+  });
+
+  final Object? price;
+  final num? compareAt;
+  final Map<String, dynamic>? group;
+
+  @override
+  Widget build(BuildContext context) {
+    final groupPrice = group?['group_price'];
+    final mainPrice = groupPrice ?? price;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Container(
+              color: _C.red,
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      style: const TextStyle(color: Colors.white),
+                      children: [
+                        TextSpan(
+                          text: groupPrice != null ? 'Prix groupé  ' : '',
+                          style: const TextStyle(fontSize: 15),
+                        ),
+                        TextSpan(
+                          text: _xof(mainPrice),
+                          style: const TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const TextSpan(
+                          text: ' FCFA',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (groupPrice != null || compareAt != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        groupPrice != null
+                            ? 'Prix seul ${_xof(price)} FCFA'
+                            : 'Avant ${_xof(compareAt)} FCFA',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          fontSize: 14,
+                          decoration: groupPrice != null
+                              ? null
+                              : TextDecoration.lineThrough,
+                          decorationColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (group != null)
+            Container(
+              width: 120,
+              color: const Color(0xFFFFE14D),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                'Achat groupé\nobjectif '
+                '${group!['target_quantity']}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Color(0xFF7A2E00),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupSection extends StatelessWidget {
+  const _GroupSection({
+    required this.groups,
+    required this.busy,
+    required this.onJoin,
+  });
+
+  final List<Map<String, dynamic>> groups;
+  final bool busy;
+  final ValueChanged<Map<String, dynamic>> onJoin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _C.red,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        padding: const EdgeInsets.all(3),
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Row(
+                children: [
+                  Text(
+                    'Achats groupés en cours',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                children: [
+                  for (final g in groups.take(3))
+                    _GroupRow(group: g, busy: busy, onJoin: () => onJoin(g)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupRow extends StatefulWidget {
+  const _GroupRow({
+    required this.group,
+    required this.busy,
+    required this.onJoin,
+  });
+
+  final Map<String, dynamic> group;
+  final bool busy;
+  final VoidCallback onJoin;
+
+  @override
+  State<_GroupRow> createState() => _GroupRowState();
+}
+
+class _GroupRowState extends State<_GroupRow> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.group;
+    final target = (g['target_quantity'] as num?)?.toInt() ?? 0;
+    final current = (g['current_quantity'] as num?)?.toInt() ?? 0;
+    final missing = (target - current).clamp(0, target);
+    final ends = DateTime.tryParse(g['ends_at']?.toString() ?? '');
+    final left = ends == null
+        ? Duration.zero
+        : ends.difference(DateTime.now().toUtc());
+    String two(int v) => v.toString().padLeft(2, '0');
+    final countdown = left.isNegative
+        ? 'Terminé'
+        : '${two(left.inHours)}:${two(left.inMinutes % 60)}:'
+            '${two(left.inSeconds % 60)}';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      child: Row(
+        children: [
+          const CircleAvatar(
+            radius: 22,
+            backgroundColor: Color(0xFFFDECEC),
+            child: Icon(Icons.groups_2, color: _C.red),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Il manque $missing ${missing > 1 ? 'personnes' : 'personne'}',
+                  style: const TextStyle(fontSize: 16),
+                ),
+                Text(
+                  'Fin dans $countdown',
+                  style: const TextStyle(color: _C.red, fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: _C.red,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            onPressed: widget.busy || left.isNegative ? null : widget.onJoin,
+            child: const Text('Rejoindre'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Guarantee extends StatelessWidget {
+  const _Guarantee(this.label, {this.highlight = false});
+
+  final String label;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.verified_user,
+            size: 16, color: highlight ? _C.green : _C.muted),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 15,
+            color: highlight ? _C.green : const Color(0xFF555555),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReviewsSection extends StatelessWidget {
+  const _ReviewsSection({required this.reviews});
+
+  final List<Map<String, dynamic>> reviews;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Avis des acheteurs', style: TextStyle(fontSize: 19)),
+          const SizedBox(height: 8),
+          if (reviews.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Pas encore d’avis sur ce produit.',
+                style: TextStyle(color: _C.muted),
+              ),
+            ),
+          for (final r in reviews)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      for (var i = 1; i <= 5; i++)
+                        Icon(
+                          i <= ((r['rating'] as num?)?.toInt() ?? 0)
+                              ? Icons.star
+                              : Icons.star_border,
+                          size: 16,
+                          color: const Color(0xFFF5A623),
+                        ),
+                      const SizedBox(width: 6),
+                      const Text(
+                        'Acheteur vérifié',
+                        style: TextStyle(color: _C.muted, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                  if ((r['body']?.toString() ?? '').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        r['body'].toString(),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, height: 1.45),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barre d'achat : Boutique · Panier · Service client · Achat seul · Groupe.
+class _BuyBar extends StatelessWidget {
+  const _BuyBar({
+    required this.price,
+    required this.groupPrice,
+    required this.busy,
+    required this.onShop,
+    required this.onCart,
+    required this.onSupport,
+    required this.onBuyAlone,
+    required this.onGroup,
+  });
+
+  final Object? price;
+  final Object? groupPrice;
+  final bool busy;
+  final VoidCallback onShop;
+  final VoidCallback onCart;
+  final VoidCallback onSupport;
+  final VoidCallback onBuyAlone;
+  final VoidCallback onGroup;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget small(IconData icon, String label, VoidCallback onTap) => Expanded(
+          flex: 2,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 28, color: const Color(0xFF555555)),
+                const SizedBox(height: 2),
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 13, color: Color(0xFF555555))),
+              ],
+            ),
+          ),
+        );
+
+    Widget big(Color color, String top, String bottom, VoidCallback onTap,
+            int flex) =>
+        Expanded(
+          flex: flex,
+          child: Material(
+            color: color,
+            child: InkWell(
+              onTap: busy ? null : onTap,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    top,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    bottom,
+                    style: const TextStyle(color: Colors.white, fontSize: 16),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+    return Material(
+      color: Colors.white,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 66,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              small(Icons.storefront_outlined, 'Boutique', onShop),
+              small(Icons.shopping_cart_outlined, 'Panier', onCart),
+              small(Icons.support_agent, 'Service', onSupport),
+              big(_C.redSoft, '${_xof(price)} F', 'Achat seul', onBuyAlone, 4),
+              big(
+                _C.red,
+                groupPrice != null ? '${_xof(groupPrice)} F' : 'Ajouter',
+                groupPrice != null ? 'Achat groupé' : 'au panier',
+                onGroup,
+                5,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

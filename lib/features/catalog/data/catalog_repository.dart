@@ -86,6 +86,54 @@ class CatalogRepository {
     return _maps(rows);
   }
 
+  /// Fiche produit : produit actif, sa boutique et toutes ses images.
+  Future<Map<String, dynamic>?> product(String productId) async {
+    final row = await client
+        .from('products')
+        .select(
+          'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
+          'status,is_expirable,expiry_date,created_at,'
+          'shops(id,name,status),product_images(storage_path,sort_order,alt_text)',
+        )
+        .eq('id', productId)
+        .eq('status', 'ACTIVE')
+        .maybeSingle();
+    return row == null ? null : Map<String, dynamic>.from(row);
+  }
+
+  /// Achats groupés ouverts sur ce produit, du plus urgent au moins urgent.
+  Future<List<Map<String, dynamic>>> openGroupBuys(String productId) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    final rows = await client
+        .from('group_buys')
+        .select(
+          'id,product_id,title,target_quantity,current_quantity,group_price,'
+          'starts_at,ends_at,status',
+        )
+        .eq('product_id', productId)
+        .eq('status', 'OPEN')
+        .lte('starts_at', now)
+        .gt('ends_at', now)
+        .order('ends_at')
+        .limit(5);
+    return _maps(rows);
+  }
+
+  /// Derniers avis publiés du produit.
+  Future<List<Map<String, dynamic>>> productReviews(
+    String productId, {
+    int limit = 3,
+  }) async {
+    final rows = await client
+        .from('reviews')
+        .select('id,rating,body,created_at')
+        .eq('product_id', productId)
+        .eq('status', 'PUBLISHED')
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return _maps(rows);
+  }
+
   Future<String?> productImageUrl(String storagePath) async {
     final path = storagePath.trim();
     if (path.isEmpty) return null;

@@ -387,6 +387,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   final storagePath = _firstImagePath(product);
                   return _ProductTile(
                     product: product,
+                    onOpen: () => context.push('/product/${product['id']}'),
                     imageUrl: storagePath == null || catalog == null
                         ? Future.value(null)
                         : catalog.productImageUrl(storagePath),
@@ -795,11 +796,13 @@ class _ProductTile extends StatelessWidget {
     required this.product,
     required this.imageUrl,
     required this.onAdd,
+    required this.onOpen,
   });
 
   final Map<String, dynamic> product;
   final Future<String?> imageUrl;
   final VoidCallback onAdd;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -816,7 +819,7 @@ class _ProductTile extends StatelessWidget {
     return Material(
       color: Colors.white,
       child: InkWell(
-        onTap: onAdd,
+        onTap: onOpen,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
