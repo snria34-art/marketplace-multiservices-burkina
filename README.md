@@ -37,11 +37,11 @@ Le workflow GitHub Actions prévu exécute `flutter analyze` et `flutter test`. 
 
 ## Base de données et migrations
 
-Au 6 novembre 2026, le contrôle Supabase en lecture seule relève **321 migrations appliquées** sur la base active. Ce chiffre décrit l'historique distant, pas le degré de complétude fonctionnelle.
+Au 2 décembre 2026, la base active (`piojnvhpqbyvaijzhatm`) compte **357 migrations appliquées**, et `supabase/migrations/` contient exactement les mêmes 357 numéros de version. Ce chiffre décrit l'historique, pas le degré de complétude fonctionnelle.
 
 Les corrections récentes du stock par variante, des annulations, des fonctions administrateur et des RPC coursier sont documentées dans [l'audit du 4 novembre 2026](docs/audit-2026-11-04.md).
 
-**Point bloquant de reproductibilité :** les 15 migrations de correction de novembre 2026 sont maintenant présentes dans `supabase/migrations/`. L'historique SQL plus ancien reste incomplet dans le dépôt ; la reconstruction d'une base vide n'est donc pas encore démontrée.
+**Reproductibilité :** les 9 migrations des 15–20 novembre 2026 (remboursements AUD-02, livraison push par appareil, options et recherche restaurant), appliquées directement sur la base, ont été rapatriées le 2 décembre 2026 ; leur contenu est identique octet par octet à `supabase_migrations.schema_migrations` (contrôle md5). La reconstruction d'une base vide par `supabase db reset` n'a pas encore été exécutée : elle reste à démontrer.
 
 Consulter également [l'audit complet du 6 novembre 2026](docs/audit-complet-2026-11-06.md), [l'audit du 4 novembre 2026](docs/audit-2026-11-04.md) et [l'audit du 11 octobre 2026](docs/audit-2026-10-11.md) pour les constats détaillés et historiques.
 
