@@ -94,3 +94,13 @@ Vérification en ligne après application : 3 colonnes produit, 3 colonnes parti
 | L'admin ne pouvait pas ouvrir les pièces des vendeurs | **Corrigé** : lecture admin sur le stockage `documents` |
 | Code personnel (agents, admin) | Déjà protégé contre les essais répétés |
 | Stockage : produits, boutiques, preuves de livraison, ordonnances | Règles par propriétaire / admin : conformes |
+
+### 3e passe (22 h 10) — fonctionnement en arrière-plan
+| Point | Résultat |
+|---|---|
+| Tâches planifiées (24 h) | Toutes réussies ; moniteur de santé en échec jusqu'à 11 h 55 (secret manquant), réparé depuis |
+| **Prestataires de paiement** | **CinetPay et Wave non configurés : aucun paiement possible** → voir `docs/mise-en-service.md` |
+| **Notifications push** | **Jamais envoyées** : secret `push_dispatch_secret` absent, fonction `dispatch-push-notifications` non déployée, Firebase non configuré (App et serveur) |
+| Démarrage sans Firebase | Sans plantage : le push est simplement désactivé |
+| Compilation Android | Plugin Google Services ajouté, activé seulement si `google-services.json` est présent |
+| OpenAI | Non configuré : la modération manuelle des produits fonctionne |
