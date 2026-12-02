@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+/// Onglets de la barre principale : Accueil · Suivis · BONS · Messages · Moi.
+enum MainTab { home, follows, deals, messages, account }
+
+/// Barre de navigation basse partagée par l'accueil et la page « Moi ».
+class MainBottomBar extends StatelessWidget {
+  const MainBottomBar({super.key, required this.current});
+
+  final MainTab current;
+
+  static const red = Color(0xFFE5322D);
+  static const _grey = Color(0xFF555555);
+
+  void _go(BuildContext context, MainTab tab) {
+    if (tab == current) return;
+    switch (tab) {
+      case MainTab.home:
+        context.go('/');
+      case MainTab.follows:
+        context.push('/follows');
+      case MainTab.deals:
+        context.push('/promotions');
+      case MainTab.messages:
+        context.push('/messages');
+      case MainTab.account:
+        context.go('/moi');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(MainTab tab, IconData icon, IconData activeIcon, String label) {
+      final active = tab == current;
+      final color = active ? red : _grey;
+      return Expanded(
+        child: InkWell(
+          onTap: () => _go(context, tab),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(active ? activeIcon : icon, color: color, size: 28),
+              const SizedBox(height: 2),
+              Text(label, style: TextStyle(fontSize: 12, color: color)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: Colors.white,
+      elevation: 8,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: Row(
+            children: [
+              item(MainTab.home, Icons.home_outlined, Icons.home_rounded,
+                  'Accueil'),
+              item(MainTab.follows, Icons.add_box_outlined, Icons.add_box,
+                  'Suivis'),
+              Expanded(
+                child: InkWell(
+                  onTap: () => _go(context, MainTab.deals),
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'BONS',
+                        style: TextStyle(
+                          color: red,
+                          fontSize: 26,
+                          height: 1,
+                          fontWeight: FontWeight.w900,
+                          fontStyle: FontStyle.italic,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Mes réductions',
+                        style: TextStyle(fontSize: 12, color: _grey),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              item(MainTab.messages, Icons.chat_bubble_outline,
+                  Icons.chat_bubble, 'Messages'),
+              item(MainTab.account, Icons.person_outline, Icons.person,
+                  'Moi'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

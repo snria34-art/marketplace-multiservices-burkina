@@ -4,8 +4,65 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 
+/// Étapes affichées dans « Moi › Mes commandes ».
+enum OrderBucket {
+  pay('À payer', Icons.account_balance_wallet_outlined, {'PENDING_PAYMENT'}),
+  group('Achat groupé', Icons.groups_2_outlined, <String>{}),
+  preparing('En préparation', Icons.inventory_2_outlined,
+      {'PAID', 'CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP'}),
+  receiving('À recevoir', Icons.local_shipping_outlined,
+      {'IN_TRANSIT', 'PARTIALLY_FULFILLED'}),
+  review('À évaluer', Icons.rate_review_outlined, {'DELIVERED'}),
+  refund('Remboursements', Icons.currency_exchange,
+      {'REFUNDED', 'DISPUTED'});
+
+  const OrderBucket(this.label, this.icon, this.statuses);
+
+  final String label;
+  final IconData icon;
+  final Set<String> statuses;
+
+  static const mainRow = [pay, group, preparing, receiving, review];
+
+  static OrderBucket? byName(String? name) {
+    for (final bucket in values) {
+      if (bucket.name == name) return bucket;
+    }
+    return null;
+  }
+
+  /// Étape d'une commande ; une commande terminée n'est plus « à évaluer ».
+  static OrderBucket? of(Map<String, dynamic> order) {
+    final status = order['status']?.toString().toUpperCase() ?? '';
+    for (final bucket in values) {
+      if (bucket.statuses.contains(status)) {
+        if (bucket == review && order['completed_at'] != null) return null;
+        return bucket;
+      }
+    }
+    return null;
+  }
+}
+
+const _statusLabels = {
+  'PENDING_PAYMENT': 'En attente de paiement',
+  'PAID': 'Payée',
+  'CONFIRMED': 'Confirmée',
+  'PREPARING': 'En préparation',
+  'READY_FOR_PICKUP': 'Prête pour enlèvement',
+  'PARTIALLY_FULFILLED': 'Partiellement livrée',
+  'IN_TRANSIT': 'En cours de livraison',
+  'DELIVERED': 'Livrée',
+  'CANCELLED': 'Annulée',
+  'REFUNDED': 'Remboursée',
+  'DISPUTED': 'Litige en cours',
+};
+
 class OrdersPage extends ConsumerStatefulWidget {
-  const OrdersPage({super.key});
+  const OrdersPage({super.key, this.bucket});
+
+  /// Filtre facultatif (`/orders?etape=pay`).
+  final OrderBucket? bucket;
 
   @override
   ConsumerState<OrdersPage> createState() => _OrdersPageState();
@@ -39,7 +96,11 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes commandes')),
+      appBar: AppBar(
+        title: Text(widget.bucket == null
+            ? 'Mes commandes'
+            : 'Mes commandes · ${widget.bucket!.label}'),
+      ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {
@@ -55,8 +116,11 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
             );
           }
 
-          final orders =
-              snapshot.data ?? const <Map<String, dynamic>>[];
+          final all = snapshot.data ?? const <Map<String, dynamic>>[];
+          final bucket = widget.bucket;
+          final orders = bucket == null
+              ? all
+              : all.where((o) => OrderBucket.of(o) == bucket).toList();
 
           if (orders.isEmpty) {
             return const Center(
@@ -78,7 +142,8 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                 final rawStatus = order['status']?.toString() ?? '';
                 final status = order['completed_at'] != null
                     ? 'Commande terminée'
-                    : rawStatus.replaceAll('_', ' ');
+                    : (_statusLabels[rawStatus.toUpperCase()] ??
+                        rawStatus.replaceAll('_', ' '));
                 final orderId = order['order_id']?.toString() ?? '';
 
                 return Card(

@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/navigation/app_navigation.dart';
 import '../../core/providers/repository_providers.dart';
 import '../../features/auth/presentation/access_status_page.dart';
+import '../../features/account/presentation/account_page.dart';
 import 'route_access.dart';
 
 import '../../features/auth/presentation/sign_in_page.dart';
@@ -227,7 +228,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return CheckoutPage(cartId: cartId);
         },
       ),
-      GoRoute(path: '/orders', builder: (_, __) => const OrdersPage()),
+      GoRoute(
+        path: '/orders',
+        builder: (_, state) => OrdersPage(
+          bucket: OrderBucket.byName(state.uri.queryParameters['etape']),
+        ),
+      ),
+      GoRoute(path: '/moi', builder: (_, __) => const AccountPage()),
       GoRoute(
         path: '/orders/:orderId',
         builder: (_, state) {

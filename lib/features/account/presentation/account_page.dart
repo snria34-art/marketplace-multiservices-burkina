@@ -1,0 +1,322 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/providers/repository_providers.dart';
+import '../../../core/widgets/account_session_action_button.dart';
+import '../../../core/widgets/main_bottom_bar.dart';
+import '../../checkout/presentation/orders_page.dart';
+
+/// Page « Moi » : profil, commandes par étape, raccourcis du compte.
+class AccountPage extends ConsumerStatefulWidget {
+  const AccountPage({super.key});
+
+  @override
+  ConsumerState<AccountPage> createState() => _AccountPageState();
+}
+
+class _AccountPageState extends ConsumerState<AccountPage> {
+  static const _red = Color(0xFFE5322D);
+  static const _orange = Color(0xFFF08A00);
+
+  Future<Map<OrderBucket, int>>? _counts;
+
+  @override
+  void initState() {
+    super.initState();
+    _counts = _loadCounts();
+  }
+
+  Future<Map<OrderBucket, int>> _loadCounts() async {
+    final repo = ref.read(checkoutRepositoryProvider);
+    final client = ref.read(supabaseProvider);
+    if (repo == null || client?.auth.currentUser == null) return const {};
+    final orders = await repo.orders(limit: 50);
+    final counts = <OrderBucket, int>{};
+    for (final order in orders) {
+      final bucket = OrderBucket.of(order);
+      if (bucket != null) counts[bucket] = (counts[bucket] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(supabaseProvider)?.auth.currentUser;
+    final meta = user?.userMetadata ?? const <String, dynamic>{};
+    final name = (meta['full_name'] ?? meta['name'] ?? user?.email ?? '')
+        .toString();
+    final contact = user?.phone?.isNotEmpty == true ? user!.phone! : user?.email;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F4F4),
+      bottomNavigationBar: const MainBottomBar(current: MainTab.account),
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          color: _red,
+          onRefresh: () async {
+            final next = _loadCounts();
+            setState(() => _counts = next);
+            await next;
+          },
+          child: ListView(
+            children: [
+              // ---- Profil
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: const Color(0xFF5B6CC9),
+                      child: Text(
+                        name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: user == null
+                          ? Align(
+                              alignment: Alignment.centerLeft,
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _red,
+                                ),
+                                onPressed: () => context.push('/auth'),
+                                child: const Text('Se connecter'),
+                              ),
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 22),
+                                ),
+                                if (contact != null && contact.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      contact,
+                                      style: const TextStyle(
+                                        color: Color(0xFF757575),
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              // ---- Bandeau bons de réduction
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Material(
+                  color: const Color(0xFFFDECEC),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => context.push('/promotions'),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      child: Row(
+                        children: [
+                          Text(
+                            'Mes bons',
+                            style: TextStyle(
+                              color: _red,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Prenez vos bons avant de commander',
+                              style: TextStyle(color: _red, fontSize: 15),
+                            ),
+                          ),
+                          Icon(Icons.chevron_right, color: _red),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              // ---- Mes commandes
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 14),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Mes commandes',
+                            style: TextStyle(fontSize: 20),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => context.push('/orders'),
+                          child: const Text(
+                            'Tout voir ›',
+                            style: TextStyle(color: Color(0xFF8C8C8C)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    FutureBuilder<Map<OrderBucket, int>>(
+                      future: _counts,
+                      builder: (context, snapshot) {
+                        final counts = snapshot.data ?? const {};
+                        return Row(
+                          children: [
+                            for (final bucket in OrderBucket.mainRow)
+                              _Shortcut(
+                                icon: bucket.icon,
+                                label: bucket.label,
+                                color: const Color(0xFF555555),
+                                badge: counts[bucket] ?? 0,
+                                onTap: () => bucket == OrderBucket.group
+                                    ? context.push('/group-buy')
+                                    : context.push(
+                                        '/orders?etape=${bucket.name}',
+                                      ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              _ShortcutPanel(
+                color: _red,
+                items: [
+                  (Icons.confirmation_number, 'Mes bons', '/promotions'),
+                  (Icons.storefront, 'Boutiques suivies', '/follows'),
+                  (Icons.notifications, 'Notifications', '/notifications'),
+                  (Icons.groups_2, 'Achats groupés', '/group-buy'),
+                  (Icons.currency_exchange, 'Remboursements',
+                      '/orders?etape=refund'),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _ShortcutPanel(
+                color: _orange,
+                outlined: true,
+                items: [
+                  (Icons.eco_outlined, 'Anti-gaspi', '/expiry'),
+                  (Icons.directions_bus_outlined, 'Transport', '/transport'),
+                  (Icons.storefront_outlined, 'Espace vendeur', '/seller'),
+                  (Icons.support_agent, 'Service client', '/messages'),
+                  (Icons.settings_outlined, 'Paramètres',
+                      '/notifications/preferences'),
+                ],
+              ),
+              if (user != null)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: Center(child: AccountSessionActionButton()),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShortcutPanel extends StatelessWidget {
+  const _ShortcutPanel({
+    required this.items,
+    required this.color,
+    this.outlined = false,
+  });
+
+  final List<(IconData, String, String)> items;
+  final Color color;
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 4),
+      child: Row(
+        children: [
+          for (final (icon, label, route) in items)
+            _Shortcut(
+              icon: icon,
+              label: label,
+              color: color,
+              onTap: () => context.push(route),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Shortcut extends StatelessWidget {
+  const _Shortcut({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              Badge(
+                isLabelVisible: badge > 0,
+                label: Text(badge > 99 ? '99+' : '$badge'),
+                backgroundColor: const Color(0xFFE5322D),
+                child: Icon(icon, size: 32, color: color),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: Color(0xFF444444)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

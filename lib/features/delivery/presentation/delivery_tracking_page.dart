@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -145,117 +146,56 @@ class _DeliveryTrackingPageState
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.all(12),
-            itemCount: packages.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (_, index) {
-              final package = packages[index];
-              final assignment = package['assignment'] is Map
-                  ? Map<String, dynamic>.from(package['assignment'] as Map)
-                  : null;
-              final location = package['latest_location'] is Map
-                  ? Map<String, dynamic>.from(
-                      package['latest_location'] as Map,
-                    )
-                  : null;
-              final point = location == null
-                  ? null
-                  : _parsePoint(location['location']);
+          // Carte en tête : dernière position connue d'un livreur.
+          LatLng? mapPoint;
+          for (final package in packages) {
+            final location = package['latest_location'];
+            if (location is Map) {
+              mapPoint = _parsePoint(location['location']);
+              if (mapPoint != null) break;
+            }
+          }
 
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          return ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              if (mapPoint != null)
+                SizedBox(
+                  height: 240,
+                  child: FlutterMap(
+                    options: MapOptions(
+                      initialCenter: mapPoint,
+                      initialZoom: 14,
+                      minZoom: 5,
+                      maxZoom: 19,
+                    ),
                     children: [
-                      Text(
-                        'Boutique : ' +
-                            (package['shop_name']?.toString() ??
-                                'Boutique'),
-                        style: Theme.of(context).textTheme.titleMedium,
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName:
+                            'marketplace_multiservices_burkina',
+                        maxZoom: 19,
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Colis : ' +
-                            (package['id']?.toString() ?? '-') +
-                            '\nÉtat : ' +
-                            (package['status']?.toString() ?? '-'),
-                      ),
-                      const SizedBox(height: 10),
-                      LinearProgressIndicator(
-                        value: _progress(package['status']?.toString()),
-                      ),
-                      const SizedBox(height: 10),
-                      if (assignment != null)
-                        Text(
-                          'Affectation : ' +
-                              (assignment['status']?.toString() ?? '-'),
-                        ),
-                      if (location != null) ...[
-                        const SizedBox(height: 10),
-                        const Divider(),
-                        const Text('Dernière position du livreur'),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Position : ' +
-                              (location['location']?.toString() ?? '-') +
-                              '\nPrécision : ' +
-                              (location['accuracy_m']?.toString() ??
-                                  '-') +
-                              ' m\nMise à jour : ' +
-                              (location['recorded_at']?.toString() ?? '-'),
-                        ),
-                        if (point != null) ...[
-                          const SizedBox(height: 10),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: SizedBox(
-                              height: 220,
-                              child: FlutterMap(
-                                options: MapOptions(
-                                  initialCenter: point,
-                                  initialZoom: 15,
-                                  minZoom: 5,
-                                  maxZoom: 19,
-                                ),
-                                children: [
-                                  TileLayer(
-                                    urlTemplate:
-                                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                    userAgentPackageName:
-                                        'marketplace_multiservices_burkina',
-                                    maxZoom: 19,
-                                  ),
-                                  MarkerLayer(
-                                    markers: [
-                                      Marker(
-                                        point: point,
-                                        width: 48,
-                                        height: 48,
-                                        child: const Icon(
-                                          Icons.location_on,
-                                          size: 44,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  SimpleAttributionWidget(
-                                    source: const Text(
-                                      'OpenStreetMap contributors',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                      MarkerLayer(
+                        markers: [
+                          Marker(
+                            point: mapPoint,
+                            width: 140,
+                            height: 70,
+                            child: const _MapBadge(),
                           ),
                         ],
-                      ],
+                      ),
+                      SimpleAttributionWidget(
+                        source: const Text('OpenStreetMap contributors'),
+                      ),
                     ],
                   ),
                 ),
-              );
-            },
+              for (final package in packages) _PackageCard(package: package),
+              const SizedBox(height: 24),
+            ],
           );
         },
       ),
@@ -319,22 +259,216 @@ class _DeliveryTrackingPageState
       lat <= 90 &&
       lng >= -180 &&
       lng <= 180;
+}
 
-  double _progress(String? status) {
-    switch (status) {
-      case 'CREATED':
-        return 0.15;
-      case 'READY_FOR_PICKUP':
-      case 'ASSIGNED':
-        return 0.35;
-      case 'PICKED_UP':
-        return 0.55;
-      case 'IN_TRANSIT':
-        return 0.75;
-      case 'DELIVERED':
-        return 1;
-      default:
-        return 0.1;
-    }
+class _MapBadge extends StatelessWidget {
+  const _MapBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black26)],
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.delivery_dining, color: _TrackingColors.green, size: 18),
+              SizedBox(width: 4),
+              Text('Livreur', style: TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const Icon(Icons.location_on, color: _TrackingColors.green, size: 30),
+      ],
+    );
+  }
+}
+
+class _TrackingColors {
+  static const green = Color(0xFF1FA83C);
+  static const red = Color(0xFFE5322D);
+  static const muted = Color(0xFF8C8C8C);
+}
+
+/// Étapes normales d'un colis, dans l'ordre.
+const _steps = [
+  ('CREATED', 'Colis préparé par la boutique'),
+  ('READY_FOR_PICKUP', 'Prêt pour l’enlèvement'),
+  ('ASSIGNED', 'Livreur désigné'),
+  ('PICKED_UP', 'Colis récupéré par le livreur'),
+  ('IN_TRANSIT', 'En route vers vous'),
+  ('DELIVERED', 'Livré'),
+];
+
+const _incidents = {
+  'RETURNED': 'Colis retourné à la boutique',
+  'DAMAGED': 'Colis endommagé — le service client vous contacte',
+  'LOST': 'Colis perdu — le service client vous contacte',
+  'CANCELLED': 'Livraison annulée',
+};
+
+class _PackageCard extends StatelessWidget {
+  const _PackageCard({required this.package});
+
+  final Map<String, dynamic> package;
+
+  String _short(String id) =>
+      id.length > 8 ? id.substring(0, 8).toUpperCase() : id.toUpperCase();
+
+  String? _when(Object? raw) {
+    final date = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
+    if (date == null) return null;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year} '
+        '${two(date.hour)}:${two(date.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final id = package['id']?.toString() ?? '';
+    final status = package['status']?.toString().toUpperCase() ?? '';
+    final assignment = package['assignment'] is Map
+        ? Map<String, dynamic>.from(package['assignment'] as Map)
+        : null;
+    final current = _steps.indexWhere((step) => step.$1 == status);
+    final incident = _incidents[status];
+    final delivered = status == 'DELIVERED';
+    final headline = incident ??
+        (current >= 0 ? _steps[current].$2 : 'Suivi en cours');
+    final headlineTime = _when(
+      delivered
+          ? package['delivered_at']
+          : status == 'PICKED_UP'
+              ? package['picked_up_at']
+              : package['updated_at'],
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.inventory_2_outlined, size: 30),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '${package['shop_name'] ?? 'Boutique'} · Colis ${_short(id)}',
+                  style: const TextStyle(fontSize: 17),
+                ),
+              ),
+              OutlinedButton(
+                onPressed: id.isEmpty
+                    ? null
+                    : () {
+                        Clipboard.setData(ClipboardData(text: id));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Numéro copié.')),
+                        );
+                      },
+                child: const Text('Copier'),
+              ),
+            ],
+          ),
+          const Divider(height: 24),
+          Row(
+            children: [
+              const Icon(Icons.person_outline, size: 30),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  assignment == null
+                      ? 'Livreur : en attente d’affectation'
+                      : 'Livreur affecté',
+                  style: const TextStyle(fontSize: 17),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 24),
+          // Étape actuelle, en vert (ou rouge en cas d'incident)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                incident != null ? Icons.error : Icons.check_circle,
+                color: incident != null
+                    ? _TrackingColors.red
+                    : _TrackingColors.green,
+                size: 28,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      headline,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: incident != null
+                            ? _TrackingColors.red
+                            : _TrackingColors.green,
+                      ),
+                    ),
+                    if (headlineTime != null)
+                      Text(
+                        headlineTime,
+                        style: const TextStyle(
+                          color: _TrackingColors.green,
+                          fontSize: 15,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (incident == null) ...[
+            const SizedBox(height: 10),
+            // Frise des étapes déjà franchies (de la plus récente à la plus ancienne)
+            for (var i = current - 1; i >= 0; i--)
+              Padding(
+                padding: const EdgeInsets.only(left: 9, bottom: 2),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFCCCCCC),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 21),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          _steps[i].$2,
+                          style: const TextStyle(
+                            color: _TrackingColors.muted,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
   }
 }

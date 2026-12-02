@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
-import '../../../core/widgets/account_session_action_button.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/main_bottom_bar.dart';
 import '../../modules/presentation/service_module_sliver.dart';
 
 /// Couleurs de l'accueil « vitrine » : rouge pour les prix et l'onglet actif,
@@ -216,59 +216,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  void _openAccountSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        void go(String route) {
-          Navigator.of(sheetContext).pop();
-          context.push(route);
-        }
-
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.receipt_long_outlined),
-                title: const Text('Mes commandes'),
-                onTap: () => go('/orders'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.shopping_cart_outlined),
-                title: const Text('Mon panier'),
-                onTap: () => go('/cart'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.groups_2_outlined),
-                title: const Text('Mes achats groupés'),
-                onTap: () => go('/group-buy'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.notifications_none),
-                title: const Text('Notifications'),
-                onTap: () => go('/notifications'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.storefront_outlined),
-                title: const Text('Espace vendeur'),
-                onTap: () => go('/seller'),
-              ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: AccountSessionActionButton(),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -310,6 +257,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                   ),
                   if (_tab.isRecommended && _search.isEmpty) ...[
+                    const SliverToBoxAdapter(child: _ShortcutRow()),
                     SliverToBoxAdapter(
                       child: _GroupBuyBanner(
                         onTap: () => context.push('/group-buy'),
@@ -357,12 +305,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           },
         ),
       ),
-      bottomNavigationBar: _HomeBottomBar(
-        onFollows: () => context.push('/follows'),
-        onDeals: () => context.push('/promotions'),
-        onMessages: () => context.push('/messages'),
-        onAccount: _openAccountSheet,
-      ),
+      bottomNavigationBar: const MainBottomBar(current: MainTab.home),
     );
   }
 
@@ -1048,113 +991,57 @@ class _ImagePlaceholder extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Barre de navigation basse : Accueil · Suivis · BONS · Messages · Moi
+// Raccourcis ronds de l'onglet Recommandés (vers des fonctions réelles)
 // ---------------------------------------------------------------------------
-class _HomeBottomBar extends StatelessWidget {
-  const _HomeBottomBar({
-    required this.onFollows,
-    required this.onDeals,
-    required this.onMessages,
-    required this.onAccount,
-  });
+class _ShortcutRow extends StatelessWidget {
+  const _ShortcutRow();
 
-  final VoidCallback onFollows;
-  final VoidCallback onDeals;
-  final VoidCallback onMessages;
-  final VoidCallback onAccount;
+  static const _items = [
+    (Icons.local_offer, 'Promotions', '/promotions', Color(0xFFE5322D)),
+    (Icons.groups_2, 'Achat groupé', '/group-buy', Color(0xFF1FA83C)),
+    (Icons.eco, 'Anti-gaspi', '/expiry', Color(0xFF2E9D4A)),
+    (Icons.restaurant, 'Restaurants', '/restaurants', Color(0xFFF08A00)),
+    (Icons.directions_bus, 'Transport', '/transport', Color(0xFF1E6FD9)),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return Container(
       color: Colors.white,
-      elevation: 8,
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 62,
-          child: Row(
-            children: [
-              const _NavItem(
-                icon: Icons.home_rounded,
-                label: 'Accueil',
-                active: true,
-              ),
-              _NavItem(
-                icon: Icons.add_box_outlined,
-                label: 'Suivis',
-                onTap: onFollows,
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: onDeals,
-                  child: const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'BONS',
-                        style: TextStyle(
-                          color: _Palette.red,
-                          fontSize: 26,
-                          height: 1,
-                          fontWeight: FontWeight.w900,
-                          fontStyle: FontStyle.italic,
-                          letterSpacing: -0.5,
-                        ),
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 12),
+      child: Row(
+        children: [
+          for (final (icon, label, route, color) in _items)
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => context.push(route),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      SizedBox(height: 3),
-                      Text(
-                        'Mes réductions',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF555555)),
+                      child: Icon(icon, color: Colors.white, size: 28),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF444444),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-              _NavItem(
-                icon: Icons.chat_bubble_outline,
-                label: 'Messages',
-                onTap: onMessages,
-              ),
-              _NavItem(
-                icon: Icons.person_outline,
-                label: 'Moi',
-                onTap: onAccount,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    this.onTap,
-    this.active = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = active ? _Palette.red : const Color(0xFF555555);
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 12, color: color)),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
