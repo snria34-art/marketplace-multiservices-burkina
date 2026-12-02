@@ -574,7 +574,7 @@ class _GroupBuyNotice extends StatelessWidget {
                       'qui ont payé comptent.',
             ),
             const Text(
-              'Si le groupe n’est pas complet à temps, vous êtes '
+              'Le groupe dure 24 heures. S’il n’est pas complet, vous êtes '
               'remboursé intégralement.',
             ),
           ],

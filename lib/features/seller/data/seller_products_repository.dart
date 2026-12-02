@@ -74,13 +74,12 @@ class SellerProductsRepository {
     required String productId,
     required num? groupPrice,
     int groupTarget = 2,
-    int durationHours = 24,
   }) async {
     await client.rpc('set_product_group_offer', params: {
       'p_product_id': productId,
       'p_group_price': groupPrice,
       'p_group_target': groupTarget,
-      'p_duration_hours': durationHours,
+      'p_duration_hours': 24,
     });
   }
 

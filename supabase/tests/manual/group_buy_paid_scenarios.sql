@@ -118,9 +118,11 @@ select as_user('a0000000-0000-0000-0000-00000000000a');
 select t('34 code personnel exigé', err($$select set_product_group_offer('70000000-0000-0000-0000-000000000003',2000,2,24)$$)='personal_code_required');
 select set_config('test.code','ok',false);
 create temp table r35 as select err($$select set_product_group_offer('70000000-0000-0000-0000-000000000003',2000,4,48)$$) e;
-select t('35 offre enregistrée avec code', (select e from r35)='no_error' and (select group_price||'/'||group_target||'/'||group_duration_hours from products where id='70000000-0000-0000-0000-000000000003')='2000.00/4/48');
+select t('35 offre enregistrée avec code', (select e from r35)='no_error' and (select group_price||'/'||group_target||'/'||group_duration_hours from products where id='70000000-0000-0000-0000-000000000003')='2000.00/4/24');
 create temp table r36 as select err($$select set_product_group_offer('70000000-0000-0000-0000-000000000003',null,2,24)$$) e;
 select t('36 désactivation', (select e from r36)='no_error' and (select group_price from products where id='70000000-0000-0000-0000-000000000003') is null);
+
+select t('37 durée toujours 24 h (48 refusé en direct)', err($$update products set group_duration_hours=48 where id='70000000-0000-0000-0000-000000000001'$$) like '%products_group_offer_valid%');
 
 select n, case when ok then 'OK ' else 'ÉCHEC' end, name from results order by n;
 select count(*) filter (where ok) || '/' || count(*) as total from results;

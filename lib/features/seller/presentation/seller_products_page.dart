@@ -184,7 +184,6 @@ class _SellerProductsPageState
         productId: product['id'].toString(),
         groupPrice: result.price,
         groupTarget: result.target,
-        durationHours: result.hours,
       );
       if (!mounted) return;
       _show(result.price == null
@@ -781,10 +780,9 @@ class _NewProductDialogState extends State<_NewProductDialog> {
 }
 
 class _GroupOfferResult {
-  const _GroupOfferResult(this.price, this.target, this.hours);
+  const _GroupOfferResult(this.price, this.target);
   final num? price;
   final int target;
-  final int hours;
 }
 
 /// Réglage de l'achat groupé : prix, nombre d'acheteurs payés, durée.
@@ -799,10 +797,7 @@ class _GroupOfferDialog extends StatefulWidget {
 class _GroupOfferDialogState extends State<_GroupOfferDialog> {
   late final TextEditingController _price;
   late int _target;
-  late int _hours;
   String? _error;
-
-  static const _durations = [6, 12, 24, 48, 72];
 
   @override
   void initState() {
@@ -811,8 +806,6 @@ class _GroupOfferDialogState extends State<_GroupOfferDialog> {
       text: widget.product['group_price']?.toString() ?? '',
     );
     _target = int.tryParse('${widget.product['group_target']}') ?? 2;
-    _hours = int.tryParse('${widget.product['group_duration_hours']}') ?? 24;
-    if (!_durations.contains(_hours)) _hours = 24;
   }
 
   @override
@@ -832,7 +825,7 @@ class _GroupOfferDialogState extends State<_GroupOfferDialog> {
       setState(() => _error = 'Le prix groupé doit être inférieur à $normal FCFA.');
       return;
     }
-    Navigator.pop(context, _GroupOfferResult(value, _target, _hours));
+    Navigator.pop(context, _GroupOfferResult(value, _target));
   }
 
   @override
@@ -865,19 +858,17 @@ class _GroupOfferDialogState extends State<_GroupOfferDialog> {
               label: '$_target',
               onChanged: (v) => setState(() => _target = v.round()),
             ),
-            DropdownButtonFormField<int>(
-              initialValue: _hours,
-              decoration: const InputDecoration(labelText: 'Durée du groupe'),
-              items: [
-                for (final h in _durations)
-                  DropdownMenuItem(value: h, child: Text('$h heures')),
-              ],
-              onChanged: (v) => setState(() => _hours = v ?? 24),
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.timer_outlined),
+              title: Text('Durée : 24 heures'),
+              subtitle: Text('Identique pour tous les produits.'),
             ),
             const SizedBox(height: 8),
             const Text(
-              'Le groupe démarre au paiement du premier acheteur. S’il '
-              'n’est pas complet à temps, les acheteurs sont remboursés.',
+              'Le groupe démarre au paiement du premier acheteur et dure 24 h. '
+              'S’il n’est pas complet, les acheteurs payés sont remboursés '
+              'intégralement après validation de l’admin.',
               style: TextStyle(fontSize: 12),
             ),
           ],
@@ -887,7 +878,7 @@ class _GroupOfferDialogState extends State<_GroupOfferDialog> {
         if (active)
           TextButton(
             onPressed: () =>
-                Navigator.pop(context, _GroupOfferResult(null, _target, _hours)),
+                Navigator.pop(context, _GroupOfferResult(null, _target)),
             child: const Text('Désactiver'),
           ),
         TextButton(
