@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
-import '../../../core/widgets/account_session_action_button.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
+import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../checkout/presentation/orders_page.dart';
 
 /// Page « Moi » : profil, commandes par étape, raccourcis du compte.
@@ -60,7 +60,9 @@ class _AccountPageState extends ConsumerState<AccountPage> {
             setState(() => _counts = next);
             await next;
           },
-          child: ListView(
+          child: CustomScrollView(
+            slivers: [
+              SliverList.list(
             children: [
               // ---- Profil
               Container(
@@ -226,15 +228,12 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   (Icons.directions_bus_outlined, 'Transport', '/transport'),
                   (Icons.storefront_outlined, 'Espace vendeur', '/seller'),
                   (Icons.support_agent, 'Service client', '/messages'),
-                  (Icons.settings_outlined, 'Paramètres',
-                      '/notifications/preferences'),
+                  (Icons.settings_outlined, 'Paramètres', '/parametres'),
                 ],
               ),
-              if (user != null)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  child: Center(child: AccountSessionActionButton()),
-                ),
+            ],
+              ),
+              const RecommendedProductsSliver(),
             ],
           ),
         ),

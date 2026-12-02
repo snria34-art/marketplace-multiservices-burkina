@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../catalog/presentation/widgets/product_grid.dart';
 
 /// Étapes affichées dans « Moi › Mes commandes ».
 enum OrderBucket {
@@ -133,8 +134,11 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
               setState(() => _future = _load());
               await _future;
             },
-            child: ListView.separated(
-              padding: const EdgeInsets.all(12),
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.all(12),
+                  sliver: SliverList.separated(
               itemCount: orders.length,
               separatorBuilder: (_, __) => const SizedBox(height: 8),
               itemBuilder: (_, index) {
@@ -168,6 +172,10 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                   ),
                 );
               },
+                  ),
+                ),
+                const RecommendedProductsSliver(),
+              ],
             ),
           );
         },

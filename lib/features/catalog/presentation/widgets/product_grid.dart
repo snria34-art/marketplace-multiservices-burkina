@@ -1,0 +1,400 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/providers/repository_providers.dart';
+
+class _P {
+  static const red = Color(0xFFE5322D);
+  static const green = Color(0xFF1FA83C);
+  static const textMuted = Color(0xFF8C8C8C);
+}
+
+/// Image principale d'un produit (la plus petite valeur de sort_order).
+String? firstProductImagePath(Map<String, dynamic> product) {
+  final raw = product['product_images'];
+  if (raw is! List || raw.isEmpty) return null;
+  final images = raw.whereType<Map>().toList()
+    ..sort((a, b) => ((a['sort_order'] as num?) ?? 0)
+        .compareTo((b['sort_order'] as num?) ?? 0));
+  return images.isEmpty ? null : images.first['storage_path']?.toString();
+}
+
+/// Ajout au panier partagé ; renvoie vers la connexion si nécessaire.
+Future<void> addProductToCart(
+  BuildContext context,
+  WidgetRef ref,
+  Map<String, dynamic> product,
+) async {
+  final cart = ref.read(cartRepositoryProvider);
+  final client = ref.read(supabaseProvider);
+  if (client == null || cart == null || client.auth.currentUser == null) {
+    context.push('/auth');
+    return;
+  }
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await cart.addToCart(productId: product['id'].toString());
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Produit ajouté au panier.')),
+    );
+  } catch (error) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Impossible d’ajouter le produit : $error')),
+    );
+  }
+}
+
+/// Fil « Pour vous » à placer en fin de page (Moi, suivi, fiche produit…).
+/// Il se charge par pages de 20 quand on arrive en bas, sans contrôleur.
+class RecommendedProductsSliver extends ConsumerStatefulWidget {
+  const RecommendedProductsSliver({
+    super.key,
+    this.title = 'Pour vous',
+    this.excludeProductId,
+  });
+
+  final String title;
+  final String? excludeProductId;
+
+  @override
+  ConsumerState<RecommendedProductsSliver> createState() =>
+      _RecommendedProductsSliverState();
+}
+
+class _RecommendedProductsSliverState
+    extends ConsumerState<RecommendedProductsSliver> {
+  static const _pageSize = 20;
+  static const _maxItems = 200;
+
+  final List<Map<String, dynamic>> _items = [];
+  bool _loading = false;
+  bool _hasMore = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMore();
+  }
+
+  Future<void> _loadMore() async {
+    if (_loading || !_hasMore) return;
+    final catalog = ref.read(catalogRepositoryProvider);
+    if (catalog == null) {
+      setState(() => _hasMore = false);
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      final rows = await catalog.products(
+        offset: _items.length,
+        limit: _pageSize,
+      );
+      if (!mounted) return;
+      setState(() {
+        _items.addAll(
+          rows.where((r) => r['id']?.toString() != widget.excludeProductId),
+        );
+        _hasMore = rows.length == _pageSize && _items.length < _maxItems;
+        _failed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_items.isEmpty && !_loading) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+    final catalog = ref.read(catalogRepositoryProvider);
+
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.favorite, color: _P.red, size: 22),
+                const SizedBox(width: 6),
+                Text(
+                  widget.title,
+                  style: const TextStyle(
+                    color: _P.red,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SliverLayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 6.0;
+            final columns = constraints.crossAxisExtent >= 700 ? 3 : 2;
+            final width =
+                (constraints.crossAxisExtent - gap * (columns - 1)) / columns;
+            return SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: gap,
+                mainAxisSpacing: gap,
+                mainAxisExtent: width + 112,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  // Arrivé près de la fin : on charge la suite.
+                  if (index >= _items.length - 4 && _hasMore && !_failed) {
+                    WidgetsBinding.instance
+                        .addPostFrameCallback((_) => _loadMore());
+                  }
+                  final product = _items[index];
+                  final path = firstProductImagePath(product);
+                  return ProductTile(
+                    product: product,
+                    imageUrl: path == null || catalog == null
+                        ? Future.value(null)
+                        : catalog.productImageUrl(path),
+                    onOpen: () =>
+                        context.push('/product/${product['id']}'),
+                    onAdd: () => addProductToCart(context, ref, product),
+                  );
+                },
+                childCount: _items.length,
+              ),
+            );
+          },
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Center(
+              child: _loading
+                  ? const CircularProgressIndicator(color: _P.red)
+                  : _failed
+                      ? TextButton(
+                          onPressed: _loadMore,
+                          child: const Text('Réessayer'),
+                        )
+                      : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Carte produit (grille 2 colonnes)
+// ---------------------------------------------------------------------------
+class ProductTile extends StatelessWidget {
+  const ProductTile({
+    super.key,
+    required this.product,
+    required this.imageUrl,
+    required this.onAdd,
+    required this.onOpen,
+  });
+
+  final Map<String, dynamic> product;
+  final Future<String?> imageUrl;
+  final VoidCallback onAdd;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final num? price = _toNum(product['price']);
+    final num? compareAt = _toNum(product['compare_at_price']);
+    final hasDiscount = price != null && compareAt != null && compareAt > price;
+    final discount = hasDiscount
+        ? (((compareAt! - price!) / compareAt) * 100).round()
+        : 0;
+    final rawShop = product['shops'];
+    final shopName = rawShop is Map ? rawShop['name']?.toString() : null;
+    final antiWaste = product['is_expirable'] == true;
+
+    return Material(
+      color: Colors.white,
+      child: InkWell(
+        onTap: onOpen,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AspectRatio(
+              aspectRatio: 1,
+              child: FutureBuilder<String?>(
+                future: imageUrl,
+                builder: (context, snapshot) {
+                  final url = snapshot.data;
+                  if (url == null || url.isEmpty) {
+                    return const _ImagePlaceholder();
+                  }
+                  return Image.network(
+                    url,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const _ImagePlaceholder(),
+                  );
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 7, 8, 0),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    if (antiWaste)
+                      const WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: _Badge('Anti-gaspi', _P.green),
+                      ),
+                    if (antiWaste) const TextSpan(text: ' '),
+                    TextSpan(text: product['name']?.toString() ?? 'Produit'),
+                  ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, height: 1.3),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 3, 8, 0),
+              child: Text(
+                hasDiscount
+                    ? '−$discount % · ${shopName ?? ''}'
+                    : (shopName ?? ''),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: hasDiscount ? _P.red : _P.textMuted,
+                ),
+              ),
+            ),
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 4, 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: price == null ? '—' : _formatXof(price),
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const TextSpan(
+                            text: ' FCFA',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (hasDiscount)
+                            TextSpan(
+                              text: '  ${_formatXof(compareAt!)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: _P.textMuted,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _P.red),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: IconButton.filled(
+                      tooltip: 'Ajouter au panier',
+                      padding: EdgeInsets.zero,
+                      style: IconButton.styleFrom(
+                        backgroundColor: _P.red,
+                      ),
+                      onPressed: onAdd,
+                      icon: const Icon(Icons.add, size: 20),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static num? _toNum(Object? value) {
+    if (value is num) return value;
+    if (value is String) return num.tryParse(value);
+    return null;
+  }
+
+  /// 85000 -> « 85 000 » (espace insécable fine comme séparateur).
+  static String _formatXof(num value) {
+    final digits = value.round().abs().toString();
+    final buffer = StringBuffer(value < 0 ? '-' : '');
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(' ');
+      buffer.write(digits[i]);
+    }
+    return buffer.toString();
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.label, this.color);
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _ImagePlaceholder extends StatelessWidget {
+  const _ImagePlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ColoredBox(
+      color: Color(0xFFF6F6F6),
+      child: Center(
+        child: Icon(Icons.image_outlined, size: 48, color: _P.textMuted),
+      ),
+    );
+  }
+}
+

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/app_error_view.dart';
+import 'widgets/product_grid.dart';
 import '../../group_buy/presentation/group_buy_page.dart'
     show groupBuyRepositoryProvider;
 
@@ -465,7 +466,10 @@ class _ProductPageState extends ConsumerState<ProductPage> {
               ),
             ),
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+          RecommendedProductsSliver(
+            title: 'Sélection pour vous',
+            excludeProductId: widget.productId,
+          ),
         ],
       ),
       bottomNavigationBar: Column(

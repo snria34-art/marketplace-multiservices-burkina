@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../catalog/presentation/widgets/product_grid.dart';
 import '../data/delivery_repository.dart';
 
 final deliveryRepositoryProvider = Provider<DeliveryRepository?>((ref) {
@@ -156,8 +157,9 @@ class _DeliveryTrackingPageState
             }
           }
 
-          return ListView(
-            padding: EdgeInsets.zero,
+          return CustomScrollView(
+            slivers: [
+              SliverList.list(
             children: [
               if (mapPoint != null)
                 SizedBox(
@@ -194,7 +196,9 @@ class _DeliveryTrackingPageState
                   ),
                 ),
               for (final package in packages) _PackageCard(package: package),
-              const SizedBox(height: 24),
+            ],
+              ),
+              const RecommendedProductsSliver(),
             ],
           );
         },

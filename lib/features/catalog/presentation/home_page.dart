@@ -6,6 +6,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
 import '../../modules/presentation/service_module_sliver.dart';
+import 'widgets/product_grid.dart';
 
 /// Couleurs de l'accueil « vitrine » : rouge pour les prix et l'onglet actif,
 /// vert pour les offres spéciales (commande groupée, anti-gaspillage).
@@ -385,7 +386,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   }
                   final product = _products[index];
                   final storagePath = _firstImagePath(product);
-                  return _ProductTile(
+                  return ProductTile(
                     product: product,
                     onOpen: () => context.push('/product/${product['id']}'),
                     imageUrl: storagePath == null || catalog == null
@@ -783,211 +784,6 @@ class _CategoryIconGrid extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Carte produit (grille 2 colonnes)
-// ---------------------------------------------------------------------------
-class _ProductTile extends StatelessWidget {
-  const _ProductTile({
-    required this.product,
-    required this.imageUrl,
-    required this.onAdd,
-    required this.onOpen,
-  });
-
-  final Map<String, dynamic> product;
-  final Future<String?> imageUrl;
-  final VoidCallback onAdd;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final num? price = _toNum(product['price']);
-    final num? compareAt = _toNum(product['compare_at_price']);
-    final hasDiscount = price != null && compareAt != null && compareAt > price;
-    final discount = hasDiscount
-        ? (((compareAt! - price!) / compareAt) * 100).round()
-        : 0;
-    final rawShop = product['shops'];
-    final shopName = rawShop is Map ? rawShop['name']?.toString() : null;
-    final antiWaste = product['is_expirable'] == true;
-
-    return Material(
-      color: Colors.white,
-      child: InkWell(
-        onTap: onOpen,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AspectRatio(
-              aspectRatio: 1,
-              child: FutureBuilder<String?>(
-                future: imageUrl,
-                builder: (context, snapshot) {
-                  final url = snapshot.data;
-                  if (url == null || url.isEmpty) {
-                    return const _ImagePlaceholder();
-                  }
-                  return Image.network(
-                    url,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const _ImagePlaceholder(),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 7, 8, 0),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    if (antiWaste)
-                      const WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: _Badge('Anti-gaspi', _Palette.green),
-                      ),
-                    if (antiWaste) const TextSpan(text: ' '),
-                    TextSpan(text: product['name']?.toString() ?? 'Produit'),
-                  ],
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, height: 1.3),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 3, 8, 0),
-              child: Text(
-                hasDiscount
-                    ? '−$discount % · ${shopName ?? ''}'
-                    : (shopName ?? ''),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: hasDiscount ? _Palette.red : _Palette.textMuted,
-                ),
-              ),
-            ),
-            const Spacer(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 4, 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: price == null ? '—' : _formatXof(price),
-                            style: const TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const TextSpan(
-                            text: ' FCFA',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (hasDiscount)
-                            TextSpan(
-                              text: '  ${_formatXof(compareAt!)}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: _Palette.textMuted,
-                                decoration: TextDecoration.lineThrough,
-                              ),
-                            ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: _Palette.red),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 34,
-                    height: 34,
-                    child: IconButton.filled(
-                      tooltip: 'Ajouter au panier',
-                      padding: EdgeInsets.zero,
-                      style: IconButton.styleFrom(
-                        backgroundColor: _Palette.red,
-                      ),
-                      onPressed: onAdd,
-                      icon: const Icon(Icons.add, size: 20),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  static num? _toNum(Object? value) {
-    if (value is num) return value;
-    if (value is String) return num.tryParse(value);
-    return null;
-  }
-
-  /// 85000 -> « 85 000 » (espace insécable fine comme séparateur).
-  static String _formatXof(num value) {
-    final digits = value.round().abs().toString();
-    final buffer = StringBuffer(value < 0 ? '-' : '');
-    for (var i = 0; i < digits.length; i++) {
-      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(' ');
-      buffer.write(digits[i]);
-    }
-    return buffer.toString();
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge(this.label, this.color);
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(3),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _ImagePlaceholder extends StatelessWidget {
-  const _ImagePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: Color(0xFFF6F6F6),
-      child: Center(
-        child: Icon(Icons.image_outlined, size: 48, color: _Palette.textMuted),
       ),
     );
   }
