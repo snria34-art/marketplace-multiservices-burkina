@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
+import 'widgets/category_visuals.dart';
 import 'widgets/image_search.dart';
 import 'widgets/product_grid.dart';
 
@@ -101,7 +102,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         for (final type in _metadata.types)
           _HomeTab.type(
             type['id']?.toString(),
-            type['name']?.toString() ?? '',
+            shortTypeLabel(
+              type['slug']?.toString(),
+              type['name']?.toString() ?? '',
+            ),
           ),
       ];
 
@@ -255,12 +259,15 @@ class _HomePageState extends ConsumerState<HomePage> {
                       onSearch: _applySearch,
                     ),
                   ),
-                  if (_tab.isRecommended && _search.isEmpty) ...[
-                    // Achat groupé et modules : affichés au moment d'acheter
-                    // (fiche produit) et dans « Moi », pas sur l'accueil.
-                    const SliverToBoxAdapter(child: _ShortcutRow()),
-                    const SliverToBoxAdapter(child: _TopSalesStrip()),
-                  ],
+                  if (_tab.isRecommended && _search.isEmpty)
+                    // Grille des rayons (comme Pinduoduo) : un appui ouvre
+                    // l'onglet du rayon.
+                    SliverToBoxAdapter(
+                      child: _TypeGrid(
+                        types: _metadata.types,
+                        onSelected: (index) => _selectTab(_tabs[index + 1]),
+                      ),
+                    ),
                   if (categories.isNotEmpty)
                     SliverToBoxAdapter(
                       child: _CategoryIconGrid(
@@ -271,6 +278,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ),
                       ),
                     ),
+                  if (_search.isEmpty)
+                    const SliverToBoxAdapter(child: _TopSalesStrip()),
                   if (_search.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
@@ -682,8 +691,8 @@ class _CategoryIconGrid extends StatelessWidget {
                   width: 58,
                   height: 58,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF6F6F6),
-                    borderRadius: BorderRadius.circular(8),
+                    color: const Color(0xFFF7F7F7),
+                    borderRadius: BorderRadius.circular(14),
                     border: selected
                         ? Border.all(color: _Palette.red, width: 2)
                         : null,
@@ -693,14 +702,19 @@ class _CategoryIconGrid extends StatelessWidget {
                       ? Image.network(
                           image,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            Icons.category_outlined,
-                            color: _Palette.textMuted,
+                          errorBuilder: (_, __, ___) => Center(
+                            child: Text(
+                              categoryEmoji(
+                                  category['name']?.toString() ?? ''),
+                              style: const TextStyle(fontSize: 32),
+                            ),
                           ),
                         )
-                      : const Icon(
-                          Icons.category_outlined,
-                          color: _Palette.textMuted,
+                      : Center(
+                          child: Text(
+                            categoryEmoji(category['name']?.toString() ?? ''),
+                            style: const TextStyle(fontSize: 32),
+                          ),
                         ),
                 ),
                 const SizedBox(height: 6),
@@ -727,102 +741,157 @@ class _CategoryIconGrid extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Raccourcis ronds de l'onglet Recommandés (vers des fonctions réelles)
 // ---------------------------------------------------------------------------
-/// Bandeau « Top ventes · mis à jour en continu » (comme 排行榜 / 每日更新).
+/// Bandeau à deux cases, comme « 排行榜 · 每日更新 | 品质优选 · 精选好货 ».
 class _TopSalesStrip extends StatelessWidget {
   const _TopSalesStrip();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(top: 1),
-      color: Colors.white,
-      child: InkWell(
-        onTap: () => context.push('/top-ventes'),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-          child: Row(
-            children: [
-              const Icon(Icons.leaderboard, color: Color(0xFFF5A623), size: 26),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Top ventes',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      'Classement mis à jour chaque jour',
-                      style: TextStyle(fontSize: 13, color: _Palette.textMuted),
-                    ),
-                  ],
+    Widget panel({
+      required String title,
+      required String subtitle,
+      required String emoji,
+      required IconData icon,
+      required Color color,
+      required String route,
+    }) {
+      return Expanded(
+        child: InkWell(
+          onTap: () => context.push(route),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(icon, color: color, size: 20),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: _Palette.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const Text('Voir', style: TextStyle(color: _Palette.red)),
-              const Icon(Icons.chevron_right, color: _Palette.red),
-            ],
+                Text(emoji, style: const TextStyle(fontSize: 30)),
+              ],
+            ),
           ),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            panel(
+              title: 'Top ventes',
+              subtitle: 'Mis à jour chaque jour',
+              emoji: '🏆',
+              icon: Icons.leaderboard,
+              color: const Color(0xFFF5A623),
+              route: '/top-ventes',
+            ),
+            const VerticalDivider(width: 1, indent: 10, endIndent: 10),
+            panel(
+              title: 'Bons plans',
+              subtitle: 'Petits prix choisis',
+              emoji: '🔥',
+              icon: Icons.local_offer,
+              color: _Palette.red,
+              route: '/promotions',
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _ShortcutRow extends StatelessWidget {
-  const _ShortcutRow();
+/// Onglet « Recommandés » : les rayons en grille d'images (5 par ligne).
+class _TypeGrid extends StatelessWidget {
+  const _TypeGrid({required this.types, required this.onSelected});
 
-  static const _items = [
-    (Icons.local_offer, 'Promotions', '/promotions', Color(0xFFE5322D)),
-    (Icons.eco, 'Anti-gaspi', '/expiry', Color(0xFF2E9D4A)),
-    (Icons.restaurant, 'Restaurants', '/restaurants', Color(0xFFF08A00)),
-    (Icons.directions_bus, 'Transport', '/transport', Color(0xFF1E6FD9)),
-  ];
+  final List<Map<String, dynamic>> types;
+  final ValueChanged<int> onSelected;
 
   @override
   Widget build(BuildContext context) {
+    final visible = types.take(15).toList();
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(4, 14, 4, 12),
-      child: Row(
-        children: [
-          for (final (icon, label, route, color) in _items)
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => context.push(route),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(icon, color: Colors.white, size: 28),
-                    ),
-                    const SizedBox(height: 6),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF444444),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: visible.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 5,
+          mainAxisExtent: 92,
+        ),
+        itemBuilder: (context, index) {
+          final type = visible[index];
+          final slug = type['slug']?.toString();
+          return InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => onSelected(index),
+            child: Column(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF4F2),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    typeEmoji(slug),
+                    style: const TextStyle(fontSize: 32),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 6),
+                Text(
+                  shortTypeLabel(slug, type['name']?.toString() ?? ''),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF444444),
+                  ),
+                ),
+              ],
             ),
-        ],
+          );
+        },
       ),
     );
   }
 }
+
