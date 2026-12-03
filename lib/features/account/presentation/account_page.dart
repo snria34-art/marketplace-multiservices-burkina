@@ -19,14 +19,32 @@ class AccountPage extends ConsumerStatefulWidget {
 
 class _AccountPageState extends ConsumerState<AccountPage> {
   static const _red = Color(0xFFE5322D);
-  static const _orange = Color(0xFFF08A00);
 
   Future<Map<OrderBucket, int>>? _counts;
+  late Future<bool> _isSeller;
 
   @override
   void initState() {
     super.initState();
     _counts = _loadCounts();
+    _isSeller = _loadIsSeller();
+  }
+
+  /// Vendeur : « Espace vendeur » ; sinon « Devenir vendeur » (jamais les deux).
+  Future<bool> _loadIsSeller() async {
+    try {
+      final client = ref.read(supabaseProvider);
+      final user = client?.auth.currentUser;
+      if (client == null || user == null) return false;
+      final rows = await client
+          .from('sellers')
+          .select('id')
+          .eq('user_id', user.id)
+          .limit(1);
+      return (rows as List).isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<Map<OrderBucket, int>> _loadCounts() async {
@@ -71,7 +89,10 @@ class _AccountPageState extends ConsumerState<AccountPage> {
           color: _red,
           onRefresh: () async {
             final next = _loadCounts();
-            setState(() => _counts = next);
+            setState(() {
+              _counts = next;
+              _isSeller = _loadIsSeller();
+            });
             await next;
           },
           child: CustomScrollView(
@@ -224,32 +245,32 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              _ShortcutPanel(
-                color: _red,
-                items: [
-                  (Icons.forum_outlined, 'Discussions boutiques', '/discussions'),
-                  (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
-                  (Icons.card_giftcard, 'Parrainage', '/parrainage'),
-                  (Icons.confirmation_number, 'Mes bons', '/promotions'),
-                  (Icons.storefront, 'Favoris et boutiques suivies', '/follows'),
-                  (Icons.notifications, 'Notifications', '/notifications'),
-                  (Icons.groups_2, 'Mes achats groupés', '/group-buy?onglet=mes'),
-                  (Icons.handshake, 'Devenir vendeur ou livreur', '/partenaire'),
-                  (Icons.currency_exchange, 'Remboursements',
-                      '/orders?etape=refund'),
-                ],
-              ),
-              const SizedBox(height: 8),
-              _ShortcutPanel(
-                color: _orange,
-                outlined: true,
-                items: [
-                  (Icons.eco_outlined, 'Anti-gaspi', '/expiry'),
-                  (Icons.directions_bus_outlined, 'Transport', '/transport'),
-                  (Icons.storefront_outlined, 'Espace vendeur', '/seller'),
-                  (Icons.support_agent, 'Service client', '/messages'),
-                  (Icons.settings_outlined, 'Paramètres', '/parametres'),
-                ],
+              FutureBuilder<bool>(
+                future: _isSeller,
+                builder: (context, snapshot) {
+                  final isSeller = snapshot.data ?? false;
+                  return _ShortcutPanel(
+                    color: _red,
+                    items: [
+                      (Icons.forum_outlined, 'Discussions', '/discussions'),
+                      (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
+                      (Icons.card_giftcard, 'Parrainage', '/parrainage'),
+                      (Icons.favorite_border, 'Favoris', '/follows'),
+                      (Icons.notifications_none, 'Notifications',
+                          '/notifications'),
+                      (Icons.currency_exchange, 'Remboursements',
+                          '/orders?etape=refund'),
+                      (Icons.apps, 'Tous les modules', '/modules'),
+                      (Icons.support_agent, 'Service client', '/messages'),
+                      if (isSeller)
+                        (Icons.storefront_outlined, 'Espace vendeur', '/seller')
+                      else
+                        (Icons.handshake_outlined, 'Devenir vendeur',
+                            '/partenaire'),
+                      (Icons.settings_outlined, 'Paramètres', '/parametres'),
+                    ],
+                  );
+                },
               ),
             ],
               ),
@@ -266,26 +287,42 @@ class _ShortcutPanel extends StatelessWidget {
   const _ShortcutPanel({
     required this.items,
     required this.color,
-    this.outlined = false,
   });
 
   final List<(IconData, String, String)> items;
   final Color color;
-  final bool outlined;
+
+  static const _perRow = 4;
 
   @override
   Widget build(BuildContext context) {
+    final rows = <List<(IconData, String, String)>>[];
+    for (var i = 0; i < items.length; i += _perRow) {
+      rows.add(items.sublist(i, (i + _perRow).clamp(0, items.length)));
+    }
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 4),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+      child: Column(
         children: [
-          for (final (icon, label, route) in items)
-            _Shortcut(
-              icon: icon,
-              label: label,
-              color: color,
-              onTap: () => context.push(route),
+          for (final row in rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (icon, label, route) in row)
+                    _Shortcut(
+                      icon: icon,
+                      label: label,
+                      color: color,
+                      onTap: () => context.push(route),
+                    ),
+                  // Cases vides pour garder 4 colonnes alignées.
+                  for (var k = row.length; k < _perRow; k++)
+                    const Expanded(child: SizedBox()),
+                ],
+              ),
             ),
         ],
       ),
@@ -308,6 +345,8 @@ class _Shortcut extends StatelessWidget {
   final VoidCallback onTap;
   final int badge;
 
+  static const _labelStyle = TextStyle(fontSize: 12, color: Color(0xFF444444));
+
   @override
   Widget build(BuildContext context) {
     return Expanded(
@@ -322,15 +361,24 @@ class _Shortcut extends StatelessWidget {
                 isLabelVisible: badge > 0,
                 label: Text(badge > 99 ? '99+' : '$badge'),
                 backgroundColor: const Color(0xFFE5322D),
-                child: Icon(icon, size: 32, color: color),
+                child: Icon(icon, size: 28, color: color),
               ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: Color(0xFF444444)),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: label.contains(' ')
+                    ? Text(
+                        label,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: _labelStyle,
+                      )
+                    // Mot unique long : réduit plutôt que coupé (« Rembours… »).
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(label, maxLines: 1, style: _labelStyle),
+                      ),
               ),
             ],
           ),

@@ -261,7 +261,7 @@ class ProductTile extends StatelessWidget {
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, height: 1.3),
+                style: const TextStyle(fontSize: 14, height: 1.3),
               ),
             ),
             Padding(
@@ -273,7 +273,7 @@ class ProductTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12,
                   color: hasDiscount ? _P.red : _P.textMuted,
                 ),
               ),
@@ -291,14 +291,14 @@ class ProductTile extends StatelessWidget {
                           TextSpan(
                             text: price == null ? '—' : _formatXof(price),
                             style: const TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const TextSpan(
                             text: ' FCFA',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 10,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -306,7 +306,7 @@ class ProductTile extends StatelessWidget {
                             TextSpan(
                               text: '  ${_formatXof(compareAt!)}',
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 11,
                                 color: _P.textMuted,
                                 decoration: TextDecoration.lineThrough,
                               ),
@@ -319,8 +319,8 @@ class ProductTile extends StatelessWidget {
                     ),
                   ),
                   SizedBox(
-                    width: 34,
-                    height: 34,
+                    width: 30,
+                    height: 30,
                     child: IconButton.filled(
                       tooltip: 'Ajouter au panier',
                       padding: EdgeInsets.zero,
@@ -328,7 +328,7 @@ class ProductTile extends StatelessWidget {
                         backgroundColor: _P.red,
                       ),
                       onPressed: onAdd,
-                      icon: const Icon(Icons.add, size: 20),
+                      icon: const Icon(Icons.add, size: 18),
                     ),
                   ),
                 ],

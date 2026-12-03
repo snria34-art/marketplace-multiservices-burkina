@@ -39,6 +39,8 @@ import '../../features/seller/presentation/seller_dashboard_page.dart';
 import '../../features/seller/presentation/seller_orders_page.dart';
 import '../../features/seller/presentation/seller_products_page.dart';
 import '../../features/seller/presentation/seller_tools_page.dart';
+import '../../features/modules/presentation/service_module_sliver.dart'
+    show ModulesPage;
 import '../../features/services/presentation/services_page.dart';
 import '../../features/transport/presentation/transport_page.dart';
 import '../../features/promotions/presentation/promotions_page.dart';
@@ -415,6 +417,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/services',
         builder: (_, __) => const ServicesPage(),
+      ),
+      GoRoute(
+        path: '/modules',
+        builder: (_, __) => const ModulesPage(),
       ),
       GoRoute(
         path: '/messages',

@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
-import '../../modules/presentation/service_module_sliver.dart';
 import 'widgets/product_grid.dart';
 
 /// Couleurs de l'accueil « vitrine » : rouge pour les prix et l'onglet actif,
@@ -27,10 +26,6 @@ class _HomeTab {
         route = null,
         highlighted = false,
         icon = null;
-
-  const _HomeTab.shortcut(this.label, this.route, this.icon)
-      : id = null,
-        highlighted = true;
 
   const _HomeTab.type(this.id, this.label)
       : route = null,
@@ -102,8 +97,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   List<_HomeTab> get _tabs => [
         const _HomeTab.recommended(),
-        const _HomeTab.shortcut('Achat groupé', '/group-buy', Icons.groups_2),
-        const _HomeTab.shortcut('Anti-gaspi', '/expiry', Icons.eco),
         for (final type in _metadata.types)
           _HomeTab.type(
             type['id']?.toString(),
@@ -258,13 +251,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                   ),
                   if (_tab.isRecommended && _search.isEmpty) ...[
+                    // Achat groupé et modules : affichés au moment d'acheter
+                    // (fiche produit) et dans « Moi », pas sur l'accueil.
                     const SliverToBoxAdapter(child: _ShortcutRow()),
-                    SliverToBoxAdapter(
-                      child: _GroupBuyBanner(
-                        onTap: () => context.push('/group-buy'),
-                      ),
-                    ),
-                    const ServiceModuleSliver(),
                   ],
                   if (categories.isNotEmpty)
                     SliverToBoxAdapter(
@@ -604,110 +593,7 @@ class _SearchFieldState extends State<_SearchField> {
 }
 
 // ---------------------------------------------------------------------------
-// Bannière verte (onglet Recommandés) : commande groupée
-// ---------------------------------------------------------------------------
-class _GroupBuyBanner extends StatelessWidget {
-  const _GroupBuyBanner({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF1FA83C), Color(0xFF3CC75A)],
-          ),
-        ),
-        child: Column(
-          children: [
-            const FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: 'Achetez à 4 · '),
-                  TextSpan(
-                    text: 'payez moins cher',
-                    style: TextStyle(color: Color(0xFFFFF35C)),
-                  ),
-                ],
-              ),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 14,
-              runSpacing: 6,
-              children: const [
-                _BannerPoint('Paiement sécurisé'),
-                _BannerPoint('Remboursé si le groupe échoue'),
-                _BannerPoint('Livraison suivie'),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.groups_2, color: _Palette.green),
-                  SizedBox(width: 6),
-                  Text(
-                    'Voir les achats groupés en cours',
-                    style: TextStyle(
-                      color: _Palette.green,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                    ),
-                  ),
-                  Icon(Icons.chevron_right, color: _Palette.green),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BannerPoint extends StatelessWidget {
-  const _BannerPoint(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.check_circle_outline, color: Colors.white, size: 16),
-        const SizedBox(width: 3),
-        Text(label, style: const TextStyle(color: Colors.white, fontSize: 13)),
-      ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Grille d'icônes de sous-catégories (5 par ligne)
+// Grille des catégories
 // ---------------------------------------------------------------------------
 class _CategoryIconGrid extends StatelessWidget {
   const _CategoryIconGrid({
@@ -801,7 +687,6 @@ class _ShortcutRow extends StatelessWidget {
 
   static const _items = [
     (Icons.local_offer, 'Promotions', '/promotions', Color(0xFFE5322D)),
-    (Icons.groups_2, 'Achat groupé', '/group-buy', Color(0xFF1FA83C)),
     (Icons.eco, 'Anti-gaspi', '/expiry', Color(0xFF2E9D4A)),
     (Icons.restaurant, 'Restaurants', '/restaurants', Color(0xFFF08A00)),
     (Icons.directions_bus, 'Transport', '/transport', Color(0xFF1E6FD9)),
