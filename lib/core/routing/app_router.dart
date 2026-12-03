@@ -39,6 +39,7 @@ import '../../features/seller/presentation/seller_dashboard_page.dart';
 import '../../features/seller/presentation/seller_orders_page.dart';
 import '../../features/seller/presentation/seller_products_page.dart';
 import '../../features/seller/presentation/seller_tools_page.dart';
+import '../../features/admin/presentation/admin_category_images_page.dart';
 import '../../features/catalog/presentation/discovery_pages.dart';
 import '../../features/modules/presentation/service_module_sliver.dart'
     show ModulesPage;
@@ -335,6 +336,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/statistiques',
         builder: (_, __) => const AdminStatsPage(),
+      ),
+      GoRoute(
+        path: '/admin/photos-categories',
+        builder: (_, __) => const AdminCategoryImagesPage(),
       ),
       GoRoute(
         path: '/admin/litiges',

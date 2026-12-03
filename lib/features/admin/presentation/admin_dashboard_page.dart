@@ -453,6 +453,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/photos-categories'),
+                icon: const Icon(Icons.image_outlined),
+                label: const Text('Photos des catégories'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/statistiques'),
                 icon: const Icon(Icons.bar_chart),
                 label: const Text('Statistiques'),

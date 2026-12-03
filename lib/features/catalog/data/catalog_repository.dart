@@ -16,7 +16,7 @@ class CatalogRepository {
   Future<List<Map<String, dynamic>>> categoryTypes() async {
     final rows = await client
         .from('category_types')
-        .select('id,name,slug,is_active,sort_order')
+        .select('id,name,slug,is_active,sort_order,image_url')
         .eq('is_active', true)
         .order('sort_order', ascending: true)
         .limit(50);

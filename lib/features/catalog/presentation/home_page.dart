@@ -679,7 +679,7 @@ class _CategoryIconGrid extends StatelessWidget {
           final category = visible[index];
           final id = category['id']?.toString();
           final selected = id != null && id == selectedId;
-          final image = (category['icon_url'] ?? category['image_url'])
+          final image = (category['image_url'] ?? category['icon_url'])
               ?.toString();
 
           return InkWell(
@@ -688,34 +688,18 @@ class _CategoryIconGrid extends StatelessWidget {
             child: Column(
               children: [
                 Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF7F7F7),
-                    borderRadius: BorderRadius.circular(14),
-                    border: selected
-                        ? Border.all(color: _Palette.red, width: 2)
-                        : null,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: image != null && image.startsWith('http')
-                      ? Image.network(
-                          image,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Center(
-                            child: Text(
-                              categoryEmoji(
-                                  category['name']?.toString() ?? ''),
-                              style: const TextStyle(fontSize: 32),
-                            ),
-                          ),
+                  width: 62,
+                  height: 62,
+                  decoration: selected
+                      ? BoxDecoration(
+                          border: Border.all(color: _Palette.red, width: 2),
+                          borderRadius: BorderRadius.circular(8),
                         )
-                      : Center(
-                          child: Text(
-                            categoryEmoji(category['name']?.toString() ?? ''),
-                            style: const TextStyle(fontSize: 32),
-                          ),
-                        ),
+                      : null,
+                  child: _CategoryPicture(
+                    url: image,
+                    emoji: categoryEmoji(category['name']?.toString() ?? ''),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -853,7 +837,7 @@ class _TypeGrid extends StatelessWidget {
         itemCount: visible.length,
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 5,
-          mainAxisExtent: 92,
+          mainAxisExtent: 96,
         ),
         itemBuilder: (context, index) {
           final type = visible[index];
@@ -863,17 +847,12 @@ class _TypeGrid extends StatelessWidget {
             onTap: () => onSelected(index),
             child: Column(
               children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF4F2),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    typeEmoji(slug),
-                    style: const TextStyle(fontSize: 32),
+                SizedBox(
+                  width: 62,
+                  height: 62,
+                  child: _CategoryPicture(
+                    url: type['image_url']?.toString(),
+                    emoji: typeEmoji(slug),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -895,3 +874,35 @@ class _TypeGrid extends StatelessWidget {
   }
 }
 
+
+
+/// Photo d'un rayon ou d'une catégorie, comme sur Pinduoduo : photo sur fond
+/// blanc, sans cadre. Tant qu'aucune photo n'est ajoutée (Administration →
+/// Photos des catégories), un pictogramme en couleur la remplace.
+class _CategoryPicture extends StatelessWidget {
+  const _CategoryPicture({required this.url, required this.emoji});
+
+  final String? url;
+  final String emoji;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF6F6F6),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(emoji, style: const TextStyle(fontSize: 32)),
+    );
+    final link = url;
+    if (link == null || !link.startsWith('http')) return fallback;
+    return Image.network(
+      link,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => fallback,
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : const SizedBox.shrink(),
+    );
+  }
+}
