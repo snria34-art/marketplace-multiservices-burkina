@@ -46,16 +46,31 @@ Deno.serve(async (req: Request) => {
     return json(400, { error: "invalid_image" });
   }
 
-  const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+  // API « Responses » (/v1/responses) : autorisée par une clé « Restricted »
+  // avec Model capabilities → Responses = Write.
+  const aiResponse = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: "Bearer " + openAiKey, "Content-Type": "application/json" },
     body: JSON.stringify({
       model,
       temperature: 0,
-      max_tokens: 80,
-      response_format: {
-        type: "json_schema",
-        json_schema: {
+      max_output_tokens: 80,
+      store: false,
+      instructions: "Tu aides un client d'une marketplace au Burkina Faso à retrouver un produit à partir d'une photo. " +
+        "Réponds avec 1 à 4 mots-clés simples en français (nom générique du produit, ex. « sac de riz », « pagne wax », « ventilateur »), sans marque inventée. " +
+        "Si la photo ne montre pas de produit identifiable, found=false et query vide.",
+      input: [
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: "Quel produit est sur cette photo ?" },
+            { type: "input_image", image_url: "data:image/jpeg;base64," + image, detail: "low" },
+          ],
+        },
+      ],
+      text: {
+        format: {
+          type: "json_schema",
           name: "image_search_query",
           strict: true,
           schema: {
@@ -69,27 +84,23 @@ Deno.serve(async (req: Request) => {
           },
         },
       },
-      messages: [
-        {
-          role: "system",
-          content: "Tu aides un client d'une marketplace au Burkina Faso à retrouver un produit à partir d'une photo. " +
-            "Réponds avec 1 à 4 mots-clés simples en français (nom générique du produit, ex. « sac de riz », « pagne wax », « ventilateur »), sans marque inventée. " +
-            "Si la photo ne montre pas de produit identifiable, found=false et query vide.",
-        },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: "Quel produit est sur cette photo ?" },
-            { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image, detail: "low" } },
-          ],
-        },
-      ],
     }),
   });
-  if (!aiResponse.ok) return json(502, { error: "vision_failed" });
+  if (!aiResponse.ok) {
+    console.error("openai_error", aiResponse.status, (await aiResponse.text()).slice(0, 300));
+    return json(502, { error: "vision_failed", upstream_status: aiResponse.status });
+  }
   try {
     const data = await aiResponse.json();
-    const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}");
+    let text = typeof data?.output_text === "string" ? data.output_text : "";
+    if (!text && Array.isArray(data?.output)) {
+      for (const item of data.output) {
+        for (const part of item?.content ?? []) {
+          if (part?.type === "output_text" && typeof part.text === "string") text += part.text;
+        }
+      }
+    }
+    const parsed = JSON.parse(text || "{}");
     const query = String(parsed.query ?? "").trim().slice(0, 60);
     return json(200, { query: parsed.found ? query : "", found: Boolean(parsed.found) && query.length > 0 });
   } catch (_) {
