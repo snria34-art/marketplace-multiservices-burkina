@@ -60,7 +60,7 @@ const _typeEmoji = {
 /// Mots-clés (sans accents, minuscules) → image de la sous-catégorie.
 const _keywordEmoji = <(String, String)>[
   ('sachet', '🛍️'), ('chauffe-eau', '🚿'), ('tablette', '📲'),
-  ('litiere', '🐈'), ('oeuf', '🥚'),
+  ('litiere', '🐈'),
   ('riz', '🍚'), ('mais', '🌽'), ('mil', '🌾'), ('farine', '🥖'),
   ('pate', '🍝'), ('huile', '🫗'), ('condiment', '🧂'), ('epice', '🌶️'),
   ('conserve', '🥫'), ('lait', '🥛'), ('oeuf', '🥚'), ('viande', '🥩'),
