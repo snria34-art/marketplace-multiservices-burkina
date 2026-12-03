@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../legal/legal_texts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,14 +56,19 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         await client.auth.signUp(
           email: email,
           password: password,
+          // Le lien de l'e-mail rouvre l'App (et non « localhost »).
+          emailRedirectTo: kIsWeb
+              ? Uri.base.resolve('/marketplace-multiservices-burkina/').toString()
+              : 'marketplaceburkina://auth/callback',
           data: {
             'terms_version': kTermsVersion,
             'terms_accepted_at': DateTime.now().toUtc().toIso8601String(),
           },
         );
         _show(
-          'Compte créé. Vérifiez votre email si la confirmation est activée.',
+          'Compte créé. Ouvrez l’e-mail de confirmation sur ce téléphone, puis connectez-vous.',
         );
+        if (mounted) setState(() => _signUp = false);
       } else {
         await client.auth.signInWithPassword(
           email: email,

@@ -106,7 +106,11 @@ String _loginLocation(GoRouterState state) {
 String? normalizeDeepLink(Uri uri) {
   if (uri.scheme != 'marketplaceburkina' || uri.host.isEmpty) return null;
   // Récupération de mot de passe : gérée par Supabase (jeton), ne pas toucher.
-  if (uri.host == 'auth') return null;
+  if (uri.host == 'auth') {
+    // Confirmation d'inscription : Supabase lit le jeton du lien, on affiche l'accueil.
+    if (uri.path.startsWith('/callback')) return '/';
+    return null;
+  }
   const allowedHosts = {'orders', 'notifications', 'product', 'group-buy'};
   if (!allowedHosts.contains(uri.host)) return '/';
   final rest = uri.path == '/' ? '' : uri.path;
