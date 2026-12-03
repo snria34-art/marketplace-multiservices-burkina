@@ -325,7 +325,8 @@ class CatalogRepository {
 
   /// Compte les affichages ('impression') ou les clics ('click').
   Future<void> recordAdEvents(List<String> productIds, String kind) async {
-    if (productIds.isEmpty) return;
+    // Seuls les visiteurs connectés comptent (anti-fraude côté base).
+    if (productIds.isEmpty || !_signedIn) return;
     try {
       await client.rpc('record_ad_events', params: {
         'p_product_ids': productIds.take(20).toList(),
