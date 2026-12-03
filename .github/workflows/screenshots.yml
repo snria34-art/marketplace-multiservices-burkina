@@ -3,6 +3,9 @@ name: Captures d'écran (aperçu)
 # Construit la version web de la branche et prend des captures au format
 # téléphone (accueil, Moi) pour montrer le rendu au propriétaire.
 on:
+  push:
+    branches:
+      - 'claude/**'
   workflow_dispatch:
 
 permissions:
