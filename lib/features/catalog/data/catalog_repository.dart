@@ -18,7 +18,7 @@ class CatalogRepository {
         .from('category_types')
         .select('id,name,slug,is_active,sort_order')
         .eq('is_active', true)
-        .order('sort_order')
+        .order('sort_order', ascending: true)
         .limit(50);
 
     return _maps(rows);
@@ -31,8 +31,8 @@ class CatalogRepository {
           'id,category_type_id,parent_id,name,slug,icon_url,image_url,is_active,sort_order',
         )
         .eq('is_active', true)
-        .order('category_type_id')
-        .order('sort_order')
+        .order('category_type_id', ascending: true)
+        .order('sort_order', ascending: true)
         .limit(1000);
 
     return _maps(rows);
@@ -127,7 +127,7 @@ class CatalogRepository {
         .eq('status', 'OPEN')
         .lte('starts_at', now)
         .gt('ends_at', now)
-        .order('ends_at')
+        .order('ends_at', ascending: true)
         .limit(5);
     return _maps(rows);
   }

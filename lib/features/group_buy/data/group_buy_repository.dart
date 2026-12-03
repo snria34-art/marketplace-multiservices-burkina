@@ -17,7 +17,7 @@ class GroupBuyRepository {
         .eq('status', 'OPEN')
         .lte('starts_at', now)
         .gt('ends_at', now)
-        .order('ends_at')
+        .order('ends_at', ascending: true)
         .limit(100);
 
     return (rows as List)

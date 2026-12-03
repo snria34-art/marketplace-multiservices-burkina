@@ -26,7 +26,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
         .eq('active', true)
         .lte('starts_at', now)
         .gte('ends_at', now)
-        .order('ends_at')
+        .order('ends_at', ascending: true)
         .limit(100);
     return (rows as List).map((r) => Map<String, dynamic>.from(r as Map)).toList();
   }

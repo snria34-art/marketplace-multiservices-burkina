@@ -34,7 +34,7 @@ class _AdminDashboardPageState
     final moduleRows = await client
         .from('marketplace_modules')
         .select('key,label,route,enabled,sort_order')
-        .order('sort_order')
+        .order('sort_order', ascending: true)
         .limit(100);
 
     final map = dashboard is Map
@@ -113,7 +113,7 @@ class _AdminDashboardPageState
 
     final results = await Future.wait([
       client.from('company').select('id,legal_name').order('legal_name').limit(100),
-      client.from('share_classes').select('id,company_id,name,nominal_value').order('name').limit(200),
+      client.from('share_classes').select('id,company_id,name,nominal_value').order('name', ascending: true).limit(200),
       client.from('profiles').select('id,display_name,status').order('display_name').limit(500),
     ]);
 
