@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
+import 'widgets/image_search.dart';
 import 'widgets/product_grid.dart';
 
 /// Couleurs de l'accueil « vitrine » : rouge pour les prix et l'onglet actif,
@@ -568,10 +569,38 @@ class _SearchFieldState extends State<_SearchField> {
           hintText: 'Riz 25 kg en gros, pagne, téléphone…',
           hintStyle: const TextStyle(color: _Palette.textMuted, fontSize: 16),
           prefixIcon: const Icon(Icons.search, color: _Palette.textMuted),
-          suffixIcon: IconButton(
-            tooltip: 'Rechercher',
-            onPressed: () => widget.onSubmitted(_controller.text),
-            icon: const Icon(Icons.arrow_forward, color: _Palette.textMuted),
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Consumer(
+                builder: (context, ref, _) => IconButton(
+                  tooltip: 'Chercher avec une photo',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    final query = await searchByImage(
+                      context,
+                      ref.read(supabaseProvider),
+                    );
+                    if (query == null || !mounted) return;
+                    _controller.text = query;
+                    widget.onSubmitted(query);
+                  },
+                  icon: const Icon(
+                    Icons.photo_camera_outlined,
+                    color: _Palette.textMuted,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Rechercher',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => widget.onSubmitted(_controller.text),
+                icon: const Icon(
+                  Icons.arrow_forward,
+                  color: _Palette.textMuted,
+                ),
+              ),
+            ],
           ),
           contentPadding: EdgeInsets.zero,
           border: OutlineInputBorder(
