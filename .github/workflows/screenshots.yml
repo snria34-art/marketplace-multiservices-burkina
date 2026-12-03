@@ -43,7 +43,7 @@ jobs:
           cat > shot.py <<'PY'
           import asyncio
           from playwright.async_api import async_playwright
-          PAGES = [("accueil", "/"), ("accueil-bas", "/"), ("moi", "/#/moi")]
+          PAGES = [("accueil", "/"), ("accueil-bas", "/"), ("moi", "/#/moi"), ("recherche", "/#/recherche"), ("produit", "/#/product/de300000-0000-4000-8001-000000000001"), ("produit-bas", "/#/product/de300000-0000-4000-8001-000000000001")]
           async def main():
               async with async_playwright() as p:
                   b = await p.chromium.launch()
@@ -54,9 +54,9 @@ jobs:
                   for name, path in PAGES:
                       await page.goto("http://localhost:8080" + path)
                       await page.wait_for_timeout(15000)
-                      if name == "accueil-bas":
+                      if name.endswith("-bas"):
                           await page.mouse.move(196, 500)
-                          for _ in range(6):
+                          for _ in range(9 if name.startswith("produit") else 6):
                               await page.mouse.wheel(0, 300)
                               await page.wait_for_timeout(400)
                           await page.wait_for_timeout(3000)
