@@ -22,12 +22,32 @@ class _AccountPageState extends ConsumerState<AccountPage> {
 
   Future<Map<OrderBucket, int>>? _counts;
   late Future<bool> _isSeller;
+  late Future<bool> _isAdmin;
 
   @override
   void initState() {
     super.initState();
     _counts = _loadCounts();
     _isSeller = _loadIsSeller();
+    _isAdmin = _loadIsAdmin();
+  }
+
+  /// Administrateur actif : affiche le raccourci « Administration ».
+  Future<bool> _loadIsAdmin() async {
+    try {
+      final client = ref.read(supabaseProvider);
+      final user = client?.auth.currentUser;
+      if (client == null || user == null) return false;
+      final row = await client
+          .from('admin_users')
+          .select('user_id')
+          .eq('user_id', user.id)
+          .eq('active', true)
+          .maybeSingle();
+      return row != null;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Vendeur : « Espace vendeur » ; sinon « Devenir vendeur » (jamais les deux).
@@ -92,6 +112,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
             setState(() {
               _counts = next;
               _isSeller = _loadIsSeller();
+              _isAdmin = _loadIsAdmin();
             });
             await next;
           },
@@ -245,10 +266,11 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              FutureBuilder<bool>(
-                future: _isSeller,
+              FutureBuilder<List<bool>>(
+                future: Future.wait([_isSeller, _isAdmin]),
                 builder: (context, snapshot) {
-                  final isSeller = snapshot.data ?? false;
+                  final isSeller = snapshot.data?[0] ?? false;
+                  final isAdmin = snapshot.data?[1] ?? false;
                   return _ShortcutPanel(
                     color: _red,
                     items: [
@@ -268,6 +290,9 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                         (Icons.handshake_outlined, 'Devenir vendeur',
                             '/partenaire'),
                       (Icons.settings_outlined, 'Paramètres', '/parametres'),
+                      if (isAdmin)
+                        (Icons.admin_panel_settings_outlined, 'Administration',
+                            '/admin'),
                     ],
                   );
                 },
