@@ -34,6 +34,13 @@ jobs:
         run: flutter pub get
       - name: Analyse (erreurs bloquantes seulement)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
+      - name: Clé de signature de TEST (jamais pour le Play Store)
+        run: |
+          keytool -genkeypair -v -keystore android/app/test-upload.jks -storetype JKS \
+            -keyalg RSA -keysize 2048 -validity 3650 -alias test \
+            -storepass testtest -keypass testtest \
+            -dname "CN=Marketplace Burkina Test, O=Test, C=BF"
+          printf 'storePassword=testtest\nkeyPassword=testtest\nkeyAlias=test\nstoreFile=test-upload.jks\n' > android/key.properties
       - name: Construction de l'APK
         env:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
