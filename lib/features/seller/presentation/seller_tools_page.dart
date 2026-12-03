@@ -101,6 +101,12 @@ class SellerToolsPage extends StatelessWidget {
             onTap: () => context.push('/seller/moderation'),
           ),
           ListTile(
+            leading: const Icon(Icons.question_answer_outlined),
+            title: const Text('Questions des clients'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/questions'),
+          ),
+          ListTile(
             leading: const Icon(Icons.rate_review_outlined),
             title: const Text('Avis'),
             trailing: const Icon(Icons.chevron_right),

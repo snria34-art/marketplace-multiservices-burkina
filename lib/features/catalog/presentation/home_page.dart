@@ -185,6 +185,10 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _applySearch(String value) {
     setState(() => _search = value.trim());
+    if (_search.isNotEmpty) {
+      // Recherches récentes / populaires.
+      ref.read(catalogRepositoryProvider)?.logSearch(_search);
+    }
     _loadProducts(reset: true);
   }
 
@@ -551,14 +555,25 @@ class _SearchFieldState extends State<_SearchField> {
     super.dispose();
   }
 
+  Future<void> _openSearch() async {
+    final query = await context.push<String>(
+      '/recherche',
+      extra: _controller.text,
+    );
+    if (query == null || !mounted) return;
+    _controller.text = query;
+    widget.onSubmitted(query);
+  }
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 42,
       child: TextField(
         controller: _controller,
-        textInputAction: TextInputAction.search,
-        onSubmitted: widget.onSubmitted,
+        // Ouvre la page de recherche (récentes, populaires, photo).
+        readOnly: true,
+        onTap: _openSearch,
         maxLength: 80,
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
@@ -594,7 +609,7 @@ class _SearchFieldState extends State<_SearchField> {
               IconButton(
                 tooltip: 'Rechercher',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => widget.onSubmitted(_controller.text),
+                onPressed: _openSearch,
                 icon: const Icon(
                   Icons.arrow_forward,
                   color: _Palette.textMuted,

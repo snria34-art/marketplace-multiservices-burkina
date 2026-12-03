@@ -39,6 +39,7 @@ import '../../features/seller/presentation/seller_dashboard_page.dart';
 import '../../features/seller/presentation/seller_orders_page.dart';
 import '../../features/seller/presentation/seller_products_page.dart';
 import '../../features/seller/presentation/seller_tools_page.dart';
+import '../../features/catalog/presentation/discovery_pages.dart';
 import '../../features/modules/presentation/service_module_sliver.dart'
     show ModulesPage;
 import '../../features/services/presentation/services_page.dart';
@@ -421,6 +422,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/modules',
         builder: (_, __) => const ModulesPage(),
+      ),
+      GoRoute(
+        path: '/recherche',
+        builder: (_, state) => SearchPage(
+          initial: state.extra is String ? state.extra as String : '',
+        ),
+      ),
+      GoRoute(
+        path: '/vus-recemment',
+        builder: (_, __) => const RecentlyViewedPage(),
+      ),
+      GoRoute(
+        path: '/seller/questions',
+        builder: (_, __) => const SellerQuestionsPage(),
       ),
       GoRoute(
         path: '/messages',

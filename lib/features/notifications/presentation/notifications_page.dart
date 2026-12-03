@@ -137,6 +137,13 @@ class _NotificationsPageState
       final dispute = data['dispute_id']?.toString();
       if (dispute != null) return '/litiges/$dispute';
     }
+    final productId = data['product_id']?.toString();
+    if ((type == 'price_drop' || type == 'product_answer') &&
+        productId != null &&
+        productId.isNotEmpty) {
+      return '/product/$productId';
+    }
+    if (type == 'product_question') return '/seller/questions';
     if (type == 'account_deletion_requested') return '/admin/suppressions';
     if (type == 'account_deletion_refused') return '/confidentialite';
     if (type == 'shop_message') {

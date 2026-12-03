@@ -71,6 +71,7 @@ class _RecommendedProductsSliverState
   bool _loading = false;
   bool _hasMore = true;
   bool _failed = false;
+  int _offset = 0;
 
   @override
   void initState() {
@@ -87,10 +88,13 @@ class _RecommendedProductsSliverState
     }
     setState(() => _loading = true);
     try {
-      final rows = await catalog.products(
-        offset: _items.length,
+      // « Pour vous » personnalisé, ou produits similaires sur une fiche.
+      final rows = await catalog.recommended(
+        productId: widget.excludeProductId,
+        offset: _offset,
         limit: _pageSize,
       );
+      _offset += rows.length;
       if (!mounted) return;
       setState(() {
         _items.addAll(

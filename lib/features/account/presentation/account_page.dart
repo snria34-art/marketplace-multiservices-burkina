@@ -278,6 +278,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
                       (Icons.card_giftcard, 'Parrainage', '/parrainage'),
                       (Icons.favorite_border, 'Favoris', '/follows'),
+                      (Icons.history, 'Vus récemment', '/vus-recemment'),
                       (Icons.notifications_none, 'Notifications',
                           '/notifications'),
                       (Icons.currency_exchange, 'Remboursements',

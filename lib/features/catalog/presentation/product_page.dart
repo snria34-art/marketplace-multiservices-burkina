@@ -93,6 +93,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
   void initState() {
     super.initState();
     _loadFavorite();
+    // « Vus récemment » et recommandations personnalisées.
+    ref.read(catalogRepositoryProvider)?.recordView(widget.productId);
   }
 
   @override
@@ -566,6 +568,10 @@ class _ProductPageState extends ConsumerState<ProductPage> {
           SliverToBoxAdapter(
             child: _ReviewsSection(reviews: data.reviews),
           ),
+          // ---- Questions-réponses
+          SliverToBoxAdapter(
+            child: _QuestionsSection(productId: widget.productId),
+          ),
           // ---- Boutique
           SliverToBoxAdapter(
             child: Container(
@@ -654,7 +660,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             ),
           ),
           RecommendedProductsSliver(
-            title: 'Sélection pour vous',
+            title: 'Produits similaires',
             excludeProductId: widget.productId,
           ),
         ],
@@ -1447,6 +1453,230 @@ class _BuyBar extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Questions-réponses : le client pose une question, le vendeur répond.
+// ---------------------------------------------------------------------------
+class _QuestionsSection extends ConsumerStatefulWidget {
+  const _QuestionsSection({required this.productId});
+
+  final String productId;
+
+  @override
+  ConsumerState<_QuestionsSection> createState() => _QuestionsSectionState();
+}
+
+class _QuestionsSectionState extends ConsumerState<_QuestionsSection> {
+  late Future<List<Map<String, dynamic>>> _future = _load();
+  bool _showAll = false;
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final catalog = ref.read(catalogRepositoryProvider);
+    if (catalog == null) return const [];
+    try {
+      return await catalog.productQuestions(widget.productId);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _ask() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null || client.auth.currentUser == null) {
+      context.push('/auth');
+      return;
+    }
+    final controller = TextEditingController();
+    final question = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          16 + MediaQuery.of(sheetContext).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Poser une question au vendeur',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Votre nom n’est pas affiché. La réponse sera visible par tous.',
+              style: TextStyle(color: Color(0xFF777777), fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: 500,
+              minLines: 2,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                hintText: 'Ex. : livrez-vous à Bobo-Dioulasso ?',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.pop(sheetContext, controller.text.trim()),
+              child: const Text('Envoyer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (question == null || question.isEmpty || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (question.length < 5) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Question trop courte (5 caractères min.).')),
+      );
+      return;
+    }
+    try {
+      await ref.read(catalogRepositoryProvider)!.askQuestion(
+            widget.productId,
+            question,
+          );
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Question envoyée. Vous serez prévenu de la réponse.'),
+        ),
+      );
+      if (mounted) setState(() => _future = _load());
+    } catch (error) {
+      final text = error.toString();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            text.contains('too_many_questions')
+                ? 'Trop de questions aujourd’hui. Réessayez demain.'
+                : 'Impossible d’envoyer la question.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final items = snapshot.data ?? const <Map<String, dynamic>>[];
+        final visible = _showAll ? items : items.take(3).toList();
+        return Container(
+          margin: const EdgeInsets.only(top: 8),
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      items.isEmpty
+                          ? 'Questions sur ce produit'
+                          : 'Questions sur ce produit (${items.length})',
+                      style: const TextStyle(fontSize: 19),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _ask,
+                    icon: const Icon(Icons.help_outline, size: 18),
+                    label: const Text('Poser'),
+                  ),
+                ],
+              ),
+              if (items.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    'Aucune question pour l’instant. Le vendeur répond '
+                    'généralement en moins de 24 h.',
+                    style: TextStyle(color: Color(0xFF777777)),
+                  ),
+                ),
+              for (final item in visible) _QuestionTile(item: item),
+              if (items.length > 3 && !_showAll)
+                TextButton(
+                  onPressed: () => setState(() => _showAll = true),
+                  child: Text('Voir les ${items.length} questions'),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _QuestionTile extends StatelessWidget {
+  const _QuestionTile({required this.item});
+
+  final Map<String, dynamic> item;
+
+  @override
+  Widget build(BuildContext context) {
+    final answer = item['answer']?.toString();
+    final mine = item['mine'] == true;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Q ',
+                  style: TextStyle(
+                      color: Color(0xFFE5322D), fontWeight: FontWeight.w700)),
+              Expanded(
+                child: Text(
+                  item['question']?.toString() ?? '',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('R ',
+                  style: TextStyle(
+                      color: Color(0xFF1FA83C), fontWeight: FontWeight.w700)),
+              Expanded(
+                child: Text(
+                  answer ??
+                      (mine
+                          ? 'Votre question attend la réponse du vendeur.'
+                          : 'En attente de réponse.'),
+                  style: TextStyle(
+                    color: answer == null
+                        ? const Color(0xFF999999)
+                        : const Color(0xFF444444),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
