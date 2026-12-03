@@ -121,39 +121,7 @@ class _NotificationsPageState
     }
   }
 
-  /// Écran à ouvrir pour une notification (null = rester ici).
-  static String? routeFor(Map<String, dynamic> item) {
-    final type = item['type']?.toString() ?? '';
-    final data = item['data'] is Map
-        ? Map<String, dynamic>.from(item['data'] as Map)
-        : const <String, dynamic>{};
-    final orderId = data['order_id']?.toString();
-    if (type == 'group_buy_seller_ready') return '/seller/orders';
-    if (type == 'coupon_granted') return '/mes-coupons';
-    if (type == 'referral_joined') return '/parrainage';
-    if (type == 'low_stock') return '/seller/products';
-    if (type == 'cash_session_closed') return '/caisse/rapport';
-    if (type == 'dispute_opened' || type == 'dispute_message') {
-      final dispute = data['dispute_id']?.toString();
-      if (dispute != null) return '/litiges/$dispute';
-    }
-    final productId = data['product_id']?.toString();
-    if ((type == 'price_drop' || type == 'product_answer') &&
-        productId != null &&
-        productId.isNotEmpty) {
-      return '/product/$productId';
-    }
-    if (type == 'product_question') return '/seller/questions';
-    if (type == 'account_deletion_requested') return '/admin/suppressions';
-    if (type == 'account_deletion_refused') return '/confidentialite';
-    if (type == 'shop_message') {
-      final conv = data['conversation_id']?.toString();
-      return conv == null ? '/discussions' : '/discussions/$conv';
-    }
-    if (type.startsWith('group_buy_')) return '/group-buy?onglet=mes';
-    if (orderId != null && orderId.isNotEmpty) return '/orders/' + orderId;
-    return null;
-  }
+
 
   static String _when(Object? value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
@@ -168,7 +136,7 @@ class _NotificationsPageState
       await _markRead(item['id'].toString());
     }
     if (!mounted) return;
-    final route = routeFor(item);
+    final route = notificationRouteFor(item);
     if (route != null) context.push(route);
   }
 
@@ -270,4 +238,38 @@ class _NotificationsPageState
       ),
     );
   }
+}
+
+/// Écran à ouvrir pour une notification (null = rester ici).
+String? notificationRouteFor(Map<String, dynamic> item) {
+  final type = item['type']?.toString() ?? '';
+  final data = item['data'] is Map
+      ? Map<String, dynamic>.from(item['data'] as Map)
+      : const <String, dynamic>{};
+  final orderId = data['order_id']?.toString();
+  if (type == 'group_buy_seller_ready') return '/seller/orders';
+  if (type == 'coupon_granted') return '/mes-coupons';
+  if (type == 'referral_joined') return '/parrainage';
+  if (type == 'low_stock') return '/seller/products';
+  if (type == 'cash_session_closed') return '/caisse/rapport';
+  if (type == 'dispute_opened' || type == 'dispute_message') {
+    final dispute = data['dispute_id']?.toString();
+    if (dispute != null) return '/litiges/$dispute';
+  }
+  final productId = data['product_id']?.toString();
+  if ((type == 'price_drop' || type == 'product_answer') &&
+      productId != null &&
+      productId.isNotEmpty) {
+    return '/product/$productId';
+  }
+  if (type == 'product_question') return '/seller/questions';
+  if (type == 'account_deletion_requested') return '/admin/suppressions';
+  if (type == 'account_deletion_refused') return '/confidentialite';
+  if (type == 'shop_message') {
+    final conv = data['conversation_id']?.toString();
+    return conv == null ? '/discussions' : '/discussions/$conv';
+  }
+  if (type.startsWith('group_buy_')) return '/group-buy?onglet=mes';
+  if (orderId != null && orderId.isNotEmpty) return '/orders/' + orderId;
+  return null;
 }

@@ -5,14 +5,14 @@ import 'package:marketplace_multiservices_burkina/features/notifications/present
 void main() {
   test('baisse de prix et réponse du vendeur ouvrent la fiche produit', () {
     expect(
-      NotificationsPage.routeFor({
+      notificationRouteFor({
         'type': 'price_drop',
         'data': {'product_id': 'p1'},
       }),
       '/product/p1',
     );
     expect(
-      NotificationsPage.routeFor({
+      notificationRouteFor({
         'type': 'product_answer',
         'data': {'product_id': 'p2'},
       }),
@@ -22,7 +22,7 @@ void main() {
 
   test('question client : ouvre la page vendeur des questions', () {
     expect(
-      NotificationsPage.routeFor({'type': 'product_question', 'data': {}}),
+      notificationRouteFor({'type': 'product_question', 'data': {}}),
       '/seller/questions',
     );
   });
