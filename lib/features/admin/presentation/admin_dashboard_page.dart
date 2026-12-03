@@ -112,9 +112,9 @@ class _AdminDashboardPageState
     if (client == null) return;
 
     final results = await Future.wait([
-      client.from('company').select('id,legal_name').order('legal_name').limit(100),
+      client.from('company').select('id,legal_name').order('legal_name', ascending: true).limit(100),
       client.from('share_classes').select('id,company_id,name,nominal_value').order('name', ascending: true).limit(200),
-      client.from('profiles').select('id,display_name,status').order('display_name').limit(500),
+      client.from('profiles').select('id,display_name,status').order('display_name', ascending: true).limit(500),
     ]);
 
     final companies = (results[0] as List)

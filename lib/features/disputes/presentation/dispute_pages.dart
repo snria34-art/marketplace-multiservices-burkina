@@ -45,7 +45,7 @@ class _DisputeThreadPageState extends ConsumerState<DisputeThreadPage> {
         .from('dispute_messages')
         .select('id,sender_id,body,created_at')
         .eq('dispute_id', widget.disputeId)
-        .order('created_at');
+        .order('created_at', ascending: true);
     return (
       Map<String, dynamic>.from(d),
       [for (final m in msgs as List) Map<String, dynamic>.from(m as Map)],
