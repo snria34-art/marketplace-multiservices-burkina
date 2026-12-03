@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../marketing/presentation/marketing_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -260,6 +261,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                   ),
                   if (_tab.isRecommended && _search.isEmpty)
+                    const SliverToBoxAdapter(child: HomeBannerCarousel()),
+                  if (_tab.isRecommended && _search.isEmpty)
                     // Grille des rayons (comme Pinduoduo) : un appui ouvre
                     // l'onglet du rayon.
                     SliverToBoxAdapter(
@@ -280,6 +283,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                   if (_search.isEmpty)
                     const SliverToBoxAdapter(child: _TopSalesStrip()),
+                  if (_tab.isRecommended && _search.isEmpty)
+                    const SliverToBoxAdapter(child: SponsoredStrip()),
                   if (_search.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Padding(

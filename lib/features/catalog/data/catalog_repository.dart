@@ -315,6 +315,25 @@ class CatalogRepository {
   }
 
   /// « Top ventes » : classement (catégories optionnelles).
+  /// Produits sponsorisés (publicité vendeur validée par l'admin).
+  Future<List<Map<String, dynamic>>> sponsored({int limit = 6}) async {
+    final rows = await client
+        .rpc('sponsored_products', params: {'p_limit': limit})
+        .select(_cardColumns);
+    return _maps(rows);
+  }
+
+  /// Compte les affichages ('impression') ou les clics ('click').
+  Future<void> recordAdEvents(List<String> productIds, String kind) async {
+    if (productIds.isEmpty) return;
+    try {
+      await client.rpc('record_ad_events', params: {
+        'p_product_ids': productIds.take(20).toList(),
+        'p_kind': kind,
+      });
+    } catch (_) {}
+  }
+
   Future<List<Map<String, dynamic>>> topProducts({
     List<String>? categoryIds,
     int limit = 50,

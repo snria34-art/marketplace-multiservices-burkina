@@ -42,6 +42,8 @@ import '../../features/seller/presentation/seller_tools_page.dart';
 import '../../features/admin/presentation/admin_category_images_page.dart';
 import '../../features/restaurants/presentation/seller_restaurant_page.dart';
 import '../../features/catalog/presentation/discovery_pages.dart';
+import '../../features/marketing/presentation/admin_marketing_pages.dart';
+import '../../features/marketing/presentation/seller_marketing_pages.dart';
 import '../../features/modules/presentation/service_module_sliver.dart'
     show ModulesPage;
 import '../../features/services/presentation/services_page.dart';
@@ -447,6 +449,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/seller/restaurant',
         builder: (_, __) => const SellerRestaurantPage(),
       ),
+      GoRoute(path: '/seller/publicite', builder: (_, __) => const SellerAdsPage()),
+      GoRoute(path: '/seller/annonces', builder: (_, __) => const SellerCommunicationPage()),
+      GoRoute(path: '/admin/bannieres', builder: (_, __) => const AdminBannersPage()),
+      GoRoute(path: '/admin/annonces', builder: (_, __) => const AdminAnnouncementsPage()),
+      GoRoute(path: '/admin/publicites', builder: (_, __) => const AdminAdsPage()),
+      GoRoute(path: '/admin/communaute', builder: (_, __) => const AdminCommunityPage()),
       GoRoute(
         path: '/seller/questions',
         builder: (_, __) => const SellerQuestionsPage(),

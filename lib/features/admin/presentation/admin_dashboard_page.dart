@@ -459,6 +459,30 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/bannieres'),
+                icon: const Icon(Icons.view_carousel_outlined),
+                label: const Text('Bannières d’accueil'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/annonces'),
+                icon: const Icon(Icons.campaign_outlined),
+                label: const Text('Annonces aux utilisateurs'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/publicites'),
+                icon: const Icon(Icons.rocket_launch_outlined),
+                label: const Text('Publicités vendeurs'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/communaute'),
+                icon: const Icon(Icons.chat_outlined),
+                label: const Text('WhatsApp et réseaux'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/statistiques'),
                 icon: const Icon(Icons.bar_chart),
                 label: const Text('Statistiques'),

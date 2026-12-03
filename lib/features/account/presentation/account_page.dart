@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../marketing/presentation/marketing_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -298,6 +299,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   );
                 },
               ),
+              const CommunityCard(),
             ],
               ),
               const RecommendedProductsSliver(),

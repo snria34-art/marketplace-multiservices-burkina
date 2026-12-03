@@ -11,6 +11,8 @@ import 'widgets/product_grid.dart';
 import 'widgets/variant_picker_sheet.dart';
 import '../../shop_chat/presentation/shop_chat_pages.dart';
 import '../../restaurants/presentation/dish_order_sheet.dart';
+import '../../marketing/data/whatsapp_links.dart';
+import '../../marketing/presentation/marketing_widgets.dart';
 
 class _C {
   static const red = Color(0xFFE5322D);
@@ -220,9 +222,36 @@ class _ProductPageState extends ConsumerState<ProductPage> {
   }
 
   Future<void> _share() async {
-    final link = 'marketplaceburkina://product/${widget.productId}';
-    await Clipboard.setData(ClipboardData(
-        text: '${_data?.product['name'] ?? 'Produit'} sur Marketplace Burkina : $link'));
+    final text = productShareText(
+        '${_data?.product['name'] ?? 'Produit'}', widget.productId);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.chat, color: Color(0xFF25D366)),
+              title: const Text('Partager sur WhatsApp'),
+              subtitle: const Text('Contact, groupe ou statut'),
+              onTap: () => Navigator.pop(sheet, 'wa'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy),
+              title: const Text('Copier le lien'),
+              onTap: () => Navigator.pop(sheet, 'copy'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'wa') {
+      await openExternalLink(context, whatsappShareUri(text));
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Lien copié : collez-le dans WhatsApp ou un SMS.')),
@@ -641,12 +670,22 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      shop['name']?.toString() ?? 'Boutique',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          shop['name']?.toString() ?? 'Boutique',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (shop['id'] != null)
+                          ShopWhatsAppButtons(
+                            shopId: '${shop['id']}',
+                            productName: p['name']?.toString() ?? 'ce produit',
+                          ),
+                      ],
                     ),
                   ),
                 ],

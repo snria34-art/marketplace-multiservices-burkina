@@ -263,6 +263,19 @@ String? notificationRouteFor(Map<String, dynamic> item) {
     return '/product/$productId';
   }
   if (type == 'product_question') return '/seller/questions';
+  if (type == 'announcement') {
+    final link = data['link']?.toString();
+    return link != null && link.startsWith('/') ? link : null;
+  }
+  if (type == 'shop_post') {
+    return productId != null && productId.isNotEmpty
+        ? '/product/$productId'
+        : null;
+  }
+  if (type == 'ad_requested') return '/admin/publicites';
+  if (type == 'ad_approved' || type == 'ad_rejected') {
+    return '/seller/publicite';
+  }
   if (type == 'account_deletion_requested') return '/admin/suppressions';
   if (type == 'account_deletion_refused') return '/confidentialite';
   if (type == 'shop_message') {

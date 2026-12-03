@@ -29,6 +29,8 @@ const _errors = {
   'void_reason_required': 'Indiquez le motif (5 caractères minimum).',
   'cash_difference_note_required': 'Il y a un écart : expliquez-le.',
   'personal_code_required': 'Code personnel requis.',
+  'reason_required': 'Indiquez le motif (3 caractères minimum).',
+  'invalid_amount': 'Montant invalide.',
 };
 
 String _message(Object e) {
@@ -201,6 +203,127 @@ class _CounterPageState extends ConsumerState<CounterPage> {
     }
   }
 
+  /// Entrées (apport de monnaie) et sorties (dépense, retrait du patron)
+  /// d'argent : elles sont comptées dans l'argent attendu à la clôture.
+  Future<void> _movements() async {
+    List<Map<String, dynamic>> items = const [];
+    try {
+      final r = await _client.rpc('my_cash_movements');
+      items = [for (final m in (r is List ? r : const [])) if (m is Map) Map<String, dynamic>.from(m)];
+    } catch (e) {
+      if (mounted) _snack(_message(e));
+      return;
+    }
+    if (!mounted) return;
+    final kind = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(sheet).size.height * 0.7),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Entrées et sorties d’argent',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => Navigator.pop(sheet, 'OUT'),
+                        icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                        label: const Text('Sortie'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => Navigator.pop(sheet, 'IN'),
+                        icon: const Icon(Icons.add_circle_outline, color: Colors.green),
+                        label: const Text('Entrée'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (items.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('Aucun mouvement pour cette caisse.'),
+                )
+              else
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final m in items)
+                        ListTile(
+                          dense: true,
+                          leading: Icon(
+                            m['kind'] == 'IN' ? Icons.south_west : Icons.north_east,
+                            color: m['kind'] == 'IN' ? Colors.green : Colors.red,
+                          ),
+                          title: Text('${m['reason']}'),
+                          trailing: Text(
+                            '${m['kind'] == 'IN' ? '+' : '−'} ${_f(m['amount'])}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (kind == null || !mounted) return;
+    final amount = TextEditingController();
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(kind == 'IN' ? 'Entrée d’argent' : 'Sortie d’argent'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: amount,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Montant (FCFA)'),
+            ),
+            TextField(
+              controller: reason,
+              decoration: InputDecoration(
+                labelText: 'Motif',
+                hintText: kind == 'IN' ? 'Ex. : apport de monnaie' : 'Ex. : achat de sachets, retrait patron',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    final a = num.tryParse(amount.text.trim().replaceAll(' ', ''));
+    final why = reason.text.trim();
+    amount.dispose();
+    reason.dispose();
+    if (ok != true) return;
+    try {
+      await _client.rpc('record_cash_movement', params: {'p_kind': kind, 'p_amount': a, 'p_reason': why});
+      _snack(kind == 'IN' ? 'Entrée enregistrée.' : 'Sortie enregistrée.');
+      await _reload();
+    } catch (e) {
+      if (mounted) _snack(_message(e));
+    }
+  }
+
   Future<void> _closeSession() async {
     final s = _session;
     if (s == null) return;
@@ -217,6 +340,10 @@ class _CounterPageState extends ConsumerState<CounterPage> {
             Text('Fond de caisse : ${_f(s['opening_float'])}'),
             Text('Ventes espèces : ${_f(s['cash_sales'])}'),
             Text('Mobile Money : ${_f(s['mobile_money_sales'])}'),
+            if ((num.tryParse('${s['cash_in']}') ?? 0) > 0)
+              Text('Entrées d’argent : + ${_f(s['cash_in'])}'),
+            if ((num.tryParse('${s['cash_out']}') ?? 0) > 0)
+              Text('Sorties d’argent : − ${_f(s['cash_out'])}'),
             Text('Attendu en caisse : ${_f(s['expected_cash'])}',
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
@@ -413,6 +540,12 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                 tooltip: 'Rapport équipe',
                 onPressed: () => context.push('/caisse/rapport'),
                 icon: const Icon(Icons.groups_outlined),
+              ),
+            if (_session != null)
+              IconButton(
+                tooltip: 'Entrées / sorties d’argent',
+                onPressed: _movements,
+                icon: const Icon(Icons.swap_vert),
               ),
             IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
           ],
