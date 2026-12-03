@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../seller/data/seller_products_repository.dart';
-import '../data/whatsapp_links.dart';
 
 String formatFcfa(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -19,7 +18,6 @@ const _errors = {
   'ad_already_running': 'Ce produit a déjà une publicité en attente ou en cours.',
   'product_not_allowed': 'Seuls vos produits en ligne peuvent être sponsorisés.',
   'too_many_posts': 'Maximum 3 annonces par jour et par boutique.',
-  'invalid_phone': 'Numéro WhatsApp invalide (8 à 15 chiffres).',
   'invalid_url': 'Lien invalide : utilisez un lien WhatsApp, Facebook, TikTok, Instagram ou Telegram en https.',
   'invalid_title': 'Titre : 3 à 80 caractères.',
   'invalid_body': 'Message : 3 à 500 caractères.',
@@ -221,7 +219,7 @@ class _SellerAdsPageState extends ConsumerState<SellerAdsPage> {
 }
 
 // ---------------------------------------------------------------------------
-// Vendeur → Annonces aux abonnés + WhatsApp de la boutique
+// Vendeur → Annonces aux abonnés (notification dans l'application)
 // ---------------------------------------------------------------------------
 class SellerCommunicationPage extends ConsumerStatefulWidget {
   const SellerCommunicationPage({super.key});
@@ -237,8 +235,6 @@ class _SellerCommunicationPageState extends ConsumerState<SellerCommunicationPag
   Map<String, dynamic> _posts = const {};
   final _title = TextEditingController();
   final _body = TextEditingController();
-  final _phone = TextEditingController();
-  final _channel = TextEditingController();
   String? _productId;
   bool _loading = true;
   bool _busy = false;
@@ -253,8 +249,6 @@ class _SellerCommunicationPageState extends ConsumerState<SellerCommunicationPag
   void dispose() {
     _title.dispose();
     _body.dispose();
-    _phone.dispose();
-    _channel.dispose();
     super.dispose();
   }
 
@@ -284,12 +278,9 @@ class _SellerCommunicationPageState extends ConsumerState<SellerCommunicationPag
     final shopId = _shopId;
     if (client == null || shopId == null) return;
     final posts = await client.rpc('seller_shop_posts', params: {'p_shop_id': shopId});
-    final wa = await client.from('shops').select('whatsapp_phone,whatsapp_channel_url').eq('id', shopId).maybeSingle();
     if (!mounted) return;
     setState(() {
       _posts = posts is Map ? Map<String, dynamic>.from(posts) : const {};
-      _phone.text = wa?['whatsapp_phone']?.toString() ?? '';
-      _channel.text = wa?['whatsapp_channel_url']?.toString() ?? '';
       _productId = null;
     });
   }
@@ -318,32 +309,12 @@ class _SellerCommunicationPageState extends ConsumerState<SellerCommunicationPag
     }
   }
 
-  Future<void> _saveWhatsApp() async {
-    final client = ref.read(supabaseProvider);
-    if (client == null || _shopId == null) return;
-    final url = _channel.text.trim();
-    if (url.isNotEmpty && !isValidSocialUrl(url)) {
-      _snack(_errors['invalid_url']!);
-      return;
-    }
-    try {
-      await client.rpc('seller_set_shop_whatsapp', params: {
-        'p_shop_id': _shopId,
-        'p_phone': _phone.text.trim(),
-        'p_channel_url': url,
-      });
-      _snack('WhatsApp de la boutique enregistré.');
-    } catch (e) {
-      _snack(marketingError(e));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final shopProducts = _products.where((p) => '${p['shop_id']}' == _shopId).toList();
     final posts = [for (final p in (_posts['posts'] as List? ?? const [])) if (p is Map) p];
     return Scaffold(
-      appBar: AppBar(title: const Text('Annonces et WhatsApp')),
+      appBar: AppBar(title: const Text('Annonces aux abonnés')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _shops.isEmpty
@@ -400,30 +371,6 @@ class _SellerCommunicationPageState extends ConsumerState<SellerCommunicationPag
                       onPressed: _busy ? null : _send,
                       icon: const Icon(Icons.send),
                       label: const Text('Envoyer l’annonce'),
-                    ),
-                    const Divider(height: 32),
-                    const Text('WhatsApp de la boutique',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                    const Text('Les clients pourront vous écrire ou suivre votre chaîne depuis vos produits.',
-                        style: TextStyle(color: Colors.black54)),
-                    TextField(
-                      controller: _phone,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Numéro WhatsApp', hintText: '+226 70 00 00 00'),
-                    ),
-                    TextField(
-                      controller: _channel,
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(
-                        labelText: 'Lien de votre chaîne ou groupe WhatsApp (facultatif)',
-                        hintText: 'https://whatsapp.com/channel/…',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: _saveWhatsApp,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('Enregistrer'),
                     ),
                     if (posts.isNotEmpty) ...[
                       const Divider(height: 32),

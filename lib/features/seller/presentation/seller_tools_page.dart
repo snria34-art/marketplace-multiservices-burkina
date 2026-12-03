@@ -77,8 +77,8 @@ class SellerToolsPage extends StatelessWidget {
             onTap: () => context.push('/seller/publicite'),
           ),
           ListTile(
-            leading: const Icon(Icons.chat_outlined),
-            title: const Text('Annonces aux abonnés et WhatsApp'),
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: const Text('Annonces aux abonnés'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/seller/annonces'),
           ),

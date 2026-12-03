@@ -622,9 +622,22 @@ class _AdminCommunityPageState extends ConsumerState<AdminCommunityPage> {
               padding: const EdgeInsets.all(12),
               children: [
                 const Text(
-                  'Collez les liens de votre chaîne WhatsApp, de votre groupe et du numéro '
-                  'de support. Laissez vide ce que vous n’avez pas.',
+                  'Liens officiels de la plateforme (publicité, bons plans, support). '
+                  'Laissez vide ce que vous n’avez pas.',
                   style: TextStyle(color: Colors.black54),
+                ),
+                const SizedBox(height: 8),
+                const Card(
+                  color: Color(0xFFFFF3E0),
+                  child: Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text(
+                      'Conseil : préférez la chaîne WhatsApp. Dans une chaîne, personne ne voit '
+                      'le numéro des abonnés. Dans un groupe, tous les membres (y compris des '
+                      'vendeurs) voient les numéros des autres : réglez-le pour que seuls les '
+                      'administrateurs puissent écrire, et n’y mettez pas de vendeurs.',
+                    ),
+                  ),
                 ),
                 for (final e in communityLinkLabels.entries)
                   TextField(

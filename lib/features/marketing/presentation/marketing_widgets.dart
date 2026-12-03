@@ -291,7 +291,7 @@ class _CommunityCardState extends ConsumerState<CommunityCard> {
             const Text('Rejoignez notre communauté',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            const Text('Bons plans, nouveautés et aide en direct.',
+            const Text('Bons plans et publicités de la plateforme.',
                 style: TextStyle(color: Colors.black54)),
             const SizedBox(height: 8),
             Wrap(
@@ -313,70 +313,6 @@ class _CommunityCardState extends ConsumerState<CommunityCard> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// WhatsApp de la boutique (fiche produit)
-// ---------------------------------------------------------------------------
-class ShopWhatsAppButtons extends ConsumerStatefulWidget {
-  const ShopWhatsAppButtons({super.key, required this.shopId, required this.productName});
-
-  final String shopId;
-  final String productName;
-
-  @override
-  ConsumerState<ShopWhatsAppButtons> createState() => _ShopWhatsAppButtonsState();
-}
-
-class _ShopWhatsAppButtonsState extends ConsumerState<ShopWhatsAppButtons> {
-  String? _phone;
-  String? _channel;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final client = ref.read(supabaseProvider);
-    if (client == null) return;
-    try {
-      final r = await client.rpc('shop_whatsapp', params: {'p_shop_id': widget.shopId});
-      if (!mounted || r is! Map) return;
-      setState(() {
-        _phone = r['phone']?.toString();
-        _channel = r['channel_url']?.toString();
-      });
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final chat = whatsappChatUri(_phone,
-        text: 'Bonjour, je suis intéressé(e) par « ${widget.productName} » vu sur Marketplace Burkina.');
-    if (chat == null && (_channel == null || _channel!.isEmpty)) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Wrap(
-        spacing: 8,
-        children: [
-          if (chat != null)
-            OutlinedButton.icon(
-              onPressed: () => openExternalLink(context, chat),
-              icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
-              label: const Text('WhatsApp'),
-            ),
-          if (_channel != null && _channel!.isNotEmpty)
-            OutlinedButton.icon(
-              onPressed: () => openExternalLink(context, Uri.parse(_channel!)),
-              icon: const Icon(Icons.campaign_outlined, color: Color(0xFF25D366)),
-              label: const Text('Chaîne de la boutique'),
-            ),
-        ],
       ),
     );
   }

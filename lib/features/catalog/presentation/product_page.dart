@@ -680,11 +680,6 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        if (shop['id'] != null)
-                          ShopWhatsAppButtons(
-                            shopId: '${shop['id']}',
-                            productName: p['name']?.toString() ?? 'ce produit',
-                          ),
                       ],
                     ),
                   ),

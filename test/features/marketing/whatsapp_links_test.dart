@@ -4,20 +4,12 @@ import 'package:marketplace_multiservices_burkina/features/marketing/presentatio
 import 'package:marketplace_multiservices_burkina/features/notifications/presentation/notifications_page.dart';
 
 void main() {
-  test('numéro burkinabè à 8 chiffres : indicatif 226 ajouté', () {
-    expect(waNumber('70 00 00 00'), '22670000000');
-    expect(waNumber('+226 70-00-00-00'), '22670000000');
-    expect(waNumber('0022670000000'), '22670000000');
-    expect(waNumber('12'), isNull);
-    expect(waNumber(null), isNull);
-  });
-
-  test('lien de discussion WhatsApp avec message', () {
-    final uri = whatsappChatUri('70000000', text: 'Bonjour')!;
+  test('partage d’un produit dans WhatsApp (sans numéro)', () {
+    final uri = whatsappShareUri('Riz gras');
     expect(uri.host, 'wa.me');
-    expect(uri.path, '/22670000000');
-    expect(uri.queryParameters['text'], 'Bonjour');
-    expect(whatsappShareUri('Riz gras').queryParameters['text'], 'Riz gras');
+    expect(uri.path, '/');
+    expect(uri.queryParameters['text'], 'Riz gras');
+    expect(productShareText('Riz', 'abc'), contains('product/abc'));
   });
 
   test('liens de réseaux : même règle que la base', () {
