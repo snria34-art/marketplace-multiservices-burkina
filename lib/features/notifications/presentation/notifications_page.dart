@@ -6,9 +6,13 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../messaging/presentation/inbox.dart';
 
 class NotificationsPage extends ConsumerStatefulWidget {
-  const NotificationsPage({super.key});
+  const NotificationsPage({super.key, this.category});
+
+  /// Fil officiel de la boîte « Messages » (promo, orders…) ; null = tout.
+  final String? category;
 
   @override
   ConsumerState<NotificationsPage> createState() =>
@@ -93,9 +97,17 @@ class _NotificationsPageState
         .order('created_at', ascending: false)
         .limit(100);
 
-    return (rows as List)
+    final all = (rows as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+    final category = widget.category;
+    if (inboxCategoryByKey(category) == null) return all;
+    return all.where((n) {
+      final data = n['data'] is Map
+          ? Map<String, dynamic>.from(n['data'] as Map)
+          : <String, dynamic>{};
+      return notificationCategory('${n['type'] ?? ''}', data) == category;
+    }).toList();
   }
 
   Future<void> _markRead(String id) async {
@@ -152,7 +164,7 @@ class _NotificationsPageState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(inboxCategoryByKey(widget.category)?.title ?? 'Notifications'),
         actions: [
           IconButton(
             onPressed: () => context.push('/notifications/preferences'),
@@ -264,8 +276,13 @@ String? notificationRouteFor(Map<String, dynamic> item) {
   }
   if (type == 'product_question') return '/seller/questions';
   if (type == 'announcement') {
+    // Le lien vient de la base : seules les pages connues sont ouvertes.
     final link = data['link']?.toString();
-    return link != null && link.startsWith('/') ? link : null;
+    const allowed = {
+      '/promotions', '/top-ventes', '/group-buy', '/restaurants', '/modules',
+      '/parrainage', '/mes-coupons', '/seller',
+    };
+    return allowed.contains(link) ? link : null;
   }
   if (type == 'shop_post') {
     return productId != null && productId.isNotEmpty

@@ -465,7 +465,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/notifications',
-        builder: (_, __) => const NotificationsPage(),
+        builder: (_, state) =>
+            NotificationsPage(category: state.uri.queryParameters['fil']),
       ),
       GoRoute(
         path: '/notifications/preferences',
