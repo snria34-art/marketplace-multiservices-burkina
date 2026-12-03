@@ -441,6 +441,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/suppressions'),
+                icon: const Icon(Icons.person_remove_outlined),
+                label: const Text('Suppressions de compte'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/litiges'),
                 icon: const Icon(Icons.gavel_outlined),
                 label: const Text('Litiges'),

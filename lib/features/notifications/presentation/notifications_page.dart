@@ -137,6 +137,8 @@ class _NotificationsPageState
       final dispute = data['dispute_id']?.toString();
       if (dispute != null) return '/litiges/$dispute';
     }
+    if (type == 'account_deletion_requested') return '/admin/suppressions';
+    if (type == 'account_deletion_refused') return '/confidentialite';
     if (type == 'shop_message') {
       final conv = data['conversation_id']?.toString();
       return conv == null ? '/discussions' : '/discussions/$conv';

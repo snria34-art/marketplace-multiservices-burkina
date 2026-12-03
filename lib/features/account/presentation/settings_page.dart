@@ -36,6 +36,7 @@ class SettingsPage extends ConsumerWidget {
                 tile(Icons.receipt_long_outlined, 'Mes commandes', '/orders'),
                 tile(Icons.support_agent, 'Service client', '/messages'),
                 tile(Icons.storefront_outlined, 'Espace vendeur', '/seller'),
+                tile(Icons.privacy_tip_outlined, 'Confidentialité et conditions', '/confidentialite'),
               ],
             ),
           ),

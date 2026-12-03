@@ -1,3 +1,4 @@
+import '../../legal/legal_texts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _signUp = false;
+  bool _acceptTerms = false;
   bool _loading = false;
 
   @override
@@ -42,12 +44,21 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       return;
     }
 
+    if (_signUp && !_acceptTerms) {
+      _show('Acceptez les conditions générales et la politique de confidentialité.');
+      return;
+    }
+
     setState(() => _loading = true);
     try {
       if (_signUp) {
         await client.auth.signUp(
           email: email,
           password: password,
+          data: {
+            'terms_version': kTermsVersion,
+            'terms_accepted_at': DateTime.now().toUtc().toIso8601String(),
+          },
         );
         _show(
           'Compte créé. Vérifiez votre email si la confirmation est activée.',
@@ -107,6 +118,29 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               prefixIcon: Icon(Icons.lock_outline),
             ),
           ),
+          if (_signUp) ...[
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _acceptTerms,
+              onChanged: (v) => setState(() => _acceptTerms = v ?? false),
+              title: const Text('J’accepte les conditions générales et la politique de confidentialité'),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () => context.push('/legal/cgu'),
+                  child: const Text('Lire les conditions'),
+                ),
+                TextButton(
+                  onPressed: () => context.push('/legal/confidentialite'),
+                  child: const Text('Lire la politique'),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 18),
           FilledButton(
             onPressed: _loading ? null : _submit,

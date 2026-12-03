@@ -66,6 +66,8 @@ import '../../features/admin/presentation/admin_stats_page.dart';
 import '../../features/admin/presentation/admin_disputes_page.dart';
 import '../../features/coupons/presentation/my_coupons_page.dart';
 import '../../features/shop_chat/presentation/shop_chat_pages.dart';
+import '../../features/legal/legal_texts.dart';
+import '../../features/legal/presentation/legal_pages.dart';
 import '../../features/disputes/presentation/dispute_pages.dart';
 import '../../features/counter/presentation/counter_page.dart';
 import '../../features/counter/presentation/staff_report_page.dart';
@@ -283,6 +285,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/agent', builder: (_, __) => const AgentPage()),
       GoRoute(path: '/caisse', builder: (_, __) => const CounterPage()),
       GoRoute(path: '/discussions', builder: (_, __) => const ShopConversationsPage()),
+      GoRoute(
+        path: '/legal/cgu',
+        builder: (_, __) => const LegalTextPage(title: 'Conditions générales', text: kTermsText),
+      ),
+      GoRoute(
+        path: '/legal/confidentialite',
+        builder: (_, __) => const LegalTextPage(title: 'Confidentialité', text: kPrivacyText),
+      ),
+      GoRoute(path: '/confidentialite', builder: (_, __) => const PrivacySettingsPage()),
+      GoRoute(path: '/admin/suppressions', builder: (_, __) => const AdminAccountDeletionsPage()),
       GoRoute(path: '/litiges', builder: (_, __) => const SellerDisputesPage()),
       GoRoute(
         path: '/litiges/:id',
