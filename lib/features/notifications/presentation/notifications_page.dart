@@ -133,6 +133,14 @@ class _NotificationsPageState
     if (type == 'referral_joined') return '/parrainage';
     if (type == 'low_stock') return '/seller/products';
     if (type == 'cash_session_closed') return '/caisse/rapport';
+    if (type == 'dispute_opened' || type == 'dispute_message') {
+      final dispute = data['dispute_id']?.toString();
+      if (dispute != null) return '/litiges/$dispute';
+    }
+    if (type == 'shop_message') {
+      final conv = data['conversation_id']?.toString();
+      return conv == null ? '/discussions' : '/discussions/$conv';
+    }
     if (type.startsWith('group_buy_')) return '/group-buy?onglet=mes';
     if (orderId != null && orderId.isNotEmpty) return '/orders/' + orderId;
     return null;

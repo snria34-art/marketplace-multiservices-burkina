@@ -1,3 +1,4 @@
+import '../../../core/orders/order_receipt_dialog.dart';
 import '../../../core/orders/order_refs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -220,6 +221,15 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                     initiallyExpanded: const {'PAID', 'CONFIRMED', 'PREPARING'}
                         .contains(group['status']),
                     children: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => showOrderReceipt(
+                              context, ref, group['order_id'].toString()),
+                          icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                          label: const Text('Reçu'),
+                        ),
+                      ),
                       for (final rawItem in items)
                         Builder(
                           builder: (context) {

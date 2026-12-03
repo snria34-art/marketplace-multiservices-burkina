@@ -116,6 +116,12 @@ class _AgentPageState extends ConsumerState<AgentPage> {
                 ),
               ),
               actions: [
+                if (const ['MANAGER', 'VENDEUR'].contains(ctx['role']))
+                  IconButton(
+                    tooltip: 'Messages des clients',
+                    onPressed: () => context.push('/discussions'),
+                    icon: const Icon(Icons.forum_outlined),
+                  ),
                 if (const ['MANAGER', 'VENDEUR', 'CAISSIER'].contains(ctx['role']))
                   IconButton(
                     tooltip: 'Caisse',

@@ -1,3 +1,5 @@
+import '../../../core/orders/order_receipt_dialog.dart';
+import '../../disputes/presentation/dispute_pages.dart';
 import '../../../core/orders/order_refs.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -655,6 +657,11 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         title: const Text('Détail de la commande'),
         actions: [
           IconButton(
+            tooltip: 'Reçu',
+            onPressed: () => showOrderReceipt(context, ref, widget.orderId),
+            icon: const Icon(Icons.receipt_long_outlined),
+          ),
+          IconButton(
             onPressed: () => setState(() => _future = _load()),
             icon: const Icon(Icons.refresh),
           ),
@@ -922,7 +929,12 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   (row) => ListTile(
                     leading: const Icon(Icons.gavel_outlined),
                     title: Text(row['reason']?.toString() ?? '-'),
-                    subtitle: Text(row['status']?.toString() ?? '-'),
+                    subtitle: Text(
+                      (disputeStatusLabels[row['status']] ?? row['status']?.toString() ?? '-') +
+                          (row['resolution'] == null ? '' : '\nDécision : ${row['resolution']}'),
+                    ),
+                    trailing: const Icon(Icons.forum_outlined),
+                    onTap: () => context.push('/litiges/${row['id']}'),
                   ),
                 ),
               ],

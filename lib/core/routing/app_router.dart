@@ -63,7 +63,10 @@ import '../../features/admin/presentation/admin_accounts_page.dart';
 import '../../features/admin/presentation/admin_refunds_page.dart';
 import '../../features/admin/presentation/admin_coupons_page.dart';
 import '../../features/admin/presentation/admin_stats_page.dart';
+import '../../features/admin/presentation/admin_disputes_page.dart';
 import '../../features/coupons/presentation/my_coupons_page.dart';
+import '../../features/shop_chat/presentation/shop_chat_pages.dart';
+import '../../features/disputes/presentation/dispute_pages.dart';
 import '../../features/counter/presentation/counter_page.dart';
 import '../../features/counter/presentation/staff_report_page.dart';
 import '../../features/referral/presentation/referral_page.dart';
@@ -279,6 +282,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/moi', builder: (_, __) => const AccountPage()),
       GoRoute(path: '/agent', builder: (_, __) => const AgentPage()),
       GoRoute(path: '/caisse', builder: (_, __) => const CounterPage()),
+      GoRoute(path: '/discussions', builder: (_, __) => const ShopConversationsPage()),
+      GoRoute(path: '/litiges', builder: (_, __) => const SellerDisputesPage()),
+      GoRoute(
+        path: '/litiges/:id',
+        builder: (_, state) => DisputeThreadPage(disputeId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/discussions/:id',
+        builder: (_, state) => ShopChatPage(conversationId: state.pathParameters['id']!),
+      ),
       GoRoute(path: '/caisse/rapport', builder: (_, __) => const StaffReportPage()),
       GoRoute(
         path: '/seller/agents',
@@ -303,6 +316,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/statistiques',
         builder: (_, __) => const AdminStatsPage(),
+      ),
+      GoRoute(
+        path: '/admin/litiges',
+        builder: (_, __) => const AdminDisputesPage(),
+      ),
+      GoRoute(
+        path: '/admin/litiges/:id',
+        builder: (_, state) => AdminDisputeDetailPage(disputeId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/admin/livraisons',

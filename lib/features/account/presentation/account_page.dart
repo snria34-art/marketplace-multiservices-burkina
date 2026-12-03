@@ -227,6 +227,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
               _ShortcutPanel(
                 color: _red,
                 items: [
+                  (Icons.forum_outlined, 'Discussions boutiques', '/discussions'),
                   (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
                   (Icons.card_giftcard, 'Parrainage', '/parrainage'),
                   (Icons.confirmation_number, 'Mes bons', '/promotions'),

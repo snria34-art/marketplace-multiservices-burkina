@@ -441,6 +441,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/litiges'),
+                icon: const Icon(Icons.gavel_outlined),
+                label: const Text('Litiges'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/statistiques'),
                 icon: const Icon(Icons.bar_chart),
                 label: const Text('Statistiques'),

@@ -9,6 +9,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'widgets/product_grid.dart';
 import 'widgets/variant_picker_sheet.dart';
+import '../../shop_chat/presentation/shop_chat_pages.dart';
 
 class _C {
   static const red = Color(0xFFE5322D);
@@ -689,7 +690,17 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             busy: _busy,
             onShop: () => context.push('/follows'),
             onCart: () => context.push('/cart'),
-            onSupport: () => context.push('/messages'),
+            onSupport: () => shop['id'] == null
+                ? context.push('/messages')
+                : _requireLogin()
+                    ? contactShop(
+                        context,
+                        ref,
+                        shopId: '${shop['id']}',
+                        shopName: shop['name']?.toString() ?? 'la boutique',
+                        productId: widget.productId,
+                      )
+                    : null,
             onBuyAlone: () => _addToCart(thenOpenCart: true),
             onGroup: offerGroupPrice == null
                 ? () => _addToCart(thenOpenCart: false)
