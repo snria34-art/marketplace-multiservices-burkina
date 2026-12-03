@@ -10,6 +10,7 @@ import '../../../core/widgets/app_error_view.dart';
 import 'widgets/product_grid.dart';
 import 'widgets/variant_picker_sheet.dart';
 import '../../shop_chat/presentation/shop_chat_pages.dart';
+import '../../restaurants/presentation/dish_order_sheet.dart';
 
 class _C {
   static const red = Color(0xFFE5322D);
@@ -93,6 +94,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
   void initState() {
     super.initState();
     _loadFavorite();
+    _loadDish();
     // « Vus récemment » et recommandations personnalisées.
     ref.read(catalogRepositoryProvider)?.recordView(widget.productId);
   }
@@ -237,9 +239,51 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         min > 1;
   }
 
+  /// Plat de restaurant (ingrédients au choix) : null pour un produit classique.
+  Map<String, dynamic>? _dish;
+
+  Future<void> _loadDish() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      final data = await client.rpc(
+        'restaurant_dish',
+        params: {'p_product_id': widget.productId},
+      );
+      if (mounted && data is Map) {
+        setState(() => _dish = Map<String, dynamic>.from(data));
+      }
+    } catch (_) {
+      // Produit classique : rien à faire.
+    }
+  }
+
   Future<void> _addToCart({required bool thenOpenCart}) async {
     if (_busy || !_requireLogin()) return;
     final data = _data;
+    final dish = _dish;
+    if (dish != null) {
+      final added = await showDishOrderSheet(
+        context,
+        ref,
+        productName: data?.product['name']?.toString() ??
+            dish['name']?.toString() ??
+            'Plat',
+        basePrice: num.tryParse('${data?.product['price']}') ?? 0,
+        dish: dish,
+      );
+      if (!mounted || !added) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Plat ajouté au panier.'),
+          action: SnackBarAction(
+            label: 'Commander',
+            onPressed: () => context.push('/cart'),
+          ),
+        ),
+      );
+      return;
+    }
     if (data != null && _needsPicker(data.buyOptions)) {
       final added = await showVariantPicker(
         context,
@@ -711,6 +755,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                         productId: widget.productId,
                       )
                     : null,
+            dishMode: _dish != null,
             onBuyAlone: () => _addToCart(thenOpenCart: true),
             onGroup: offerGroupPrice == null
                 ? () => _addToCart(thenOpenCart: false)
@@ -1369,7 +1414,11 @@ class _BuyBar extends StatelessWidget {
     required this.onSupport,
     required this.onBuyAlone,
     required this.onGroup,
+    this.dishMode = false,
   });
+
+  /// Plat de restaurant : un seul bouton « Commander ce plat ».
+  final bool dishMode;
 
   final Object? price;
   final Object? groupPrice;
@@ -1444,6 +1493,9 @@ class _BuyBar extends StatelessWidget {
               small(Icons.storefront_outlined, 'Boutique', onShop),
               small(Icons.shopping_cart_outlined, 'Panier', onCart),
               small(Icons.support_agent, 'Service', onSupport),
+              if (dishMode)
+                big(_C.red, '${_xof(price)} F', 'Commander ce plat', onBuyAlone, 9)
+              else ...[
               big(_C.redSoft, '${_xof(price)} F', 'Achat seul', onBuyAlone, 4),
               big(
                 _C.red,
@@ -1454,6 +1506,7 @@ class _BuyBar extends StatelessWidget {
                 onGroup,
                 5,
               ),
+              ],
             ],
           ),
         ),

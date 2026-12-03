@@ -35,6 +35,71 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   late Future<List<Map<String, dynamic>>> _addressesFuture;
   String? _selectedAddressId;
   Map<String, dynamic>? _selectedAddress;
+
+  /// Heure de livraison souhaitée (null = dès que possible).
+  DateTime? _deliveryAt;
+
+  Future<void> _pickDeliveryTime() async {
+    final now = DateTime.now();
+    final day = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.today),
+              title: const Text('Aujourd’hui'),
+              onTap: () => Navigator.pop(sheetContext, 0),
+            ),
+            ListTile(
+              leading: const Icon(Icons.event),
+              title: const Text('Demain'),
+              onTap: () => Navigator.pop(sheetContext, 1),
+            ),
+            ListTile(
+              leading: const Icon(Icons.date_range),
+              title: const Text('Après-demain'),
+              onTap: () => Navigator.pop(sheetContext, 2),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 12, minute: 0),
+      helpText: 'Heure de livraison souhaitée',
+    );
+    if (time == null || !mounted) return;
+    final date = DateTime(now.year, now.month, now.day + day, time.hour, time.minute);
+    if (date.isBefore(now.add(const Duration(minutes: 30)))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choisissez une heure au moins 30 minutes plus tard.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _deliveryAt = date);
+  }
+
+  String _formatDeliveryAt(DateTime at) {
+    final now = DateTime.now();
+    final days = DateTime(at.year, at.month, at.day)
+        .difference(DateTime(now.year, now.month, now.day))
+        .inDays;
+    final dayLabel = days == 0
+        ? 'aujourd’hui'
+        : days == 1
+            ? 'demain'
+            : 'après-demain';
+    final hh = at.hour.toString().padLeft(2, '0');
+    final mm = at.minute.toString().padLeft(2, '0');
+    return '$hh h $mm, $dayLabel';
+  }
   Map<String, dynamic>? _quote;
   // Prestataire par défaut ; le routage définitif doit venir du serveur.
   static const _paymentProvider = 'CINETPAY';
@@ -262,6 +327,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         );
         orderId = result['order_id'].toString();
       } else {
+        // Heure souhaitée enregistrée sur le panier, recopiée sur la commande.
+        final client = ref.read(supabaseProvider);
+        await client?.rpc('set_cart_delivery_time', params: {
+          'p_at': _deliveryAt?.toUtc().toIso8601String(),
+        });
         orderId = await repo.checkout(
           cartId: widget.cartId,
           addressId: addressId,
@@ -394,6 +464,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   String _checkoutError(Object error) {
     final text = error.toString();
+    if (text.contains('invalid_delivery_time')) {
+      return 'Heure de livraison trop proche ou trop lointaine : choisissez '
+          'au moins 30 minutes plus tard (7 jours au maximum).';
+    }
     if (text.contains('min_order_not_reached')) {
       return 'Un produit du panier n’atteint pas son minimum de commande. '
           'Augmentez la quantité dans le panier.';
@@ -492,6 +566,44 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     ),
                   ),
                 ),
+              if (!widget.isGroupBuy) ...[
+                const SizedBox(height: 18),
+                Text(
+                  'Quand livrer ?',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: Column(
+                    children: [
+                      RadioListTile<bool>(
+                        value: false,
+                        groupValue: _deliveryAt != null,
+                        onChanged: (_) => setState(() => _deliveryAt = null),
+                        title: const Text('Dès que possible'),
+                      ),
+                      RadioListTile<bool>(
+                        value: true,
+                        groupValue: _deliveryAt != null,
+                        onChanged: (_) => _pickDeliveryTime(),
+                        title: const Text('Programmer une heure'),
+                        subtitle: Text(
+                          _deliveryAt == null
+                              ? 'Ex. : vers 12 h au bureau ou à la maison'
+                              : 'Vers ${_formatDeliveryAt(_deliveryAt!)}',
+                        ),
+                        secondary: _deliveryAt == null
+                            ? null
+                            : IconButton(
+                                tooltip: 'Changer l’heure',
+                                onPressed: _pickDeliveryTime,
+                                icon: const Icon(Icons.edit_calendar_outlined),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 18),
               Text(
                 'Livraison',
@@ -733,7 +845,19 @@ class _AddressDialogState extends State<_AddressDialog> {
           children: [
             TextField(
               controller: _label,
-              decoration: const InputDecoration(labelText: 'Libellé'),
+              decoration: const InputDecoration(
+                labelText: 'Libellé (Maison, Bureau…)',
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final label in const ['Maison', 'Bureau', 'Travail'])
+                  ActionChip(
+                    label: Text(label),
+                    onPressed: () => _label.text = label,
+                  ),
+              ],
             ),
             TextField(
               controller: _recipient,

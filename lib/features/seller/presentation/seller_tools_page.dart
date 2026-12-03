@@ -101,6 +101,12 @@ class SellerToolsPage extends StatelessWidget {
             onTap: () => context.push('/seller/moderation'),
           ),
           ListTile(
+            leading: const Icon(Icons.restaurant_menu),
+            title: const Text('Mon restaurant (plats et ingrédients)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/restaurant'),
+          ),
+          ListTile(
             leading: const Icon(Icons.question_answer_outlined),
             title: const Text('Questions des clients'),
             trailing: const Icon(Icons.chevron_right),

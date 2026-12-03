@@ -203,7 +203,13 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                       shop['name']?.toString() ?? 'Boutique',
                     ),
                     subtitle: Text(
-                      'Commande : ' +
+                      (group['requested_delivery_at'] != null
+                              ? '⏰ À livrer ' +
+                                  formatRequestedDelivery(
+                                      group['requested_delivery_at']) +
+                                  '\n'
+                              : '') +
+                          'Commande : ' +
                           (group['order_ref']?.toString() ??
                               group['order_id']?.toString() ??
                               '-') +

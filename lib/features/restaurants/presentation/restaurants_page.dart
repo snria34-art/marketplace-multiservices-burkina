@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/restaurant_repository.dart';
@@ -123,6 +124,11 @@ class _MenuSection extends StatelessWidget {
             title: Text(item['name']?.toString() ?? 'Plat'),
             subtitle: Text(item['description']?.toString() ?? ''),
             trailing: Text((item['price']?.toString() ?? '0') + ' XOF'),
+            // Fiche du plat : description, puis « Commander ce plat »
+            // (nombre de plats et ingrédients).
+            onTap: item['product_id'] == null
+                ? null
+                : () => context.push('/product/${item['product_id']}'),
           ),
       ],
     );

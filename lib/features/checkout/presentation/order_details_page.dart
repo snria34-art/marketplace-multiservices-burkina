@@ -167,7 +167,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     final order = await client
         .from('orders')
         .select(
-          'id,order_number,status,subtotal,delivery_fee,discount_total,total,currency,delivery_address,created_at,review_deadline_at,completed_at',
+          'id,order_number,status,subtotal,delivery_fee,discount_total,total,currency,delivery_address,created_at,review_deadline_at,completed_at,requested_delivery_at',
         )
         .eq('id', widget.orderId)
         .eq('customer_id', user.id)
@@ -724,6 +724,21 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                               const Expanded(child: Text('Numéro')),
                               SelectableText(formatOrderRef(order['order_number']),
                                   style: const TextStyle(fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                      if (order['requested_delivery_at'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.schedule, size: 18, color: Color(0xFF1A9A3C)),
+                              const SizedBox(width: 6),
+                              const Expanded(child: Text('Livraison souhaitée')),
+                              Text(
+                                formatRequestedDelivery(order['requested_delivery_at']),
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
                             ],
                           ),
                         ),

@@ -29,4 +29,23 @@ Future<void> attachOrderRefs(
   } catch (_) {
     // Le numéro court est un confort : la liste reste affichée sans lui.
   }
+  try {
+    final times =
+        await client.rpc('order_delivery_times', params: {'p_order_ids': ids});
+    if (times is! Map) return;
+    for (final r in rows) {
+      final at = times[r[key]?.toString()];
+      if (at != null) r['requested_delivery_at'] = at.toString();
+    }
+  } catch (_) {
+    // Heure souhaitée : information en plus, jamais bloquante.
+  }
+}
+
+/// Heure de livraison souhaitée : « vers 12 h 00, le 04/12 ».
+String formatRequestedDelivery(Object? value) {
+  final at = DateTime.tryParse('$value')?.toLocal();
+  if (at == null) return '';
+  String two(int v) => v.toString().padLeft(2, '0');
+  return 'vers ${two(at.hour)} h ${two(at.minute)}, le ${two(at.day)}/${two(at.month)}';
 }
