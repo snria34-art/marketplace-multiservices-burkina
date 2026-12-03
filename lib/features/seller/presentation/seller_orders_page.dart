@@ -1,3 +1,4 @@
+import '../../../core/orders/order_refs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -61,6 +62,8 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
     final rows = (groups as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+
+    await attachOrderRefs(client, rows);
 
     // État d'achat groupé de mes commandes (sans identité des acheteurs).
     try {
@@ -200,7 +203,9 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                     ),
                     subtitle: Text(
                       'Commande : ' +
-                          (group['order_id']?.toString() ?? '-') +
+                          (group['order_ref']?.toString() ??
+                              group['order_id']?.toString() ??
+                              '-') +
                           '\nÉtat : ' +
                           (_statusLabels[group['status']?.toString()] ??
                               group['status']?.toString() ??

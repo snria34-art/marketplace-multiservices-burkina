@@ -1,3 +1,4 @@
+import '../../../core/orders/order_refs.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/payment_provider_availability.dart';
@@ -214,7 +215,9 @@ class CheckoutRepository {
       },
     );
 
-    return _maps(raw);
+    final rows = _maps(raw);
+    await attachOrderRefs(client, rows);
+    return rows;
   }
 
   List<Map<String, dynamic>> _maps(dynamic rows) {

@@ -1,3 +1,4 @@
+import '../../../core/orders/order_refs.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -164,7 +165,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     final order = await client
         .from('orders')
         .select(
-          'id,status,subtotal,delivery_fee,discount_total,total,currency,delivery_address,created_at,review_deadline_at,completed_at',
+          'id,order_number,status,subtotal,delivery_fee,discount_total,total,currency,delivery_address,created_at,review_deadline_at,completed_at',
         )
         .eq('id', widget.orderId)
         .eq('customer_id', user.id)
@@ -708,6 +709,17 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: Column(
                     children: [
+                      if (order['order_number'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: [
+                              const Expanded(child: Text('Numéro')),
+                              SelectableText(formatOrderRef(order['order_number']),
+                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
                       for (final line in [
                         ('Articles', order['subtotal']),
                         ('Livraison', order['delivery_fee']),

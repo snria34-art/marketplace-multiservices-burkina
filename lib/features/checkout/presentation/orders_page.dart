@@ -155,7 +155,8 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                     leading: const CircleAvatar(
                       child: Icon(Icons.receipt_long_outlined),
                     ),
-                    title: Text(orderId),
+                    title: Text(order['order_ref']?.toString() ??
+                        'Commande ${orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId}'),
                     subtitle: Text(
                       status +
                           ' • ' +

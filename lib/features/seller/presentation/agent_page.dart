@@ -1,3 +1,4 @@
+import 'widgets/stock_adjust_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -291,10 +292,29 @@ class _StockTab extends StatelessWidget {
             itemBuilder: (_, i) {
               final p = products[i];
               final available = (p['available'] as num?)?.toInt() ?? 0;
-              final low = available <= 3;
+              final threshold = (p['threshold'] as num?)?.toInt() ?? 5;
+              final low = threshold > 0 && available <= threshold;
+              final variants = (p['variants'] is List ? p['variants'] as List : const [])
+                  .whereType<Map>()
+                  .map((v) => Map<String, dynamic>.from(v))
+                  .toList();
               return ListTile(
+                onTap: p['can_edit'] == true
+                    ? () async {
+                        final changed = await showStockAdjustSheet(
+                          context,
+                          productId: '${p['id']}',
+                          productName: p['name']?.toString() ?? 'Produit',
+                          variants: variants,
+                          threshold: threshold,
+                        );
+                        if (changed) onRefresh();
+                      }
+                    : null,
                 title: Text(p['name']?.toString() ?? 'Produit'),
-                subtitle: Text('${p['shop_name']} · réservé ${p['reserved']}'),
+                subtitle: Text('${p['shop_name']} · réservé ${p['reserved']}'
+                    '${variants.isEmpty ? '' : ' · ${variants.length} conditionnement(s)'}'
+                    '${p['can_edit'] == true ? ' · toucher pour modifier' : ''}'),
                 trailing: Text(
                   '$available dispo',
                   style: TextStyle(

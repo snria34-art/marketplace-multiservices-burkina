@@ -102,7 +102,7 @@ class SellerProductsRepository {
     final rows = await client
         .from('products')
         .select(
-          'id,shop_id,category_id,name,slug,description,price,group_price,group_target,group_duration_hours,status,is_expirable,expiry_date,created_at,shops(name),inventory(quantity,reserved_quantity,updated_at)',
+          'id,shop_id,category_id,name,slug,description,price,group_price,group_target,group_duration_hours,low_stock_threshold,status,is_expirable,expiry_date,created_at,shops(name),inventory(quantity,reserved_quantity,updated_at)',
         )
         .inFilter('shop_id', shopIds)
         .order('created_at', ascending: false)

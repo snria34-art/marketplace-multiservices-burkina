@@ -1,3 +1,4 @@
+import 'widgets/stock_adjust_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -198,6 +199,33 @@ class _SellerProductsPageState
           ? 'Le prix groupé doit être inférieur au prix normal.'
           : 'Enregistrement impossible : ' + text);
     }
+  }
+
+  Future<void> _stockMovements(Map<String, dynamic> product) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    var variants = <Map<String, dynamic>>[];
+    if (repo != null) {
+      try {
+        final data = await repo.variants(product['id'].toString());
+        variants = (data['variants'] as List? ?? const [])
+            .whereType<Map>()
+            .map((v) => {
+                  'id': v['id'],
+                  'name': v['name'],
+                  'available': ((v['stock'] as num?) ?? 0) - ((v['reserved'] as num?) ?? 0),
+                })
+            .toList();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    final changed = await showStockAdjustSheet(
+      context,
+      productId: product['id'].toString(),
+      productName: product['name']?.toString() ?? 'Produit',
+      variants: variants,
+      threshold: (product['low_stock_threshold'] as num?)?.toInt(),
+    );
+    if (changed && mounted) setState(() => _future = _loadProducts());
   }
 
   Future<void> _editStock(Map<String, dynamic> product) async {
@@ -570,6 +598,11 @@ class _SellerProductsPageState
                           onPressed: () => _editStock(product),
                           icon: const Icon(Icons.edit_outlined),
                           tooltip: 'Modifier le stock',
+                        ),
+                        IconButton(
+                          onPressed: () => _stockMovements(product),
+                          icon: const Icon(Icons.swap_vert),
+                          tooltip: 'Mouvements de stock et alerte',
                         ),
                         IconButton(
                           onPressed: () => _editGroupOffer(product),
