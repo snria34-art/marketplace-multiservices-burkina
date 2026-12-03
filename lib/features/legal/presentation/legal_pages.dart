@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
-import '../legal_texts.dart';
 
 class LegalTextPage extends StatelessWidget {
   const LegalTextPage({super.key, required this.title, required this.text});

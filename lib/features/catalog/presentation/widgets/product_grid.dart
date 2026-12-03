@@ -215,7 +215,7 @@ class ProductTile extends StatelessWidget {
     final num? compareAt = _toNum(product['compare_at_price']);
     final hasDiscount = price != null && compareAt != null && compareAt > price;
     final discount = hasDiscount
-        ? (((compareAt! - price!) / compareAt) * 100).round()
+        ? (((compareAt - price) / compareAt) * 100).round()
         : 0;
     final rawShop = product['shops'];
     final shopName = rawShop is Map ? rawShop['name']?.toString() : null;
@@ -304,7 +304,7 @@ class ProductTile extends StatelessWidget {
                           ),
                           if (hasDiscount)
                             TextSpan(
-                              text: '  ${_formatXof(compareAt!)}',
+                              text: '  ${_formatXof(compareAt)}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: _P.textMuted,
