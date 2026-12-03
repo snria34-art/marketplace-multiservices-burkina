@@ -35,7 +35,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Aucune livraison affectée.'), findsOneWidget);
+      expect(find.text('Aucune livraison en cours.'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Partager ma position'));
       await tester.pumpAndSettle();

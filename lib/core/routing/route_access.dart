@@ -43,6 +43,15 @@ bool routeRequiresAuthentication(String path) {
 String? sanitizeInternalLocation(String? value) {
   if (value == null || value.isEmpty) return null;
 
+  // Uri.parse normalise « /a/../b » en « /b » : on refuse donc les segments
+  // « . » / « .. » (y compris encodés) sur la chaîne brute, avant l'analyse.
+  final rawPath = value.split(RegExp(r'[?#]')).first;
+  final hasDotSegment = rawPath.split('/').any((segment) {
+    final decoded = segment.toLowerCase().replaceAll('%2e', '.');
+    return decoded == '..' || decoded == '.';
+  });
+  if (hasDotSegment) return null;
+
   final uri = Uri.tryParse(value);
   if (uri == null ||
       uri.hasScheme ||
