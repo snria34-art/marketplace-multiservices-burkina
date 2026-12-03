@@ -22,7 +22,7 @@ int soldCountOf(Map<String, dynamic> product) {
 /// 1 234 → « 1 234 » ; 12 500 → « 12,5 k » ; 1 200 000 → « 1,2 M ».
 String formatSoldCount(int value) {
   String one(double v) {
-    final text = v.toStringAsFixed(v >= 10 ? 0 : 1);
+    final text = v.toStringAsFixed(v >= 100 ? 0 : 1);
     return text.endsWith('.0')
         ? text.substring(0, text.length - 2)
         : text.replaceAll('.', ',');
