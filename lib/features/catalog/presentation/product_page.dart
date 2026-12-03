@@ -782,7 +782,7 @@ class _PriceBand extends StatelessWidget {
                         TextSpan(
                           text: _xof(mainPrice),
                           style: const TextStyle(
-                            fontSize: 32,
+                            fontSize: 24,
                             fontWeight: FontWeight.w800,
                           ),
                         ),

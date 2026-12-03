@@ -34,13 +34,23 @@ jobs:
         run: flutter pub get
       - name: Analyse (erreurs bloquantes seulement)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
+      # La même clé de test est réutilisée d'une version à l'autre (cache),
+      # sinon Android refuse d'installer la mise à jour par-dessus l'ancienne.
+      - name: Clé de signature de TEST (cache)
+        uses: actions/cache@v4
+        with:
+          path: android/app/test-upload.jks
+          key: android-test-keystore-v1
       - name: Clé de signature de TEST (jamais pour le Play Store)
         run: |
-          keytool -genkeypair -v -keystore android/app/test-upload.jks -storetype JKS \
-            -keyalg RSA -keysize 2048 -validity 3650 -alias test \
-            -storepass testtest -keypass testtest \
-            -dname "CN=Marketplace Burkina Test, O=Test, C=BF"
+          if [ ! -f android/app/test-upload.jks ]; then
+            keytool -genkeypair -v -keystore android/app/test-upload.jks -storetype JKS \
+              -keyalg RSA -keysize 2048 -validity 9000 -alias test \
+              -storepass testtest -keypass testtest \
+              -dname "CN=Marketplace Burkina Test, O=Test, C=BF"
+          fi
           printf 'storePassword=testtest\nkeyPassword=testtest\nkeyAlias=test\nstoreFile=test-upload.jks\n' > android/key.properties
+          keytool -list -v -keystore android/app/test-upload.jks -storepass testtest | grep -m1 SHA256
       - name: Construction de l'APK
         env:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
@@ -51,6 +61,7 @@ jobs:
             exit 1
           fi
           flutter build apk --profile \
+            --build-number=${{ github.run_number }} \
             --target-platform android-arm,android-arm64 \
             --dart-define=SUPABASE_URL=https://piojnvhpqbyvaijzhatm.supabase.co \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
