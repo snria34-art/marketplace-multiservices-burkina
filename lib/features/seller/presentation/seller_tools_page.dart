@@ -17,6 +17,18 @@ class SellerToolsPage extends StatelessWidget {
             onTap: () => context.push('/seller/dashboard'),
           ),
           ListTile(
+            leading: const Icon(Icons.point_of_sale),
+            title: const Text('Caisse (vente en boutique)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/caisse'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.groups_outlined),
+            title: const Text('Rapport équipe'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/caisse/rapport'),
+          ),
+          ListTile(
             leading: const Icon(Icons.receipt_long_outlined),
             title: const Text('Commandes'),
             trailing: const Icon(Icons.chevron_right),

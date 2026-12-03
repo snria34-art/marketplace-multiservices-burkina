@@ -1,4 +1,5 @@
 import 'widgets/stock_adjust_sheet.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -115,6 +116,12 @@ class _AgentPageState extends ConsumerState<AgentPage> {
                 ),
               ),
               actions: [
+                if (const ['MANAGER', 'VENDEUR', 'CAISSIER'].contains(ctx['role']))
+                  IconButton(
+                    tooltip: 'Caisse',
+                    onPressed: () => context.push('/caisse'),
+                    icon: const Icon(Icons.point_of_sale),
+                  ),
                 IconButton(
                   tooltip: 'Actualiser',
                   onPressed: _reload,

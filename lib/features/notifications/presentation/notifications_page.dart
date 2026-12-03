@@ -132,6 +132,7 @@ class _NotificationsPageState
     if (type == 'coupon_granted') return '/mes-coupons';
     if (type == 'referral_joined') return '/parrainage';
     if (type == 'low_stock') return '/seller/products';
+    if (type == 'cash_session_closed') return '/caisse/rapport';
     if (type.startsWith('group_buy_')) return '/group-buy?onglet=mes';
     if (orderId != null && orderId.isNotEmpty) return '/orders/' + orderId;
     return null;
