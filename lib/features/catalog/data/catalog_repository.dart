@@ -50,34 +50,45 @@ class CatalogRepository {
     }
 
     final end = offset + limit - 1;
+    const columns =
+        'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
+        'group_price,group_target,status,is_expirable,expiry_date,created_at,'
+        'shops(name,status),product_images(storage_path,sort_order,alt_text)';
 
-    var query = client
-        .from('products')
-        .select(
-          'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
-          'group_price,group_target,status,is_expirable,expiry_date,created_at,'
-          'shops(name,status),product_images(storage_path,sort_order,alt_text)',
-        )
-        .eq('status', 'ACTIVE');
-
+    List<String>? scopeIds;
     if (categoryId != null && categoryId.isNotEmpty) {
-      query = query.eq('category_id', categoryId);
+      scopeIds = [categoryId];
     } else if (categoryIds != null) {
-      final ids = categoryIds.where((id) => id.isNotEmpty).toList();
+      scopeIds = categoryIds.where((id) => id.isNotEmpty).toList();
       // Onglet sans catégorie : aucun produit plutôt que tout le catalogue.
-      if (ids.isEmpty) return const [];
-      query = query.inFilter('category_id', ids);
+      if (scopeIds.isEmpty) return const [];
     }
 
     final term = search?.trim() ?? '';
     if (term.isNotEmpty) {
       if (term.length > 80) throw ArgumentError('Recherche trop longue.');
-      // Les jokers saisis par l'utilisateur sont neutralisés.
-      final escaped = term
-          .replaceAll(r'\', r'\\')
-          .replaceAll('%', r'\%')
-          .replaceAll('_', r'\_');
-      query = query.ilike('name', '%$escaped%');
+      // Recherche intelligente côté base : sans accents, mots dans n'importe
+      // quel ordre, nom + description + boutique, résultats les plus
+      // pertinents d'abord.
+      final rows = await client
+          .rpc(
+            'search_products',
+            params: {
+              'p_query': term,
+              'p_category_ids': scopeIds,
+              'p_limit': limit,
+              'p_offset': offset,
+            },
+          )
+          .select(columns);
+      return _maps(rows);
+    }
+
+    var query = client.from('products').select(columns).eq('status', 'ACTIVE');
+    if (scopeIds != null) {
+      query = scopeIds.length == 1
+          ? query.eq('category_id', scopeIds.first)
+          : query.inFilter('category_id', scopeIds);
     }
 
     final rows = await query
