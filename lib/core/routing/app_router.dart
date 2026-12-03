@@ -430,6 +430,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/top-ventes',
+        builder: (_, __) => const TopSalesPage(),
+      ),
+      GoRoute(
         path: '/vus-recemment',
         builder: (_, __) => const RecentlyViewedPage(),
       ),

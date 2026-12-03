@@ -10,6 +10,33 @@ class _P {
   static const textMuted = Color(0xFF8C8C8C);
 }
 
+/// Nombre d'unités vendues (statistiques publiques recalculées toutes les 30 min).
+int soldCountOf(Map<String, dynamic> product) {
+  final raw = product['product_sales_stats'];
+  final stats = raw is List ? (raw.isEmpty ? null : raw.first) : raw;
+  if (stats is! Map) return 0;
+  final value = stats['sold_total'];
+  return value is num ? value.toInt() : int.tryParse('$value') ?? 0;
+}
+
+/// 1 234 → « 1 234 » ; 12 500 → « 12,5 k » ; 1 200 000 → « 1,2 M ».
+String formatSoldCount(int value) {
+  String one(double v) {
+    final text = v.toStringAsFixed(v >= 10 ? 0 : 1);
+    return text.endsWith('.0')
+        ? text.substring(0, text.length - 2)
+        : text.replaceAll('.', ',');
+  }
+
+  if (value >= 1000000) return '${one(value / 1000000)} M';
+  if (value >= 10000) return '${one(value / 1000)} k';
+  if (value >= 1000) {
+    final s = value.toString();
+    return '${s.substring(0, s.length - 3)} ${s.substring(s.length - 3)}';
+  }
+  return '$value';
+}
+
 /// Image principale d'un produit (la plus petite valeur de sort_order).
 String? firstProductImagePath(Map<String, dynamic> product) {
   final raw = product['product_images'];
@@ -224,6 +251,7 @@ class ProductTile extends StatelessWidget {
     final rawShop = product['shops'];
     final shopName = rawShop is Map ? rawShop['name']?.toString() : null;
     final antiWaste = product['is_expirable'] == true;
+    final sold = soldCountOf(product);
 
     return Material(
       color: Colors.white,
@@ -271,14 +299,17 @@ class ProductTile extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 3, 8, 0),
               child: Text(
-                hasDiscount
-                    ? '−$discount % · ${shopName ?? ''}'
-                    : (shopName ?? ''),
+                [
+                  if (hasDiscount) '−$discount %',
+                  // Preuve sociale, comme les grandes plateformes.
+                  if (sold > 0) '${formatSoldCount(sold)} vendus',
+                  if (sold == 0 && shopName != null) shopName,
+                ].join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
-                  color: hasDiscount ? _P.red : _P.textMuted,
+                  color: hasDiscount || sold > 0 ? _P.red : _P.textMuted,
                 ),
               ),
             ),

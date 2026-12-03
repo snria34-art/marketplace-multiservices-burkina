@@ -525,6 +525,10 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                 onJoin: _joinGroup,
               ),
             ),
+          // ---- Preuve sociale (ventes, avis, clients fidèles, rang)
+          SliverToBoxAdapter(
+            child: _SocialProofRow(productId: widget.productId),
+          ),
           // ---- Garanties
           SliverToBoxAdapter(
             child: Container(
@@ -1678,6 +1682,88 @@ class _QuestionTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Preuve sociale : « 1 234 vendus · ★ 4,6 (87 avis) · 152 clients fidèles ».
+// Rien n'est affiché tant que le produit n'a ni vente ni avis.
+// ---------------------------------------------------------------------------
+class _SocialProofRow extends ConsumerStatefulWidget {
+  const _SocialProofRow({required this.productId});
+
+  final String productId;
+
+  @override
+  ConsumerState<_SocialProofRow> createState() => _SocialProofRowState();
+}
+
+class _SocialProofRowState extends ConsumerState<_SocialProofRow> {
+  late final Future<Map<String, dynamic>> _future = _load();
+
+  Future<Map<String, dynamic>> _load() async {
+    try {
+      return await ref.read(catalogRepositoryProvider)?.socialProof(
+                widget.productId,
+              ) ??
+          const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  int _int(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final data = snapshot.data ?? const <String, dynamic>{};
+        final sold = _int(data['sold_total']);
+        final reviews = _int(data['reviews_count']);
+        final repeat = _int(data['repeat_buyers']);
+        final rank = _int(data['category_rank']);
+        final rating = data['rating_avg'] is num
+            ? (data['rating_avg'] as num).toDouble()
+            : double.tryParse('${data['rating_avg']}');
+        final chips = <String>[
+          if (sold > 0) '${formatSoldCount(sold)} vendus',
+          if (reviews > 0 && rating != null)
+            '★ ${rating.toStringAsFixed(1).replaceAll('.', ',')} ($reviews avis)',
+          if (repeat > 0) '$repeat clients fidèles',
+          if (rank > 0 && rank <= 10) 'N°$rank des ventes de la catégorie',
+        ];
+        if (chips.isEmpty) return const SizedBox.shrink();
+        return Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final chip in chips)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFE0E0E0)),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    chip,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF555555),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

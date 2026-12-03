@@ -259,6 +259,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     // Achat groupé et modules : affichés au moment d'acheter
                     // (fiche produit) et dans « Moi », pas sur l'accueil.
                     const SliverToBoxAdapter(child: _ShortcutRow()),
+                    const SliverToBoxAdapter(child: _TopSalesStrip()),
                   ],
                   if (categories.isNotEmpty)
                     SliverToBoxAdapter(
@@ -726,6 +727,48 @@ class _CategoryIconGrid extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Raccourcis ronds de l'onglet Recommandés (vers des fonctions réelles)
 // ---------------------------------------------------------------------------
+/// Bandeau « Top ventes · mis à jour en continu » (comme 排行榜 / 每日更新).
+class _TopSalesStrip extends StatelessWidget {
+  const _TopSalesStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 1),
+      color: Colors.white,
+      child: InkWell(
+        onTap: () => context.push('/top-ventes'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          child: Row(
+            children: [
+              const Icon(Icons.leaderboard, color: Color(0xFFF5A623), size: 26),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Top ventes',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      'Classement mis à jour chaque jour',
+                      style: TextStyle(fontSize: 13, color: _Palette.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              const Text('Voir', style: TextStyle(color: _Palette.red)),
+              const Icon(Icons.chevron_right, color: _Palette.red),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ShortcutRow extends StatelessWidget {
   const _ShortcutRow();
 

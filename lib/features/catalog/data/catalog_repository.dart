@@ -53,7 +53,8 @@ class CatalogRepository {
     const columns =
         'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
         'group_price,group_target,status,is_expirable,expiry_date,created_at,'
-        'shops(name,status),product_images(storage_path,sort_order,alt_text)';
+        'shops(name,status),product_images(storage_path,sort_order,alt_text),'
+        'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)';
 
     List<String>? scopeIds;
     if (categoryId != null && categoryId.isNotEmpty) {
@@ -270,7 +271,8 @@ class CatalogRepository {
   static const _cardColumns =
       'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
       'group_price,group_target,status,is_expirable,expiry_date,created_at,'
-      'shops(name,status),product_images(storage_path,sort_order,alt_text)';
+      'shops(name,status),product_images(storage_path,sort_order,alt_text),'
+      'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)';
 
   bool get _signedIn => client.auth.currentUser != null;
 
@@ -310,6 +312,29 @@ class CatalogRepository {
         })
         .select(_cardColumns);
     return _maps(rows);
+  }
+
+  /// « Top ventes » : classement (catégories optionnelles).
+  Future<List<Map<String, dynamic>>> topProducts({
+    List<String>? categoryIds,
+    int limit = 50,
+  }) async {
+    final rows = await client
+        .rpc('top_products', params: {
+          'p_category_ids': categoryIds,
+          'p_limit': limit,
+        })
+        .select(_cardColumns);
+    return _maps(rows);
+  }
+
+  /// Ventes, avis, clients fidèles et rang dans la catégorie.
+  Future<Map<String, dynamic>> socialProof(String productId) async {
+    final data = await client.rpc(
+      'product_social_proof',
+      params: {'p_product_id': productId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
   }
 
   Future<void> logSearch(String query) async {

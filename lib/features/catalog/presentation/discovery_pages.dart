@@ -494,3 +494,151 @@ class _SellerQuestionsPageState extends ConsumerState<SellerQuestionsPage> {
     );
   }
 }
+
+
+// ---------------------------------------------------------------------------
+// Top ventes : classement (ventes récentes, ventes totales, avis, vues).
+// ---------------------------------------------------------------------------
+class TopSalesPage extends ConsumerStatefulWidget {
+  const TopSalesPage({super.key});
+
+  @override
+  ConsumerState<TopSalesPage> createState() => _TopSalesPageState();
+}
+
+class _TopSalesPageState extends ConsumerState<TopSalesPage> {
+  late Future<List<Map<String, dynamic>>> _future = _load();
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final catalog = ref.read(catalogRepositoryProvider);
+    if (catalog == null) return const [];
+    return catalog.topProducts(limit: 50);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = ref.read(catalogRepositoryProvider);
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F4F4),
+      appBar: AppBar(title: const Text('Top ventes')),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: TextButton(
+                onPressed: () => setState(() => _future = _load()),
+                child: const Text('Réessayer'),
+              ),
+            );
+          }
+          final items = snapshot.data ?? const <Map<String, dynamic>>[];
+          if (items.isEmpty) {
+            return const Center(child: Text('Aucun produit pour le moment.'));
+          }
+          return RefreshIndicator(
+            onRefresh: () async => setState(() => _future = _load()),
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              itemBuilder: (context, index) {
+                final product = items[index];
+                final path = firstProductImagePath(product);
+                final sold = soldCountOf(product);
+                final price = product['price'];
+                return Material(
+                  color: Colors.white,
+                  child: InkWell(
+                    onTap: () => context.push('/product/${product['id']}'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 34,
+                            child: Text(
+                              '${index + 1}',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: index < 3 ? 22 : 17,
+                                fontWeight: FontWeight.w800,
+                                color: index < 3 ? _red : _muted,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: SizedBox(
+                              width: 78,
+                              height: 78,
+                              child: FutureBuilder<String?>(
+                                future: path == null || catalog == null
+                                    ? Future.value(null)
+                                    : catalog.productImageUrl(path),
+                                builder: (context, snap) {
+                                  final url = snap.data;
+                                  if (url == null || url.isEmpty) {
+                                    return Container(
+                                      color: const Color(0xFFF0F0F0),
+                                      child: const Icon(Icons.image_outlined,
+                                          color: _muted),
+                                    );
+                                  }
+                                  return Image.network(url, fit: BoxFit.cover);
+                                },
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  product['name']?.toString() ?? 'Produit',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 15),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${_xof(price)} FCFA'
+                                  '${sold > 0 ? '  ·  ${formatSoldCount(sold)} vendus' : ''}',
+                                  style: const TextStyle(
+                                    color: _red,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+String _xof(dynamic value) {
+  final number = value is num ? value : num.tryParse('$value');
+  if (number == null) return '—';
+  final digits = number.round().toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(' ');
+    buffer.write(digits[i]);
+  }
+  return buffer.toString();
+}
