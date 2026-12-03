@@ -59,7 +59,7 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
         if (_imageUrls.containsKey(id)) continue;
         try {
           final url = await catalog.productImageUrl(img['path'].toString());
-          if (mounted) setState(() => _imageUrls[id] = url);
+          if (mounted && url != null) setState(() => _imageUrls[id] = url);
         } catch (_) {}
       }
     } catch (e) {
