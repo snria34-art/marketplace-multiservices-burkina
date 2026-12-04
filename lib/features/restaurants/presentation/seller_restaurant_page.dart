@@ -623,14 +623,14 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
             child: ListView(
               padding: const EdgeInsets.all(12),
               children: [
-                _settingsCard(Map<String, dynamic>.from(restaurant as Map)),
+                _settingsCard(Map<String, dynamic>.from(restaurant)),
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.schedule),
-                    title: Text(hoursSummary(Map<String, dynamic>.from(restaurant as Map))),
+                    title: Text(hoursSummary(Map<String, dynamic>.from(restaurant))),
                     subtitle: const Text('Fermé = les clients ne peuvent pas commander.'),
                     trailing: const Icon(Icons.edit_outlined),
-                    onTap: _busy ? null : () => _editHours(Map<String, dynamic>.from(restaurant as Map)),
+                    onTap: _busy ? null : () => _editHours(Map<String, dynamic>.from(restaurant)),
                   ),
                 ),
                 _soldOutCard(menus),
