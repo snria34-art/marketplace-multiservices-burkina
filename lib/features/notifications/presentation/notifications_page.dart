@@ -257,7 +257,9 @@ String? notificationRouteFor(Map<String, dynamic> item) {
       ? Map<String, dynamic>.from(item['data'] as Map)
       : const <String, dynamic>{};
   final orderId = data['order_id']?.toString();
-  if (type == 'group_buy_seller_ready') return '/seller/orders';
+  if (type == 'group_buy_seller_ready' || type == 'new_order') {
+    return '/seller/orders';
+  }
   if (type == 'coupon_granted') return '/mes-coupons';
   if (type == 'referral_joined') return '/parrainage';
   if (type == 'low_stock') return '/seller/products';

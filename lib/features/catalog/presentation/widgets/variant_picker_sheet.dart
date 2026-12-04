@@ -185,7 +185,9 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
           ? 'Minimum de commande : $_minOrder pour ce produit.'
           : text.contains('insufficient_stock')
               ? 'Stock insuffisant pour une des variantes.'
-              : 'Ajout impossible : $text';
+              : text.contains('shop_on_vacation')
+                  ? 'Cette boutique est en pause : commande impossible pour le moment.'
+                  : 'Ajout impossible : $text';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _busy = false);

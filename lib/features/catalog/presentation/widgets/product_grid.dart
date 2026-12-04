@@ -66,10 +66,32 @@ Future<void> addProductToCart(
       const SnackBar(content: Text('Produit ajouté au panier.')),
     );
   } catch (error) {
+    final text = error.toString();
+    if (text.contains('variant_required')) {
+      // Taille, couleur… à choisir sur la fiche produit.
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Choisissez d’abord la taille ou le modèle.')),
+      );
+      if (context.mounted) context.push('/product/${product['id']}');
+      return;
+    }
     messenger.showSnackBar(
-      SnackBar(content: Text('Impossible d’ajouter le produit : $error')),
+      SnackBar(content: Text(cartErrorMessage(text))),
     );
   }
+}
+
+/// Messages clairs pour les refus du panier.
+String cartErrorMessage(String error) {
+  if (error.contains('shop_on_vacation')) {
+    return 'Cette boutique est en pause : commande impossible pour le moment.';
+  }
+  if (error.contains('insufficient_stock') || error.contains('insufficient_inventory')) {
+    return 'Stock insuffisant pour cette quantité.';
+  }
+  if (error.contains('product_unavailable')) return 'Ce produit n’est plus disponible.';
+  if (error.contains('variant_required')) return 'Choisissez d’abord la taille ou le modèle.';
+  return 'Impossible d’ajouter le produit : $error';
 }
 
 /// Fil « Pour vous » à placer en fin de page (Moi, suivi, fiche produit…).

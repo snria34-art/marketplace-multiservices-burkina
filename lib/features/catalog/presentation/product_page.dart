@@ -12,6 +12,7 @@ import 'widgets/variant_picker_sheet.dart';
 import '../../shop_chat/presentation/shop_chat_pages.dart';
 import '../../restaurants/presentation/dish_order_sheet.dart';
 import '../../marketing/data/whatsapp_links.dart';
+import '../../seller/presentation/seller_vacation_page.dart' show shopOnVacation, vacationLabel;
 import '../../marketing/presentation/marketing_widgets.dart';
 
 class _C {
@@ -361,7 +362,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         SnackBar(
           content: Text(text.contains('min_order_not_reached')
               ? 'Ce produit a un minimum de commande.'
-              : 'Impossible d’ajouter le produit : $text'),
+              : cartErrorMessage(text)),
         ),
       );
     } finally {
@@ -680,6 +681,15 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                        if (shopOnVacation(Map<String, dynamic>.from(shop)))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '🏖 Boutique en pause ${vacationLabel(Map<String, dynamic>.from(shop))}'
+                              '${(shop['vacation_message'] ?? '').toString().isEmpty ? '' : ' · ${shop['vacation_message']}'}',
+                              style: const TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.w600),
+                            ),
+                          ),
                       ],
                     ),
                   ),

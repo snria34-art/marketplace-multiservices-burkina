@@ -17,6 +17,12 @@ class SellerToolsPage extends StatelessWidget {
             onTap: () => context.push('/seller/dashboard'),
           ),
           ListTile(
+            leading: const Icon(Icons.beach_access_outlined),
+            title: const Text('Mode vacances (pause de la boutique)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/vacances'),
+          ),
+          ListTile(
             leading: const Icon(Icons.gavel_outlined),
             title: const Text('Litiges'),
             trailing: const Icon(Icons.chevron_right),

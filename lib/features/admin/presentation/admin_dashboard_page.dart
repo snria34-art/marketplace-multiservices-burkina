@@ -455,6 +455,18 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/commandes'),
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: const Text('Toutes les commandes'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/rayons'),
+                icon: const Icon(Icons.category_outlined),
+                label: const Text('Rayons et catégories'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/bannieres'),
                 icon: const Icon(Icons.view_carousel_outlined),
                 label: const Text('Bannières d’accueil'),

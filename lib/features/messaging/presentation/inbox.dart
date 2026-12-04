@@ -46,7 +46,7 @@ String notificationCategory(String type, Map<String, dynamic> data) {
   if (any(['delivery', 'courier', 'parcel', 'shipped', 'transit', 'transport'])) {
     return 'delivery';
   }
-  if (t.startsWith('ad_') || any(['low_stock', 'cash_session', 'payout', 'seller', 'stock'])) {
+  if (t == 'new_order' || data['seller'] == true || t.startsWith('ad_') || any(['low_stock', 'cash_session', 'payout', 'seller', 'stock'])) {
     return 'seller';
   }
   if (any(['order', 'payment', 'refund', 'dispute']) || data['order_id'] != null) {

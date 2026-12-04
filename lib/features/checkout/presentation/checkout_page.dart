@@ -457,6 +457,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     'group_buy_variant_not_eligible':
         'Cette variante n’est pas disponible au prix groupé.',
     'insufficient_inventory': 'Stock insuffisant pour ce produit.',
+    'shop_on_vacation': 'Une boutique de votre panier est en pause. Retirez ses produits pour continuer.',
+    'variant_required': 'Choisissez la taille ou le modèle d’un produit du panier.',
     'delivery_pricing_not_configured':
         'La livraison n’est pas encore configurée pour cette zone.',
   };

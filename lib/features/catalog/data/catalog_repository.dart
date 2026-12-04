@@ -106,7 +106,7 @@ class CatalogRepository {
         .select(
           'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
           'group_price,group_target,status,is_expirable,expiry_date,created_at,'
-          'shops(id,name,status,handling_hours),product_images(storage_path,sort_order,alt_text)',
+          'shops(id,name,status,handling_hours,vacation_until,vacation_message),product_images(storage_path,sort_order,alt_text)',
         )
         .eq('id', productId)
         .eq('status', 'ACTIVE')
