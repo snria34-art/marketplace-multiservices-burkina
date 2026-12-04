@@ -127,7 +127,7 @@ etat() {
   echo "Branche  : $(git -C "$REPO" branch --show-current 2>/dev/null)"
   if serveur_actif; then echo "Aperçu   : en ligne (port $PORT)"; else echo "Aperçu   : arrêté (mp demarrer)"; fi
   if [ -x "$FLUTTER_DIR/bin/flutter" ]; then
-    echo "Flutter  : $("$FLUTTER_DIR/bin/flutter" --version 2>/dev/null | head -1)"
+    echo "Flutter  : $("$FLUTTER_DIR/bin/flutter" --version 2>/dev/null | sed -n 1p)"
   else
     echo "Flutter  : non installé (mp installer)"
   fi
@@ -136,7 +136,7 @@ etat() {
 installer() {
   assurer_flutter || return 1
   assurer_depot || return 1
-  flutter --version | head -1
+  flutter --version 2>/dev/null | sed -n 1p
   flutter pub get >/dev/null && vert "✓ Dépendances prêtes."
   git checkout -- pubspec.lock >/dev/null 2>&1 || true
 
