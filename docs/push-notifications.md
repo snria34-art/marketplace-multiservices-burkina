@@ -1,4 +1,21 @@
-# Notifications push — état de référence
+# Notifications push
+
+## Mise en service (propriétaire) — 4 décembre 2026
+
+1. https://console.firebase.google.com → Ajouter un projet → nom « Marketplace Burkina » → Google Analytics facultatif.
+2. Dans le projet : icône Android → nom du package
+   `com.marketplaceburkina.marketplace_multiservices_burkina` → Enregistrer → **Télécharger google-services.json**.
+   Ignorer les étapes « Ajouter le SDK » (déjà fait dans le code).
+3. GitHub → dépôt → Settings → Secrets and variables → Actions → New repository secret :
+   nom `GOOGLE_SERVICES_JSON`, valeur = tout le contenu du fichier google-services.json.
+   Les compilations « APK Android de test » et « Publication Google Play » l'intègrent ensuite automatiquement.
+4. Firebase → ⚙️ Paramètres du projet → Comptes de service → **Générer une nouvelle clé privée** (fichier .json).
+5. Supabase → Edge Functions → Secrets → ajouter :
+   `FCM_SERVICE_ACCOUNT_JSON` = tout le contenu de ce fichier, et `FCM_PROJECT_ID` = l'ID du projet Firebase.
+   Ne jamais envoyer ce fichier dans une discussion ni le mettre dans le dépôt.
+6. Installer le nouvel APK, se connecter, accepter les notifications → vérification par l'équipe technique.
+
+## État de référence
 
 Dernière vérification : 6 novembre 2026.
 
