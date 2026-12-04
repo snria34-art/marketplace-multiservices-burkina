@@ -28,7 +28,10 @@ class MarketplaceApp extends ConsumerWidget {
       routerConfig: router,
       // Comptes professionnels : code personnel à chaque ouverture.
       // Pont Material : les paquets externes qui utilisent encore
-      // package:flutter/material.dart reçoivent le même thème.
+      // package:flutter/material.dart reçoivent le même thème. Outil
+      // temporaire voulu : à retirer quand go_router, flutter_map… auront
+      // migré vers material_ui.
+      // ignore: deprecated_member_use
       builder: (context, child) => MaterialUiCompatibilityBridge(
         child: PersonalCodeGate(child: child ?? const SizedBox.shrink()),
       ),
