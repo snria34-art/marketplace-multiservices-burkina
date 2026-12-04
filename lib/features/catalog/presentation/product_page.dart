@@ -63,6 +63,7 @@ class _ProductData {
     this.buyOptions = const {},
     this.groupSummary = const {},
     this.coupons = const [],
+    this.attributes = const [],
   });
 
   final Map<String, dynamic> product;
@@ -72,6 +73,9 @@ class _ProductData {
   final List<String> imageUrls;
   final List<Map<String, dynamic>> groups;
   final List<Map<String, dynamic>> reviews;
+
+  /// Caractéristiques saisies par le fournisseur (nom → valeur).
+  final List<Map<String, dynamic>> attributes;
 }
 
 /// Fiche produit : galerie, prix, achats groupés en cours, avis, boutique,
@@ -150,6 +154,16 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       catalog.buyOptions(widget.productId).catchError((_) => <String, dynamic>{}),
       catalog.groupSummary(widget.productId).catchError((_) => <String, dynamic>{}),
       safe(() => catalog.productCoupons(widget.productId)),
+      safe(() async {
+        final client = ref.read(supabaseProvider);
+        if (client == null) return const <Map<String, dynamic>>[];
+        final rows = await client
+            .from('product_attributes')
+            .select('attribute_name,attribute_value,sort_order')
+            .eq('product_id', widget.productId)
+            .order('sort_order');
+        return [for (final r in rows) Map<String, dynamic>.from(r)];
+      }),
     ]);
 
     return _ProductData(
@@ -160,6 +174,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       buyOptions: results[3] as Map<String, dynamic>,
       groupSummary: results[4] as Map<String, dynamic>,
       coupons: results[5] as List<Map<String, dynamic>>,
+      attributes: results[6] as List<Map<String, dynamic>>,
     );
   }
 
@@ -526,6 +541,12 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                   int.tryParse('${data.groupSummary['shop_group_sold']}') ?? 0,
             ),
           ),
+          if (priceNum != null &&
+              buyTiers(data.buyOptions, priceNum).length > 1 &&
+              _dish == null)
+            SliverToBoxAdapter(
+              child: _TierPrices(tiers: buyTiers(data.buyOptions, priceNum)),
+            ),
           if (data.coupons.isNotEmpty)
             SliverToBoxAdapter(child: _CouponStrip(coupons: data.coupons)),
           if (_needsPicker(data.buyOptions))
@@ -627,13 +648,15 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  const Wrap(
+                  Wrap(
                     spacing: 14,
                     runSpacing: 6,
                     children: [
-                      _Guarantee('Paiement sécurisé', highlight: true),
-                      _Guarantee('Remboursé si le groupe échoue'),
-                      _Guarantee('Livraison suivie'),
+                      const _Guarantee('Paiement sécurisé', highlight: true),
+                      const _Guarantee('Livraison suivie'),
+                      const _Guarantee('Litige arbitré par la plateforme'),
+                      if (offerGroupPrice != null)
+                        const _Guarantee('Remboursé si le groupe échoue'),
                     ],
                   ),
                 ],
@@ -696,27 +719,15 @@ class _ProductPageState extends ConsumerState<ProductPage> {
               ),
             ),
           ),
-          // ---- Détails
-          if (description.isNotEmpty)
+          // ---- Détails : description, caractéristiques, conditionnements
+          if (description.isNotEmpty ||
+              data.attributes.isNotEmpty ||
+              productVariants(data.buyOptions).isNotEmpty)
             SliverToBoxAdapter(
-              child: Container(
-                margin: const EdgeInsets.only(top: 8),
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Détails du produit',
-                      style: TextStyle(fontSize: 19),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      description,
-                      style: const TextStyle(fontSize: 16, height: 1.5),
-                    ),
-                  ],
-                ),
+              child: _DetailsSection(
+                description: description,
+                attributes: data.attributes,
+                variants: productVariants(data.buyOptions),
               ),
             ),
           // ---- Images de présentation (galerie en grand)
@@ -731,24 +742,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             ),
           // ---- Explication des prix (transparence)
           SliverToBoxAdapter(
-            child: Container(
-              margin: const EdgeInsets.only(top: 8),
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-              child: const Text(
-                'Prix seul : prix payé en achetant seul.\n'
-                'Prix groupé : prix payé si le groupe atteint son objectif ; '
-                'sinon vous êtes remboursé intégralement.\n'
-                'Prix barré : prix affiché auparavant par le vendeur, donné '
-                'à titre indicatif.\n'
-                'Le prix final est celui affiché à la validation du panier.',
-                style: TextStyle(
-                  color: Color(0xFF666666),
-                  fontSize: 14,
-                  height: 1.5,
-                ),
-              ),
-            ),
+            child: _PriceExplanation(hasGroup: offerGroupPrice != null),
           ),
           RecommendedProductsSliver(
             title: 'Produits similaires',
@@ -799,10 +793,10 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                       )
                     : null,
             dishMode: _dish != null,
+            joining: group != null,
             onBuyAlone: () => _addToCart(thenOpenCart: true),
-            onGroup: offerGroupPrice == null
-                ? () => _addToCart(thenOpenCart: false)
-                : () => _joinGroup(group),
+            onAddToCart: () => _addToCart(thenOpenCart: false),
+            onGroup: () => _joinGroup(group),
           ),
         ],
       ),
@@ -1456,9 +1450,15 @@ class _BuyBar extends StatelessWidget {
     required this.onCart,
     required this.onSupport,
     required this.onBuyAlone,
+    required this.onAddToCart,
     required this.onGroup,
+    this.joining = false,
     this.dishMode = false,
   });
+
+  /// Un groupe est déjà ouvert : le bouton propose de le rejoindre.
+  final bool joining;
+  final VoidCallback onAddToCart;
 
   /// Plat de restaurant : un seul bouton « Commander ce plat ».
   final bool dishMode;
@@ -1485,11 +1485,15 @@ class _BuyBar extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 28, color: const Color(0xFF555555)),
+                Icon(icon, size: 26, color: const Color(0xFF555555)),
                 const SizedBox(height: 2),
-                Text(label,
-                    style: const TextStyle(
-                        fontSize: 13, color: Color(0xFF555555))),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                          fontSize: 12, color: Color(0xFF555555))),
+                ),
               ],
             ),
           ),
@@ -1506,17 +1510,25 @@ class _BuyBar extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    top,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      top,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  Text(
-                    bottom,
-                    style: const TextStyle(color: Colors.white, fontSize: 16),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      bottom,
+                      maxLines: 1,
+                      style: const TextStyle(color: Colors.white, fontSize: 15),
+                    ),
                   ),
                 ],
               ),
@@ -1538,17 +1550,22 @@ class _BuyBar extends StatelessWidget {
               small(Icons.support_agent, 'Service', onSupport),
               if (dishMode)
                 big(_C.red, '${_xof(price)} F', 'Commander ce plat', onBuyAlone, 9)
-              else ...[
+              else if (groupPrice != null) ...[
+              // Comme Pinduoduo : prix seul | prix groupé.
               big(_C.redSoft, '${_xof(price)} F', 'Achat seul', onBuyAlone, 4),
               big(
                 _C.red,
-                groupPrice != null ? '${_xof(groupPrice)} F' : 'Ajouter',
-                groupPrice != null
-                    ? (_saving > 0 ? 'Éco. ${_xof(_saving)} · Grouper' : 'Achat groupé')
-                    : 'au panier',
+                '${_xof(groupPrice)} F',
+                joining
+                    ? 'Rejoindre le groupe'
+                    : (_saving > 0 ? 'Lancer un groupe · −${_xof(_saving)}' : 'Lancer un groupe'),
                 onGroup,
                 5,
               ),
+              ] else ...[
+              // Sans prix groupé : comme 1688 / Alibaba.
+              big(_C.redSoft, 'Ajouter', 'au panier', onAddToCart, 4),
+              big(_C.red, '${_xof(price)} F', 'Acheter maintenant', onBuyAlone, 5),
               ],
             ],
           ),
@@ -1860,6 +1877,193 @@ class _SocialProofRowState extends ConsumerState<_SocialProofRow> {
           ),
         );
       },
+    );
+  }
+}
+
+
+/// Conditionnements (variantes) du produit.
+List<Map<String, dynamic>> productVariants(Map<String, dynamic> options) {
+  final v = options['variants'];
+  if (v is! List) return const [];
+  return [for (final e in v) if (e is Map) Map<String, dynamic>.from(e)];
+}
+
+/// Prix dégressifs façon 1688 : « 1+ : 23 000 · 5+ : 22 310 · 10+ : 21 620 ».
+List<({int minQty, num price})> buyTiers(Map<String, dynamic> options, num price) {
+  final raw = options['tiers'];
+  final min = int.tryParse('${options['min_order_qty']}') ?? 1;
+  final tiers = <({int minQty, num price})>[(minQty: min < 1 ? 1 : min, price: price)];
+  if (raw is List) {
+    for (final t in raw.whereType<Map>()) {
+      final q = int.tryParse('${t['min_qty']}');
+      final d = num.tryParse('${t['discount_percent']}');
+      if (q == null || d == null || q <= tiers.last.minQty || d <= 0 || d >= 100) continue;
+      tiers.add((minQty: q, price: (price * (100 - d) / 100).roundToDouble()));
+    }
+  }
+  return tiers;
+}
+
+class _TierPrices extends StatelessWidget {
+  const _TierPrices({required this.tiers});
+
+  final List<({int minQty, num price})> tiers;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: Row(
+        children: [
+          for (var i = 0; i < tiers.length; i++)
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${_xof(tiers[i].price)} F',
+                      style: TextStyle(
+                        color: _C.red,
+                        fontSize: i == 0 ? 20 : 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    i + 1 < tiers.length
+                        ? '${tiers[i].minQty} à ${tiers[i + 1].minQty - 1} pièces'
+                        : '≥ ${tiers[i].minQty} pièces',
+                    style: const TextStyle(color: _C.muted, fontSize: 12.5),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// « Détails du produit » : description, tableau des caractéristiques et
+/// des conditionnements (comme « Product Attributes » sur 1688).
+class _DetailsSection extends StatelessWidget {
+  const _DetailsSection({
+    required this.description,
+    required this.attributes,
+    required this.variants,
+  });
+
+  final String description;
+  final List<Map<String, dynamic>> attributes;
+  final List<Map<String, dynamic>> variants;
+
+  @override
+  Widget build(BuildContext context) {
+    TableRow row(String a, String b, {bool head = false}) => TableRow(
+          decoration: head ? const BoxDecoration(color: Color(0xFFF4F4F4)) : null,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+              child: Text(a,
+                  style: TextStyle(
+                      color: head ? Colors.black87 : _C.muted,
+                      fontWeight: head ? FontWeight.w700 : FontWeight.w400)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+              child: Text(b, style: TextStyle(fontWeight: head ? FontWeight.w700 : FontWeight.w500)),
+            ),
+          ],
+        );
+    const border = TableBorder(horizontalInside: BorderSide(color: Color(0xFFEDEDED)));
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Détails du produit', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+          if (description.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(description, style: const TextStyle(fontSize: 16, height: 1.5)),
+          ],
+          if (attributes.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text('Caractéristiques', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Table(
+              columnWidths: const {0: FlexColumnWidth(2), 1: FlexColumnWidth(3)},
+              border: border,
+              children: [
+                for (final a in attributes)
+                  row('${a['attribute_name']}', '${a['attribute_value']}'),
+              ],
+            ),
+          ],
+          if (variants.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text('Conditionnements', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Table(
+              columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(2)},
+              border: border,
+              children: [
+                row('Modèle', 'Prix', head: true),
+                for (final v in variants)
+                  row('${v['name']}', v['price'] == null ? '—' : '${_xof(v['price'])} FCFA'),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// « Explication des prix », comme le 价格说明 de Pinduoduo.
+class _PriceExplanation extends StatelessWidget {
+  const _PriceExplanation({required this.hasGroup});
+
+  final bool hasGroup;
+
+  @override
+  Widget build(BuildContext context) {
+    TextSpan line(String label, String text) => TextSpan(children: [
+          TextSpan(text: '$label : ', style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.black87)),
+          TextSpan(text: '$text\n'),
+        ]);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Explication des prix', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Text.rich(
+            TextSpan(
+              style: const TextStyle(color: Color(0xFF666666), fontSize: 14, height: 1.55),
+              children: [
+                line('Prix seul', 'prix payé en achetant seul'),
+                if (hasGroup)
+                  line('Prix groupé', 'prix payé si le groupe atteint son objectif ; sinon vous êtes remboursé intégralement'),
+                line('Prix dégressif', 'prix à l’unité selon la quantité commandée, s’il y en a'),
+                line('Prix barré', 'prix affiché auparavant par le fournisseur, donné à titre indicatif'),
+                const TextSpan(
+                  text: 'Le prix final est celui affiché à la validation de la commande '
+                      '(coupons et livraison compris).',
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

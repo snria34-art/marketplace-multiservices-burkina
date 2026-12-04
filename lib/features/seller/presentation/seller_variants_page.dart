@@ -26,6 +26,7 @@ class SellerVariantsPage extends ConsumerStatefulWidget {
 
 class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
   Map<String, dynamic>? _data;
+  List<Map<String, dynamic>> _attributes = const [];
   final Map<String, String> _imageUrls = {};
   Object? _error;
   bool _busy = false;
@@ -47,9 +48,22 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
     if (repo == null) return;
     try {
       final data = await repo.variants(widget.productId);
+      final client = ref.read(supabaseProvider);
+      var attributes = const <Map<String, dynamic>>[];
+      if (client != null) {
+        try {
+          final rows = await client
+              .from('product_attributes')
+              .select('attribute_name,attribute_value,sort_order')
+              .eq('product_id', widget.productId)
+              .order('sort_order');
+          attributes = [for (final r in rows) Map<String, dynamic>.from(r)];
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
         _data = data;
+        _attributes = attributes;
         _error = null;
       });
       final catalog = ref.read(catalogRepositoryProvider);
@@ -154,6 +168,26 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
     );
   }
 
+  /// Caractéristiques affichées sur la fiche (Marque, Origine, Poids…).
+  Future<void> _editAttributes() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final result = await showModalBottomSheet<List<Map<String, String>>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AttributesEditor(initial: _attributes),
+    );
+    if (result == null || !mounted) return;
+    await _run(
+      () => client.rpc('seller_set_product_attributes', params: {
+        'p_product_id': widget.productId,
+        'p_attributes': result,
+      }),
+      'Caractéristiques enregistrées.',
+    );
+  }
+
   Future<void> _editRules() async {
     final repo = ref.read(sellerProductsRepositoryProvider);
     if (repo == null) return;
@@ -247,6 +281,19 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
                                   .join('\n')),
                           trailing: const Icon(Icons.edit_outlined),
                           onTap: _busy ? null : _editRules,
+                        ),
+                      ),
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.list_alt_outlined),
+                          title: Text('Caractéristiques (${_attributes.length})'),
+                          subtitle: Text(_attributes.isEmpty
+                              ? 'Marque, origine, poids, garantie… affichés sur la fiche'
+                              : _attributes
+                                  .map((a) => '${a['attribute_name']} : ${a['attribute_value']}')
+                                  .join('\n')),
+                          trailing: const Icon(Icons.edit_outlined),
+                          onTap: _busy ? null : _editAttributes,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -638,6 +685,120 @@ class _RulesEditorState extends State<_RulesEditor> {
               Text(_error!, style: const TextStyle(color: Colors.red)),
             const SizedBox(height: 12),
             FilledButton(onPressed: _save, child: const Text('Enregistrer')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Suggestions de caractéristiques (le fournisseur choisit et remplit).
+const attributeSuggestions = [
+  'Marque', 'Origine', 'Poids', 'Dimensions', 'Matière', 'Couleur',
+  'Conditionnement', 'Conservation', 'Garantie', 'Composition',
+];
+
+class _AttributesEditor extends StatefulWidget {
+  const _AttributesEditor({required this.initial});
+
+  final List<Map<String, dynamic>> initial;
+
+  @override
+  State<_AttributesEditor> createState() => _AttributesEditorState();
+}
+
+class _AttributesEditorState extends State<_AttributesEditor> {
+  late final List<(TextEditingController, TextEditingController)> _rows = [
+    for (final a in widget.initial)
+      (
+        TextEditingController(text: '${a['attribute_name'] ?? ''}'),
+        TextEditingController(text: '${a['attribute_value'] ?? ''}'),
+      ),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (_rows.isEmpty) _add();
+  }
+
+  @override
+  void dispose() {
+    for (final (a, b) in _rows) {
+      a.dispose();
+      b.dispose();
+    }
+    super.dispose();
+  }
+
+  void _add([String name = '']) {
+    if (_rows.length >= 20) return;
+    setState(() => _rows.add((TextEditingController(text: name), TextEditingController())));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final used = _rows.map((r) => r.$1.text.trim().toLowerCase()).toSet();
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Caractéristiques du produit',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const Text('Ce que l’acheteur veut savoir avant de commander.',
+                style: TextStyle(color: Colors.black54)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, children: [
+              for (final s in attributeSuggestions)
+                if (!used.contains(s.toLowerCase()))
+                  ActionChip(label: Text(s), onPressed: () => _add(s)),
+            ]),
+            for (var i = 0; i < _rows.length; i++)
+              Row(children: [
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _rows[i].$1,
+                    decoration: const InputDecoration(labelText: 'Nom'),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: _rows[i].$2,
+                    decoration: const InputDecoration(labelText: 'Valeur'),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Retirer',
+                  onPressed: () => setState(() {
+                    final r = _rows.removeAt(i);
+                    r.$1.dispose();
+                    r.$2.dispose();
+                  }),
+                  icon: const Icon(Icons.close),
+                ),
+              ]),
+            TextButton.icon(
+              onPressed: _rows.length >= 20 ? null : () => _add(),
+              icon: const Icon(Icons.add),
+              label: const Text('Ajouter une ligne'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, [
+                for (final (a, b) in _rows)
+                  if (a.text.trim().isNotEmpty && b.text.trim().isNotEmpty)
+                    {'name': a.text.trim(), 'value': b.text.trim()},
+              ]),
+              child: const Text('Enregistrer'),
+            ),
           ],
         ),
       ),
