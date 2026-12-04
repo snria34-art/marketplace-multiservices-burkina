@@ -62,7 +62,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     setState(() => _loading = true);
     try {
       if (_signUp) {
-        await client.auth.signUp(
+        final res = await client.auth.signUp(
           email: email,
           password: password,
           // Le lien de l'e-mail rouvre l'App (et non « localhost »).
@@ -74,9 +74,18 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             'terms_accepted_at': DateTime.now().toUtc().toIso8601String(),
           },
         );
-        _show(
-          'Compte créé. Ouvrez l’e-mail de confirmation sur ce téléphone, puis connectez-vous.',
-        );
+        // Supabase ne dit pas « email déjà utilisé » (protection) : il renvoie
+        // un utilisateur sans identité et n'envoie aucun e-mail.
+        if (isRepeatedSignUp(res.user?.identities?.length)) {
+          _show(
+            'Cet e-mail a déjà un compte. Connectez-vous avec votre mot de passe, '
+            'ou touchez « Mot de passe oublié ? ».',
+          );
+        } else {
+          _show(
+            'Compte créé. Ouvrez l’e-mail de confirmation sur ce téléphone, puis connectez-vous.',
+          );
+        }
         if (mounted) setState(() => _signUp = false);
       } else {
         await client.auth.signInWithPassword(
@@ -91,7 +100,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         }
       }
     } catch (error) {
-      _show('Échec de l’authentification : $error');
+      _show(emailAuthError('$error'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -312,6 +321,10 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   }
 }
 
+/// Inscription avec un e-mail déjà enregistré : Supabase répond « succès »
+/// mais sans aucune identité attachée.
+bool isRepeatedSignUp(int? identitiesCount) => identitiesCount == 0;
+
 /// « 70 12 34 56 », « 0022670123456 », « +226 70123456 » → « +22670123456 ».
 String? normalizeBurkinaPhone(String raw) {
   var d = raw.replaceAll(RegExp(r'\D'), '');
@@ -333,4 +346,28 @@ String phoneAuthError(String error) {
     return 'Le SMS n’a pas pu partir. Réessayez dans un instant.';
   }
   return 'Connexion impossible : $error';
+}
+
+
+String emailAuthError(String error) {
+  final e = error.toLowerCase();
+  if (e.contains('invalid login credentials')) {
+    return 'E-mail ou mot de passe incorrect.';
+  }
+  if (e.contains('email not confirmed')) {
+    return 'Confirmez d’abord votre e-mail : ouvrez le lien reçu, puis reconnectez-vous.';
+  }
+  if (e.contains('rate limit') || e.contains('security purposes')) {
+    return 'Trop d’essais. Patientez une minute puis réessayez.';
+  }
+  if (e.contains('password') && (e.contains('weak') || e.contains('at least'))) {
+    return 'Mot de passe trop faible : au moins 6 caractères, mélangez lettres et chiffres.';
+  }
+  if (e.contains('invalid') && e.contains('email')) {
+    return 'Adresse e-mail invalide.';
+  }
+  if (e.contains('signup') && e.contains('disabled')) {
+    return 'Les inscriptions sont fermées pour le moment.';
+  }
+  return 'Échec de l’authentification : $error';
 }

@@ -15,4 +15,12 @@ void main() {
     expect(phoneAuthError('For security purposes, you can only request this after 45 seconds'), startsWith('Trop de demandes'));
     expect(phoneAuthError('Error sending sms via hook'), startsWith('Le SMS'));
   });
+
+  test('inscription avec un e-mail déjà utilisé', () {
+    expect(isRepeatedSignUp(0), isTrue);
+    expect(isRepeatedSignUp(1), isFalse);
+    expect(isRepeatedSignUp(null), isFalse);
+    expect(emailAuthError('AuthApiException(message: Invalid login credentials)'), 'E-mail ou mot de passe incorrect.');
+    expect(emailAuthError('Email not confirmed'), startsWith('Confirmez'));
+  });
 }
