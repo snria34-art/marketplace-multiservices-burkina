@@ -20,3 +20,6 @@ verify_jwt = false
 # is configured. The function returns only a boolean and never exposes secrets.
 [functions.check-payment-provider-config]
 verify_jwt = true
+
+[functions.send-sms-hook]
+verify_jwt = false
