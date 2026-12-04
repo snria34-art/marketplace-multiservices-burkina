@@ -60,4 +60,9 @@ void main() {
     expect(restaurantHoursLabel({'opens_at': '08h00', 'closes_at': '22h00'}),
         'Fermé pour le moment · ouvert de 08h00 à 22h00');
   });
+
+  test('case ingrédient : prix du restaurant', () {
+    expect(ingredientPriceLabel(0), 'Inclus');
+    expect(ingredientPriceLabel(500), '+500 F');
+  });
 }

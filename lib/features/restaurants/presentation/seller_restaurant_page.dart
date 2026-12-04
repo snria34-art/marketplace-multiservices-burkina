@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import 'option_editor.dart';
@@ -203,7 +204,6 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
     }
   }
 
-  /// « Plus de poisson aujourd'hui » : épuisé dans tous les plats.
   Future<void> _editHours(Map<String, dynamic> restaurant) async {
     TimeOfDay? opens = parseHm(restaurant['opens_at']?.toString());
     TimeOfDay? closes = parseHm(restaurant['closes_at']?.toString());
@@ -324,6 +324,197 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
     );
   }
 
+  Future<void> _editSettings(Map<String, dynamic> restaurant) async {
+    int minutes = int.tryParse('${restaurant['preparation_time_min']}') ?? 30;
+    bool delivery = restaurant['delivery_available'] != false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) => AlertDialog(
+          title: const Text('Réglages du restaurant'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<int>(
+              initialValue: const [10, 15, 20, 30, 45, 60, 90, 120].contains(minutes) ? minutes : 30,
+              decoration: const InputDecoration(labelText: 'Temps de préparation'),
+              items: [
+                for (final m in const [10, 15, 20, 30, 45, 60, 90, 120])
+                  DropdownMenuItem(value: m, child: Text('$m minutes')),
+              ],
+              onChanged: (v) => setD(() => minutes = v ?? minutes),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Livraison possible'),
+              subtitle: const Text('Sinon : à emporter uniquement'),
+              value: delivery,
+              onChanged: (v) => setD(() => delivery = v),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    await _run(
+      () => client.rpc('seller_save_restaurant', params: {
+        'p_shop_id': restaurant['shop_id'],
+        'p_preparation_time_min': minutes,
+        'p_delivery_available': delivery,
+        if (restaurant['restaurant_type'] != null) 'p_restaurant_type': restaurant['restaurant_type'],
+      }),
+      'Réglages enregistrés.',
+    );
+  }
+
+  Future<void> _setDishActive(Map<String, dynamic> menu, Map<String, dynamic> item, bool active) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    await _run(
+      () => client.rpc('seller_save_menu_item', params: {
+        'p_menu_id': menu['id'],
+        'p_product_id': item['product_id'],
+        'p_item_id': item['id'],
+        'p_active': active,
+      }),
+      active ? 'Plat remis en vente (prix mis à jour depuis le produit).' : 'Plat retiré de la vente.',
+    );
+  }
+
+  Widget _settingsCard(Map<String, dynamic> restaurant) {
+    return Card(
+      child: Column(children: [
+        ListTile(
+          leading: const Icon(Icons.timer_outlined),
+          title: Text('Préparation : ${restaurant['preparation_time_min'] ?? 30} min'),
+          subtitle: Text(restaurant['delivery_available'] == false
+              ? 'À emporter uniquement'
+              : 'Livraison possible · le client peut programmer l’heure'),
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: _busy ? null : () => _editSettings(restaurant),
+        ),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            ActionChip(
+              avatar: const Icon(Icons.receipt_long, size: 18),
+              label: const Text('Commandes en cuisine'),
+              onPressed: () => context.push('/seller/orders'),
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.pause_circle_outline, size: 18),
+              label: const Text('Pause / congés'),
+              onPressed: () => context.push('/seller/vacances'),
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.add_a_photo_outlined, size: 18),
+              label: const Text('Mes produits (photo, prix du plat)'),
+              onPressed: () => context.push('/seller/products'),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  /// Un plat : ses groupes d'ingrédients affichés en cases avec photo, nom et
+  /// prix fixé par le restaurant. Appui sur une case = modifier ; case « + »
+  /// = ajouter.
+  Widget _dishSection(Map<String, dynamic> menu, Map<String, dynamic> item) {
+    final active = item['active'] != false;
+    final groups = _list(item['groups']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Expanded(
+            child: Text(
+              '${item['name']} · ${item['price']} FCFA',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: active ? null : Colors.black38,
+                decoration: active ? null : TextDecoration.lineThrough,
+              ),
+            ),
+          ),
+          Switch(value: active, onChanged: _busy ? null : (v) => _setDishActive(menu, item, v)),
+        ]),
+        Wrap(spacing: 6, children: [
+          ActionChip(
+            avatar: Icon(item['is_dish_of_day'] == true ? Icons.star : Icons.star_border, size: 18),
+            label: Text(dishOfDayLabel(item)),
+            onPressed: _busy ? null : () => _editDishOfDay(item),
+          ),
+          if (item['sold_today'] != null && '${item['sold_today']}' != '0')
+            Chip(label: Text('Vendus aujourd’hui : ${item['sold_today']}')),
+        ]),
+        for (final group in groups) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: '${group['name']}  ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                TextSpan(
+                  text: selectionBadge('${group['selection_type']}', int.tryParse('${group['min']}') ?? 0,
+                      int.tryParse('${group['max']}') ?? 1),
+                  style: const TextStyle(color: Color(0xFFE5322D), fontSize: 12),
+                ),
+              ])),
+            ),
+            IconButton(
+              tooltip: 'Modifier',
+              visualDensity: VisualDensity.compact,
+              onPressed: _busy ? null : () => _editGroup(item['id'].toString(), group),
+              icon: const Icon(Icons.edit_outlined, size: 20),
+            ),
+            IconButton(
+              tooltip: 'Retirer ce groupe',
+              visualDensity: VisualDensity.compact,
+              onPressed: _busy
+                  ? null
+                  : () => _run(
+                        () => ref.read(restaurantRepositoryProvider)!.removeIngredientGroup(group['id'].toString()),
+                        'Groupe retiré.',
+                      ),
+              icon: const Icon(Icons.delete_outline, size: 20),
+            ),
+          ]),
+          SizedBox(
+            height: 112,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final option in _list(group['options']))
+                  IngredientTile(
+                    name: '${option['name']}',
+                    price: num.tryParse('${option['price_delta']}') ?? 0,
+                    imageUrl: option['image_url']?.toString(),
+                    soldOut: option['sold_out'] == true,
+                    onTap: _busy ? null : () => _editGroup(item['id'].toString(), group),
+                  ),
+                IngredientTile.add(
+                  onTap: _busy ? null : () => _editGroup(item['id'].toString(), group),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _editGroup(item['id'].toString()),
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: const Text('Ajouter des ingrédients / suppléments (avec photos)'),
+        ),
+      ],
+    );
+  }
+
+  /// « Plus de poisson aujourd'hui » : épuisé dans tous les plats.
   Future<void> _setSoldOut(String name, bool soldOut) async {
     await _run(
       () async {
@@ -432,17 +623,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
             child: ListView(
               padding: const EdgeInsets.all(12),
               children: [
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.timer_outlined),
-                    title: Text(
-                      'Préparation : ${(restaurant as Map)['preparation_time_min'] ?? 30} min',
-                    ),
-                    subtitle: const Text(
-                      'Les clients peuvent programmer l’heure de livraison au paiement.',
-                    ),
-                  ),
-                ),
+                _settingsCard(Map<String, dynamic>.from(restaurant as Map)),
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.schedule),
@@ -469,53 +650,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                           ),
                           for (final item in _list(menu['items'])) ...[
                             const Divider(),
-                            Row(children: [
-                              Expanded(
-                                child: Text(
-                                  '${item['name']} · ${item['price']} FCFA',
-                                  style: const TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                              ActionChip(
-                                avatar: Icon(item['is_dish_of_day'] == true ? Icons.star : Icons.star_border, size: 18),
-                                label: Text(dishOfDayLabel(item)),
-                                onPressed: _busy ? null : () => _editDishOfDay(item),
-                              ),
-                            ]),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                for (final group in _list(item['groups']))
-                                  InputChip(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _editGroup(item['id'].toString(), group),
-                                    label: Text(
-                                      '${group['name']} : ${_list(group['options'])
-                                              .map((o) => o['name'])
-                                              .join(' / ')}',
-                                    ),
-                                    onDeleted: _busy
-                                        ? null
-                                        : () => _run(
-                                              () => ref
-                                                  .read(restaurantRepositoryProvider)!
-                                                  .removeIngredientGroup(
-                                                      group['id'].toString()),
-                                              'Ingrédient retiré.',
-                                            ),
-                                  ),
-                                ActionChip(
-                                  avatar: const Icon(Icons.add, size: 18),
-                                  label: const Text('Choix / supplément'),
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _editGroup(item['id'].toString()),
-                                ),
-                              ],
-                            ),
+                            _dishSection(menu, item),
                           ],
                           const SizedBox(height: 8),
                           OutlinedButton.icon(
@@ -575,3 +710,87 @@ String dishOfDayLabel(Map<String, dynamic> item) {
   final sold = int.tryParse('${item['sold_today']}') ?? 0;
   return '${(limit - sold).clamp(0, limit)}/$limit portions';
 }
+
+
+/// Case d'ingrédient vue par le restaurant (et identique à celle du client) :
+/// photo ou emoji, nom, prix fixé par le restaurant, « Épuisé ».
+class IngredientTile extends StatelessWidget {
+  const IngredientTile({
+    super.key,
+    required this.name,
+    required this.price,
+    this.imageUrl,
+    this.soldOut = false,
+    this.onTap,
+  }) : isAdd = false;
+
+  const IngredientTile.add({super.key, this.onTap})
+      : name = 'Ajouter',
+        price = 0,
+        imageUrl = null,
+        soldOut = false,
+        isAdd = true;
+
+  final String name;
+  final num price;
+  final String? imageUrl;
+  final bool soldOut;
+  final bool isAdd;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: 84,
+          decoration: BoxDecoration(
+            border: Border.all(color: isAdd ? const Color(0xFFE5322D) : const Color(0xFFE6E6E6)),
+            borderRadius: BorderRadius.circular(10),
+            color: soldOut ? const Color(0xFFF2F2F2) : Colors.white,
+          ),
+          child: isAdd
+              ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(Icons.add_a_photo_outlined, color: Color(0xFFE5322D)),
+                  SizedBox(height: 4),
+                  Text('Ajouter', style: TextStyle(color: Color(0xFFE5322D), fontSize: 12)),
+                ])
+              : Column(children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
+                      child: Opacity(
+                        opacity: soldOut ? 0.4 : 1,
+                        child: imageUrl != null && imageUrl!.isNotEmpty
+                            ? Image.network(imageUrl!, width: 84, fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Center(child: Text(foodEmoji(name), style: const TextStyle(fontSize: 26))))
+                            : Center(child: Text(foodEmoji(name), style: const TextStyle(fontSize: 26))),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 2, 4, 4),
+                    child: Column(children: [
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                      Text(
+                        soldOut ? 'Épuisé' : ingredientPriceLabel(price),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: soldOut ? Colors.black45 : const Color(0xFFE5322D),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// « Inclus » pour 0, sinon « +500 F » : prix décidé par le restaurant.
+String ingredientPriceLabel(num price) => price <= 0 ? 'Inclus' : '+${price.round()} F';
