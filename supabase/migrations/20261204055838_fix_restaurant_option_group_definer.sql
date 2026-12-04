@@ -8,5 +8,3 @@ alter function public.save_restaurant_item_option_group(uuid, text, text, intege
 revoke all on function public.save_restaurant_item_option_group(uuid, text, text, integer, integer, jsonb, uuid) from public, anon;
 grant execute on function public.save_restaurant_item_option_group(uuid, text, text, integer, integer, jsonb, uuid) to authenticated;
 
--- Même cause pour le calcul du prix d'un plat (lecture seule, sans risque).
-alter function public.quote_restaurant_menu_item(uuid, jsonb) security definer;
