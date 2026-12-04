@@ -14,7 +14,8 @@ Cette politique décrit comment la Plateforme traite vos données personnelles, 
 • Compte : e-mail, téléphone, nom, photo de profil, code personnel (conservé sous forme chiffrée).
 • Commandes : adresses de livraison (avec position GPS si vous la donnez), produits achetés, montants, références de paiement fournies par le prestataire.
 • Messages : échanges avec les Boutiques, le support et dans les litiges ; photos et preuves envoyées.
-• Vendeurs : informations de la boutique, pièces justificatives (identité, registre), coordonnées de versement.
+• Fournisseurs et livreurs (vérification d’identité) : nom, type et numéro de pièce, photos recto et verso de la pièce et photo du visage prises avec l’appareil photo. Ces photos sont stockées dans un espace privé et ne sont visibles que par vous et les administrateurs de la Plateforme.
+• Fournisseurs : informations de la boutique, registre de commerce, coordonnées de versement.
 • Livreurs : pièces justificatives et position GPS pendant les missions, y compris lorsque l’App est en arrière-plan, uniquement pendant une mission en cours.
 • Technique : identifiant de l’appareil pour les notifications (Firebase Cloud Messaging), journaux de sécurité.
 
@@ -22,7 +23,7 @@ Cette politique décrit comment la Plateforme traite vos données personnelles, 
 Exécuter les commandes, paiements, livraisons et remboursements (contrat) ; prévenir la fraude et sécuriser les comptes (intérêt légitime) ; tenir la comptabilité (obligation légale) ; envoyer des notifications de service et, avec votre accord, des offres.
 
 3. Destinataires
-La Boutique concernée (nom, téléphone et adresse de livraison nécessaires à la commande), le livreur assigné, les prestataires de paiement (CinetPay, Wave), l’hébergeur des données (Supabase), le service de notifications (Google Firebase), et les autorités lorsque la loi l’exige. Aucune donnée n’est vendue.
+La Boutique concernée (votre nom et ce qui est nécessaire pour préparer la commande ; votre numéro de téléphone n’est jamais communiqué aux boutiques ni à leurs vendeurs), le livreur assigné, les prestataires de paiement (CinetPay, Wave), l’hébergeur des données (Supabase), le service de notifications (Google Firebase), et les autorités lorsque la loi l’exige. Aucune donnée n’est vendue.
 
 4. Transferts hors du Burkina Faso
 Certains prestataires hébergent les données hors du Burkina Faso. Ces transferts sont encadrés par des garanties contractuelles et effectués dans le respect de la loi et des formalités auprès de l’ARCOD.

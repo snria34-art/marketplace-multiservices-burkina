@@ -444,7 +444,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/recherche',
         builder: (_, state) => SearchPage(
-          initial: state.extra is String ? state.extra as String : '',
+          initial: state.extra is String
+              ? state.extra as String
+              : (state.uri.queryParameters['q'] ?? ''),
         ),
       ),
       GoRoute(

@@ -13,6 +13,7 @@
 #   verifier    Analyse du code + tests automatiques
 #   lien        Affiche l'adresse de l'aperçu
 #   etat        Version, serveur, Flutter
+#   cle-play    Crée la clé d'envoi Google Play (une seule fois, hors du dépôt)
 #
 # La clé utilisée ici est la clé PUBLIQUE de l'application (déjà dans l'APK).
 # Aucune clé secrète (paiement, SMTP, OpenAI, SMS) ne doit être mise ici :
@@ -167,6 +168,31 @@ EOF
   echo "puis utilisez : mp maj | mp demarrer | mp verifier | mp lien | mp etat"
 }
 
+cle_play() {
+  local dossier="$HOME/cle-play-store"
+  local fichier="$dossier/upload-keystore.jks"
+  if [ -f "$fichier" ]; then
+    rouge "Une clé existe déjà : $fichier (elle n'est pas remplacée)."
+    return 1
+  fi
+  mkdir -p "$dossier" && chmod 700 "$dossier"
+  local mdp
+  mdp="$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)"
+  keytool -genkeypair -v -keystore "$fichier" -storetype JKS -keyalg RSA -keysize 2048 \
+    -validity 10000 -alias upload -storepass "$mdp" -keypass "$mdp" \
+    -dname "CN=Marketplace Multiservices Burkina, O=Marketplace Burkina, C=BF" >/dev/null 2>&1 \
+    || { rouge "keytool a échoué."; return 1; }
+  base64 -w0 "$fichier" >"$dossier/keystore-base64.txt"
+  printf 'ANDROID_KEY_ALIAS=upload\nANDROID_KEYSTORE_PASSWORD=%s\nANDROID_KEY_PASSWORD=%s\n' "$mdp" "$mdp" >"$dossier/secrets.txt"
+  chmod 600 "$dossier"/*
+  vert "✓ Clé d'envoi créée dans $dossier"
+  echo "1. Téléchargez ce dossier (menu ⋮ → Télécharger) et gardez-le en lieu sûr : sans lui, plus de mise à jour possible."
+  echo "2. GitHub → Settings → Secrets and variables → Actions → New repository secret :"
+  echo "   ANDROID_KEYSTORE_BASE64  = contenu de keystore-base64.txt"
+  echo "   ANDROID_KEY_ALIAS, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD = valeurs de secrets.txt"
+  echo "Ne copiez jamais ces valeurs dans une discussion."
+}
+
 case "${1:-aide}" in
   installer) installer ;;
   maj|mise-a-jour) maj ;;
@@ -175,7 +201,8 @@ case "${1:-aide}" in
   verifier) verifier ;;
   lien) lien ;;
   etat) etat ;;
+  cle-play) cle_play ;;
   *)
-    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac
