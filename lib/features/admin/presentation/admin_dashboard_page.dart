@@ -455,6 +455,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/rapport-mensuel'),
+                icon: const Icon(Icons.summarize_outlined),
+                label: const Text('Rapport mensuel (impôts, IFU)'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/commandes'),
                 icon: const Icon(Icons.receipt_long_outlined),
                 label: const Text('Toutes les commandes'),

@@ -17,6 +17,18 @@ class SellerToolsPage extends StatelessWidget {
             onTap: () => context.push('/seller/dashboard'),
           ),
           ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: const Text('Informations fiscales (IFU, RCCM, régime)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/fiscal'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.summarize_outlined),
+            title: const Text('Rapport du mois (comptable / impôts)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/rapport-mensuel'),
+          ),
+          ListTile(
             leading: const Icon(Icons.beach_access_outlined),
             title: const Text('Mode vacances (pause de la boutique)'),
             trailing: const Icon(Icons.chevron_right),
