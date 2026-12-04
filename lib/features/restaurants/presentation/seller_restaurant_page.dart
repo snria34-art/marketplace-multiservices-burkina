@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/repository_providers.dart';
+import 'option_editor.dart';
+
 import 'restaurants_page.dart' show restaurantRepositoryProvider;
 
 /// Espace restaurant du vendeur : restaurant, menus, plats et ingrédients.
@@ -192,121 +195,66 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
     );
   }
 
-  /// Modèles d'ingrédients : « Sans / Avec / Beaucoup » (viande, poisson,
-  /// chou…), « Pas de / Un peu / Beaucoup » (piment, sauce…) ou liste libre.
-  Future<void> _addIngredient(String menuItemId) async {
-    final name = TextEditingController();
-    final priceWith = TextEditingController(text: '0');
-    final priceLots = TextEditingController(text: '0');
-    final freeList = TextEditingController();
-    var template = 'avec';
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setLocal) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            0,
-            16,
-            16 + MediaQuery.of(sheetContext).viewInsets.bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+  Future<void> _editGroup(String menuItemId, [Map<String, dynamic>? group]) async {
+    final saved = await showOptionGroupEditor(context, ref, menuItemId: menuItemId, group: group);
+    if (saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choix enregistré.')));
+      _reload();
+    }
+  }
+
+  /// « Plus de poisson aujourd'hui » : épuisé dans tous les plats.
+  Future<void> _setSoldOut(String name, bool soldOut) async {
+    await _run(
+      () async {
+        await ref.read(supabaseProvider)!.rpc('seller_set_ingredient_sold_out',
+            params: {'p_name': name, 'p_sold_out': soldOut});
+      },
+      soldOut ? '« $name » épuisé dans tous vos plats.' : '« $name » de nouveau disponible.',
+    );
+  }
+
+  Widget _soldOutCard(List<Map<String, dynamic>> menus) {
+    final byName = <String, bool>{};
+    for (final menu in menus) {
+      for (final item in _list(menu['items'])) {
+        for (final group in _list(item['groups'])) {
+          for (final o in _list(group['options'])) {
+            final name = '${o['name']}';
+            byName[name] = (byName[name] ?? false) || o['sold_out'] == true;
+          }
+        }
+      }
+    }
+    if (byName.isEmpty) return const SizedBox.shrink();
+    final names = byName.keys.toList()..sort();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Épuisé aujourd’hui ?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const Text('Touchez un ingrédient fini : il devient « Épuisé » dans tous vos plats.',
+                style: TextStyle(color: Colors.black54)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
               children: [
-                const Text(
-                  'Ajouter un ingrédient au choix',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 10),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'avec', label: Text('Sans/Avec/Beaucoup')),
-                    ButtonSegment(value: 'niveau', label: Text('Pas de/Un peu/Beaucoup')),
-                    ButtonSegment(value: 'libre', label: Text('Liste libre')),
-                  ],
-                  selected: {template},
-                  onSelectionChanged: (v) => setLocal(() => template = v.first),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: name,
-                  decoration: InputDecoration(
-                    labelText: template == 'niveau'
-                        ? 'Nom (ex. piment, sauce)'
-                        : template == 'avec'
-                            ? 'Ingrédient (ex. viande, poisson, chou)'
-                            : 'Nom du choix (ex. Accompagnement)',
+                for (final n in names)
+                  FilterChip(
+                    avatar: Text(foodEmoji(n)),
+                    label: Text(byName[n]! ? '$n · épuisé' : n),
+                    selected: byName[n]!,
+                    selectedColor: const Color(0xFFFFE0E0),
+                    onSelected: _busy ? null : (v) => _setSoldOut(n, v),
                   ),
-                ),
-                if (template == 'avec') ...[
-                  TextField(
-                    controller: priceWith,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'Supplément « Avec » (FCFA)'),
-                  ),
-                  TextField(
-                    controller: priceLots,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Supplément « Beaucoup » (FCFA)',
-                    ),
-                  ),
-                ],
-                if (template == 'libre')
-                  TextField(
-                    controller: freeList,
-                    decoration: const InputDecoration(
-                      labelText: 'Choix séparés par des virgules',
-                      hintText: 'Riz blanc, Attiéké, Frites',
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => Navigator.pop(sheetContext, true),
-                  child: const Text('Ajouter'),
-                ),
               ],
             ),
-          ),
+          ],
         ),
       ),
-    );
-    final label = name.text.trim();
-    if (result != true || label.isEmpty) return;
-    final lower = label.toLowerCase();
-    num price(TextEditingController c) => num.tryParse(c.text.trim()) ?? 0;
-    final List<(String, num)> options;
-    if (template == 'avec') {
-      options = [
-        ('Sans $lower', 0),
-        ('Avec $lower', price(priceWith)),
-        ('Beaucoup de $lower', price(priceLots)),
-      ];
-    } else if (template == 'niveau') {
-      options = [
-        ('Pas de $lower', 0),
-        ('Un peu de $lower', 0),
-        ('Beaucoup de $lower', 0),
-      ];
-    } else {
-      options = [
-        for (final part in freeList.text.split(','))
-          if (part.trim().isNotEmpty) (part.trim(), 0),
-      ];
-      if (options.isEmpty) return;
-    }
-    await _run(
-      () => ref.read(restaurantRepositoryProvider)!.addIngredientGroup(
-            menuItemId: menuItemId,
-            name: label[0].toUpperCase() + label.substring(1),
-            options: options,
-          ),
-      'Ingrédient ajouté.',
     );
   }
 
@@ -375,6 +323,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                     ),
                   ),
                 ),
+                _soldOutCard(menus),
                 for (final menu in menus)
                   Card(
                     child: Padding(
@@ -402,6 +351,9 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                               children: [
                                 for (final group in _list(item['groups']))
                                   InputChip(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _editGroup(item['id'].toString(), group),
                                     label: Text(
                                       '${group['name']} : ${_list(group['options'])
                                               .map((o) => o['name'])
@@ -419,10 +371,10 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                                   ),
                                 ActionChip(
                                   avatar: const Icon(Icons.add, size: 18),
-                                  label: const Text('Ingrédient'),
+                                  label: const Text('Choix / supplément'),
                                   onPressed: _busy
                                       ? null
-                                      : () => _addIngredient(item['id'].toString()),
+                                      : () => _editGroup(item['id'].toString()),
                                 ),
                               ],
                             ),

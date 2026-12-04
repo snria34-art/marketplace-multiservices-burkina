@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import 'option_editor.dart' show foodEmoji, selectionBadge;
 
 const _red = Color(0xFFE5322D);
 
@@ -64,8 +65,10 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
     for (final group in _groups) {
       final options = _options(group);
       final id = group['id'].toString();
-      _selected[id] = group['selection_type'] == 'SINGLE' && options.isNotEmpty
-          ? {options.first['id'].toString()}
+      final firstAvailable = options.where((o) => o['sold_out'] != true).toList();
+      final min = int.tryParse('${group['min']}') ?? 0;
+      _selected[id] = group['selection_type'] == 'SINGLE' && min > 0 && firstAvailable.isNotEmpty
+          ? {firstAvailable.first['id'].toString()}
           : <String>{};
     }
   }
@@ -106,7 +109,7 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
     final messenger = ScaffoldMessenger.of(context);
     if (missing != null) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Choisissez une option pour « $missing ».')),
+        SnackBar(content: Text('Faites votre choix pour « $missing ».')),
       );
       return;
     }
@@ -131,6 +134,10 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
             text.contains('cart_item_customization_conflict')
                 ? 'Ce plat est déjà dans votre panier avec d’autres choix. '
                     'Modifiez-le dans le panier ou videz-le d’abord.'
+                : text.contains('invalid_option_selection')
+                    ? 'Un de vos choix vient d’être épuisé : choisissez autre chose.'
+                : text.contains('selection_limit_violation')
+                    ? 'Vérifiez le nombre de choix demandé pour chaque groupe.'
                 : text.contains('restaurant_item_product_unavailable') ||
                         text.contains('menu_item_unavailable')
                     ? 'Ce plat n’est plus disponible pour le moment.'
@@ -180,44 +187,49 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 children: [
-                  const Text(
-                    'Nombre de plats',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      for (var n = 1; n <= 4; n++)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 10),
-                          child: ChoiceChip(
-                            label: Text(
-                              '$n',
-                              style: const TextStyle(fontSize: 18),
-                            ),
-                            selected: _quantity == n,
-                            selectedColor: const Color(0xFFFFE3E1),
-                            onSelected: (_) => setState(() => _quantity = n),
-                          ),
+                      const Expanded(
+                        child: Text(
+                          'Nombre de plats',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                         ),
+                      ),
+                      Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: const Color(0xFFDDDDDD)),
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: _quantity > 1 ? () => setState(() => _quantity--) : null,
+                              icon: const Icon(Icons.remove),
+                            ),
+                            Text('$_quantity', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                            IconButton(
+                              onPressed: _quantity < 20 ? () => setState(() => _quantity++) : null,
+                              icon: const Icon(Icons.add),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                   for (final group in _groups) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      group['name']?.toString() ?? '',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    const SizedBox(height: 14),
+                    _groupHeader(group),
+                    const SizedBox(height: 8),
+                    GridView.count(
+                      crossAxisCount: 3,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 0.82,
                       children: [
                         for (final option in _options(group))
-                          _optionChip(group, option),
+                          _optionCard(group, option),
                       ],
                     ),
                   ],
@@ -254,37 +266,149 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
     );
   }
 
-  Widget _optionChip(Map<String, dynamic> group, Map<String, dynamic> option) {
+  Widget _groupHeader(Map<String, dynamic> group) {
+    final type = '${group['selection_type']}';
+    final min = int.tryParse('${group['min']}') ?? 0;
+    final max = int.tryParse('${group['max']}') ?? 1;
+    final required = min > 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: required ? const Color(0xFFFFF1E8) : const Color(0xFFF1EDFF),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Text(foodEmoji('${group['name']}'), style: const TextStyle(fontSize: 20)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(
+                text: '${group['name']} ',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+              TextSpan(
+                text: required ? '(au choix)' : '(optionnel)',
+                style: const TextStyle(color: Colors.black54),
+              ),
+            ])),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: required ? const Color(0xFFFFB27A) : const Color(0xFF9C8CF0)),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(selectionBadge(type, min, max),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: required ? const Color(0xFFE5610A) : const Color(0xFF5B45D6),
+                )),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _optionCard(Map<String, dynamic> group, Map<String, dynamic> option) {
     final groupId = group['id'].toString();
     final optionId = option['id'].toString();
     final single = group['selection_type'] == 'SINGLE';
     final chosen = _selected[groupId] ?? <String>{};
     final selected = chosen.contains(optionId);
+    final soldOut = option['sold_out'] == true;
     final delta = _delta(option);
-    final label = delta > 0
-        ? '${option['name']} (+${_xof(delta)} F)'
-        : option['name']?.toString() ?? '';
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      selectedColor: const Color(0xFFFFE3E1),
-      onSelected: (value) {
-        setState(() {
-          final max = int.tryParse('${group['max']}') ?? 1;
-          if (single) {
-            final min = int.tryParse('${group['min']}') ?? 0;
-            // Choix unique : on peut décocher seulement si le groupe est facultatif.
-            _selected[groupId] =
-                value ? {optionId} : (min == 0 ? <String>{} : chosen);
-          } else if (value) {
-            if (chosen.length < max) _selected[groupId] = {...chosen, optionId};
-          } else {
-            _selected[groupId] = {...chosen}..remove(optionId);
-          }
-        });
-      },
+    final image = option['image_url']?.toString();
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: soldOut
+          ? null
+          : () {
+              setState(() {
+                final max = int.tryParse('${group['max']}') ?? 1;
+                final min = int.tryParse('${group['min']}') ?? 0;
+                if (single) {
+                  _selected[groupId] = selected ? (min == 0 ? <String>{} : chosen) : {optionId};
+                } else if (!selected) {
+                  if (chosen.length < max) {
+                    _selected[groupId] = {...chosen, optionId};
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Maximum $max choix pour « ${group['name']} ».')),
+                    );
+                  }
+                } else {
+                  _selected[groupId] = {...chosen}..remove(optionId);
+                }
+              });
+            },
+      child: Opacity(
+        opacity: soldOut ? 0.45 : 1,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? _red : const Color(0xFFE6E6E6),
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                      child: image != null && image.startsWith('http')
+                          ? Image.network(image, fit: BoxFit.cover, width: double.infinity,
+                              errorBuilder: (_, _, _) => _emojiBox(option))
+                          : _emojiBox(option),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+                    child: Column(
+                      children: [
+                        Text('${option['name']}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(
+                          soldOut ? 'Épuisé' : '+${_xof(delta)} FCFA',
+                          style: TextStyle(
+                            color: soldOut ? Colors.black54 : _red,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Icon(
+                  selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: selected ? _red : const Color(0xFFBBBBBB),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
+
+  Widget _emojiBox(Map<String, dynamic> option) => Container(
+        color: const Color(0xFFF8F8F8),
+        alignment: Alignment.center,
+        child: Text(foodEmoji('${option['name']}'), style: const TextStyle(fontSize: 34)),
+      );
 }
 
 String _xof(num value) {
