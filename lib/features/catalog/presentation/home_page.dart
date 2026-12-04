@@ -221,6 +221,31 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
+  /// « Tous les rayons » : la grille complète, seulement à la demande.
+  Future<void> _showAllAisles() async {
+    final index = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Tous les rayons',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              _TypeGrid(
+                types: _metadata.types,
+                onSelected: (i) => Navigator.pop(sheet, i),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (index != null && mounted) _selectTab(_tabs[index + 1]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -264,13 +289,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                   if (_tab.isRecommended && _search.isEmpty)
                     const SliverToBoxAdapter(child: HomeBannerCarousel()),
                   if (_tab.isRecommended && _search.isEmpty)
-                    // Grille des rayons (comme Pinduoduo) : un appui ouvre
-                    // l'onglet du rayon.
+                    // Une seule rangée de raccourcis (comme Pinduoduo), le
+                    // reste de l'écran est pour les produits.
                     SliverToBoxAdapter(
-                      child: _TypeGrid(
-                        types: _metadata.types,
-                        onSelected: (index) => _selectTab(_tabs[index + 1]),
-                      ),
+                      child: _ShortcutRow(onAllAisles: _showAllAisles),
                     ),
                   if (categories.isNotEmpty)
                     SliverToBoxAdapter(
@@ -282,10 +304,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ),
                       ),
                     ),
-                  if (_search.isEmpty)
-                    const SliverToBoxAdapter(child: _TopSalesStrip()),
                   if (_tab.isRecommended && _search.isEmpty)
                     const SliverToBoxAdapter(child: FlashSaleStrip()),
+                  if (_tab.isRecommended && _search.isEmpty)
                     const SliverToBoxAdapter(child: DishOfDayStrip()),
                   if (_tab.isRecommended && _search.isEmpty)
                     const SliverToBoxAdapter(child: SponsoredStrip()),
@@ -671,21 +692,18 @@ class _CategoryIconGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final visible = categories.take(15).toList();
-
+    // Une seule ligne qui défile horizontalement (plus d'écran plein
+    // d'icônes) : le client voit tout de suite les produits.
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(6, 12, 6, 6),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: visible.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 5,
-          mainAxisExtent: 96,
-        ),
+      height: 92,
+      padding: const EdgeInsets.only(top: 8),
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        itemCount: categories.length,
         itemBuilder: (context, index) {
-          final category = visible[index];
+          final category = categories[index];
           final id = category['id']?.toString();
           final selected = id != null && id == selectedId;
           final image = (category['image_url'] ?? category['icon_url'])
@@ -694,35 +712,39 @@ class _CategoryIconGrid extends StatelessWidget {
           return InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () => onSelected(id),
-            child: Column(
-              children: [
-                Container(
-                  width: 62,
-                  height: 62,
-                  decoration: selected
-                      ? BoxDecoration(
-                          border: Border.all(color: _Palette.red, width: 2),
-                          borderRadius: BorderRadius.circular(8),
-                        )
-                      : null,
-                  child: _CategoryPicture(
-                    url: image,
-                    emoji: categoryEmoji(category['name']?.toString() ?? ''),
+            child: SizedBox(
+              width: 72,
+              child: Column(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: selected
+                        ? BoxDecoration(
+                            border: Border.all(color: _Palette.red, width: 2),
+                            borderRadius: BorderRadius.circular(8),
+                          )
+                        : null,
+                    child: _CategoryPicture(
+                      url: image,
+                      emoji: categoryEmoji(category['name']?.toString() ?? ''),
+                      emojiSize: 26,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  category['name']?.toString() ?? '',
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: selected ? _Palette.red : const Color(0xFF555555),
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                  const SizedBox(height: 4),
+                  Text(
+                    category['name']?.toString() ?? '',
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: selected ? _Palette.red : const Color(0xFF555555),
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -734,94 +756,54 @@ class _CategoryIconGrid extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Raccourcis ronds de l'onglet Recommandés (vers des fonctions réelles)
 // ---------------------------------------------------------------------------
-/// Bandeau à deux cases, comme « 排行榜 · 每日更新 | 品质优选 · 精选好货 ».
-class _TopSalesStrip extends StatelessWidget {
-  const _TopSalesStrip();
+/// Une rangée de 5 raccourcis ronds, comme « 限时秒杀 · 9块9特卖 · … » sur
+/// Pinduoduo. Les rayons complets s'ouvrent seulement à la demande.
+class _ShortcutRow extends StatelessWidget {
+  const _ShortcutRow({required this.onAllAisles});
+
+  final VoidCallback onAllAisles;
 
   @override
   Widget build(BuildContext context) {
-    Widget panel({
-      required String title,
-      required String subtitle,
-      required String emoji,
-      required IconData icon,
-      required Color color,
-      required String route,
-    }) {
-      return Expanded(
-        child: InkWell(
-          onTap: () => context.push(route),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(icon, color: color, size: 20),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: _Palette.textMuted,
-                        ),
-                      ),
-                    ],
+    Widget item(String emoji, String label, Color bg, VoidCallback onTap) => Expanded(
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+                    child: Text(emoji, style: const TextStyle(fontSize: 24)),
                   ),
-                ),
-                Text(emoji, style: const TextStyle(fontSize: 30)),
-              ],
+                  const SizedBox(height: 5),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF333333)),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      );
-    }
+        );
 
     return Container(
-      margin: const EdgeInsets.only(top: 8),
       color: Colors.white,
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            panel(
-              title: 'Top ventes',
-              subtitle: 'Mis à jour chaque jour',
-              emoji: '🏆',
-              icon: Icons.leaderboard,
-              color: const Color(0xFFF5A623),
-              route: '/top-ventes',
-            ),
-            const VerticalDivider(width: 1, indent: 10, endIndent: 10),
-            panel(
-              title: 'Bons plans',
-              subtitle: 'Petits prix choisis',
-              emoji: '🔥',
-              icon: Icons.local_offer,
-              color: _Palette.red,
-              route: '/promotions',
-            ),
-          ],
-        ),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Row(
+        children: [
+          item('⚡', 'Bons plans', const Color(0xFFFFE8E6), () => context.push('/promotions')),
+          item('🏆', 'Top ventes', const Color(0xFFFFF4D6), () => context.push('/top-ventes')),
+          item('👥', 'Achat groupé', const Color(0xFFE6F4EA), () => context.push('/group-buy')),
+          item('🍽️', 'Restaurants', const Color(0xFFFFF0E0), () => context.push('/restaurants')),
+          item('▦', 'Tous les rayons', const Color(0xFFEAF1FF), onAllAisles),
+        ],
       ),
     );
   }
@@ -889,10 +871,11 @@ class _TypeGrid extends StatelessWidget {
 /// blanc, sans cadre. Tant qu'aucune photo n'est ajoutée (Administration →
 /// Photos des catégories), un pictogramme en couleur la remplace.
 class _CategoryPicture extends StatelessWidget {
-  const _CategoryPicture({required this.url, required this.emoji});
+  const _CategoryPicture({required this.url, required this.emoji, this.emojiSize = 32});
 
   final String? url;
   final String emoji;
+  final double emojiSize;
 
   @override
   Widget build(BuildContext context) {
@@ -902,7 +885,7 @@ class _CategoryPicture extends StatelessWidget {
         color: const Color(0xFFF6F6F6),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(emoji, style: const TextStyle(fontSize: 32)),
+      child: Text(emoji, style: TextStyle(fontSize: emojiSize)),
     );
     final link = url;
     if (link == null || !link.startsWith('http')) return fallback;

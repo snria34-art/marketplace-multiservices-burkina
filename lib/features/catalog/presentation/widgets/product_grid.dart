@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/repository_providers.dart';
+import 'product_illustration.dart';
 
 class _P {
   static const red = Color(0xFFE5322D);
@@ -288,13 +289,14 @@ class ProductTile extends StatelessWidget {
                 future: imageUrl,
                 builder: (context, snapshot) {
                   final url = snapshot.data;
+                  final name = product['name']?.toString() ?? '';
                   if (url == null || url.isEmpty) {
-                    return const _ImagePlaceholder();
+                    return ProductIllustration(name: name);
                   }
                   return Image.network(
                     url,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const _ImagePlaceholder(),
+                    errorBuilder: (_, _, _) => ProductIllustration(name: name),
                   );
                 },
               ),
@@ -441,17 +443,4 @@ class _Badge extends StatelessWidget {
   }
 }
 
-class _ImagePlaceholder extends StatelessWidget {
-  const _ImagePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: Color(0xFFF6F6F6),
-      child: Center(
-        child: Icon(Icons.image_outlined, size: 48, color: _P.textMuted),
-      ),
-    );
-  }
-}
 

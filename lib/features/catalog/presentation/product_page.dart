@@ -15,6 +15,7 @@ import '../../marketing/data/whatsapp_links.dart';
 import '../../growth/presentation/growth_pages.dart' show ShopBadgesRow;
 import '../../seller/presentation/seller_vacation_page.dart' show shopOnVacation, vacationLabel;
 import '../../marketing/presentation/marketing_widgets.dart';
+import 'widgets/product_illustration.dart';
 
 class _C {
   static const red = Color(0xFFE5322D);
@@ -442,11 +443,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                 children: [
                   Positioned.fill(
                     child: data.imageUrls.isEmpty
-                        ? const ColoredBox(
-                            color: Color(0xFFEFEFEF),
-                            child: Icon(Icons.image_outlined,
-                                size: 72, color: _C.muted),
-                          )
+                        ? ProductIllustration(name: p['name']?.toString() ?? '')
                         : PageView.builder(
                             controller: _pageController,
                             itemCount: data.imageUrls.length,
