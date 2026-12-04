@@ -1,0 +1,40 @@
+name: Corrections automatiques (dart fix)
+
+# Outil ponctuel : applique les corrections officielles de Dart/Flutter
+# (remarques de l'analyseur) et pousse le résultat sur une branche à relire.
+on:
+  push:
+    branches:
+      - 'outil/dart-fix'
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Paquet material_ui (Material sorti du cœur de Flutter)
+        run: flutter pub add material_ui
+      - name: Plan des corrections
+        run: dart fix --dry-run | tee fix-plan.txt
+      - name: Corrections
+        run: dart fix --apply | tee fix-applied.txt
+      - name: Analyse après corrections
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings | tee analyze-after.txt || true
+      - name: Résultat sur une branche à relire
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          mkdir -p docs/outils && mv fix-plan.txt fix-applied.txt analyze-after.txt docs/outils/
+          git add -A
+          git commit -qm "dart fix --apply (automatique, à relire)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/outil/dart-fix-resultat
