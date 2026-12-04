@@ -204,6 +204,126 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
   }
 
   /// « Plus de poisson aujourd'hui » : épuisé dans tous les plats.
+  Future<void> _editHours(Map<String, dynamic> restaurant) async {
+    TimeOfDay? opens = parseHm(restaurant['opens_at']?.toString());
+    TimeOfDay? closes = parseHm(restaurant['closes_at']?.toString());
+    final closed = <int>{
+      for (final d in (restaurant['closed_days'] as List? ?? const [])) int.tryParse('$d') ?? -1,
+    };
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) => AlertDialog(
+          title: const Text('Horaires d’ouverture'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('En dehors de ces heures, les clients ne peuvent pas commander.'),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final t = await showTimePicker(context: d, initialTime: opens ?? const TimeOfDay(hour: 8, minute: 0));
+                      if (t != null) setD(() => opens = t);
+                    },
+                    child: Text('Ouvre ${opens == null ? '—' : formatHm(opens!)}'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final t = await showTimePicker(context: d, initialTime: closes ?? const TimeOfDay(hour: 22, minute: 0));
+                      if (t != null) setD(() => closes = t);
+                    },
+                    child: Text('Ferme ${closes == null ? '—' : formatHm(closes!)}'),
+                  ),
+                ),
+              ]),
+              TextButton(
+                onPressed: () => setD(() {
+                  opens = null;
+                  closes = null;
+                }),
+                child: const Text('Ouvert toute la journée'),
+              ),
+              const Text('Jours de fermeture :'),
+              Wrap(spacing: 4, children: [
+                for (var i = 0; i < 7; i++)
+                  FilterChip(
+                    label: Text(weekdayShort[i]),
+                    selected: closed.contains(i),
+                    onSelected: (v) => setD(() => v ? closed.add(i) : closed.remove(i)),
+                  ),
+              ]),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    await _run(
+      () => client.rpc('seller_set_restaurant_hours', params: {
+        'p_opens_at': opens == null ? null : '${formatHm(opens!)}:00',
+        'p_closes_at': closes == null ? null : '${formatHm(closes!)}:00',
+        'p_closed_days': (closed.where((d) => d >= 0 && d <= 6).toList()..sort()),
+      }),
+      'Horaires enregistrés.',
+    );
+  }
+
+  Future<void> _editDishOfDay(Map<String, dynamic> item) async {
+    final on = item['is_dish_of_day'] == true;
+    final controller = TextEditingController(text: item['daily_limit']?.toString() ?? '');
+    final result = await showDialog<(bool, int?)>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Plat du jour : ${item['name']}'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Mis en avant sur l’accueil. Indiquez combien de portions vous préparez '
+              'aujourd’hui (vide = sans limite).'),
+          TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Portions par jour'),
+          ),
+          if (item['sold_today'] != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Déjà vendues aujourd’hui : ${item['sold_today']}'),
+            ),
+        ]),
+        actions: [
+          if (on)
+            TextButton(onPressed: () => Navigator.pop(d, (false, null)), child: const Text('Retirer')),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, (true, int.tryParse(controller.text.trim()))),
+            child: const Text('Mettre en plat du jour'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result == null) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final limit = result.$2;
+    await _run(
+      () => client.rpc('seller_set_dish_of_day', params: {
+        'p_menu_item_id': item['id'],
+        'p_on': result.$1,
+        'p_daily_limit': limit == null || limit < 1 ? null : limit.clamp(1, 1000),
+      }),
+      result.$1 ? 'Plat du jour activé.' : 'Plat du jour retiré.',
+    );
+  }
+
   Future<void> _setSoldOut(String name, bool soldOut) async {
     await _run(
       () async {
@@ -323,6 +443,15 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                     ),
                   ),
                 ),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.schedule),
+                    title: Text(hoursSummary(Map<String, dynamic>.from(restaurant as Map))),
+                    subtitle: const Text('Fermé = les clients ne peuvent pas commander.'),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: _busy ? null : () => _editHours(Map<String, dynamic>.from(restaurant as Map)),
+                  ),
+                ),
                 _soldOutCard(menus),
                 for (final menu in menus)
                   Card(
@@ -340,10 +469,19 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                           ),
                           for (final item in _list(menu['items'])) ...[
                             const Divider(),
-                            Text(
-                              '${item['name']} · ${item['price']} FCFA',
-                              style: const TextStyle(fontWeight: FontWeight.w600),
-                            ),
+                            Row(children: [
+                              Expanded(
+                                child: Text(
+                                  '${item['name']} · ${item['price']} FCFA',
+                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              ActionChip(
+                                avatar: Icon(item['is_dish_of_day'] == true ? Icons.star : Icons.star_border, size: 18),
+                                label: Text(dishOfDayLabel(item)),
+                                onPressed: _busy ? null : () => _editDishOfDay(item),
+                              ),
+                            ]),
                             const SizedBox(height: 4),
                             Wrap(
                               spacing: 6,
@@ -404,4 +542,36 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
       ),
     );
   }
+}
+
+
+const weekdayShort = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+
+TimeOfDay? parseHm(String? raw) {
+  if (raw == null) return null;
+  final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(raw.trim());
+  if (m == null) return null;
+  return TimeOfDay(hour: int.parse(m.group(1)!), minute: int.parse(m.group(2)!));
+}
+
+String formatHm(TimeOfDay t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+String hoursSummary(Map<String, dynamic> restaurant) {
+  final o = parseHm(restaurant['opens_at']?.toString());
+  final c = parseHm(restaurant['closes_at']?.toString());
+  final days = [
+    for (final d in (restaurant['closed_days'] as List? ?? const []))
+      if ((int.tryParse('$d') ?? -1) >= 0 && (int.tryParse('$d') ?? 7) <= 6) weekdayShort[int.parse('$d')],
+  ];
+  final hours = o == null || c == null ? 'Ouvert toute la journée' : 'Ouvert de ${formatHm(o)} à ${formatHm(c)}';
+  return days.isEmpty ? hours : '$hours · fermé : ${days.join(', ')}';
+}
+
+String dishOfDayLabel(Map<String, dynamic> item) {
+  if (item['is_dish_of_day'] != true) return 'Plat du jour';
+  final limit = int.tryParse('${item['daily_limit']}');
+  if (limit == null) return 'Plat du jour';
+  final sold = int.tryParse('${item['sold_today']}') ?? 0;
+  return '${(limit - sold).clamp(0, limit)}/$limit portions';
 }

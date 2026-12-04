@@ -286,6 +286,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     const SliverToBoxAdapter(child: _TopSalesStrip()),
                   if (_tab.isRecommended && _search.isEmpty)
                     const SliverToBoxAdapter(child: FlashSaleStrip()),
+                    const SliverToBoxAdapter(child: DishOfDayStrip()),
                   if (_tab.isRecommended && _search.isEmpty)
                     const SliverToBoxAdapter(child: SponsoredStrip()),
                   if (_search.isNotEmpty)

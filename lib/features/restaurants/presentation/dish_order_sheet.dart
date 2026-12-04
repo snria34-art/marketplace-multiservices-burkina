@@ -48,6 +48,20 @@ class _DishOrderSheet extends ConsumerStatefulWidget {
 class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
   int _quantity = 1;
   bool _busy = false;
+  final _note = TextEditingController();
+
+  bool get _closed => widget.dish['is_open'] == false;
+  int? get _portionsLeft => int.tryParse('${widget.dish['portions_left']}');
+  int get _maxQuantity {
+    final left = _portionsLeft;
+    return left == null ? 20 : left.clamp(0, 20);
+  }
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
   late final List<Map<String, dynamic>> _groups;
 
   /// Choix par groupe d'ingrédients : identifiants des options cochées.
@@ -125,13 +139,32 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
             if (entry.value.isNotEmpty) entry.key: entry.value.toList(),
         },
       });
+      final note = _note.text.trim();
+      if (note.isNotEmpty) {
+        try {
+          final rows = await client
+              .from('cart_items')
+              .select('id')
+              .eq('restaurant_menu_item_id', '${widget.dish['menu_item_id']}')
+              .order('created_at', ascending: false)
+              .limit(1);
+          if (rows.isNotEmpty) {
+            await client.rpc('set_cart_item_note',
+                params: {'p_cart_item_id': rows.first['id'], 'p_note': note});
+          }
+        } catch (_) {}
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       final text = error.toString();
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            text.contains('cart_item_customization_conflict')
+            text.contains('restaurant_closed')
+                ? 'Le restaurant est fermé pour le moment.'
+                : text.contains('daily_limit_reached')
+                    ? 'Plus assez de portions aujourd’hui pour ce plat.'
+                : text.contains('cart_item_customization_conflict')
                 ? 'Ce plat est déjà dans votre panier avec d’autres choix. '
                     'Modifiez-le dans le panier ou videz-le d’abord.'
                 : text.contains('invalid_option_selection')
@@ -179,6 +212,23 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
                       'Préparé en $prep min environ',
                       style: const TextStyle(color: Color(0xFF777777)),
                     ),
+                  if (widget.dish['dish_of_day'] == true)
+                    const Text('⭐ Plat du jour',
+                        style: TextStyle(color: _red, fontWeight: FontWeight.w700)),
+                  if (_closed)
+                    Container(
+                      margin: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.all(8),
+                      color: const Color(0xFFFFF1F0),
+                      child: Text(restaurantHoursLabel(widget.dish)),
+                    )
+                  else if (_portionsLeft != null)
+                    Text(
+                      _portionsLeft == 0
+                          ? 'Épuisé pour aujourd’hui'
+                          : 'Plus que $_portionsLeft portion${_portionsLeft! > 1 ? 's' : ''} aujourd’hui',
+                      style: const TextStyle(color: _red, fontWeight: FontWeight.w600),
+                    ),
                 ],
               ),
             ),
@@ -208,7 +258,7 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
                             ),
                             Text('$_quantity', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                             IconButton(
-                              onPressed: _quantity < 20 ? () => setState(() => _quantity++) : null,
+                              onPressed: _quantity < _maxQuantity ? () => setState(() => _quantity++) : null,
                               icon: const Icon(Icons.add),
                             ),
                           ],
@@ -233,6 +283,17 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
                       ],
                     ),
                   ],
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _note,
+                    maxLength: 200,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Note pour la cuisine (facultatif)',
+                      hintText: 'Ex. sans piment, sauce à part…',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -243,7 +304,7 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
                   backgroundColor: _red,
                   minimumSize: const Size.fromHeight(52),
                 ),
-                onPressed: _busy ? null : _add,
+                onPressed: _busy || _closed || _maxQuantity == 0 ? null : _add,
                 child: _busy
                     ? const SizedBox(
                         width: 22,
@@ -419,4 +480,16 @@ String _xof(num value) {
     buffer.write(digits[i]);
   }
   return buffer.toString();
+}
+
+
+/// « Fermé · ouvre de 11h00 à 22h00 » à partir des horaires fixés par le
+/// restaurant.
+String restaurantHoursLabel(Map<String, dynamic> dish) {
+  final o = dish['opens_at']?.toString();
+  final c = dish['closes_at']?.toString();
+  if (o == null || c == null || o.isEmpty || c.isEmpty || o == 'null' || c == 'null') {
+    return 'Fermé aujourd’hui. Revenez un autre jour.';
+  }
+  return 'Fermé pour le moment · ouvert de $o à $c';
 }

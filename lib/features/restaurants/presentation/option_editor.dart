@@ -23,18 +23,28 @@ String foodEmoji(String name) {
   return '🍽️';
 }
 
-/// Modèles prêts à l'emploi : le restaurant coche, change les prix, ajoute
-/// ses photos. (type, min, max, choix)
-const optionPresets = <String, (String, int, int, List<(String, num)>)>{
-  'Protéines': ('MULTIPLE', 1, 2, [('Poulet', 0), ('Bœuf', 500), ('Poisson', 300), ('Crevettes', 600), ('Œufs', 100)]),
-  'Légumes': ('MULTIPLE', 1, 3, [('Salade', 0), ('Tomates', 0), ('Oignons', 0), ('Poivrons', 50), ('Carottes', 50)]),
-  'Sauces': ('MULTIPLE', 1, 2, [('Sauce tomate', 0), ('Sauce blanche', 0), ('Sauce piquante', 0), ('Sauce arachide', 0), ('Mayonnaise', 0)]),
-  'Accompagnement': ('SINGLE', 1, 1, [('Riz blanc', 0), ('Riz gras', 0), ('Attiéké', 0), ('Tô', 0), ('Frites', 300)]),
-  'Piment': ('SINGLE', 1, 1, [('Pas de piment', 0), ('Un peu de piment', 0), ('Beaucoup de piment', 0)]),
-  'Extras': ('MULTIPLE', 0, 5, [('Frites', 300), ('Riz', 200), ('Alloco', 200), ('Salade mixte', 200), ('Fromage', 300)]),
-  'Boisson': ('SINGLE', 0, 1, [('Bissap', 300), ('Gingembre', 300), ('Eau 50 cl', 250), ('Soda', 500)]),
-  'Taille': ('SINGLE', 1, 1, [('Petit', 0), ('Moyen', 500), ('Grand', 1000)]),
+/// Modèles prêts à l'emploi : uniquement des NOMS. Aucun prix n'est proposé :
+/// chaque restaurant saisit son propre prix (0 si c'est inclus). (type, min, max, choix)
+const optionPresets = <String, (String, int, int, List<String>)>{
+  'Protéines': ('MULTIPLE', 1, 2, ['Poulet', 'Bœuf', 'Poisson', 'Crevettes', 'Œufs']),
+  'Légumes': ('MULTIPLE', 1, 3, ['Salade', 'Tomates', 'Oignons', 'Poivrons', 'Carottes']),
+  'Sauces': ('MULTIPLE', 1, 2, ['Sauce tomate', 'Sauce blanche', 'Sauce piquante', 'Sauce arachide', 'Mayonnaise']),
+  'Accompagnement': ('SINGLE', 1, 1, ['Riz blanc', 'Riz gras', 'Attiéké', 'Tô', 'Frites']),
+  'Piment': ('SINGLE', 1, 1, ['Pas de piment', 'Un peu de piment', 'Beaucoup de piment']),
+  'Extras': ('MULTIPLE', 0, 5, ['Frites', 'Riz', 'Alloco', 'Salade mixte', 'Fromage']),
+  'Boisson': ('SINGLE', 0, 1, ['Bissap', 'Gingembre', 'Eau 50 cl', 'Soda']),
+  'Taille': ('SINGLE', 1, 1, ['Petit', 'Moyen', 'Grand']),
+  'Formule': ('MULTIPLE', 0, 2, ['Boisson', 'Dessert']),
 };
+
+/// Lit le prix saisi par le restaurant. null = champ vide ou invalide.
+num? parseOptionPrice(String text) {
+  final t = text.trim().replaceAll(' ', '').replaceAll('\u00a0', '');
+  if (t.isEmpty) return null;
+  final v = num.tryParse(t);
+  if (v == null || v < 0) return null;
+  return v;
+}
 
 /// Badge affiché au client : « 1 à 2 choix », « 1 choix », « Plusieurs choix »…
 String selectionBadge(String type, int min, int max) {
@@ -45,9 +55,9 @@ String selectionBadge(String type, int min, int max) {
 }
 
 class _OptionDraft {
-  _OptionDraft(String name, num price, {this.imageUrl, this.soldOut = false})
+  _OptionDraft(String name, num? price, {this.imageUrl, this.soldOut = false})
       : name = TextEditingController(text: name),
-        price = TextEditingController(text: price == 0 ? '0' : '${price.round()}');
+        price = TextEditingController(text: price == null ? '' : '${price.round()}');
   final TextEditingController name;
   final TextEditingController price;
   String? imageUrl;
@@ -145,7 +155,7 @@ class _OptionGroupEditorState extends ConsumerState<_OptionGroupEditor> {
       }
       _options
         ..clear()
-        ..addAll([for (final (n, p) in options) _OptionDraft(n, p)]);
+        ..addAll([for (final n in options) _OptionDraft(n, null)]);
     });
   }
 
@@ -191,12 +201,21 @@ class _OptionGroupEditorState extends ConsumerState<_OptionGroupEditor> {
   Future<void> _save() async {
     final client = ref.read(supabaseProvider);
     final messenger = ScaffoldMessenger.of(context);
+    final missing = [
+      for (final o in _options)
+        if (o.name.text.trim().isNotEmpty && parseOptionPrice(o.price.text) == null) o.name.text.trim(),
+    ];
+    if (missing.isNotEmpty) {
+      messenger.showSnackBar(SnackBar(
+          content: Text('Indiquez votre prix pour : ${missing.join(', ')} (0 si c’est inclus).')));
+      return;
+    }
     final options = [
       for (final o in _options)
         if (o.name.text.trim().isNotEmpty)
           {
             'name': o.name.text.trim(),
-            'price_delta': num.tryParse(o.price.text.trim().replaceAll(' ', '')) ?? 0,
+            'price_delta': parseOptionPrice(o.price.text)!,
             'image_url': o.imageUrl,
             'sold_out': o.soldOut,
           },
@@ -252,7 +271,8 @@ class _OptionGroupEditorState extends ConsumerState<_OptionGroupEditor> {
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   if (widget.group == null) ...[
                     const SizedBox(height: 6),
-                    const Text('Partez d’un modèle puis adaptez :', style: TextStyle(color: Colors.black54)),
+                    const Text('Partez d’un modèle (noms seulement), puis saisissez VOS prix :',
+                        style: TextStyle(color: Colors.black54)),
                     Wrap(
                       spacing: 6,
                       children: [
@@ -331,7 +351,8 @@ class _OptionGroupEditorState extends ConsumerState<_OptionGroupEditor> {
                                   TextField(
                                       controller: o.price,
                                       keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(isDense: true, labelText: 'Supplément (FCFA)')),
+                                      decoration: const InputDecoration(
+                                          isDense: true, labelText: 'Votre prix (FCFA)', hintText: '0 si inclus')),
                                 ],
                               ),
                             ),
@@ -356,7 +377,7 @@ class _OptionGroupEditorState extends ConsumerState<_OptionGroupEditor> {
                       ),
                     ),
                   OutlinedButton.icon(
-                    onPressed: _options.length >= 30 ? null : () => setState(() => _options.add(_OptionDraft('', 0))),
+                    onPressed: _options.length >= 30 ? null : () => setState(() => _options.add(_OptionDraft('', null))),
                     icon: const Icon(Icons.add),
                     label: const Text('Ajouter un choix'),
                   ),

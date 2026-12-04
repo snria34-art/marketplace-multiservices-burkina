@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/media/video_preview_controller_factory.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'widgets_delivery_code.dart';
+import '../../cart/domain/cart_line.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -176,7 +177,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     final groups = await client
         .from('order_groups')
         .select(
-          'id,shop_id,status,subtotal,shops(name),order_items(id,product_id,product_name,quantity,unit_price,total_price)',
+          'id,shop_id,status,subtotal,shops(name),order_items(id,product_id,product_name,quantity,unit_price,total_price,restaurant_customizations,kitchen_note)',
         )
         .eq('order_id', widget.orderId)
         .order('created_at');
@@ -641,6 +642,23 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     }
   }
 
+  Future<void> _reorder() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      final r = await client.rpc('reorder', params: {'p_order_id': widget.orderId});
+      final added = r is Map ? (int.tryParse('${r['added']}') ?? 0) : 0;
+      final skipped = r is Map ? (int.tryParse('${r['skipped']}') ?? 0) : 0;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(reorderMessage(added, skipped)),
+        action: added > 0 ? SnackBarAction(label: 'Panier', onPressed: () => context.push('/cart')) : null,
+      ));
+    } catch (e) {
+      _showReviewMessage('Impossible de recommander : $e');
+    }
+  }
+
   void _showReviewMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -654,6 +672,11 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       appBar: AppBar(
         title: const Text('Détail de la commande'),
         actions: [
+          IconButton(
+            tooltip: 'Commander à nouveau',
+            onPressed: _reorder,
+            icon: const Icon(Icons.replay),
+          ),
           IconButton(
             tooltip: 'Reçu',
             onPressed: () => showOrderReceipt(context, ref, widget.orderId),
@@ -977,7 +1000,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       return ListTile(
         title: Text(item['product_name']?.toString() ?? 'Article'),
         subtitle: Text(
-          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${item['total_price']?.toString() ?? '0'} XOF',
+          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${item['total_price']?.toString() ?? '0'} FCFA'
+          '${orderItemDetails(item).isEmpty ? '' : '\n${orderItemDetails(item)}'}',
         ),
         trailing: delivered
             ? Wrap(

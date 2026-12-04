@@ -166,6 +166,80 @@ class _FlashSaleStripState extends ConsumerState<FlashSaleStrip> {
   }
 }
 
+/// Accueil : « Plats du jour » des restaurants ouverts. Un appui ouvre la
+/// fiche du plat, où le client fait ses choix (prix fixés par le restaurant).
+class DishOfDayStrip extends ConsumerStatefulWidget {
+  const DishOfDayStrip({super.key});
+
+  @override
+  ConsumerState<DishOfDayStrip> createState() => _DishOfDayStripState();
+}
+
+class _DishOfDayStripState extends ConsumerState<DishOfDayStrip> {
+  List<Map<String, dynamic>> _items = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final catalog = ref.read(catalogRepositoryProvider);
+    if (catalog == null) return;
+    try {
+      final items = await catalog.dishesOfDay();
+      if (mounted) setState(() => _items = items);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_items.isEmpty) return const SizedBox.shrink();
+    final catalog = ref.read(catalogRepositoryProvider);
+    return Container(
+      color: Colors.white,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 10, 12, 6),
+            child: Row(children: [
+              Icon(Icons.restaurant, color: Color(0xFFE5322D)),
+              SizedBox(width: 4),
+              Text('Plats du jour', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+          SizedBox(
+            height: 250,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              itemCount: _items.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final p = _items[i];
+                final path = firstProductImagePath(p);
+                return SizedBox(
+                  width: 140,
+                  child: ProductTile(
+                    product: p,
+                    imageUrl: path == null || catalog == null ? Future.value(null) : catalog.productImageUrl(path),
+                    onOpen: () => context.push('/product/${p['id']}'),
+                    onAdd: () => context.push('/product/${p['id']}'),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class SellerFlashSalesPage extends ConsumerStatefulWidget {
   const SellerFlashSalesPage({super.key});
 

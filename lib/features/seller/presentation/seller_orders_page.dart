@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'widgets/order_group_actions.dart';
 import 'widgets/ready_packages_card.dart';
+import '../../cart/domain/cart_line.dart';
 
 class SellerOrdersPage extends ConsumerStatefulWidget {
   const SellerOrdersPage({super.key});
@@ -54,7 +55,7 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
     final groups = await client
         .from('order_groups')
         .select(
-          'id,order_id,shop_id,status,subtotal,created_at,shops(name),order_items(product_name,quantity,unit_price,total_price)',
+          'id,order_id,shop_id,status,subtotal,created_at,shops(name),order_items(product_name,quantity,unit_price,total_price,restaurant_customizations,kitchen_note)',
         )
         .inFilter('shop_id', shopIds)
         .order('created_at', ascending: false)
@@ -238,7 +239,8 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                                     'Produit',
                               ),
                               subtitle: Text(
-                                'Qté : ${item['quantity']?.toString() ?? '0'} • ${item['unit_price']?.toString() ?? '0'} FCFA',
+                                'Qté : ${item['quantity']?.toString() ?? '0'} • ${item['unit_price']?.toString() ?? '0'} FCFA'
+                                '${orderItemDetails(item).isEmpty ? '' : '\n${orderItemDetails(item)}'}',
                               ),
                               trailing: Text(
                                 '${item['total_price']?.toString() ?? '0'} FCFA',

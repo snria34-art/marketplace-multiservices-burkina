@@ -18,7 +18,16 @@ void main() {
     expect(foodEmoji('Inconnu'), '🍽️');
   });
 
-  test('modèles prêts : prix et limites cohérents', () {
+  test('prix saisi par le restaurant : vide refusé, 0 accepté', () {
+    expect(parseOptionPrice(''), isNull);
+    expect(parseOptionPrice('   '), isNull);
+    expect(parseOptionPrice('abc'), isNull);
+    expect(parseOptionPrice('-5'), isNull);
+    expect(parseOptionPrice('0'), 0);
+    expect(parseOptionPrice('1 500'), 1500);
+  });
+
+  test('modèles prêts : des noms seulement, limites cohérentes', () {
     for (final e in optionPresets.entries) {
       final (type, min, max, options) = e.value;
       expect(min <= max, isTrue, reason: e.key);

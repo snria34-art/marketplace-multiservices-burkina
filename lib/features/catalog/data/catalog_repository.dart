@@ -323,6 +323,14 @@ class CatalogRepository {
     return _maps(rows);
   }
 
+  /// Plats du jour des restaurants ouverts (portions encore disponibles).
+  Future<List<Map<String, dynamic>>> dishesOfDay({int limit = 12}) async {
+    final rows = await client
+        .rpc('dishes_of_day', params: {'p_limit': limit})
+        .select(_cardColumns);
+    return _maps(rows);
+  }
+
   /// Produits sponsorisés (publicité vendeur validée par l'admin).
   Future<List<Map<String, dynamic>>> sponsored({int limit = 6}) async {
     final rows = await client
