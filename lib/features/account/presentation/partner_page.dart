@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import 'kyc_page.dart';
 
-/// Devenir vendeur ou livreur : demande puis validation par l'administration.
+/// Devenir fournisseur ou livreur : demande + pièce d'identité, puis validation
+/// par l'administration. Les vendeurs sont ajoutés par le fournisseur lui-même.
 class PartnerPage extends ConsumerStatefulWidget {
   const PartnerPage({super.key});
 
@@ -20,7 +22,33 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     final client = ref.read(supabaseProvider);
     if (client == null) return const {};
     final raw = await client.rpc('my_partner_status');
-    return raw is Map ? Map<String, dynamic>.from(raw) : const {};
+    final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    try {
+      final kyc = await client.rpc('my_kyc');
+      if (kyc is Map) data['kyc'] = Map<String, dynamic>.from(kyc);
+    } catch (_) {}
+    return data;
+  }
+
+  Widget _kycRow(Map<String, dynamic>? kyc) {
+    final status = kyc?['status']?.toString();
+    final done = status == 'APPROVED' || status == 'PENDING';
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        status == 'APPROVED' ? Icons.verified : Icons.badge_outlined,
+        color: status == 'APPROVED' ? const Color(0xFF1FA83C) : const Color(0xFFE5322D),
+      ),
+      title: Text('Pièce d’identité : ${kycStatusLabel(status)}'),
+      subtitle: done ? null : const Text('Obligatoire : recto, verso et photo du visage.'),
+      trailing: done ? null : const Icon(Icons.chevron_right),
+      onTap: done
+          ? null
+          : () async {
+              await context.push('/identite');
+              if (mounted) setState(() => _future = _load());
+            },
+    );
   }
 
   static const _errors = {
@@ -54,9 +82,10 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     final values = await showDialog<List<String>>(
       context: context,
       builder: (_) => const _FormDialog(
-        title: 'Devenir vendeur',
-        fields: ['Nom commercial', 'Téléphone professionnel'],
-        note: 'Après validation, votre boutique et vos produits pourront être publiés.',
+        title: 'Devenir fournisseur',
+        fields: ['Nom de l’entreprise ou de la boutique', 'Téléphone professionnel'],
+        note: 'Ensuite : envoyez votre pièce d’identité. Après validation, vous publiez '
+            'vos produits et ajoutez vous-même vos vendeurs.',
       ),
     );
     if (values == null) return;
@@ -65,7 +94,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
         'p_business_name': values[0],
         'p_business_phone': values[1],
       }),
-      'Demande envoyée. Créez maintenant votre boutique.',
+      'Demande envoyée. Envoyez maintenant votre pièce d’identité.',
     );
   }
 
@@ -114,6 +143,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
           final data = snapshot.data ?? const {};
           final seller = data['seller'] is Map ? Map<String, dynamic>.from(data['seller'] as Map) : null;
           final courier = data['courier'] is Map ? Map<String, dynamic>.from(data['courier'] as Map) : null;
+          final kyc = data['kyc'] is Map ? Map<String, dynamic>.from(data['kyc'] as Map) : null;
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
@@ -126,18 +156,20 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                       const ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(Icons.storefront, color: Color(0xFFE5322D)),
-                        title: Text('Vendre sur la plateforme',
+                        title: Text('Devenir fournisseur',
                             style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text('Boutique, produits, achats groupés, encaissement Mobile Money.'),
+                        subtitle: Text('Votre boutique, vos produits, l’encaissement Mobile Money. '
+                            'Vos vendeurs : c’est vous qui les ajoutez à votre équipe.'),
                       ),
                       if (seller == null)
                         FilledButton(
                           onPressed: _busy ? null : _askSeller,
-                          child: const Text('Devenir vendeur'),
+                          child: const Text('Devenir fournisseur'),
                         )
                       else ...[
                         Text('${seller['business_name']} • '
                             '${_statusLabels[seller['status']] ?? seller['status']}'),
+                        _kycRow(kyc),
                         const SizedBox(height: 8),
                         Wrap(spacing: 8, children: [
                           if ((seller['shops'] ?? 0) == 0)
@@ -148,7 +180,13 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                           else
                             OutlinedButton(
                               onPressed: () => context.push('/seller/dashboard'),
-                              child: const Text('Mon espace vendeur'),
+                              child: const Text('Mon espace fournisseur'),
+                            ),
+                          if ((seller['shops'] ?? 0) != 0)
+                            OutlinedButton.icon(
+                              onPressed: () => context.push('/seller/agents'),
+                              icon: const Icon(Icons.group_add_outlined),
+                              label: const Text('Ajouter mes vendeurs'),
                             ),
                           if (seller['status'] == 'REJECTED')
                             OutlinedButton(
@@ -182,6 +220,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                       else ...[
                         Text('${courier['zone']} • '
                             '${_statusLabels[courier['status']] ?? courier['status']}'),
+                        _kycRow(kyc),
                         if (courier['note'] != null) Text('Motif : ${courier['note']}'),
                         const SizedBox(height: 8),
                         if (courier['status'] == 'APPROVED')

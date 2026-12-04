@@ -270,22 +270,14 @@ class _InboxViewState extends ConsumerState<InboxView> {
               ),
             ),
           const SliverToBoxAdapter(child: Divider(height: 8, thickness: 8, color: Color(0xFFF4F4F4))),
-          if (chats.isEmpty)
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Aucune discussion. Sur une fiche produit, touchez « Service » pour écrire à la boutique.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.black54),
-                ),
-              ),
-            )
-          else
+          // Pas de message « Aucune discussion » : s'il n'y a pas encore de
+          // conversation, la liste reste simplement vide.
+          if (chats.isNotEmpty)
             SliverList.list(children: [
               for (final t in chats) _ThreadTile(thread: t, now: now),
             ]),
-          const RecommendedProductsSliver(),
+          // Les articles restent, sans le titre « Pour vous ».
+          const RecommendedProductsSliver(title: ''),
         ],
       ),
     );

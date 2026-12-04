@@ -88,6 +88,7 @@ import '../../features/admin/presentation/admin_finance_page.dart';
 import '../../features/admin/presentation/admin_partners_page.dart';
 import '../../features/account/presentation/partner_page.dart';
 import '../../features/admin/presentation/admin_dispatch_page.dart';
+import '../../features/account/presentation/kyc_page.dart';
 
 class _AuthRefreshListenable extends ChangeNotifier {
   _AuthRefreshListenable(SupabaseClient? client) {
@@ -332,6 +333,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/partenaire',
         builder: (_, _) => const PartnerPage(),
+      ),
+      GoRoute(
+        path: '/identite',
+        builder: (_, _) => const KycPage(),
       ),
       GoRoute(
         path: '/admin/finance',

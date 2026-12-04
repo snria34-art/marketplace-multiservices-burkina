@@ -181,42 +181,6 @@ class _AccountPageState extends ConsumerState<AccountPage> {
               ),
               if (user != null) const _StaffInvitationCard(),
               if (user != null) const _AgentEntry(),
-              // ---- Bandeau bons de réduction
-              Container(
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Material(
-                  color: const Color(0xFFFDECEC),
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => context.push('/promotions'),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      child: Row(
-                        children: [
-                          Text(
-                            'Mes bons',
-                            style: TextStyle(
-                              color: _red,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Prenez vos bons avant de commander',
-                              style: TextStyle(color: _red, fontSize: 15),
-                            ),
-                          ),
-                          Icon(Icons.chevron_right, color: _red),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
               const SizedBox(height: 8),
               // ---- Mes commandes
               Container(
@@ -248,7 +212,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                         final counts = snapshot.data ?? const {};
                         return Row(
                           children: [
-                            for (final bucket in OrderBucket.mainRow)
+                            for (final bucket in OrderBucket.mainRow.where((b) => b != OrderBucket.group))
                               _Shortcut(
                                 icon: bucket.icon,
                                 label: bucket.label,
@@ -276,9 +240,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   return _ShortcutPanel(
                     color: _red,
                     items: [
-                      (Icons.support_agent, 'Assistante Awa', '/assistante'),
                       (Icons.request_quote_outlined, 'Devis en gros', '/devis'),
-                      (Icons.forum_outlined, 'Discussions', '/discussions'),
                       (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
                       (Icons.card_giftcard, 'Parrainage', '/parrainage'),
                       (Icons.favorite_border, 'Favoris', '/follows'),
@@ -292,7 +254,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       if (isSeller)
                         (Icons.storefront_outlined, 'Espace vendeur', '/seller')
                       else
-                        (Icons.handshake_outlined, 'Devenir vendeur',
+                        (Icons.handshake_outlined, 'Devenir fournisseur',
                             '/partenaire'),
                       (Icons.settings_outlined, 'Paramètres', '/parametres'),
                       if (isAdmin)

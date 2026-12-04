@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
+import '../../account/presentation/kyc_page.dart' show kycIdTypes, kycStatusLabel;
 
 /// Validation des vendeurs (et de leurs boutiques) et des livreurs.
 class AdminPartnersPage extends ConsumerStatefulWidget {
@@ -55,8 +57,10 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
       _reload();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Décision impossible : $error')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('$error'.contains('kyc_missing')
+              ? 'Impossible de valider : la pièce d’identité n’a pas encore été envoyée.'
+              : 'Décision impossible : $error')));
     }
   }
 
@@ -67,14 +71,14 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Valider les partenaires'),
-          bottom: const TabBar(tabs: [Tab(text: 'Vendeurs'), Tab(text: 'Livreurs')]),
+          bottom: const TabBar(tabs: [Tab(text: 'Fournisseurs'), Tab(text: 'Livreurs')]),
           actions: [IconButton(onPressed: _reload, icon: const Icon(Icons.refresh))],
         ),
         body: TabBarView(
           children: [
             _List(
               future: _sellers,
-              empty: 'Aucune demande vendeur.',
+              empty: 'Aucune demande fournisseur.',
               builder: (s) {
                 final shops = (s['shops'] as List? ?? const []).whereType<Map>().toList();
                 final docs = (s['documents'] as List? ?? const []).whereType<Map>().toList();
@@ -89,6 +93,12 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
                         Text('Tél. ${s['business_phone'] ?? '—'}'),
                         Text('Boutiques : ${shops.isEmpty ? 'aucune' : shops.map((e) => e['name']).join(', ')}'),
                         Text('Pièces : ${docs.isEmpty ? 'aucune' : docs.map((e) => e['type']).join(', ')}'),
+                        const SizedBox(height: 6),
+                        OutlinedButton.icon(
+                          onPressed: () => showPartnerIdentity(context, ref, '${s['user_id']}'),
+                          icon: const Icon(Icons.badge_outlined),
+                          label: const Text('Voir la fiche : téléphone, pièce, visage'),
+                        ),
                         const SizedBox(height: 8),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.end,
@@ -98,7 +108,7 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
                                 fn: 'admin_review_seller',
                                 params: {'p_seller_id': s['seller_id']},
                                 approve: false,
-                                label: 'Refuser ce vendeur',
+                                label: 'Refuser ce fournisseur',
                               ),
                               child: const Text('Refuser'),
                             ),
@@ -108,7 +118,7 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
                                 fn: 'admin_review_seller',
                                 params: {'p_seller_id': s['seller_id']},
                                 approve: true,
-                                label: 'Valider ce vendeur',
+                                label: 'Valider ce fournisseur',
                               ),
                               child: const Text('Valider'),
                             ),
@@ -125,6 +135,7 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
               empty: 'Aucune demande livreur.',
               builder: (c) => Card(
                 child: ListTile(
+                  onTap: () => showPartnerIdentity(context, ref, '${c['user_id']}'),
                   title: Text('${c['display_name']}'),
                   subtitle: Text('${c['vehicle_type']} • ${c['zone']} • ${c['phone']}'),
                   trailing: Wrap(
@@ -228,4 +239,105 @@ class _ReasonDialogState extends State<_ReasonDialog> {
       ],
     );
   }
+}
+
+
+/// Fiche d'un partenaire pour l'administration : coordonnées, pièce
+/// d'identité (recto, verso) et photo du visage (stockage privé, liens
+/// temporaires de 10 minutes).
+Future<void> showPartnerIdentity(BuildContext context, WidgetRef ref, String userId) async {
+  final client = ref.read(supabaseProvider);
+  if (client == null) return;
+  final messenger = ScaffoldMessenger.of(context);
+  Map<String, dynamic> info;
+  final urls = <String, String>{};
+  try {
+    final r = await client.rpc('admin_partner_identity', params: {'p_user_id': userId});
+    info = r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
+    final kyc = info['kyc'];
+    if (kyc is Map) {
+      for (final key in ['front', 'back', 'selfie']) {
+        final path = kyc[key]?.toString();
+        if (path == null || path.isEmpty) continue;
+        try {
+          urls[key] = await client.storage.from('kyc').createSignedUrl(path, 600);
+        } catch (_) {}
+      }
+    }
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text('Fiche indisponible : $e')));
+    return;
+  }
+  if (!context.mounted) return;
+  final kyc = info['kyc'] is Map ? Map<String, dynamic>.from(info['kyc'] as Map) : null;
+  final phone = info['phone']?.toString();
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheet) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      builder: (_, controller) => ListView(
+        controller: controller,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          Text(kyc?['full_name']?.toString() ?? info['display_name']?.toString() ?? 'Partenaire',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          Text(kycStatusLabel(kyc?['status']?.toString())),
+          const Divider(),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.phone),
+            title: Text(phone == null || phone.isEmpty ? 'Téléphone non renseigné' : phone),
+            subtitle: phone == null || phone.isEmpty ? null : const Text('Toucher pour appeler'),
+            onTap: phone == null || phone.isEmpty
+                ? null
+                : () => launchUrl(Uri(scheme: 'tel', path: phone)),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.email_outlined),
+            title: Text(info['email']?.toString() ?? '—'),
+          ),
+          if (kyc != null) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.badge_outlined),
+              title: Text('${kycIdTypes[kyc['id_type']] ?? kyc['id_type']} n° ${kyc['id_number']}'),
+              subtitle: Text([
+                if (kyc['city'] != null) '${kyc['city']}',
+                'Envoyée le ${'${kyc['submitted_at']}'.split('T').first}',
+              ].join(' · ')),
+            ),
+            if (kyc['reason'] != null) Text('Motif du dernier refus : ${kyc['reason']}'),
+            for (final (key, label) in const [
+              ('front', 'Recto'),
+              ('back', 'Verso'),
+              ('selfie', 'Visage'),
+            ]) ...[
+              const SizedBox(height: 10),
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              if (urls[key] != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: InteractiveViewer(
+                    child: Image.network(urls[key]!, fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Text('Image illisible')),
+                  ),
+                )
+              else
+                const Text('Photo indisponible'),
+            ],
+          ] else
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Text('Aucune pièce d’identité envoyée pour le moment. '
+                  'La validation sera possible après son envoi.'),
+            ),
+        ],
+      ),
+    ),
+  );
 }

@@ -169,6 +169,9 @@ class _RecommendedProductsSliverState
 
     return SliverMainAxisGroup(
       slivers: [
+        if (widget.title.isEmpty)
+          const SliverToBoxAdapter(child: SizedBox(height: 8))
+        else
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
