@@ -75,7 +75,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     final code = normalizeEmailCode(_code.text);
     final password = _password.text;
     if (code == null) {
-      _show('Saisissez le code à 6 chiffres reçu par e-mail.');
+      _show('Saisissez le code reçu par e-mail (6 à 8 chiffres).');
       return;
     }
     if (password.length < 8) {
