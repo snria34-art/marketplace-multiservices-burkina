@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -128,16 +128,12 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
                     child: ListTile(
                       leading: const Icon(Icons.payments_outlined),
                       title: Text(
-                        (row['amount']?.toString() ?? '0') +
-                            ' ' +
-                            (row['currency']?.toString() ?? 'XOF'),
+                        '${row['amount']?.toString() ?? '0'} ${row['currency']?.toString() ?? 'XOF'}',
                       ),
                       subtitle: Text(
-                        (row['provider']?.toString() ?? '-') +
-                            ' • ' +
-                            (_payoutLabels[row['status']] ??
+                        '${row['provider']?.toString() ?? '-'} • ${_payoutLabels[row['status']] ??
                                 row['status']?.toString() ??
-                                '-'),
+                                '-'}',
                       ),
                     ),
                   ),
@@ -156,8 +152,7 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
                       '-'),
                   subtitle: Text(_date(row['created_at'])),
                   trailing: Text(
-                    (row['amount']?.toString() ?? '0') +
-                        ' FCFA',
+                    '${row['amount']?.toString() ?? '0'} FCFA',
                   ),
                 ),
               ),

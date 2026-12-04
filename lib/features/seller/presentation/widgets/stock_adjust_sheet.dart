@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
@@ -187,7 +187,7 @@ class _StockSheetState extends ConsumerState<_StockSheet> {
               const SizedBox(height: 12),
               if (widget.variants.isNotEmpty) ...[
                 DropdownButtonFormField<String>(
-                  value: _variantId,
+                  initialValue: _variantId,
                   decoration: const InputDecoration(
                       labelText: 'Conditionnement', border: OutlineInputBorder()),
                   items: [

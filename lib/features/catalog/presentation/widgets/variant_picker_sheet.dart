@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
@@ -203,7 +203,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
         child: url == null
             ? const Icon(Icons.inventory_2_outlined, color: Color(0xFF8C8C8C))
             : Image.network(url, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)),
+                errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)),
       ),
     );
   }
@@ -380,7 +380,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       itemCount: _variants.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (_, i) => _row(_variants[i], withImage: true),
     );
   }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -464,7 +464,7 @@ class _SellerQuestionsPageState extends ConsumerState<SellerQuestionsPage> {
                   child: ListView.separated(
                     padding: const EdgeInsets.all(12),
                     itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final item = items[index];
                       final answered = item['answer'] != null;
@@ -544,7 +544,7 @@ class _TopSalesPageState extends ConsumerState<TopSalesPage> {
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(vertical: 6),
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              separatorBuilder: (_, _) => const SizedBox(height: 6),
               itemBuilder: (context, index) {
                 final product = items[index];
                 final path = firstProductImagePath(product);

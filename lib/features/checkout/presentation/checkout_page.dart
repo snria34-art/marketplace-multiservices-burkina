@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -124,8 +124,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   void initState() {
     super.initState();
     _idempotencyKey =
-        'checkout-' +
-        DateTime.now().toUtc().microsecondsSinceEpoch.toString();
+        'checkout-${DateTime.now().toUtc().microsecondsSinceEpoch}';
 
     _addressesFuture = _loadAddresses();
   }
@@ -220,7 +219,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Impossible de calculer la livraison : ' + error.toString(),
+            'Impossible de calculer la livraison : $error',
           ),
         ),
       );
@@ -282,7 +281,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Création de l’adresse impossible : ' + error.toString(),
+            'Création de l’adresse impossible : $error',
           ),
         ),
       );
@@ -381,7 +380,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           ),
         ),
       );
-      context.go('/orders/' + orderId);
+      context.go('/orders/$orderId');
     } catch (error) {
       if (!mounted) return;
 
@@ -477,7 +476,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     for (final entry in _groupErrors.entries) {
       if (text.contains(entry.key)) return entry.value;
     }
-    return 'Commande impossible : ' + text;
+    return 'Commande impossible : $text';
   }
 
   @override
@@ -504,7 +503,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           if (snapshot.hasError) {
             return Center(
               child: Text(
-                'Erreur des adresses : ' + snapshot.error.toString(),
+                'Erreur des adresses : ${snapshot.error}',
               ),
             );
           }
@@ -544,26 +543,32 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
                 )
               else
-                ...addresses.map(
-                  (item) => Card(
+                RadioGroup<String>(
+                  groupValue: _selectedAddressId,
+                  onChanged: (id) {
+                    for (final item in addresses) {
+                      if (item['id'].toString() == id) _selectAddress(item);
+                    }
+                  },
+                  child: Column(
+                    children: [
+                for (final item in addresses)
+                  Card(
                     child: RadioListTile<String>(
                       value: item['id'].toString(),
-                      groupValue: _selectedAddressId,
-                      onChanged: (_) => _selectAddress(item),
                       title: Text(
                         item['label']?.toString() ??
                             item['recipient_name']?.toString() ??
                             'Adresse',
                       ),
                       subtitle: Text(
-                        (item['recipient_name']?.toString() ?? '') +
-                            '\n' +
-                            (item['address_line']?.toString() ?? '') +
-                            (item['city']?.toString().isEmpty == true
+                        '${item['recipient_name']?.toString() ?? ''}\n${item['address_line']?.toString() ?? ''}${item['city']?.toString().isEmpty == true
                                 ? ''
-                                : ' — ' + (item['city']?.toString() ?? '')),
+                                : ' — ${item['city']?.toString() ?? ''}'}',
                       ),
                     ),
+                  ),
+                    ],
                   ),
                 ),
               if (!widget.isGroupBuy) ...[
@@ -573,19 +578,24 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
-                Card(
+                RadioGroup<bool>(
+                  groupValue: _deliveryAt != null,
+                  onChanged: (scheduled) {
+                    if (scheduled == true) {
+                      _pickDeliveryTime();
+                    } else {
+                      setState(() => _deliveryAt = null);
+                    }
+                  },
+                  child: Card(
                   child: Column(
                     children: [
-                      RadioListTile<bool>(
+                      const RadioListTile<bool>(
                         value: false,
-                        groupValue: _deliveryAt != null,
-                        onChanged: (_) => setState(() => _deliveryAt = null),
-                        title: const Text('Dès que possible'),
+                        title: Text('Dès que possible'),
                       ),
                       RadioListTile<bool>(
                         value: true,
-                        groupValue: _deliveryAt != null,
-                        onChanged: (_) => _pickDeliveryTime(),
                         title: const Text('Programmer une heure'),
                         subtitle: Text(
                           _deliveryAt == null
@@ -603,6 +613,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     ],
                   ),
                 ),
+                ),
               ],
               const SizedBox(height: 18),
               Text(
@@ -613,18 +624,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               Card(
                 child: ListTile(
                   title: Text(
-                    fee == null ? 'Devis non calculé' : fee + ' XOF',
+                    fee == null ? 'Devis non calculé' : '$fee XOF',
                   ),
                   subtitle: Text(
                     distance == null
                         ? (fee == null
                             ? 'Sélectionnez une adresse'
                             : 'Livraison depuis la boutique')
-                        : 'Distance : ' +
-                            distance +
-                            ' km • ' +
-                            (stops ?? '1') +
-                            ' point(s)',
+                        : 'Distance : $distance km • ${stops ?? '1'} point(s)',
                   ),
                   trailing: _quoteLoading
                       ? const SizedBox(
@@ -756,7 +763,7 @@ class _GroupBuyNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final price = unitPrice == null ? null : '${unitPrice} FCFA';
+    final price = unitPrice == null ? null : '$unitPrice FCFA';
     return Card(
       color: const Color(0xFFFFF7E0),
       child: Padding(
@@ -771,8 +778,8 @@ class _GroupBuyNotice extends StatelessWidget {
                   ),
             ),
             const SizedBox(height: 6),
-            if (price != null) Text('Prix groupé : ' + price),
-            if (total != null) Text('Total avec livraison : ${total} FCFA'),
+            if (price != null) Text('Prix groupé : $price'),
+            if (total != null) Text('Total avec livraison : $total FCFA'),
             const SizedBox(height: 6),
             Text(
               joining
@@ -831,7 +838,7 @@ class _AddressDialogState extends State<_AddressDialog> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Position indisponible : ' + error.toString())),
+        SnackBar(content: Text('Position indisponible : $error')),
       );
     }
   }

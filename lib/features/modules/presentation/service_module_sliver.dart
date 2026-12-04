@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -14,7 +14,7 @@ class ServiceModuleSliver extends ConsumerWidget {
 
     return state.when(
       loading: () => const SliverToBoxAdapter(child: SizedBox(height: 0)),
-      error: (_, __) => const SliverToBoxAdapter(child: SizedBox(height: 0)),
+      error: (_, _) => const SliverToBoxAdapter(child: SizedBox(height: 0)),
       data: (modules) {
         final visible = modules
             .where((module) => _supportedRoutes.contains(module.route))
@@ -186,7 +186,7 @@ class ModulesPage extends ConsumerWidget {
       appBar: AppBar(title: const Text('Tous les modules')),
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => Center(
+        error: (_, _) => Center(
           child: TextButton.icon(
             onPressed: () => ref.invalidate(enabledModulesProvider),
             icon: const Icon(Icons.refresh),

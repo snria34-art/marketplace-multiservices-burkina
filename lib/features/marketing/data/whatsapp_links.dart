@@ -2,6 +2,7 @@
 ///
 /// Règle : pas de contact WhatsApp direct entre vendeurs et acheteurs ;
 /// le numéro des acheteurs n'est jamais transmis aux vendeurs.
+library;
 
 /// Partage d'un texte dans WhatsApp (l'utilisateur choisit le contact,
 /// le groupe ou son statut).

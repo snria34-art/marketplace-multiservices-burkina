@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -170,7 +170,7 @@ class _AdminWorkSessionsPageState extends ConsumerState<AdminWorkSessionsPage> {
                   },
                   child: ListView.separated(
                     itemCount: rows.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (_, i) {
                       final row = rows[i];
                       final roles = (row['roles'] is List ? row['roles'] as List : const [])

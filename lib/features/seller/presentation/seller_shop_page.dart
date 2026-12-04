@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -138,13 +138,13 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Boutique enregistrée : ' + result.toString())),
+        SnackBar(content: Text('Boutique enregistrée : $result')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Enregistrement refusé : ' + error.toString())),
+        SnackBar(content: Text('Enregistrement refusé : $error')),
       );
     }
   }
@@ -172,7 +172,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Chargement impossible : ' + snapshot.error.toString(),
+                  'Chargement impossible : ${snapshot.error}',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -200,10 +200,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
                   ),
                   title: Text(shop['name']?.toString() ?? 'Boutique'),
                   subtitle: Text(
-                    'Statut : ' +
-                        (shop['status']?.toString() ?? '-') +
-                        '\nValidation : ' +
-                        (shop['verification_status']?.toString() ?? '-'),
+                    'Statut : ${shop['status']?.toString() ?? '-'}\nValidation : ${shop['verification_status']?.toString() ?? '-'}',
                   ),
                 ),
               ),

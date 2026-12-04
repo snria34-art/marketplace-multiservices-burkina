@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/location/device_location_service.dart';
@@ -173,7 +173,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Mise à jour refusée : ' + error.toString())),
+        SnackBar(content: Text('Mise à jour refusée : $error')),
       );
     }
   }
@@ -214,7 +214,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Demande envoyée. Référence : ' + id,
+            'Demande envoyée. Référence : $id',
           ),
         ),
       );
@@ -223,7 +223,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Impossible d’envoyer la demande : ' + error.toString(),
+            'Impossible d’envoyer la demande : $error',
           ),
         ),
       );
@@ -241,7 +241,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Devis indisponible : ' + error.toString())),
+        SnackBar(content: Text('Devis indisponible : $error')),
       );
     }
   }
@@ -309,13 +309,10 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
                         mechanic['display_name']?.toString() ?? 'Mécanicien',
                       ),
                       subtitle: Text(
-                        _availabilityLabel(
+                        '${_availabilityLabel(
                           availability?['status']?.toString(),
-                        ) +
-                            '\nRayon : ' +
-                            (mechanic['service_radius_km']?.toString() ??
-                                '-') +
-                            ' km',
+                        )}\nRayon : ${mechanic['service_radius_km']?.toString() ??
+                                '-'} km',
                       ),
                     ),
                   );
@@ -353,13 +350,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
                         mechanic['display_name']?.toString() ?? 'Mécanicien',
                       ),
                       subtitle: Text(
-                        (quote['diagnosis']?.toString() ?? '') +
-                            '\n' +
-                            (quote['amount']?.toString() ?? '0') +
-                            ' ' +
-                            (quote['currency']?.toString() ?? 'XOF') +
-                            ' • ' +
-                            (quote['status']?.toString() ?? ''),
+                        '${quote['diagnosis']?.toString() ?? ''}\n${quote['amount']?.toString() ?? '0'} ${quote['currency']?.toString() ?? 'XOF'} • ${quote['status']?.toString() ?? ''}',
                       ),
                       trailing: quote['status'] == 'PENDING'
                           ? FilledButton(

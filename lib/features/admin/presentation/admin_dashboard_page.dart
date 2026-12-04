@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -76,7 +76,7 @@ class _AdminDashboardPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Modification refusée : ' + error.toString(),
+            'Modification refusée : $error',
           ),
         ),
       );
@@ -97,12 +97,12 @@ class _AdminDashboardPageState
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Notification de test créée : ' + id.toString())),
+        SnackBar(content: Text('Notification de test créée : $id')),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Test push impossible : ' + error.toString())),
+        SnackBar(content: Text('Test push impossible : $error')),
       );
     }
   }
@@ -176,10 +176,7 @@ class _AdminDashboardPageState
                       return DropdownMenuItem<String>(
                         value: row['id'].toString(),
                         child: Text(
-                          row['name'].toString() +
-                              ' • ' +
-                              row['nominal_value'].toString() +
-                              ' XOF',
+                          '${row['name']} • ${row['nominal_value']} XOF',
                         ),
                       );
                     }).toList(),
@@ -286,13 +283,13 @@ class _AdminDashboardPageState
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Associé activé : ' + holdingId.toString())),
+        SnackBar(content: Text('Associé activé : $holdingId')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Activation refusée : ' + error.toString())),
+        SnackBar(content: Text('Activation refusée : $error')),
       );
     }
   }
@@ -323,8 +320,7 @@ class _AdminDashboardPageState
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Accès ou chargement impossible : ' +
-                      snapshot.error.toString(),
+                  'Accès ou chargement impossible : ${snapshot.error}',
                   textAlign: TextAlign.center,
                 ),
               ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
@@ -170,15 +170,21 @@ class _RefusalDialogState extends State<_RefusalDialog> {
               style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 8),
-            for (final r in _reasons)
-              RadioListTile<String>(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                value: r,
-                groupValue: _choice,
-                title: Text(r),
-                onChanged: (v) => setState(() => _choice = v),
+            RadioGroup<String>(
+              groupValue: _choice,
+              onChanged: (v) => setState(() => _choice = v),
+              child: Column(
+                children: [
+                  for (final r in _reasons)
+                    RadioListTile<String>(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: r,
+                      title: Text(r),
+                    ),
+                ],
               ),
+            ),
             TextField(
               controller: _controller,
               maxLength: 200,

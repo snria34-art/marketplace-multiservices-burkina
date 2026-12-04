@@ -1,6 +1,6 @@
 import 'widgets/stock_adjust_sheet.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'widgets/order_group_actions.dart';
@@ -187,7 +187,7 @@ class _OrdersTab extends StatelessWidget {
           child: ListView.separated(
             padding: const EdgeInsets.all(12),
             itemCount: orders.length + 1,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, rawIndex) {
               if (rawIndex == 0) return const ReadyPackagesCard();
               final o = orders[rawIndex - 1];
@@ -301,7 +301,7 @@ class _StockTab extends StatelessWidget {
           onRefresh: () async => onRefresh(),
           child: ListView.separated(
             itemCount: products.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (_, i) {
               final p = products[i];
               final available = (p['available'] as num?)?.toInt() ?? 0;

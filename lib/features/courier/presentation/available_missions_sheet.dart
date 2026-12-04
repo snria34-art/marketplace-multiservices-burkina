@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -108,7 +108,7 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
               return ListView.separated(
                 padding: const EdgeInsets.all(12),
                 itemCount: rows.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (_, i) {
                   final r = rows[i];
                   final busy = _busyId == r['package_id']?.toString();

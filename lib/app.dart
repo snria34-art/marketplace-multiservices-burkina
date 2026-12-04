@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/routing/app_router.dart';
@@ -27,8 +27,11 @@ class MarketplaceApp extends ConsumerWidget {
       ),
       routerConfig: router,
       // Comptes professionnels : code personnel à chaque ouverture.
-      builder: (context, child) =>
-          PersonalCodeGate(child: child ?? const SizedBox.shrink()),
+      // Pont Material : les paquets externes qui utilisent encore
+      // package:flutter/material.dart reçoivent le même thème.
+      builder: (context, child) => MaterialUiCompatibilityBridge(
+        child: PersonalCodeGate(child: child ?? const SizedBox.shrink()),
+      ),
     );
   }
 }

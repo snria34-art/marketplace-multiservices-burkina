@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -106,7 +106,7 @@ class _HomeBannerCarouselState extends ConsumerState<HomeBannerCarousel> {
                         ColoredBox(color: color),
                         if (image != null && image.isNotEmpty)
                           Image.network(image, fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                              errorBuilder: (_, _, _) => const SizedBox.shrink()),
                         if (image == null || image.isEmpty)
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -219,7 +219,7 @@ class _SponsoredStripState extends ConsumerState<SponsoredStrip> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               itemCount: _items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, i) {
                 final p = _items[i];
                 final path = firstProductImagePath(p);

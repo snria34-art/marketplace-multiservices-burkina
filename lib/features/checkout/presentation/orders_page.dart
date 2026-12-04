@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -112,7 +112,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
           if (snapshot.hasError) {
             return Center(
               child: Text(
-                'Erreur des commandes : ' + snapshot.error.toString(),
+                'Erreur des commandes : ${snapshot.error}',
               ),
             );
           }
@@ -140,7 +140,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                   padding: const EdgeInsets.all(12),
                   sliver: SliverList.separated(
               itemCount: orders.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, index) {
                 final order = orders[index];
                 final rawStatus = order['status']?.toString() ?? '';
@@ -158,17 +158,13 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                     title: Text(order['order_ref']?.toString() ??
                         'Commande ${orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId}'),
                     subtitle: Text(
-                      status +
-                          ' • ' +
-                          (order['created_at']?.toString() ?? ''),
+                      '$status • ${order['created_at']?.toString() ?? ''}',
                     ),
                     trailing: Text(
-                      (order['total']?.toString() ?? '0') +
-                          ' ' +
-                          (order['currency']?.toString() ?? 'XOF'),
+                      '${order['total']?.toString() ?? '0'} ${order['currency']?.toString() ?? 'XOF'}',
                     ),
                     onTap: orderId.isNotEmpty
-                        ? () => context.push('/orders/' + orderId)
+                        ? () => context.push('/orders/$orderId')
                         : null,
                   ),
                 );

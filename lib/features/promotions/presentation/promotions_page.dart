@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -151,7 +151,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: promos.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 10),
+                            separatorBuilder: (_, _) => const SizedBox(width: 10),
                             itemBuilder: (_, i) {
                               final p = promos[i];
                               final shop = p['shops'] is Map
