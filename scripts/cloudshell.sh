@@ -15,6 +15,7 @@
 #   etat        Version, serveur, Flutter
 #   cle-play    Crée la clé d'envoi Google Play (une seule fois, hors du dépôt)
 #   firebase    Ajoute Firebase (notifications) au projet Google Cloud courant
+#               (mp firebase nouvelle-cle : remplace la clé d'envoi)
 #
 # La clé utilisée ici est la clé PUBLIQUE de l'application (déjà dans l'APK).
 # Aucune clé secrète (paiement, SMTP, OpenAI, SMS) ne doit être mise ici :
@@ -261,6 +262,16 @@ firebase_installer() {
     gcloud iam service-accounts create fcm-sender --display-name "Envoi notifications Marketplace" --project "$FB_PROJET" || return 1
   gcloud projects add-iam-policy-binding "$FB_PROJET" --member "serviceAccount:$sa" \
     --role roles/firebasecloudmessaging.admin --condition=None >/dev/null || return 1
+  if [ "${1:-}" = "nouvelle-cle" ]; then
+    info "   Remplacement de la clé : suppression des anciennes clés du compte"
+    local k
+    for k in $(gcloud iam service-accounts keys list --iam-account "$sa" --project "$FB_PROJET" \
+                 --managed-by user --format 'value(name.basename())'); do
+      gcloud iam service-accounts keys delete "$k" --iam-account "$sa" --project "$FB_PROJET" --quiet >/dev/null \
+        && echo "   ancienne clé supprimée : ${k:0:8}…"
+    done
+    rm -f "$FB_DIR/fcm-service-account.json"
+  fi
   if [ ! -f "$FB_DIR/fcm-service-account.json" ]; then
     gcloud iam service-accounts keys create "$FB_DIR/fcm-service-account.json" --iam-account "$sa" --project "$FB_PROJET" \
       || { rouge "Création de clé refusée (règle d'organisation ?). Prévenez l'équipe technique."; return 1; }
@@ -277,13 +288,23 @@ firebase_installer() {
     rouge "   Outil gh absent : tapez  cloudshell download $FB_DIR/google-services.json  puis collez son contenu"
     rouge "   dans GitHub → Settings → Secrets and variables → Actions → secret GOOGLE_SERVICES_JSON"
   fi
-  if npx -y supabase@latest projects list >/dev/null 2>&1; then
-    npx -y supabase@latest secrets set --project-ref "$SUPABASE_REF" \
-      FCM_PROJECT_ID="$FB_PROJET" FCM_SERVICE_ACCOUNT_JSON="$(cat "$FB_DIR/fcm-service-account.json")" >/dev/null \
-      && vert "   Supabase : FCM_PROJECT_ID et FCM_SERVICE_ACCOUNT_JSON enregistrés"
+  local envf; envf="$(mktemp)"; chmod 600 "$envf"
+  python3 - "$FB_DIR/fcm-service-account.json" "$FB_PROJET" >"$envf" <<'PY'
+import json, sys
+cle = json.dumps(json.load(open(sys.argv[1])), separators=(",", ":"))
+print("FCM_PROJECT_ID=" + sys.argv[2])
+print("FCM_SERVICE_ACCOUNT_JSON='" + cle + "'")
+PY
+  if npx --loglevel=error -y supabase@latest projects list >/dev/null 2>&1; then
+    if npx --loglevel=error -y supabase@latest secrets set --project-ref "$SUPABASE_REF" --env-file "$envf" --yes >/dev/null 2>&1; then
+      vert "   Supabase : FCM_PROJECT_ID et FCM_SERVICE_ACCOUNT_JSON enregistrés"
+    else
+      rouge "   Supabase : enregistrement refusé. Relancez  mp firebase  ou prévenez l'équipe technique."
+    fi
   else
-    rouge "   Supabase non connecté : tapez  npx supabase login  , puis relancez  mp firebase"
+    rouge "   Supabase non connecté : tapez  npx supabase login --token sbp_…  , puis relancez  mp firebase"
   fi
+  rm -f "$envf"
   echo
   vert "Terminé quand les deux lignes GitHub et Supabase sont vertes. Écrivez alors « Firebase fait » à Claude."
   echo "Ne copiez jamais le contenu de $FB_DIR dans une discussion."
@@ -298,8 +319,8 @@ case "${1:-aide}" in
   lien) lien ;;
   etat) etat ;;
   cle-play) cle_play ;;
-  firebase) firebase_installer ;;
+  firebase) firebase_installer "${2:-}" ;;
   *)
-    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac
