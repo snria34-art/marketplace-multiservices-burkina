@@ -27,8 +27,8 @@ Future<Map<String, dynamic>> callAssistant(
   if (client == null) throw StateError('invalid_session');
   final response = await client.functions.invoke('ai-assistant', body: {
     'mode': mode,
-    if (messages != null) 'messages': messages,
-    if (payload != null) 'payload': payload,
+    'messages': ?messages,
+    'payload': ?payload,
   });
   final data = response.data;
   if (data is Map && data['error'] != null) throw StateError('${data['error']}');
