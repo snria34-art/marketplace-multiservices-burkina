@@ -3,6 +3,7 @@ import '../../legal/legal_texts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show OtpType;
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/routing/route_access.dart';
@@ -21,10 +22,18 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   bool _acceptTerms = false;
   bool _loading = false;
 
+  // Connexion par téléphone : code à 6 chiffres reçu par SMS.
+  bool _byPhone = false;
+  final _phone = TextEditingController();
+  final _code = TextEditingController();
+  String? _codeSentTo;
+
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _phone.dispose();
+    _code.dispose();
     super.dispose();
   }
 
@@ -88,6 +97,119 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     }
   }
 
+  Future<void> _sendCode() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final phone = normalizeBurkinaPhone(_phone.text);
+    if (phone == null) {
+      _show('Numéro invalide. Exemple : 70 12 34 56');
+      return;
+    }
+    if (!_acceptTerms) {
+      _show('Acceptez les conditions générales et la politique de confidentialité.');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await client.auth.signInWithOtp(
+        phone: phone,
+        data: {
+          'terms_version': kTermsVersion,
+          'terms_accepted_at': DateTime.now().toUtc().toIso8601String(),
+        },
+      );
+      if (mounted) setState(() => _codeSentTo = phone);
+      _show('Code envoyé par SMS au $phone.');
+    } catch (error) {
+      _show(phoneAuthError('$error'));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _verifyCode() async {
+    final client = ref.read(supabaseProvider);
+    final phone = _codeSentTo;
+    if (client == null || phone == null) return;
+    final code = _code.text.replaceAll(RegExp(r'\D'), '');
+    if (code.length != 6) {
+      _show('Le code contient 6 chiffres.');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await client.auth.verifyOTP(phone: phone, token: code, type: OtpType.sms);
+      if (mounted) {
+        final returnTo = sanitizeInternalLocation(
+          GoRouterState.of(context).uri.queryParameters['from'],
+        );
+        context.go(returnTo ?? '/');
+      }
+    } catch (error) {
+      _show(phoneAuthError('$error'));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  List<Widget> _phoneForm() => [
+        TextField(
+          controller: _phone,
+          enabled: _codeSentTo == null,
+          keyboardType: TextInputType.phone,
+          autofillHints: const [AutofillHints.telephoneNumber],
+          decoration: const InputDecoration(
+            labelText: 'Numéro de téléphone',
+            prefixText: '+226 ',
+            hintText: '70 12 34 56',
+            prefixIcon: Icon(Icons.phone_android),
+          ),
+        ),
+        if (_codeSentTo == null) ...[
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _acceptTerms,
+            onChanged: (v) => setState(() => _acceptTerms = v ?? false),
+            title: const Text('J’accepte les conditions générales et la politique de confidentialité'),
+          ),
+          TextButton(
+            onPressed: () => context.push('/legal/cgu'),
+            child: const Text('Lire les conditions'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _loading ? null : _sendCode,
+            child: Text(_loading ? 'Envoi…' : 'Recevoir le code par SMS'),
+          ),
+        ] else ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: _code,
+            keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            maxLength: 6,
+            decoration: const InputDecoration(
+              labelText: 'Code reçu par SMS',
+              prefixIcon: Icon(Icons.sms_outlined),
+            ),
+          ),
+          FilledButton(
+            onPressed: _loading ? null : _verifyCode,
+            child: Text(_loading ? 'Vérification…' : 'Valider'),
+          ),
+          TextButton(
+            onPressed: _loading
+                ? null
+                : () => setState(() {
+                      _codeSentTo = null;
+                      _code.clear();
+                    }),
+            child: const Text('Changer de numéro / renvoyer le code'),
+          ),
+        ],
+      ];
+
   void _show(String message) {
     if (!mounted) return;
 
@@ -105,6 +227,16 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Email'), icon: Icon(Icons.email_outlined)),
+              ButtonSegment(value: true, label: Text('Téléphone'), icon: Icon(Icons.phone_android)),
+            ],
+            selected: {_byPhone},
+            onSelectionChanged: (v) => setState(() => _byPhone = v.first),
+          ),
+          const SizedBox(height: 16),
+          if (_byPhone) ..._phoneForm() else ...[
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
@@ -173,8 +305,32 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                   : 'Créer un nouveau compte',
             ),
           ),
+          ],
         ],
       ),
     );
   }
+}
+
+/// « 70 12 34 56 », « 0022670123456 », « +226 70123456 » → « +22670123456 ».
+String? normalizeBurkinaPhone(String raw) {
+  var d = raw.replaceAll(RegExp(r'\D'), '');
+  if (d.startsWith('00')) d = d.substring(2);
+  if (d.length == 8) d = '226$d';
+  if (!RegExp(r'^226\d{8}$').hasMatch(d)) return null;
+  return '+$d';
+}
+
+String phoneAuthError(String error) {
+  final e = error.toLowerCase();
+  if (e.contains('expired') || (e.contains('invalid') && e.contains('token'))) {
+    return 'Code incorrect ou expiré. Demandez un nouveau code.';
+  }
+  if (e.contains('rate') || e.contains('too many') || e.contains('security purposes')) {
+    return 'Trop de demandes. Patientez une minute avant de redemander un code.';
+  }
+  if (e.contains('sms') || e.contains('hook') || e.contains('provider')) {
+    return 'Le SMS n’a pas pu partir. Réessayez dans un instant.';
+  }
+  return 'Connexion impossible : $error';
 }
