@@ -14,6 +14,7 @@
 #   lien        Affiche l'adresse de l'aperçu
 #   etat        Version, serveur, Flutter
 #   cle-play    Crée la clé d'envoi Google Play (une seule fois, hors du dépôt)
+#   firebase    Ajoute Firebase (notifications) au projet Google Cloud courant
 #
 # La clé utilisée ici est la clé PUBLIQUE de l'application (déjà dans l'APK).
 # Aucune clé secrète (paiement, SMTP, OpenAI, SMS) ne doit être mise ici :
@@ -193,6 +194,101 @@ cle_play() {
   echo "Ne copiez jamais ces valeurs dans une discussion."
 }
 
+# ---------------------------------------------------------------- Firebase
+FB_PACKAGE="com.marketplaceburkina.marketplace_multiservices_burkina"
+FB_DIR="$HOME/firebase-config"
+DEPOT_GITHUB="snria34-art/marketplace-multiservices-burkina"
+SUPABASE_REF="piojnvhpqbyvaijzhatm"
+
+fb_api() { # méthode url [corps]
+  local jeton; jeton="$(gcloud auth print-access-token)" || return 1
+  curl -sS -X "$1" "$2" -H "Authorization: Bearer $jeton" \
+    -H "X-Goog-User-Project: $FB_PROJET" -H 'Content-Type: application/json' ${3:+-d "$3"}
+}
+fb_json() { python3 -c "import json,sys;d=json.load(sys.stdin);print(eval(sys.argv[1]))" "$1" 2>/dev/null; }
+fb_attendre() { # nom d'opération
+  local op="$1" i r
+  for i in $(seq 1 40); do
+    r="$(fb_api GET "https://firebase.googleapis.com/v1beta1/$op")"
+    [ "$(printf '%s' "$r" | fb_json "d.get('done',False)")" = "True" ] && { printf '%s' "$r"; return 0; }
+    sleep 3
+  done
+  rouge "Délai dépassé pour $op"; return 1
+}
+
+firebase_installer() {
+  FB_PROJET="$(gcloud config get-value project 2>/dev/null)"
+  [ -n "$FB_PROJET" ] || { rouge "Aucun projet Google Cloud. Tapez : gcloud config set project VOTRE_PROJET"; return 1; }
+  info "Projet Google Cloud : $FB_PROJET"
+  mkdir -p "$FB_DIR" && chmod 700 "$FB_DIR"
+
+  info "1/5 Activation des services Firebase et FCM"
+  gcloud services enable firebase.googleapis.com fcm.googleapis.com \
+    firebaseinstallations.googleapis.com iam.googleapis.com --project "$FB_PROJET" || return 1
+
+  info "2/5 Ajout de Firebase au projet"
+  local r op
+  r="$(fb_api GET "https://firebase.googleapis.com/v1beta1/projects/$FB_PROJET")"
+  if [ -z "$(printf '%s' "$r" | fb_json "d.get('projectId','')")" ]; then
+    r="$(fb_api POST "https://firebase.googleapis.com/v1beta1/projects/$FB_PROJET:addFirebase" '{}')"
+    op="$(printf '%s' "$r" | fb_json "d['name']")" || { rouge "$r"; return 1; }
+    [ -n "$op" ] || { rouge "Échec : $r"; return 1; }
+    fb_attendre "$op" >/dev/null || return 1
+  fi
+  vert "   Firebase actif sur $FB_PROJET"
+
+  info "3/5 Application Android $FB_PACKAGE"
+  local app
+  r="$(fb_api GET "https://firebase.googleapis.com/v1beta1/projects/$FB_PROJET/androidApps?pageSize=100")"
+  app="$(printf '%s' "$r" | fb_json "next((a['appId'] for a in d.get('apps',[]) if a.get('packageName')=='$FB_PACKAGE'),'')")"
+  if [ -z "$app" ]; then
+    r="$(fb_api POST "https://firebase.googleapis.com/v1beta1/projects/$FB_PROJET/androidApps" \
+      "{\"packageName\":\"$FB_PACKAGE\",\"displayName\":\"Marketplace Burkina\"}")"
+    op="$(printf '%s' "$r" | fb_json "d['name']")"
+    [ -n "$op" ] || { rouge "Échec : $r"; return 1; }
+    r="$(fb_attendre "$op")" || return 1
+    app="$(printf '%s' "$r" | fb_json "d['response']['appId']")"
+  fi
+  [ -n "$app" ] || { rouge "Application Android introuvable."; return 1; }
+  fb_api GET "https://firebase.googleapis.com/v1beta1/projects/-/androidApps/$app/config" \
+    | python3 -c "import json,sys,base64;sys.stdout.write(base64.b64decode(json.load(sys.stdin)['configFileContents']).decode())" \
+    >"$FB_DIR/google-services.json" || { rouge "Téléchargement de google-services.json impossible."; return 1; }
+  vert "   google-services.json → $FB_DIR"
+
+  info "4/5 Compte d'envoi des notifications (clé privée, reste dans Cloud Shell)"
+  local sa="fcm-sender@$FB_PROJET.iam.gserviceaccount.com"
+  gcloud iam service-accounts describe "$sa" --project "$FB_PROJET" >/dev/null 2>&1 || \
+    gcloud iam service-accounts create fcm-sender --display-name "Envoi notifications Marketplace" --project "$FB_PROJET" || return 1
+  gcloud projects add-iam-policy-binding "$FB_PROJET" --member "serviceAccount:$sa" \
+    --role roles/firebasecloudmessaging.admin --condition=None >/dev/null || return 1
+  if [ ! -f "$FB_DIR/fcm-service-account.json" ]; then
+    gcloud iam service-accounts keys create "$FB_DIR/fcm-service-account.json" --iam-account "$sa" --project "$FB_PROJET" \
+      || { rouge "Création de clé refusée (règle d'organisation ?). Prévenez l'équipe technique."; return 1; }
+  fi
+  chmod 600 "$FB_DIR"/*
+  vert "   Clé d'envoi → $FB_DIR/fcm-service-account.json"
+
+  info "5/5 Enregistrement des secrets"
+  if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+    gh secret set GOOGLE_SERVICES_JSON -R "$DEPOT_GITHUB" <"$FB_DIR/google-services.json" && vert "   GitHub : GOOGLE_SERVICES_JSON enregistré"
+  elif command -v gh >/dev/null; then
+    rouge "   GitHub non connecté : tapez  gh auth login  (GitHub.com → HTTPS → Login with a web browser), puis relancez  mp firebase"
+  else
+    rouge "   Outil gh absent : tapez  cloudshell download $FB_DIR/google-services.json  puis collez son contenu"
+    rouge "   dans GitHub → Settings → Secrets and variables → Actions → secret GOOGLE_SERVICES_JSON"
+  fi
+  if npx -y supabase@latest projects list >/dev/null 2>&1; then
+    npx -y supabase@latest secrets set --project-ref "$SUPABASE_REF" \
+      FCM_PROJECT_ID="$FB_PROJET" FCM_SERVICE_ACCOUNT_JSON="$(cat "$FB_DIR/fcm-service-account.json")" >/dev/null \
+      && vert "   Supabase : FCM_PROJECT_ID et FCM_SERVICE_ACCOUNT_JSON enregistrés"
+  else
+    rouge "   Supabase non connecté : tapez  npx supabase login  , puis relancez  mp firebase"
+  fi
+  echo
+  vert "Terminé quand les deux lignes GitHub et Supabase sont vertes. Écrivez alors « Firebase fait » à Claude."
+  echo "Ne copiez jamais le contenu de $FB_DIR dans une discussion."
+}
+
 case "${1:-aide}" in
   installer) installer ;;
   maj|mise-a-jour) maj ;;
@@ -202,7 +298,8 @@ case "${1:-aide}" in
   lien) lien ;;
   etat) etat ;;
   cle-play) cle_play ;;
+  firebase) firebase_installer ;;
   *)
-    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac
