@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -375,8 +375,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
   void _joinGroup(Map<String, dynamic>? group) {
     if (_busy || !_requireLogin()) return;
     final id = group == null ? null : (group['group_buy_id'] ?? group['id'])?.toString();
-    final query = id == null ? '' : '?groupe=' + Uri.encodeQueryComponent(id);
-    context.push('/checkout-groupe/' + widget.productId + query);
+    final query = id == null ? '' : '?groupe=${Uri.encodeQueryComponent(id)}';
+    context.push('/checkout-groupe/${widget.productId}$query');
   }
 
   @override
@@ -453,7 +453,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                             itemBuilder: (_, i) => Image.network(
                               data.imageUrls[i],
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const Icon(
+                              errorBuilder: (_, _, _) => const Icon(
                                   Icons.broken_image_outlined,
                                   size: 60,
                                   color: _C.muted),
@@ -717,7 +717,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
               itemBuilder: (_, i) => Image.network(
                 data.imageUrls[i + 1],
                 fit: BoxFit.fitWidth,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
           // ---- Explication des prix (transparence)
@@ -1220,7 +1220,7 @@ class _Avatar extends StatelessWidget {
           ? Image.network(
               url!,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const Icon(Icons.person, color: _C.red),
+              errorBuilder: (_, _, _) => const Icon(Icons.person, color: _C.red),
             )
           : Center(
               child: initial == null

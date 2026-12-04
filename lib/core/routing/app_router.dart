@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -241,21 +241,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     navigatorKey: appNavigatorKey,
     initialLocation: '/',
     routes: [
-      GoRoute(path: '/', builder: (_, __) => const HomePage()),
-      GoRoute(path: '/auth', builder: (_, __) => const SignInPage()),
+      GoRoute(path: '/', builder: (_, _) => const HomePage()),
+      GoRoute(path: '/auth', builder: (_, _) => const SignInPage()),
       GoRoute(
         path: '/auth/forgot-password',
-        builder: (_, __) => const ForgotPasswordPage(),
+        builder: (_, _) => const ForgotPasswordPage(),
       ),
       GoRoute(
         path: '/auth/recovery',
-        builder: (_, __) => const AuthRecoveryPage(),
+        builder: (_, _) => const AuthRecoveryPage(),
       ),
       // Some platform deep-link handlers expose only the URI path (/recovery)
       // and omit the custom-scheme host (auth). Keep this equivalent route.
       GoRoute(
         path: '/recovery',
-        builder: (_, __) => const AuthRecoveryPage(),
+        builder: (_, _) => const AuthRecoveryPage(),
       ),
       GoRoute(
         path: '/access-status',
@@ -263,7 +263,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           reason: state.uri.queryParameters['reason'],
         ),
       ),
-      GoRoute(path: '/cart', builder: (_, __) => const CartPage()),
+      GoRoute(path: '/cart', builder: (_, _) => const CartPage()),
       GoRoute(
         path: '/checkout/:cartId',
         builder: (_, state) {
@@ -292,21 +292,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           bucket: OrderBucket.byName(state.uri.queryParameters['etape']),
         ),
       ),
-      GoRoute(path: '/moi', builder: (_, __) => const AccountPage()),
-      GoRoute(path: '/agent', builder: (_, __) => const AgentPage()),
-      GoRoute(path: '/caisse', builder: (_, __) => const CounterPage()),
-      GoRoute(path: '/discussions', builder: (_, __) => const ShopConversationsPage()),
+      GoRoute(path: '/moi', builder: (_, _) => const AccountPage()),
+      GoRoute(path: '/agent', builder: (_, _) => const AgentPage()),
+      GoRoute(path: '/caisse', builder: (_, _) => const CounterPage()),
+      GoRoute(path: '/discussions', builder: (_, _) => const ShopConversationsPage()),
       GoRoute(
         path: '/legal/cgu',
-        builder: (_, __) => const LegalTextPage(title: 'Conditions générales', text: kTermsText),
+        builder: (_, _) => const LegalTextPage(title: 'Conditions générales', text: kTermsText),
       ),
       GoRoute(
         path: '/legal/confidentialite',
-        builder: (_, __) => const LegalTextPage(title: 'Confidentialité', text: kPrivacyText),
+        builder: (_, _) => const LegalTextPage(title: 'Confidentialité', text: kPrivacyText),
       ),
-      GoRoute(path: '/confidentialite', builder: (_, __) => const PrivacySettingsPage()),
-      GoRoute(path: '/admin/suppressions', builder: (_, __) => const AdminAccountDeletionsPage()),
-      GoRoute(path: '/litiges', builder: (_, __) => const SellerDisputesPage()),
+      GoRoute(path: '/confidentialite', builder: (_, _) => const PrivacySettingsPage()),
+      GoRoute(path: '/admin/suppressions', builder: (_, _) => const AdminAccountDeletionsPage()),
+      GoRoute(path: '/litiges', builder: (_, _) => const SellerDisputesPage()),
       GoRoute(
         path: '/litiges/:id',
         builder: (_, state) => DisputeThreadPage(disputeId: state.pathParameters['id']!),
@@ -315,38 +315,38 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/discussions/:id',
         builder: (_, state) => ShopChatPage(conversationId: state.pathParameters['id']!),
       ),
-      GoRoute(path: '/caisse/rapport', builder: (_, __) => const StaffReportPage()),
+      GoRoute(path: '/caisse/rapport', builder: (_, _) => const StaffReportPage()),
       GoRoute(
         path: '/seller/agents',
-        builder: (_, __) => const SellerStaffPage(),
+        builder: (_, _) => const SellerStaffPage(),
       ),
       GoRoute(
         path: '/admin/partenaires',
-        builder: (_, __) => const AdminPartnersPage(),
+        builder: (_, _) => const AdminPartnersPage(),
       ),
       GoRoute(
         path: '/partenaire',
-        builder: (_, __) => const PartnerPage(),
+        builder: (_, _) => const PartnerPage(),
       ),
       GoRoute(
         path: '/admin/finance',
-        builder: (_, __) => const AdminFinancePage(),
+        builder: (_, _) => const AdminFinancePage(),
       ),
       GoRoute(
         path: '/admin/coupons',
-        builder: (_, __) => const AdminCouponsPage(),
+        builder: (_, _) => const AdminCouponsPage(),
       ),
       GoRoute(
         path: '/admin/statistiques',
-        builder: (_, __) => const AdminStatsPage(),
+        builder: (_, _) => const AdminStatsPage(),
       ),
       GoRoute(
         path: '/admin/photos-categories',
-        builder: (_, __) => const AdminCategoryImagesPage(),
+        builder: (_, _) => const AdminCategoryImagesPage(),
       ),
       GoRoute(
         path: '/admin/litiges',
-        builder: (_, __) => const AdminDisputesPage(),
+        builder: (_, _) => const AdminDisputesPage(),
       ),
       GoRoute(
         path: '/admin/litiges/:id',
@@ -354,13 +354,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/admin/livraisons',
-        builder: (_, __) => const AdminDispatchPage(),
+        builder: (_, _) => const AdminDispatchPage(),
       ),
       GoRoute(
         path: '/admin/connexions',
-        builder: (_, __) => const AdminWorkSessionsPage(),
+        builder: (_, _) => const AdminWorkSessionsPage(),
       ),
-      GoRoute(path: '/parametres', builder: (_, __) => const SettingsPage()),
+      GoRoute(path: '/parametres', builder: (_, _) => const SettingsPage()),
       GoRoute(
         path: '/product/:productId',
         builder: (_, state) => ProductPage(
@@ -396,26 +396,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return DeliveryTrackingPage(orderId: orderId);
         },
       ),
-      GoRoute(path: '/courier', builder: (_, __) => const CourierPage()),
+      GoRoute(path: '/courier', builder: (_, _) => const CourierPage()),
       GoRoute(
         path: '/restaurants',
-        builder: (_, __) => const RestaurantsPage(),
+        builder: (_, _) => const RestaurantsPage(),
       ),
       GoRoute(
         path: '/transport',
-        builder: (_, __) => const TransportPage(),
+        builder: (_, _) => const TransportPage(),
       ),
       GoRoute(
         path: '/mechanics',
-        builder: (_, __) => const MechanicsPage(),
+        builder: (_, _) => const MechanicsPage(),
       ),
       GoRoute(
         path: '/expiry',
-        builder: (_, __) => const ExpiryPage(),
+        builder: (_, _) => const ExpiryPage(),
       ),
       GoRoute(
         path: '/follows',
-        builder: (_, __) => const FollowsPage(),
+        builder: (_, _) => const FollowsPage(),
       ),
       GoRoute(
         path: '/group-buy',
@@ -425,11 +425,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/services',
-        builder: (_, __) => const ServicesPage(),
+        builder: (_, _) => const ServicesPage(),
       ),
       GoRoute(
         path: '/modules',
-        builder: (_, __) => const ModulesPage(),
+        builder: (_, _) => const ModulesPage(),
       ),
       GoRoute(
         path: '/recherche',
@@ -439,29 +439,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/top-ventes',
-        builder: (_, __) => const TopSalesPage(),
+        builder: (_, _) => const TopSalesPage(),
       ),
       GoRoute(
         path: '/vus-recemment',
-        builder: (_, __) => const RecentlyViewedPage(),
+        builder: (_, _) => const RecentlyViewedPage(),
       ),
       GoRoute(
         path: '/seller/restaurant',
-        builder: (_, __) => const SellerRestaurantPage(),
+        builder: (_, _) => const SellerRestaurantPage(),
       ),
-      GoRoute(path: '/seller/publicite', builder: (_, __) => const SellerAdsPage()),
-      GoRoute(path: '/seller/annonces', builder: (_, __) => const SellerCommunicationPage()),
-      GoRoute(path: '/admin/bannieres', builder: (_, __) => const AdminBannersPage()),
-      GoRoute(path: '/admin/annonces', builder: (_, __) => const AdminAnnouncementsPage()),
-      GoRoute(path: '/admin/publicites', builder: (_, __) => const AdminAdsPage()),
-      GoRoute(path: '/admin/communaute', builder: (_, __) => const AdminCommunityPage()),
+      GoRoute(path: '/seller/publicite', builder: (_, _) => const SellerAdsPage()),
+      GoRoute(path: '/seller/annonces', builder: (_, _) => const SellerCommunicationPage()),
+      GoRoute(path: '/admin/bannieres', builder: (_, _) => const AdminBannersPage()),
+      GoRoute(path: '/admin/annonces', builder: (_, _) => const AdminAnnouncementsPage()),
+      GoRoute(path: '/admin/publicites', builder: (_, _) => const AdminAdsPage()),
+      GoRoute(path: '/admin/communaute', builder: (_, _) => const AdminCommunityPage()),
       GoRoute(
         path: '/seller/questions',
-        builder: (_, __) => const SellerQuestionsPage(),
+        builder: (_, _) => const SellerQuestionsPage(),
       ),
       GoRoute(
         path: '/messages',
-        builder: (_, __) => const MessagesPage(),
+        builder: (_, _) => const MessagesPage(),
       ),
       GoRoute(
         path: '/notifications',
@@ -470,70 +470,70 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/notifications/preferences',
-        builder: (_, __) => const NotificationPreferencesPage(),
+        builder: (_, _) => const NotificationPreferencesPage(),
       ),
       GoRoute(
         path: '/admin',
-        builder: (_, __) => const AdminDashboardPage(),
+        builder: (_, _) => const AdminDashboardPage(),
       ),
       GoRoute(
         path: '/admin/catalog-moderation',
-        builder: (_, __) => const AdminCatalogModerationPage(),
+        builder: (_, _) => const AdminCatalogModerationPage(),
       ),
       GoRoute(
         path: '/admin/return-policies',
-        builder: (_, __) => const AdminReturnPoliciesPage(),
+        builder: (_, _) => const AdminReturnPoliciesPage(),
       ),
       GoRoute(
         path: '/admin/assistant',
-        builder: (_, __) => const AdminAssistantPage(),
+        builder: (_, _) => const AdminAssistantPage(),
       ),
       GoRoute(
         path: '/admin/platform-health',
-        builder: (_, __) => const AdminPlatformHealthPage(),
+        builder: (_, _) => const AdminPlatformHealthPage(),
       ),
       GoRoute(
         path: '/admin/reviews',
-        builder: (_, __) => const AdminReviewModerationPage(),
+        builder: (_, _) => const AdminReviewModerationPage(),
       ),
       GoRoute(
         path: '/admin/accounts',
-        builder: (_, __) => const AdminAccountsPage(),
+        builder: (_, _) => const AdminAccountsPage(),
       ),
       GoRoute(
         path: '/admin/refunds',
-        builder: (_, __) => const AdminRefundsPage(),
+        builder: (_, _) => const AdminRefundsPage(),
       ),
       GoRoute(
         path: '/seller',
-        builder: (_, __) => const SellerToolsPage(),
+        builder: (_, _) => const SellerToolsPage(),
       ),
       GoRoute(
         path: '/seller/moderation',
-        builder: (_, __) => const SellerModerationPage(),
+        builder: (_, _) => const SellerModerationPage(),
       ),
       GoRoute(
         path: '/seller/dashboard',
-        builder: (_, __) => const SellerDashboardPage(),
+        builder: (_, _) => const SellerDashboardPage(),
       ),
       GoRoute(
         path: '/seller/products',
-        builder: (_, __) => const SellerProductsPage(),
+        builder: (_, _) => const SellerProductsPage(),
       ),
       GoRoute(
         path: '/seller/orders',
-        builder: (_, __) => const SellerOrdersPage(),
+        builder: (_, _) => const SellerOrdersPage(),
       ),
-      GoRoute(path: '/promotions', builder: (_, __) => const PromotionsPage()),
-      GoRoute(path: '/mes-coupons', builder: (_, __) => const MyCouponsPage()),
-      GoRoute(path: '/parrainage', builder: (_, __) => const ReferralPage()),
-      GoRoute(path: '/seller/shop', builder: (_, __) => const SellerShopPage()),
-      GoRoute(path: '/seller/coupons', builder: (_, __) => const SellerCouponsPage()),
-      GoRoute(path: '/seller/promotions', builder: (_, __) => const SellerPromotionsPage()),
-      GoRoute(path: '/seller/clients', builder: (_, __) => const SellerClientsPage()),
-      GoRoute(path: '/seller/reviews', builder: (_, __) => const SellerReviewsPage()),
-      GoRoute(path: '/seller/stats', builder: (_, __) => const SellerStatsPage()),
-      GoRoute(path: '/seller/finance', builder: (_, __) => const SellerFinancePage()),
+      GoRoute(path: '/promotions', builder: (_, _) => const PromotionsPage()),
+      GoRoute(path: '/mes-coupons', builder: (_, _) => const MyCouponsPage()),
+      GoRoute(path: '/parrainage', builder: (_, _) => const ReferralPage()),
+      GoRoute(path: '/seller/shop', builder: (_, _) => const SellerShopPage()),
+      GoRoute(path: '/seller/coupons', builder: (_, _) => const SellerCouponsPage()),
+      GoRoute(path: '/seller/promotions', builder: (_, _) => const SellerPromotionsPage()),
+      GoRoute(path: '/seller/clients', builder: (_, _) => const SellerClientsPage()),
+      GoRoute(path: '/seller/reviews', builder: (_, _) => const SellerReviewsPage()),
+      GoRoute(path: '/seller/stats', builder: (_, _) => const SellerStatsPage()),
+      GoRoute(path: '/seller/finance', builder: (_, _) => const SellerFinancePage()),
       for (final item in const <({String path, VerticalModule module})>[
         (path: '/rides', module: VerticalModule.rides),
         (path: '/rentals', module: VerticalModule.rentals),
@@ -554,12 +554,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ])
         GoRoute(
           path: item.path,
-          builder: (_, __) => VerticalDiscoveryPage(module: item.module),
+          builder: (_, _) => VerticalDiscoveryPage(module: item.module),
         ),
-      GoRoute(path: '/seller/stock', builder: (_, __) => const SellerProductsPage()),
-      GoRoute(path: '/seller/payouts', builder: (_, __) => const SellerFinancePage()),
-      GoRoute(path: '/seller/commissions', builder: (_, __) => const SellerFinancePage()),
-      GoRoute(path: '/seller/settings', builder: (_, __) => const SellerSettingsPage()),
+      GoRoute(path: '/seller/stock', builder: (_, _) => const SellerProductsPage()),
+      GoRoute(path: '/seller/payouts', builder: (_, _) => const SellerFinancePage()),
+      GoRoute(path: '/seller/commissions', builder: (_, _) => const SellerFinancePage()),
+      GoRoute(path: '/seller/settings', builder: (_, _) => const SellerSettingsPage()),
     ],
   );
 

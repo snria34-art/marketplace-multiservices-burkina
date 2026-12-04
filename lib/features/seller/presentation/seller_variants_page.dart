@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -319,7 +319,7 @@ Widget _thumb(String? url, double size) => ClipRRect(
         child: url == null
             ? const Icon(Icons.image_outlined, color: Colors.black38)
             : Image.network(url, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)),
+                errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)),
       ),
     );
 

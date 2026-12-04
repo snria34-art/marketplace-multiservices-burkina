@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -372,7 +372,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           ? 'Trop d’essais faux : ce code est bloqué 30 minutes. L’administration est prévenue.'
           : text.contains('pickup_photo_required') || text.contains('delivery_photo_required')
               ? 'La photo du colis est obligatoire avant le code.'
-              : 'Action impossible : ' + text;
+              : 'Action impossible : $text';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
@@ -479,7 +479,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
 
           if (snapshot.hasError) {
             return Center(
-              child: Text('Erreur : ' + snapshot.error.toString()),
+              child: Text('Erreur : ${snapshot.error}'),
             );
           }
 
@@ -506,7 +506,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           return ListView.separated(
             padding: const EdgeInsets.all(12),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, index) {
               final item = items[index];
               final status = item['status']?.toString();
@@ -533,13 +533,10 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                     children: [
                       ListTile(
                         title: Text(
-                          'Colis ' + (item['package_id']?.toString() ?? '-'),
+                          'Colis ${item['package_id']?.toString() ?? '-'}',
                         ),
                         subtitle: Text(
-                          'État : ' +
-                              (status ?? '-') +
-                              '\nAffecté le : ' +
-                              (item['assigned_at']?.toString() ?? '-'),
+                          'État : ${status ?? '-'}\nAffecté le : ${item['assigned_at']?.toString() ?? '-'}',
                         ),
                         trailing: _actions(item, status),
                       ),
@@ -550,9 +547,9 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               if (shopAddress.isNotEmpty) ...[
-                                Text('Retrait : ' + shopAddress),
+                                Text('Retrait : $shopAddress'),
                                 if (shopPhone.isNotEmpty)
-                                  Text('Téléphone boutique : ' + shopPhone),
+                                  Text('Téléphone boutique : $shopPhone'),
                                 Align(
                                   alignment: Alignment.centerLeft,
                                   child: TextButton.icon(
@@ -566,15 +563,14 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                               ],
                               if (hasDeliveryDestination) ...[
                                 Text(
-                                  'Livraison : ' +
-                                      (deliveryAddress.isEmpty
+                                  'Livraison : ${deliveryAddress.isEmpty
                                           ? 'Position GPS disponible'
-                                          : deliveryAddress),
+                                          : deliveryAddress}',
                                 ),
                                 if (recipientName.isNotEmpty)
-                                  Text('Destinataire : ' + recipientName),
+                                  Text('Destinataire : $recipientName'),
                                 if (recipientPhone.isNotEmpty)
-                                  Text('Téléphone : ' + recipientPhone),
+                                  Text('Téléphone : $recipientPhone'),
                                 Align(
                                   alignment: Alignment.centerLeft,
                                   child: TextButton.icon(

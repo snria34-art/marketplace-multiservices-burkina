@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -396,7 +396,7 @@ class _ShopAvatar extends StatelessWidget {
     if (url == null || !url.startsWith('http')) return fallback;
     return ClipOval(
       child: Image.network(url, width: 54, height: 54, fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => fallback),
+          errorBuilder: (_, _, _) => fallback),
     );
   }
 }

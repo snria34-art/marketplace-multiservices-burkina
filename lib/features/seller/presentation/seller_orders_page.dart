@@ -1,6 +1,6 @@
 import '../../../core/orders/order_receipt_dialog.dart';
 import '../../../core/orders/order_refs.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -186,7 +186,7 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
             child: ListView.separated(
               padding: const EdgeInsets.all(12),
               itemCount: groups.length + 1,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, rawIndex) {
                 if (rawIndex == 0) return const ReadyPackagesCard();
                 final index = rawIndex - 1;
@@ -203,26 +203,16 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                       shop['name']?.toString() ?? 'Boutique',
                     ),
                     subtitle: Text(
-                      (group['requested_delivery_at'] != null
-                              ? '⏰ À livrer ' +
-                                  formatRequestedDelivery(
-                                      group['requested_delivery_at']) +
-                                  '\n'
-                              : '') +
-                          'Commande : ' +
-                          (group['order_ref']?.toString() ??
+                      '${group['requested_delivery_at'] != null
+                              ? '⏰ À livrer ${formatRequestedDelivery(
+                                      group['requested_delivery_at'])}\n'
+                              : ''}Commande : ${group['order_ref']?.toString() ??
                               group['order_id']?.toString() ??
-                              '-') +
-                          '\nÉtat : ' +
-                          (_statusLabels[group['status']?.toString()] ??
+                              '-'}\nÉtat : ${_statusLabels[group['status']?.toString()] ??
                               group['status']?.toString() ??
-                              '-') +
-                          ' • Sous-total : ' +
-                          (group['subtotal']?.toString() ?? '0') +
-                          ' FCFA' +
-                          (_groupBuyLine(group) == null
+                              '-'} • Sous-total : ${group['subtotal']?.toString() ?? '0'} FCFA${_groupBuyLine(group) == null
                               ? ''
-                              : '\n' + _groupBuyLine(group)!),
+                              : '\n${_groupBuyLine(group)!}'}',
                     ),
                     initiallyExpanded: const {'PAID', 'CONFIRMED', 'PREPARING'}
                         .contains(group['status']),
@@ -248,15 +238,10 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                                     'Produit',
                               ),
                               subtitle: Text(
-                                'Qté : ' +
-                                    (item['quantity']?.toString() ?? '0') +
-                                    ' • ' +
-                                    (item['unit_price']?.toString() ?? '0') +
-                                    ' FCFA',
+                                'Qté : ${item['quantity']?.toString() ?? '0'} • ${item['unit_price']?.toString() ?? '0'} FCFA',
                               ),
                               trailing: Text(
-                                (item['total_price']?.toString() ?? '0') +
-                                    ' FCFA',
+                                '${item['total_price']?.toString() ?? '0'} FCFA',
                               ),
                             );
                           },

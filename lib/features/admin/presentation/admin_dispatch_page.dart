@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -91,7 +91,7 @@ class _AdminDispatchPageState extends ConsumerState<AdminDispatchPage> {
           return ListView.separated(
             padding: const EdgeInsets.all(12),
             itemCount: packages.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, i) {
               final p = packages[i];
               return Card(

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -136,8 +136,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Impossible de contacter l’administration : ' +
-                error.toString(),
+            'Impossible de contacter l’administration : $error',
           ),
         ),
       );
@@ -281,7 +280,7 @@ class _ConversationViewState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Envoi impossible : ' + error.toString(),
+            'Envoi impossible : $error',
           ),
         ),
       );

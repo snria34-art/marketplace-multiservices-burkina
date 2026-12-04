@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -51,7 +51,7 @@ class _CartPageState extends ConsumerState<CartPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Mise à jour impossible : ' + error.toString(),
+            'Mise à jour impossible : $error',
           ),
         ),
       );
@@ -105,7 +105,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                 if (snapshot.hasError) {
                   return Center(
                     child: Text(
-                      'Erreur du panier : ' + snapshot.error.toString(),
+                      'Erreur du panier : ${snapshot.error}',
                     ),
                   );
                 }
@@ -123,13 +123,13 @@ class _CartPageState extends ConsumerState<CartPage> {
                 return ListView.separated(
                   padding: const EdgeInsets.all(12),
                   itemCount: items.length + 2,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (_, index) {
                     if (index == items.length) {
                       return ListTile(
                         title: const Text('Sous-total'),
                         trailing: Text(
-                          _total(cart!).toStringAsFixed(0) + ' XOF',
+                          '${_total(cart!).toStringAsFixed(0)} XOF',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       );
@@ -138,7 +138,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                     if (index == items.length + 1) {
                       return FilledButton.icon(
                         onPressed: () =>
-                            context.push('/checkout/' + cart!['id'].toString()),
+                            context.push('/checkout/${cart!['id']}'),
                         icon: const Icon(Icons.lock_outline),
                         label: const Text('Choisir la livraison et payer'),
                       );
@@ -159,11 +159,9 @@ class _CartPageState extends ConsumerState<CartPage> {
                           product['name']?.toString() ?? 'Produit',
                         ),
                         subtitle: Text(
-                          (item['product_variants'] is Map
+                          '${item['product_variants'] is Map
                                   ? '${(item['product_variants'] as Map)['name']}\n'
-                                  : '') +
-                              (item['unit_price']?.toString() ?? '0') +
-                              ' XOF',
+                                  : ''}${item['unit_price']?.toString() ?? '0'} XOF',
                         ),
                         trailing: SizedBox(
                           width: 176,

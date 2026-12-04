@@ -1,5 +1,5 @@
 import 'widgets/stock_adjust_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -197,7 +197,7 @@ class _SellerProductsPageState
       final text = error.toString();
       _show(text.contains('products_group_offer_valid')
           ? 'Le prix groupé doit être inférieur au prix normal.'
-          : 'Enregistrement impossible : ' + text);
+          : 'Enregistrement impossible : $text');
     }
   }
 
@@ -319,7 +319,7 @@ class _SellerProductsPageState
           child: ListView.separated(
             shrinkWrap: true,
             itemCount: variants.length,
-            separatorBuilder: (_, __) => const Divider(),
+            separatorBuilder: (_, _) => const Divider(),
             itemBuilder: (_, index) {
               final variant = variants[index];
               final quantity = int.tryParse(
@@ -557,7 +557,7 @@ class _SellerProductsPageState
             child: ListView.separated(
               padding: const EdgeInsets.all(12),
               itemCount: products.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, index) {
                 final product = products[index];
                 final inventory = product['inventory'] is Map
@@ -576,14 +576,8 @@ class _SellerProductsPageState
                       product['name']?.toString() ?? 'Produit',
                     ),
                     subtitle: Text(
-                      (shop['name']?.toString() ?? 'Boutique') +
-                          '\nStatut : ' +
-                          (product['status']?.toString() ?? '-') +
-                          '\nStock : ' +
-                          (inventory['quantity']?.toString() ?? '0') +
-                          ' • Réservé : ' +
-                          (inventory['reserved_quantity']?.toString() ??
-                              '0'),
+                      '${shop['name']?.toString() ?? 'Boutique'}\nStatut : ${product['status']?.toString() ?? '-'}\nStock : ${inventory['quantity']?.toString() ?? '0'} • Réservé : ${inventory['reserved_quantity']?.toString() ??
+                              '0'}',
                     ),
                     trailing: Wrap(
                       spacing: 2,

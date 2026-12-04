@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Écran affiché si l'App ne peut pas démarrer (configuration absente,
 /// initialisation impossible). Remplace une fermeture brutale.

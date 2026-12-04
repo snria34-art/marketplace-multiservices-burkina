@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'restaurants_page.dart' show restaurantRepositoryProvider;
@@ -91,7 +91,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: shopId,
+                initialValue: shopId,
                 decoration: const InputDecoration(labelText: 'Boutique'),
                 items: [
                   for (final shop in shops)
@@ -104,7 +104,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
-                value: minutes,
+                initialValue: minutes,
                 decoration:
                     const InputDecoration(labelText: 'Temps de préparation'),
                 items: [
@@ -403,10 +403,9 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                                 for (final group in _list(item['groups']))
                                   InputChip(
                                     label: Text(
-                                      '${group['name']} : ' +
-                                          _list(group['options'])
+                                      '${group['name']} : ${_list(group['options'])
                                               .map((o) => o['name'])
-                                              .join(' / '),
+                                              .join(' / ')}',
                                     ),
                                     onDeleted: _busy
                                         ? null

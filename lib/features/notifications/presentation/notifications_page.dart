@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -38,7 +38,7 @@ class _NotificationsPageState
 
     try {
       _notificationsChannel = client
-          .channel('notifications-' + user.id)
+          .channel('notifications-${user.id}')
           .onPostgresChanges(
             event: PostgresChangeEvent.all,
             schema: 'public',
@@ -215,7 +215,7 @@ class _NotificationsPageState
           return ListView.separated(
             padding: const EdgeInsets.all(12),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, index) {
               final item = items[index];
               final unread = item['read_at'] == null;
@@ -237,9 +237,7 @@ class _NotificationsPageState
                     ),
                   ),
                   subtitle: Text(
-                    (item['body']?.toString() ?? '') +
-                        '\n' +
-                        _when(item['created_at']),
+                    '${item['body']?.toString() ?? ''}\n${_when(item['created_at'])}',
                   ),
                   onTap: () => _open(item),
                 ),
@@ -300,6 +298,6 @@ String? notificationRouteFor(Map<String, dynamic> item) {
     return conv == null ? '/discussions' : '/discussions/$conv';
   }
   if (type.startsWith('group_buy_')) return '/group-buy?onglet=mes';
-  if (orderId != null && orderId.isNotEmpty) return '/orders/' + orderId;
+  if (orderId != null && orderId.isNotEmpty) return '/orders/$orderId';
   return null;
 }

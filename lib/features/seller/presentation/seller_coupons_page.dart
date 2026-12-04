@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -76,13 +76,13 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Coupon créé : ' + id.toString())),
+        SnackBar(content: Text('Coupon créé : $id')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Coupon refusé : ' + error.toString())),
+        SnackBar(content: Text('Coupon refusé : $error')),
       );
     }
   }
@@ -160,7 +160,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Modification refusée : ' + error.toString())),
+        SnackBar(content: Text('Modification refusée : $error')),
       );
     }
   }
@@ -189,7 +189,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ' + snapshot.error.toString()));
+            return Center(child: Text('Erreur : ${snapshot.error}'));
           }
 
           final coupons = snapshot.data ?? const <Map<String, dynamic>>[];
@@ -202,7 +202,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
             itemCount: coupons.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, index) {
               final coupon = coupons[index];
               final value = coupon['discount_value']?.toString() ?? '0';
@@ -217,15 +217,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
                     SwitchListTile(
                   title: Text(coupon['code']?.toString() ?? 'COUPON'),
                   subtitle: Text(
-                    type +
-                        ' ' +
-                        value +
-                        ' • utilisations ' +
-                        used +
-                        '/' +
-                        max +
-                        '\nExpire : ' +
-                        (coupon['ends_at']?.toString() ?? '-'),
+                    '$type $value • utilisations $used/$max\nExpire : ${coupon['ends_at']?.toString() ?? '-'}',
                   ),
                   value: coupon['active'] == true,
                   onChanged: (value) => _toggle(coupon, value),

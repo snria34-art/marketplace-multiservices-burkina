@@ -4,7 +4,7 @@ import '../../../core/orders/order_refs.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -61,7 +61,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
 
     try {
       var channel = client
-          .channel('order-payment-' + widget.orderId)
+          .channel('order-payment-${widget.orderId}')
           .onPostgresChanges(
             event: PostgresChangeEvent.all,
             schema: 'public',
@@ -307,7 +307,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Paiement impossible : ' + error.toString())),
+        SnackBar(content: Text('Paiement impossible : $error')),
       );
     }
   }
@@ -368,7 +368,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Remboursement refusé : ' + error.toString())),
+        SnackBar(content: Text('Remboursement refusé : $error')),
       );
     }
   }
@@ -419,13 +419,13 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Litige créé : ' + id.toString())),
+        SnackBar(content: Text('Litige créé : $id')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Litige refusé : ' + error.toString())));
+          .showSnackBar(SnackBar(content: Text('Litige refusé : $error')));
     }
   }
 
@@ -475,13 +475,13 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Retour demandé : ' + id.toString())),
+        SnackBar(content: Text('Retour demandé : $id')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Retour refusé : ' + error.toString())));
+          .showSnackBar(SnackBar(content: Text('Retour refusé : $error')));
     }
   }
 
@@ -574,8 +574,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         }
         final extension = extensionByMime[mime]!;
         uploadedPath =
-            user.id + '/reviews/' + createdReviewId.toString() + '_' +
-            DateTime.now().microsecondsSinceEpoch.toString() + '.' + extension;
+            '${user.id}/reviews/${createdReviewId}_${DateTime.now().microsecondsSinceEpoch}.$extension';
         await client.storage.from('order-feedback-media').uploadBinary(
           uploadedPath,
           mediaBytes,
@@ -593,8 +592,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Avis envoyé pour modération' +
-                (form.media == null ? '.' : ' avec média.'),
+            'Avis envoyé pour modération${form.media == null ? '.' : ' avec média.'}',
           ),
         ),
       );
@@ -607,7 +605,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       if (!mounted) return;
       final message = createdReviewId != null
           ? 'Avis enregistré, mais le média n’a pas pu être associé. Contactez le support si nécessaire.'
-          : 'Avis non envoyé : ' + error.toString();
+          : 'Avis non envoyé : $error';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
@@ -677,7 +675,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(20),
-                child: Text('Erreur : ' + snapshot.error.toString()),
+                child: Text('Erreur : ${snapshot.error}'),
               ),
             );
           }
@@ -702,12 +700,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                   title: Text(widget.orderId),
                   subtitle: Text(
-                    displayStatus + ' • ' + (order['created_at']?.toString() ?? ''),
+                    '$displayStatus • ${order['created_at']?.toString() ?? ''}',
                   ),
                   trailing: Text(
-                    (order['total']?.toString() ?? '0') +
-                        ' ' +
-                        (order['currency']?.toString() ?? 'XOF'),
+                    '${order['total']?.toString() ?? '0'} ${order['currency']?.toString() ?? 'XOF'}',
                   ),
                 ),
               ),
@@ -774,14 +770,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     leading: const Icon(Icons.payment_outlined),
                     title: const Text('Paiement'),
                     subtitle: Text(
-                      (data.payment!['provider']?.toString() ?? '-') +
-                          ' • ' +
-                          (data.payment!['status']?.toString() ?? '-'),
+                      '${data.payment!['provider']?.toString() ?? '-'} • ${data.payment!['status']?.toString() ?? '-'}',
                     ),
                     trailing: Text(
-                      (data.payment!['amount']?.toString() ?? '0') +
-                          ' ' +
-                          (data.payment!['currency']?.toString() ?? 'XOF'),
+                      '${data.payment!['amount']?.toString() ?? '0'} ${data.payment!['currency']?.toString() ?? 'XOF'}',
                     ),
                   ),
                 ),
@@ -811,8 +803,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                           : 'Boutique',
                     ),
                     subtitle: Text(
-                      _statusLabel(group['status']?.toString()) +
-                          ' • ' + (group['subtotal']?.toString() ?? '0') + ' XOF',
+                      '${_statusLabel(group['status']?.toString())} • ${group['subtotal']?.toString() ?? '0'} XOF',
                     ),
                     children: [
                       ..._items(
@@ -832,7 +823,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   status != 'PENDING_PAYMENT')
                 OutlinedButton.icon(
                   onPressed: () =>
-                      context.push('/delivery/' + widget.orderId),
+                      context.push('/delivery/${widget.orderId}'),
                   icon: const Icon(Icons.local_shipping_outlined),
                   label: const Text('Suivre la livraison'),
                 ),
@@ -869,7 +860,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                 height: 180,
                                 width: double.infinity,
                                 fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
+                                errorBuilder: (_, _, _) =>
                                     const Text('Photo indisponible.'),
                               ),
                             )
@@ -922,14 +913,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   (row) => ListTile(
                     leading: const Icon(Icons.currency_exchange_outlined),
                     title: Text(
-                      (row['amount']?.toString() ?? '0') +
-                          ' ' +
-                          (row['currency']?.toString() ?? 'XOF'),
+                      '${row['amount']?.toString() ?? '0'} ${row['currency']?.toString() ?? 'XOF'}',
                     ),
                     subtitle: Text(
-                      (row['status']?.toString() ?? '-') +
-                          ' • ' +
-                          (row['reason']?.toString() ?? ''),
+                      '${row['status']?.toString() ?? '-'} • ${row['reason']?.toString() ?? ''}',
                     ),
                   ),
                 ),
@@ -984,11 +971,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       return ListTile(
         title: Text(item['product_name']?.toString() ?? 'Article'),
         subtitle: Text(
-          'Quantité : ' +
-              (item['quantity']?.toString() ?? '0') +
-              ' • ' +
-              (item['total_price']?.toString() ?? '0') +
-              ' XOF',
+          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${item['total_price']?.toString() ?? '0'} XOF',
         ),
         trailing: delivered
             ? Wrap(

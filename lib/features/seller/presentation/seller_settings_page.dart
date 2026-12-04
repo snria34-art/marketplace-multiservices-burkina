@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -97,13 +97,13 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Profil vendeur enregistré : ' + id.toString())),
+        SnackBar(content: Text('Profil vendeur enregistré : $id')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Modification refusée : ' + error.toString())),
+        SnackBar(content: Text('Modification refusée : $error')),
       );
     }
   }
@@ -127,7 +127,7 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ' + snapshot.error.toString()));
+            return Center(child: Text('Erreur : ${snapshot.error}'));
           }
           final seller = snapshot.data;
           if (seller == null) return const SizedBox.shrink();

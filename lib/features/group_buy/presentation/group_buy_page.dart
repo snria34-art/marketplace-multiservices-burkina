@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -74,7 +74,7 @@ class _GroupBuyPageState extends ConsumerState<GroupBuyPage> {
     final groupId = (group['group_buy_id'] ?? group['id'])?.toString();
     if (productId == null || groupId == null) return;
     context.push(
-      '/checkout-groupe/' + productId + '?groupe=' + Uri.encodeQueryComponent(groupId),
+      '/checkout-groupe/$productId?groupe=${Uri.encodeQueryComponent(groupId)}',
     );
   }
 
@@ -123,7 +123,7 @@ class _GroupBuyPageState extends ConsumerState<GroupBuyPage> {
                 group: group,
                 onOpen: () {
                   final id = group['product_id']?.toString();
-                  if (id != null) context.push('/product/' + id);
+                  if (id != null) context.push('/product/$id');
                 },
                 onJoin: () => _join(group),
               ),
@@ -138,7 +138,7 @@ class _GroupBuyPageState extends ConsumerState<GroupBuyPage> {
                       onInvite: () => _invite(group),
                       onOrder: () {
                         final id = group['order_id']?.toString();
-                        if (id != null) context.push('/orders/' + id);
+                        if (id != null) context.push('/orders/$id');
                       },
                     ),
                   )
@@ -203,7 +203,7 @@ class _GroupList extends StatelessWidget {
               : ListView.separated(
                   padding: const EdgeInsets.all(12),
                   itemCount: rows.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (_, i) => itemBuilder(rows[i]),
                 ),
         );
@@ -219,7 +219,7 @@ String _remaining(Object? endsAt) {
   if (left.isNegative) return 'Terminé';
   final h = left.inHours;
   final m = left.inMinutes % 60;
-  return h > 0 ? 'Reste ${h} h ${m.toString().padLeft(2, '0')}' : 'Reste $m min';
+  return h > 0 ? 'Reste $h h ${m.toString().padLeft(2, '0')}' : 'Reste $m min';
 }
 
 class _OpenGroupCard extends StatelessWidget {

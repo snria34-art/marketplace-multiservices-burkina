@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../marketing/presentation/marketing_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -905,7 +905,7 @@ class _CategoryPicture extends StatelessWidget {
     return Image.network(
       link,
       fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) => fallback,
+      errorBuilder: (_, _, _) => fallback,
       loadingBuilder: (context, child, progress) =>
           progress == null ? child : const SizedBox.shrink(),
     );

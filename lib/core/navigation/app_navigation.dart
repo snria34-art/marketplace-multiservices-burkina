@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -18,11 +18,11 @@ String notificationRoute(Map<String, dynamic> data) {
   final type = (data['type'] ?? '').toString().toLowerCase();
 
   if (deliveryOrderId != null) {
-    return '/delivery/' + deliveryOrderId;
+    return '/delivery/$deliveryOrderId';
   }
 
   if (orderId != null) {
-    return '/orders/' + orderId;
+    return '/orders/$orderId';
   }
 
   if (type.contains('message') || type.contains('chat')) return '/messages';

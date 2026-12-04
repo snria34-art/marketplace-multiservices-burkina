@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -77,7 +77,7 @@ class _SellerPromotionsPageState
     try {
       shopId = (await _loadBase()).$1;
     } catch (error) {
-      _show('Création impossible : ' + error.toString());
+      _show('Création impossible : $error');
       return;
     }
 
@@ -105,10 +105,10 @@ class _SellerPromotionsPageState
         },
       );
       if (!mounted) return;
-      _show('Promotion créée : ' + id.toString());
+      _show('Promotion créée : $id');
       setState(() => _future = _load());
     } catch (error) {
-      _show('Promotion refusée : ' + error.toString());
+      _show('Promotion refusée : $error');
     }
   }
 
@@ -126,7 +126,7 @@ class _SellerPromotionsPageState
       );
       if (mounted) setState(() => _future = _load());
     } catch (error) {
-      _show('Modification refusée : ' + error.toString());
+      _show('Modification refusée : $error');
     }
   }
 
@@ -164,7 +164,7 @@ class _SellerPromotionsPageState
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Text(
-                  'Erreur : ' + snapshot.error.toString(),
+                  'Erreur : ${snapshot.error}',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -182,7 +182,7 @@ class _SellerPromotionsPageState
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
             itemCount: promotions.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, index) {
               final p = promotions[index];
               return Card(
@@ -191,13 +191,7 @@ class _SellerPromotionsPageState
                   onChanged: (value) => _toggle(p, value),
                   title: Text(p['name']?.toString() ?? 'Promotion'),
                   subtitle: Text(
-                    (p['promotion_type']?.toString() ?? '-') +
-                        ' • ' +
-                        (p['value']?.toString() ?? '0') +
-                        '\nDu ' +
-                        (p['starts_at']?.toString() ?? '-') +
-                        ' au ' +
-                        (p['ends_at']?.toString() ?? '-'),
+                    '${p['promotion_type']?.toString() ?? '-'} • ${p['value']?.toString() ?? '0'}\nDu ${p['starts_at']?.toString() ?? '-'} au ${p['ends_at']?.toString() ?? '-'}',
                   ),
                 ),
               );
