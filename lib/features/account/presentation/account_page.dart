@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../marketing/presentation/marketing_widgets.dart';
+import '../../growth/presentation/growth_pages.dart' show DailyRewardsCard;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -275,6 +276,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   return _ShortcutPanel(
                     color: _red,
                     items: [
+                      (Icons.support_agent, 'Assistante Awa', '/assistante'),
+                      (Icons.request_quote_outlined, 'Devis en gros', '/devis'),
                       (Icons.forum_outlined, 'Discussions', '/discussions'),
                       (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
                       (Icons.card_giftcard, 'Parrainage', '/parrainage'),
@@ -299,6 +302,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   );
                 },
               ),
+              const DailyRewardsCard(),
               const CommunityCard(),
             ],
               ),

@@ -12,6 +12,7 @@ import 'widgets/variant_picker_sheet.dart';
 import '../../shop_chat/presentation/shop_chat_pages.dart';
 import '../../restaurants/presentation/dish_order_sheet.dart';
 import '../../marketing/data/whatsapp_links.dart';
+import '../../growth/presentation/growth_pages.dart' show ShopBadgesRow;
 import '../../seller/presentation/seller_vacation_page.dart' show shopOnVacation, vacationLabel;
 import '../../marketing/presentation/marketing_widgets.dart';
 
@@ -681,6 +682,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                        if (shop['id'] != null) ShopBadgesRow(shopId: '${shop['id']}'),
                         if (shopOnVacation(Map<String, dynamic>.from(shop)))
                           Padding(
                             padding: const EdgeInsets.only(top: 4),

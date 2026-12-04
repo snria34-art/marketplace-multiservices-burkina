@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../ai/presentation/ai_pages.dart' show showAdminDailySummary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -392,6 +393,18 @@ class _AdminDashboardPageState
                 onPressed: () => context.push('/admin/platform-health'),
                 icon: const Icon(Icons.monitor_heart_outlined),
                 label: const Text('Surveillance et réparations'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => showAdminDailySummary(context, ref),
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Point du jour par l’IA'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/paiement-livraison'),
+                icon: const Icon(Icons.payments_outlined),
+                label: const Text('Paiement à la livraison (espèces livreurs)'),
               ),
               const SizedBox(height: 8),
               FilledButton.icon(

@@ -315,6 +315,14 @@ class CatalogRepository {
   }
 
   /// « Top ventes » : classement (catégories optionnelles).
+  /// Produits en vente flash (prix réduit pendant quelques heures).
+  Future<List<Map<String, dynamic>>> flashSale({int limit = 12}) async {
+    final rows = await client
+        .rpc('flash_sale_products', params: {'p_limit': limit})
+        .select(_cardColumns);
+    return _maps(rows);
+  }
+
   /// Produits sponsorisés (publicité vendeur validée par l'admin).
   Future<List<Map<String, dynamic>>> sponsored({int limit = 6}) async {
     final rows = await client

@@ -688,7 +688,12 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           final delivered = status == 'DELIVERED';
           final reviewDeadline = DateTime.tryParse(order['review_deadline_at']?.toString() ?? '');
           final reviewOpen = delivered && reviewDeadline != null && DateTime.now().isBefore(reviewDeadline);
-          final displayStatus = order['completed_at'] != null ? 'Commande terminée' : _statusLabel(status);
+          final cod = data.payment?['provider']?.toString() == 'CASH_ON_DELIVERY';
+          final displayStatus = order['completed_at'] != null
+              ? 'Commande terminée'
+              : cod && status == 'PAID'
+                  ? 'Confirmée · à payer à la livraison'
+                  : _statusLabel(status);
 
           return ListView(
             padding: const EdgeInsets.all(12),
@@ -769,9 +774,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   child: ListTile(
                     leading: const Icon(Icons.payment_outlined),
                     title: const Text('Paiement'),
-                    subtitle: Text(
-                      '${data.payment!['provider']?.toString() ?? '-'} • ${data.payment!['status']?.toString() ?? '-'}',
-                    ),
+                    subtitle: Text(paymentLabel(
+                      data.payment!['provider']?.toString(),
+                      data.payment!['status']?.toString(),
+                    )),
                     trailing: Text(
                       '${data.payment!['amount']?.toString() ?? '0'} ${data.payment!['currency']?.toString() ?? 'XOF'}',
                     ),
@@ -1262,4 +1268,27 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       ],
     );
   }
+}
+
+/// Libellé lisible du paiement (moyen et état).
+String paymentLabel(String? provider, String? status) {
+  final p = switch (provider) {
+    'CASH_ON_DELIVERY' => 'Paiement à la livraison',
+    'CINETPAY' => 'Mobile Money (CinetPay)',
+    'WAVE' => 'Wave',
+    'ORANGE_MONEY' => 'Orange Money',
+    'MOOV_MONEY' => 'Moov Money',
+    _ => provider ?? '-',
+  };
+  final s = switch (status) {
+    'PENDING' => 'en attente',
+    'PROCESSING' => provider == 'CASH_ON_DELIVERY' ? 'à payer au livreur' : 'en cours',
+    'SUCCEEDED' => 'payé',
+    'FAILED' => 'échoué',
+    'CANCELLED' => 'annulé',
+    'REFUNDED' => 'remboursé',
+    'PARTIALLY_REFUNDED' => 'remboursé en partie',
+    _ => status ?? '-',
+  };
+  return '$p • $s';
 }

@@ -46,6 +46,8 @@ import '../../features/admin/presentation/admin_orders_categories_pages.dart';
 import '../../features/marketing/presentation/admin_marketing_pages.dart';
 import '../../features/seller/presentation/seller_vacation_page.dart';
 import '../../features/tax/presentation/tax_pages.dart';
+import '../../features/ai/presentation/ai_pages.dart';
+import '../../features/growth/presentation/growth_pages.dart';
 import '../../features/marketing/presentation/seller_marketing_pages.dart';
 import '../../features/modules/presentation/service_module_sliver.dart'
     show ModulesPage;
@@ -452,6 +454,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/seller/restaurant',
         builder: (_, _) => const SellerRestaurantPage(),
       ),
+      GoRoute(path: '/assistante', builder: (_, _) => const ShoppingAssistantPage()),
+      GoRoute(path: '/seller/assistante-ia', builder: (_, _) => const SellerAiPage()),
+      GoRoute(path: '/devis', builder: (_, _) => const MyRfqsPage()),
+      GoRoute(path: '/seller/devis', builder: (_, _) => const SellerRfqsPage()),
+      GoRoute(path: '/seller/ventes-flash', builder: (_, _) => const SellerFlashSalesPage()),
+      GoRoute(path: '/admin/paiement-livraison', builder: (_, _) => const AdminCodPage()),
       GoRoute(path: '/seller/fiscal', builder: (_, _) => const SellerTaxInfoPage()),
       GoRoute(path: '/seller/rapport-mensuel', builder: (_, _) => const MonthlyReportPage(admin: false)),
       GoRoute(path: '/admin/rapport-mensuel', builder: (_, _) => const MonthlyReportPage(admin: true)),

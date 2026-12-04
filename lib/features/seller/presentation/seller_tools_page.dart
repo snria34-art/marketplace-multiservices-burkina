@@ -17,6 +17,24 @@ class SellerToolsPage extends StatelessWidget {
             onTap: () => context.push('/seller/dashboard'),
           ),
           ListTile(
+            leading: const Icon(Icons.auto_awesome),
+            title: const Text('Assistante IA (descriptions, réponses, conseils)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/assistante-ia'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.request_quote_outlined),
+            title: const Text('Demandes de devis (achats en gros)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/devis'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.bolt),
+            title: const Text('Ventes flash'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/ventes-flash'),
+          ),
+          ListTile(
             leading: const Icon(Icons.badge_outlined),
             title: const Text('Informations fiscales (IFU, RCCM, régime)'),
             trailing: const Icon(Icons.chevron_right),

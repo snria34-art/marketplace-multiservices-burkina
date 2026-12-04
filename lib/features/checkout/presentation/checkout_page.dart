@@ -108,6 +108,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   String? _couponError;
   bool _couponLoading = false;
   bool _loading = false;
+
+  /// Paiement à la livraison (réglages de l'admin : activé, plafond).
+  bool _cashOnDelivery = false;
+  Map<String, dynamic> _cod = const {};
   bool _quoteLoading = false;
   bool _quoteError = false;
   int _quoteRequestId = 0;
@@ -127,7 +131,17 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         'checkout-${DateTime.now().toUtc().microsecondsSinceEpoch}';
 
     _addressesFuture = _loadAddresses();
+    if (!widget.isGroupBuy) _loadCod();
   }
+
+  Future<void> _loadCod() async {
+    try {
+      final r = await ref.read(supabaseProvider)?.rpc('cod_settings');
+      if (r is Map && mounted) setState(() => _cod = Map<String, dynamic>.from(r));
+    } catch (_) {}
+  }
+
+  bool get _codAvailable => !widget.isGroupBuy && _cod['enabled'] == true;
 
   Future<List<Map<String, dynamic>>> _loadAddresses() async {
     final repo = ref.read(checkoutRepositoryProvider);
@@ -311,9 +325,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
       // Do not create an order or reserve inventory until the chosen provider
       // has all server-side credentials needed for payment and webhooks.
-      await repo.ensurePaymentProviderConfigured(
-        provider: _paymentProvider,
-      );
+      if (!_cashOnDelivery) {
+        await repo.ensurePaymentProviderConfigured(
+          provider: _paymentProvider,
+        );
+      }
       if (!mounted) return;
 
       final String orderId;
@@ -342,6 +358,20 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         );
       }
       if (!mounted) return;
+
+      if (_cashOnDelivery) {
+        // La commande part en préparation ; le client paie au livreur.
+        await ref.read(supabaseProvider)?.rpc('choose_cash_on_delivery',
+            params: {'p_order_id': orderId});
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Commande confirmée : vous payerez à la livraison.'),
+          ),
+        );
+        context.go('/orders/$orderId');
+        return;
+      }
 
       final paymentSession = await repo.createPaymentSession(
         orderId: orderId,
@@ -457,6 +487,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     'group_buy_variant_not_eligible':
         'Cette variante n’est pas disponible au prix groupé.',
     'insufficient_inventory': 'Stock insuffisant pour ce produit.',
+    'cod_amount_too_high': 'Montant trop élevé pour le paiement à la livraison : payez par Mobile Money.',
+    'cod_single_shop_only': 'Paiement à la livraison : une seule boutique par commande.',
+    'cod_too_many_open': 'Vous avez déjà des commandes à payer à la livraison en cours.',
+    'cod_disabled': 'Le paiement à la livraison est momentanément indisponible.',
     'shop_on_vacation': 'Une boutique de votre panier est en pause. Retirez ses produits pour continuer.',
     'variant_required': 'Choisissez la taille ou le modèle d’un produit du panier.',
     'delivery_pricing_not_configured':
@@ -719,13 +753,33 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               const SizedBox(height: 8),
               // Le client ne choisit pas le prestataire : le routage
               // (CinetPay, Wave…) est décidé côté serveur (§14 du cahier).
-              const ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.phone_android),
-                title: Text('Mobile Money'),
-                subtitle: Text(
-                  'Orange Money, Moov Money ou Wave : vous choisirez votre '
-                  'opérateur sur la page de paiement sécurisée.',
+              RadioGroup<bool>(
+                groupValue: _cashOnDelivery,
+                onChanged: (v) => setState(() => _cashOnDelivery = v ?? false),
+                child: Column(
+                  children: [
+                    const RadioListTile<bool>(
+                      value: false,
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Icon(Icons.phone_android),
+                      title: Text('Mobile Money'),
+                      subtitle: Text(
+                        'Orange Money, Moov Money ou Wave : vous choisirez votre '
+                        'opérateur sur la page de paiement sécurisée.',
+                      ),
+                    ),
+                    if (_codAvailable)
+                      RadioListTile<bool>(
+                        value: true,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.payments_outlined),
+                        title: const Text('Payer à la livraison'),
+                        subtitle: Text(
+                          'En espèces ou Mobile Money au livreur. Commandes d’une seule '
+                          'boutique jusqu’à ${_cod['max_amount'] ?? 50000} FCFA.',
+                        ),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(height: 18),
@@ -740,7 +794,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       ? 'Traitement…'
                       : widget.isGroupBuy
                           ? 'Payer et participer'
-                          : 'Créer la commande et le paiement',
+                          : _cashOnDelivery
+                              ? 'Commander · payer à la livraison'
+                              : 'Créer la commande et le paiement',
                 ),
               ),
             ],

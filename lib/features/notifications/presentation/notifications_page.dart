@@ -258,6 +258,9 @@ String? notificationRouteFor(Map<String, dynamic> item) {
       : const <String, dynamic>{};
   final orderId = data['order_id']?.toString();
   if (type == 'ifu_verified' || type == 'ifu_rejected') return '/seller/fiscal';
+  if (type == 'rfq_new') return '/seller/devis';
+  if (type == 'rfq_quote') return '/devis';
+  if (type == 'rfq_awarded') return '/discussions';
   if (type == 'group_buy_seller_ready' || type == 'new_order') {
     return '/seller/orders';
   }

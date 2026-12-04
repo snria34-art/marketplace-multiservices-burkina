@@ -28,6 +28,9 @@ class _CourierPageState extends ConsumerState<CourierPage> {
   late Future<List<Map<String, dynamic>>> _future;
   StreamSubscription<Position>? _locationSubscription;
   bool _sharingLocation = false;
+
+  /// Montant à encaisser (paiement à la livraison), par colis.
+  Map<String, num> _cashToCollect = const {};
   bool _locationStarting = false;
   bool _locationInFlight = false;
   bool _locationErrorShown = false;
@@ -38,10 +41,25 @@ class _CourierPageState extends ConsumerState<CourierPage> {
     _future = _load();
   }
 
-  Future<List<Map<String, dynamic>>> _load() {
+  Future<List<Map<String, dynamic>>> _load() async {
     final repo = ref.read(courierRepositoryProvider);
-    if (repo == null) return Future.value(const []);
-    return repo.assignments();
+    if (repo == null) return const [];
+    final items = await repo.assignments();
+    _loadCashToCollect(items);
+    return items;
+  }
+
+  Future<void> _loadCashToCollect(List<Map<String, dynamic>> items) async {
+    final ids = [for (final i in items) if (i['package_id'] != null) '${i['package_id']}'];
+    if (ids.isEmpty) return;
+    try {
+      final r = await ref.read(supabaseProvider)?.rpc('courier_cash_to_collect', params: {'p_package_ids': ids});
+      if (r is Map && mounted) {
+        setState(() => _cashToCollect = {
+              for (final e in r.entries) '${e.key}': num.tryParse('${e.value}') ?? 0,
+            });
+      }
+    } catch (_) {}
   }
 
   Future<void> _toggleLocation() async {
@@ -540,6 +558,21 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                         ),
                         trailing: _actions(item, status),
                       ),
+                      if ((_cashToCollect['${item['package_id']}'] ?? 0) > 0)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF3E0),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '💵 À encaisser : ${_cashToCollect['${item['package_id']}']!.round()} FCFA '
+                            '(espèces ou Mobile Money) avant de remettre le colis.',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
                       if (shopAddress.isNotEmpty || hasDeliveryDestination)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
