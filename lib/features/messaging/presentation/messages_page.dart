@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'inbox.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/security_messages.dart';
 import '../data/messaging_repository.dart';
 
 final messagingRepositoryProvider = Provider<MessagingRepository?>((ref) {
@@ -280,7 +281,7 @@ class _ConversationViewState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Envoi impossible : $error',
+            securityErrorMessage(error) ?? 'Envoi impossible : $error',
           ),
         ),
       );

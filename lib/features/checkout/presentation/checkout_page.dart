@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/security_messages.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
@@ -498,6 +499,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   };
 
   String _checkoutError(Object error) {
+    final security = securityErrorMessage(error);
+    if (security != null) return security;
     final text = error.toString();
     if (text.contains('invalid_delivery_time')) {
       return 'Heure de livraison trop proche ou trop lointaine : choisissez '

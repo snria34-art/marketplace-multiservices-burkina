@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/security_messages.dart';
 
 String _chatError(Object e) {
   final t = e.toString();
@@ -13,6 +14,8 @@ String _chatError(Object e) {
   if (t.contains('shop_unavailable')) return 'Cette boutique n’est pas disponible.';
   if (t.contains('conversation_not_found')) return 'Conversation introuvable ou accès refusé.';
   if (t.contains('agent_day_not_open')) return 'Ouvrez d’abord votre journée.';
+  final security = securityErrorMessage(e);
+  if (security != null) return security;
   return 'Erreur : $t';
 }
 

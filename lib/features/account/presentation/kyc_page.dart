@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/security_messages.dart';
 
 /// Les trois photos demandées, toujours prises avec l'appareil photo du
 /// téléphone (pas d'import depuis la galerie) : recto, verso, visage.
@@ -39,6 +40,8 @@ String kycError(String error) {
   if (error.contains('kyc_name_required')) return 'Indiquez votre nom complet (comme sur la pièce).';
   if (error.contains('kyc_number_required')) return 'Indiquez le numéro de la pièce.';
   if (error.contains('kyc_already_approved')) return 'Votre identité est déjà vérifiée.';
+  final security = securityErrorMessage(error);
+  if (security != null) return security;
   return 'Envoi impossible : $error';
 }
 

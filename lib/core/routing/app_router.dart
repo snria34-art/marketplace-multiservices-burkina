@@ -86,6 +86,7 @@ import '../../features/counter/presentation/staff_report_page.dart';
 import '../../features/referral/presentation/referral_page.dart';
 import '../../features/admin/presentation/admin_finance_page.dart';
 import '../../features/admin/presentation/admin_partners_page.dart';
+import '../../features/admin/presentation/admin_security_page.dart';
 import '../../features/account/presentation/partner_page.dart';
 import '../../features/admin/presentation/admin_dispatch_page.dart';
 import '../../features/account/presentation/kyc_page.dart';
@@ -325,6 +326,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/seller/agents',
         builder: (_, _) => const SellerStaffPage(),
+      ),
+      GoRoute(
+        path: '/admin/securite',
+        builder: (_, _) => const AdminSecurityPage(),
       ),
       GoRoute(
         path: '/admin/partenaires',

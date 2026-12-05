@@ -444,6 +444,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/securite'),
+                icon: const Icon(Icons.shield_outlined),
+                label: const Text('Sécurité et fraude'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/partenaires'),
                 icon: const Icon(Icons.how_to_reg_outlined),
                 label: const Text('Valider vendeurs et livreurs'),

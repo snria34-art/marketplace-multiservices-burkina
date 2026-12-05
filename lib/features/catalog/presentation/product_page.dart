@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/security_messages.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'widgets/product_grid.dart';
 import 'widgets/variant_picker_sheet.dart';
@@ -1682,7 +1683,7 @@ class _QuestionsSectionState extends ConsumerState<_QuestionsSection> {
           content: Text(
             text.contains('too_many_questions')
                 ? 'Trop de questions aujourd’hui. Réessayez demain.'
-                : 'Impossible d’envoyer la question.',
+                : securityErrorMessage(error) ?? 'Impossible d’envoyer la question.',
           ),
         ),
       );
