@@ -23,8 +23,13 @@ class AddressPhotosButton extends ConsumerWidget {
         );
         return;
       }
-      final signed =
-          await client.storage.from('address-media').createSignedUrls(paths, 1800);
+      final bucket = client.storage.from('address-media');
+      final urls = <String>[];
+      for (final path in paths) {
+        try {
+          urls.add(await bucket.createSignedUrl(path, 1800));
+        } catch (_) {}
+      }
       if (!context.mounted) return;
       await showDialog<void>(
         context: context,
@@ -34,10 +39,10 @@ class AddressPhotosButton extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final s in signed)
+                for (final url in urls)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Image.network(s.signedUrl, fit: BoxFit.contain),
+                    child: Image.network(url, fit: BoxFit.contain),
                   ),
               ],
             ),

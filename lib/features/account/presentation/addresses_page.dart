@@ -269,8 +269,14 @@ class _AddressPhotosState extends ConsumerState<_AddressPhotos> {
     final paths = addressPhotoPaths(widget.address);
     final client = ref.read(supabaseProvider);
     if (paths.isEmpty || client == null) return const [];
-    final signed = await client.storage.from('address-media').createSignedUrls(paths, 3600);
-    return signed.map((e) => e.signedUrl).toList();
+    final bucket = client.storage.from('address-media');
+    final urls = <String>[];
+    for (final path in paths) {
+      try {
+        urls.add(await bucket.createSignedUrl(path, 3600));
+      } catch (_) {}
+    }
+    return urls;
   }
 
   void _say(String text) {
