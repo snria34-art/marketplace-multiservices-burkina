@@ -18,7 +18,7 @@ String unpaidCountdownText(Duration left) {
   final h = left.inHours;
   final m = left.inMinutes.remainder(60);
   final s = left.inSeconds.remainder(60);
-  return 'Annulée automatiquement dans $h h ${two(m)} min ${two(s)} s';
+  return 'Annulée automatiquement dans ${two(h)} h ${two(m)} min ${two(s)} s';
 }
 
 /// Compte à rebours affiché sur une commande en attente de paiement.
@@ -76,7 +76,7 @@ String unpaidShortText(Duration left) {
   if (left <= Duration.zero) return 'Annulation en cours…';
   final h = left.inHours;
   final m = left.inMinutes.remainder(60);
-  return '⏱ $h h ${m.toString().padLeft(2, '0')} min pour payer';
+  return '⏱ ${h.toString().padLeft(2, '0')} h ${m.toString().padLeft(2, '0')} min pour payer';
 }
 
 class UnpaidCountdownChip extends StatefulWidget {

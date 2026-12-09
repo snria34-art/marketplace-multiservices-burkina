@@ -251,6 +251,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                           '/portefeuille'),
                       (Icons.currency_exchange, 'Remboursements',
                           '/orders?etape=refund'),
+                      (Icons.person_outline, 'Mon profil', '/profil'),
                       (Icons.place_outlined, 'Mes adresses', '/mes-adresses'),
                       (Icons.location_city_outlined, 'Villes et secteurs',
                           '/villes'),

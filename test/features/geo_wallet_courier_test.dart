@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/account/presentation/profile_page.dart';
 import 'package:marketplace_multiservices_burkina/core/diagnostics/error_reporter.dart';
 import 'package:marketplace_multiservices_burkina/core/status/app_status.dart';
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/admin_app_status_page.dart';
@@ -237,8 +238,12 @@ void main() {
       );
       expect(unpaidCountdownText(Duration.zero), 'Annulation en cours…');
       expect(
+        unpaidCountdownText(const Duration(minutes: 36, seconds: 13)),
+        'Annulée automatiquement dans 00 h 36 min 13 s',
+      );
+      expect(
         unpaidShortText(const Duration(hours: 3, minutes: 7)),
-        '⏱ 3 h 07 min pour payer',
+        '⏱ 03 h 07 min pour payer',
       );
     });
   });
@@ -282,6 +287,21 @@ void main() {
     test('erreurs de la page etat', () {
       expect(appStatusErrorLabel('owner_only'), 'Réservé au propriétaire.');
       expect(appStatusErrorLabel('admin_only'), contains('administrateurs'));
+    });
+  });
+
+  group('profil client', () {
+    test('telephone', () {
+      expect(validateProfilePhone(''), isNull);
+      expect(validateProfilePhone('70 12 34 56'), isNull);
+      expect(validateProfilePhone('+226 70123456'), isNull);
+      expect(validateProfilePhone('1234'), isNotNull);
+    });
+    test('mot de passe', () {
+      expect(validateNewPassword('abc12', 'abc12'), isNotNull);
+      expect(validateNewPassword('abcdefgh', 'abcdefgh'), isNotNull);
+      expect(validateNewPassword('abcd1234', 'abcd12345'), isNotNull);
+      expect(validateNewPassword('abcd1234', 'abcd1234'), isNull);
     });
   });
 }

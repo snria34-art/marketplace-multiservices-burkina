@@ -34,6 +34,7 @@ bool routeRequiresAuthentication(String path) {
       _matchesRoute(path, '/follows') ||
       _matchesRoute(path, '/portefeuille') ||
       _matchesRoute(path, '/mes-adresses') ||
+      _matchesRoute(path, '/profil') ||
       _matchesRoute(path, '/entreprise-livraison') ||
       _matchesRoute(path, '/group-buy') ||
       _matchesRoute(path, '/messages') ||

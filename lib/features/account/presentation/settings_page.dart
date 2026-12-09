@@ -31,6 +31,8 @@ class SettingsPage extends ConsumerWidget {
             color: Colors.white,
             child: Column(
               children: [
+                tile(Icons.person_outline, 'Mon profil et mot de passe', '/profil'),
+                tile(Icons.place_outlined, 'Mes adresses', '/mes-adresses'),
                 tile(Icons.notifications_outlined, 'Notifications',
                     '/notifications/preferences'),
                 tile(Icons.receipt_long_outlined, 'Mes commandes', '/orders'),
