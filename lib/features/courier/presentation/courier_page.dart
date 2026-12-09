@@ -332,6 +332,30 @@ class _CourierPageState extends ConsumerState<CourierPage> {
   ) async {
     final repo = ref.read(courierRepositoryProvider);
     if (repo == null || _busy) return;
+    final confirmTitle = switch (action) {
+      'accept' => 'Accepter cette mission ?',
+      'pickup' => 'Récupérer ce colis ?',
+      'start' => 'Démarrer la livraison ?',
+      _ => 'Livrer ce colis ?',
+    };
+    final okRoute = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(confirmTitle),
+        content: Text(missionRouteSummary(assignment)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Retour'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirmer'),
+          ),
+        ],
+      ),
+    );
+    if (okRoute != true || !mounted) return;
     setState(() => _busy = true);
 
     try {
@@ -655,6 +679,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                 if (_offline) _OfflineBanner(since: _lastAt),
                 const _AvailabilityCard(),
                 const _CourierRatingCard(),
+                const _DeliveriesSummaryCard(),
                 const SizedBox(height: 24),
                 const Center(child: Text('Aucune livraison en cours.')),
                 const SizedBox(height: 12),
@@ -703,10 +728,10 @@ class _CourierPageState extends ConsumerState<CourierPage> {
               final shopAddress = item['shop_address']?.toString() ?? '';
               final shopPhone = item['shop_phone']?.toString() ?? '';
               final deliveryLine = item['delivery_address_line']?.toString() ?? '';
-              final deliveryCity = item['delivery_city']?.toString() ?? '';
-              final deliveryAddress = [deliveryLine, deliveryCity]
-                  .where((part) => part.trim().isNotEmpty)
-                  .join(', ');
+              final deliveryAddress =
+                  deliveryPlaceLabel(item, withLine: true) == 'adresse du client'
+                      ? deliveryLine
+                      : deliveryPlaceLabel(item, withLine: true);
               final deliveryLatitude = item['delivery_latitude']?.toString() ?? '';
               final deliveryLongitude = item['delivery_longitude']?.toString() ?? '';
               final hasDeliveryDestination = deliveryAddress.isNotEmpty ||
@@ -729,8 +754,12 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                           '${item['shop_name'] ?? 'Boutique'} · Colis ${shortPackageCode(item['package_id']?.toString())}',
                         ),
                         subtitle: Text(
-                          '${courierStatusLabel(status)}\nAffecté le ${courierDate(item['assigned_at'])}',
+                          '${courierStatusLabel(status)}\n'
+                          'De ${pickupPlaceLabel(item)}\n'
+                          'À ${deliveryPlaceLabel(item)}\n'
+                          'Affecté le ${courierDate(item['assigned_at'])}',
                         ),
+                        isThreeLine: true,
                         trailing: _actions(item, status),
                       ),
                       if (status == 'ACCEPTED' ||
@@ -928,6 +957,50 @@ class _CourierHistoryState extends ConsumerState<_CourierHistory> {
   }
 }
 
+
+/// Courses livrées aujourd'hui et ce mois-ci (frais de livraison avant tout partage avec la plateforme).
+class _DeliveriesSummaryCard extends ConsumerStatefulWidget {
+  const _DeliveriesSummaryCard();
+
+  @override
+  ConsumerState<_DeliveriesSummaryCard> createState() =>
+      _DeliveriesSummaryCardState();
+}
+
+class _DeliveriesSummaryCardState
+    extends ConsumerState<_DeliveriesSummaryCard> {
+  late final Future<Map<String, dynamic>?> _future = _load();
+
+  Future<Map<String, dynamic>?> _load() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return null;
+    final rows = await client.rpc('courier_deliveries_summary');
+    if (rows is List && rows.isNotEmpty && rows.first is Map) {
+      return Map<String, dynamic>.from(rows.first as Map);
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        if (data == null) return const SizedBox.shrink();
+        return Card(
+          child: ListTile(
+            leading: const Icon(Icons.local_shipping_outlined),
+            title: Text(deliveriesSummaryLine(data)),
+            subtitle: const Text(
+              'Frais de livraison des courses livrées, avant tout partage avec la plateforme.',
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
 
 /// Interrupteur disponible / hors ligne : hors ligne, plus aucune mission n'est proposée.
 class _AvailabilityCard extends ConsumerStatefulWidget {

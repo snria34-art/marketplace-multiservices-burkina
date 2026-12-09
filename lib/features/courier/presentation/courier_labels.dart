@@ -101,3 +101,57 @@ String courierActionError(Object error) {
   }
   return 'Action impossible pour le moment. Réessayez.';
 }
+
+String _part(Map<String, dynamic> row, List<String> keys) {
+  for (final k in keys) {
+    final v = row[k]?.toString().trim() ?? '';
+    if (v.isNotEmpty) return v;
+  }
+  return '';
+}
+
+/// Lieu de retrait : « Boutique, adresse ».
+String pickupPlaceLabel(Map<String, dynamic> row) {
+  final parts = [
+    _part(row, ['shop_name']),
+    _part(row, ['shop_address']),
+  ].where((p) => p.isNotEmpty);
+  return parts.isEmpty ? 'Boutique' : parts.join(', ');
+}
+
+/// Lieu de livraison : « Secteur, ville, province » (+ adresse précise si [withLine]).
+String deliveryPlaceLabel(Map<String, dynamic> row, {bool withLine = false}) {
+  final parts = <String>[
+    if (withLine) _part(row, ['delivery_address_line']),
+    _part(row, ['delivery_sector']),
+    _part(row, ['delivery_city', 'city']),
+    _part(row, ['delivery_province']),
+  ].where((p) => p.isNotEmpty).toList();
+  // Évite « Ouagadougou, Ouagadougou ».
+  final seen = <String>{};
+  final unique = parts.where((p) => seen.add(p.toLowerCase())).toList();
+  return unique.isEmpty ? 'adresse du client' : unique.join(', ');
+}
+
+/// Texte « De X à Y » affiché avant d'accepter, démarrer ou livrer.
+String missionRouteSummary(Map<String, dynamic> row) =>
+    'De : ${pickupPlaceLabel(row)}\nÀ : ${deliveryPlaceLabel(row, withLine: true)}';
+
+/// « Aujourd'hui : 2 courses · 1 000 FCFA — Ce mois : 14 courses · 7 500 FCFA ».
+String deliveriesSummaryLine(Map<String, dynamic> row) {
+  int n(String k) => int.tryParse('${row[k]}') ?? 0;
+  int money(String k) => ((num.tryParse('${row[k]}') ?? 0)).round();
+  String course(int c) => '$c course${c > 1 ? 's' : ''}';
+  String fcfa(int v) {
+    final t = v.toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < t.length; i++) {
+      if (i > 0 && (t.length - i) % 3 == 0) buf.write(' ');
+      buf.write(t[i]);
+    }
+    return '$buf FCFA';
+  }
+
+  return 'Aujourd’hui : ${course(n('today_count'))} · ${fcfa(money('today_fees'))}\n'
+      'Ce mois : ${course(n('month_count'))} · ${fcfa(money('month_fees'))}';
+}

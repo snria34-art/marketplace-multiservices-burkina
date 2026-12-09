@@ -131,4 +131,41 @@ void main() {
       expect(deliveryStepTime(package, 'IN_TRANSIT'), isNull);
     });
   });
+
+  group('lieux de mission', () {
+    final row = {
+      'shop_name': 'Boutique Alpha',
+      'shop_address': 'Secteur 15, Ouagadougou',
+      'delivery_sector': 'Secteur 30',
+      'delivery_city': 'Ouagadougou',
+      'delivery_province': 'Kadiogo',
+      'delivery_address_line': 'Rue 12.34',
+    };
+    test('retrait et livraison', () {
+      expect(pickupPlaceLabel(row), 'Boutique Alpha, Secteur 15, Ouagadougou');
+      expect(deliveryPlaceLabel(row), 'Secteur 30, Ouagadougou, Kadiogo');
+      expect(deliveryPlaceLabel(row, withLine: true),
+          'Rue 12.34, Secteur 30, Ouagadougou, Kadiogo');
+    });
+    test('sans doublon ni donnée', () {
+      expect(deliveryPlaceLabel({'city': 'Bobo', 'delivery_province': 'bobo'}),
+          'Bobo');
+      expect(deliveryPlaceLabel({}), 'adresse du client');
+      expect(pickupPlaceLabel({}), 'Boutique');
+    });
+    test('résumé De / À', () {
+      expect(missionRouteSummary(row), contains('De : Boutique Alpha'));
+      expect(missionRouteSummary(row), contains('À : Rue 12.34'));
+    });
+    test('récapitulatif des courses', () {
+      final line = deliveriesSummaryLine({
+        'today_count': 1,
+        'today_fees': 500,
+        'month_count': 14,
+        'month_fees': 7500,
+      });
+      expect(line, contains('1 course ·'));
+      expect(line, contains('14 courses · 7 500 FCFA'));
+    });
+  });
 }

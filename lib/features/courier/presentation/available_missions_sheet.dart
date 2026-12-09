@@ -60,6 +60,26 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
     final client = ref.read(supabaseProvider);
     final id = row['package_id']?.toString();
     if (client == null || id == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Prendre cette mission ?'),
+        content: Text(
+          'De : ${pickupPlaceLabel(row)}\nÀ : ${deliveryPlaceLabel(row)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Retour'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Prendre'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     setState(() => _busyId = id);
     try {
       await client.rpc('courier_claim_package', params: {'p_package_id': id});
@@ -138,8 +158,9 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
                       leading: const Icon(Icons.storefront_outlined),
                       title: Text(r['shop_name']?.toString() ?? 'Boutique'),
                       subtitle: Text(
-                        '${r['shop_address'] ?? ''}\n'
-                        'Vers : ${r['city'] ?? '—'} • Livraison ${r['delivery_fee'] ?? 0} FCFA'
+                        'Retrait : ${pickupPlaceLabel(r)}\n'
+                        'Livraison : ${deliveryPlaceLabel(r)}\n'
+                        'Frais ${r['delivery_fee'] ?? 0} FCFA'
                         '${distanceFromMeLabel(_me, r) == null ? '' : '\n${distanceFromMeLabel(_me, r)}'}'
                         '${missionTripLabel(r) == null ? '' : '\n${missionTripLabel(r)}'}',
                       ),
