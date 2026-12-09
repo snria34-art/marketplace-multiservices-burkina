@@ -193,6 +193,8 @@ class _CompanyHome extends ConsumerStatefulWidget {
 }
 
 class _CompanyHomeState extends ConsumerState<_CompanyHome> {
+  late num? _fixedFee = num.tryParse('${widget.company['fixed_fee']}');
+  late num? _groupFee = num.tryParse('${widget.company['group_fee']}');
   late Future<List<Map<String, dynamic>>> _orders = _loadList('company_orders');
   late Future<List<Map<String, dynamic>>> _couriers =
       _loadList('company_couriers');
@@ -438,6 +440,126 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
     );
   }
 
+  Future<void> _tariff() async {
+    final fixed = TextEditingController(text: _fixedFee?.round().toString() ?? '');
+    final group = TextEditingController(text: _groupFee?.round().toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Mes tarifs'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: fixed,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Montant fixe par livraison (FCFA)',
+                helperText: 'Appliqué aux nouvelles commandes sans prix.',
+              ),
+            ),
+            TextField(
+              controller: group,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Prix par course en livraison groupée (FCFA)',
+                helperText: 'Pour plusieurs livraisons confiées ensemble.',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    final f = num.tryParse(fixed.text);
+    final g = num.tryParse(group.text);
+    fixed.dispose();
+    group.dispose();
+    if (ok != true) return;
+    await _run(() async {
+      await ref.read(supabaseProvider)!.rpc('company_set_tariff',
+          params: {'p_fixed_fee': f, 'p_group_fee': g});
+      _fixedFee = f;
+      _groupFee = g;
+    }, 'Tarifs enregistrés.');
+  }
+
+  Future<void> _groupPrice(List<Map<String, dynamic>> orders) async {
+    final open = orders
+        .where((o) => const ['CREATED', 'ASSIGNED', 'ACCEPTED'].contains(o['status']))
+        .toList();
+    if (open.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Il faut au moins 2 commandes en cours.')),
+      );
+      return;
+    }
+    final chosen = <String>{};
+    final fee = TextEditingController(text: _groupFee?.round().toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) => AlertDialog(
+          title: const Text('Prix de livraison groupée'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: fee,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(labelText: 'Prix par course (FCFA)'),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final o in open)
+                        CheckboxListTile(
+                          dense: true,
+                          value: chosen.contains(o['id'].toString()),
+                          onChanged: (v) => setD(() {
+                            if (v == true) {
+                              chosen.add(o['id'].toString());
+                            } else {
+                              chosen.remove(o['id'].toString());
+                            }
+                          }),
+                          title: Text('${o['tracking_code']} · ${companyAddressText(o['delivery_address'])}'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            FilledButton(
+              onPressed: chosen.length < 2 ? null : () => Navigator.pop(d, true),
+              child: const Text('Appliquer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final value = num.tryParse(fee.text);
+    fee.dispose();
+    if (ok != true || value == null) return;
+    await _run(
+      () => ref.read(supabaseProvider)!.rpc('company_apply_group_fee',
+          params: {'p_order_ids': chosen.toList(), 'p_fee': value}),
+      'Prix de groupe appliqué.',
+    );
+  }
+
   Future<void> _setFee(Map<String, dynamic> order) async {
     final c = TextEditingController();
     final v = await showDialog<String>(
@@ -495,13 +617,38 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
         final couriers = snap.data![1];
         return Stack(
           children: [
-            orders.isEmpty
-                ? const Center(child: Text('Aucune commande. Créez la première.'))
-                : ListView.builder(
+            ListView.builder(
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                    itemCount: orders.length,
+                    itemCount: orders.length + 1,
                     itemBuilder: (_, i) {
-                      final o = orders[i];
+                      if (i == 0) {
+                        return Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.payments_outlined),
+                            title: Text(
+                              'Fixe : ${companyFeeLabel(_fixedFee)} · Groupé : ${companyFeeLabel(_groupFee)}',
+                            ),
+                            subtitle: orders.isEmpty
+                                ? const Text('Aucune commande. Créez la première.')
+                                : null,
+                            trailing: Wrap(
+                              children: [
+                                IconButton(
+                                  tooltip: 'Prix groupé',
+                                  icon: const Icon(Icons.layers_outlined),
+                                  onPressed: () => _groupPrice(orders),
+                                ),
+                                IconButton(
+                                  tooltip: 'Mes tarifs',
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: _tariff,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+                      final o = orders[i - 1];
                       final status = o['status']?.toString();
                       return Card(
                         child: Padding(

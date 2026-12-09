@@ -444,6 +444,18 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/agents'),
+                icon: const Icon(Icons.smart_toy_outlined),
+                label: const Text('Agents de surveillance'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/entreprises-livraison'),
+                icon: const Icon(Icons.local_shipping_outlined),
+                label: const Text('Entreprises de livraison'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/securite'),
                 icon: const Icon(Icons.shield_outlined),
                 label: const Text('Sécurité et fraude'),

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/admin/presentation/admin_agents_page.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/admin_delivery_incidents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/account/presentation/wallet_page.dart';
@@ -184,6 +185,16 @@ void main() {
       expect(companyError('company_not_approved'), contains('pas encore validée'));
       expect(companyError('courier_not_in_company'), contains('accepté'));
       expect(companyError('autre'), 'Action impossible. Réessayez.');
+    });
+  });
+
+  group('agents de surveillance', () {
+    test('libellés', () {
+      expect(agentStatusLabel('OK'), 'Rien à signaler');
+      expect(agentStatusLabel('ALERT'), 'À vérifier');
+      expect(agentStatusLabel(null), 'Jamais lancé');
+      expect(agentFindingLine({'count': 3, 'title': 'Stocks incohérents'}),
+          '3 · Stocks incohérents');
     });
   });
 }
