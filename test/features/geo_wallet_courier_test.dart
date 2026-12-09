@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/catalog/presentation/home_page.dart';
 import 'package:marketplace_multiservices_burkina/features/account/presentation/profile_page.dart';
 import 'package:marketplace_multiservices_burkina/core/diagnostics/error_reporter.dart';
 import 'package:marketplace_multiservices_burkina/core/status/app_status.dart';
@@ -302,6 +303,15 @@ void main() {
       expect(validateNewPassword('abcdefgh', 'abcdefgh'), isNotNull);
       expect(validateNewPassword('abcd1234', 'abcd12345'), isNotNull);
       expect(validateNewPassword('abcd1234', 'abcd1234'), isNull);
+    });
+  });
+
+  group('grille de categories', () {
+    test('lignes de la grille', () {
+      expect(categoryGridRows(0), 0);
+      expect(categoryGridRows(5), 1);
+      expect(categoryGridRows(6), 2);
+      expect(categoryGridRows(14), 3);
     });
   });
 }

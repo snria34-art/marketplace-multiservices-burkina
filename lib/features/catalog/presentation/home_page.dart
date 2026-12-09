@@ -296,7 +296,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                   if (categories.isNotEmpty)
                     SliverToBoxAdapter(
-                      child: _CategoryIconGrid(
+                      child: _CategoryTileGrid(
                         categories: categories,
                         selectedId: _selectedCategoryId,
                         onSelected: (id) => _selectCategory(
@@ -304,6 +304,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ),
                       ),
                     ),
+                  if (categories.isNotEmpty && _search.isEmpty)
+                    const SliverToBoxAdapter(child: _RankingStrip()),
                   if (_tab.isRecommended && _search.isEmpty)
                     const SliverToBoxAdapter(child: FlashSaleStrip()),
                   if (_tab.isRecommended && _search.isEmpty)
@@ -679,8 +681,17 @@ class _SearchFieldState extends State<_SearchField> {
 // ---------------------------------------------------------------------------
 // Grille des catégories
 // ---------------------------------------------------------------------------
-class _CategoryIconGrid extends StatelessWidget {
-  const _CategoryIconGrid({
+/// Nombre de colonnes de la grille de catégories d'un onglet.
+const categoryGridColumns = 5;
+
+/// Nombre de lignes occupées par `count` catégories dans la grille.
+int categoryGridRows(int count, {int columns = categoryGridColumns}) =>
+    count <= 0 ? 0 : (count + columns - 1) ~/ columns;
+
+/// Grille de catégories d'un onglet, sur plusieurs lignes comme Pinduoduo :
+/// chaque case = photo (ou pictogramme) + nom. Un second appui désélectionne.
+class _CategoryTileGrid extends StatelessWidget {
+  const _CategoryTileGrid({
     required this.categories,
     required this.selectedId,
     required this.onSelected,
@@ -692,62 +703,114 @@ class _CategoryIconGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Une seule ligne qui défile horizontalement (plus d'écran plein
-    // d'icônes) : le client voit tout de suite les produits.
     return Container(
       color: Colors.white,
-      height: 92,
-      padding: const EdgeInsets.only(top: 8),
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
         itemCount: categories.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: categoryGridColumns,
+          mainAxisExtent: 88,
+        ),
         itemBuilder: (context, index) {
           final category = categories[index];
           final id = category['id']?.toString();
           final selected = id != null && id == selectedId;
-          final image = (category['image_url'] ?? category['icon_url'])
-              ?.toString();
-
+          final image = (category['image_url'] ?? category['icon_url'])?.toString();
           return InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () => onSelected(id),
-            child: SizedBox(
-              width: 72,
-              child: Column(
-                children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    decoration: selected
-                        ? BoxDecoration(
-                            border: Border.all(color: _Palette.red, width: 2),
-                            borderRadius: BorderRadius.circular(8),
-                          )
-                        : null,
-                    child: _CategoryPicture(
-                      url: image,
-                      emoji: categoryEmoji(category['name']?.toString() ?? ''),
-                      emojiSize: 26,
-                    ),
+            child: Column(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: selected
+                      ? BoxDecoration(
+                          border: Border.all(color: _Palette.red, width: 2),
+                          borderRadius: BorderRadius.circular(8),
+                        )
+                      : null,
+                  child: _CategoryPicture(
+                    url: image,
+                    emoji: categoryEmoji(category['name']?.toString() ?? ''),
+                    emojiSize: 26,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    category['name']?.toString() ?? '',
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: selected ? _Palette.red : const Color(0xFF555555),
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                    ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  category['name']?.toString() ?? '',
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.15,
+                    color: selected ? _Palette.red : const Color(0xFF555555),
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Deux cartes sous la grille : « Classement » et « Bons plans »
+/// (comme 排行榜 et 品质优选 sur Pinduoduo).
+class _RankingStrip extends StatelessWidget {
+  const _RankingStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(String emoji, String title, String subtitle, String route) {
+      return Expanded(
+        child: InkWell(
+          onTap: () => context.push(route),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Text(emoji, style: const TextStyle(fontSize: 22)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 14)),
+                      Text(subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF999999))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      child: Row(
+        children: [
+          card('🏆', 'Classement', 'Mis à jour chaque jour', '/top-ventes'),
+          Container(width: 1, height: 36, color: const Color(0xFFEEEEEE)),
+          card('🔥', 'Bons plans', 'Promotions du moment', '/promotions'),
+        ],
       ),
     );
   }
