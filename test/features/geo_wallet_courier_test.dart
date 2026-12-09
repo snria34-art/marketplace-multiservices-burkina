@@ -325,7 +325,7 @@ void main() {
       expect(categoryEmoji('Beurre de karité'), '🧈');
       expect(categoryEmoji('Moustiquaires'), '🦟');
       expect(categoryEmoji('Gaz et réchauds'), '🔥');
-      expect(categoryEmoji('Piles et torches'), '🔋');
+      expect(categoryEmoji('Piles et torches'), '🔦');
       expect(categoryEmoji('Réseau'), isNot('🪣'));
     });
   });
