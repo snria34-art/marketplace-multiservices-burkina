@@ -2,7 +2,6 @@ import '../../../core/orders/order_receipt_dialog.dart';
 import '../../disputes/presentation/dispute_pages.dart';
 import '../../../core/orders/order_refs.dart';
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
