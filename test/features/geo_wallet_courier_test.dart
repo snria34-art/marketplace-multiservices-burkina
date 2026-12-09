@@ -318,6 +318,10 @@ void main() {
   });
 
   group('visuels des nouveaux onglets', () {
+    test('20 pages dans la barre', () {
+      expect(homeStripSlugs.length + 3, 20);
+      expect(homeStripSlugs.toSet().length, homeStripSlugs.length);
+    });
     test('libelles et images', () {
       expect(shortTypeLabel('mode-femme', 'Mode femme'), 'Femme');
       expect(shortTypeLabel('linge-de-maison', 'Linge de maison'), 'Linge');

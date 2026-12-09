@@ -123,19 +123,33 @@ class _HomePageState extends ConsumerState<HomePage> {
     return _metadata;
   }
 
-  List<_HomeTab> get _tabs => [
-        const _HomeTab.recommended(),
-        const _HomeTab.expiry(),
-        const _HomeTab.restaurants(),
-        for (final type in _metadata.types)
-          _HomeTab.type(
-            type['id']?.toString(),
-            shortTypeLabel(
-              type['slug']?.toString(),
-              type['name']?.toString() ?? '',
-            ),
-          ),
+  _HomeTab _typeTab(Map<String, dynamic> type) => _HomeTab.type(
+        type['id']?.toString(),
+        shortTypeLabel(
+          type['slug']?.toString(),
+          type['name']?.toString() ?? '',
+        ),
+      );
+
+  /// Tous les types, dans l'ordre de la base (pour « Tous les rayons »).
+  List<_HomeTab> get _allTypeTabs => [
+        for (final type in _metadata.types) _typeTab(type),
       ];
+
+  /// Les ~20 onglets de la barre d'accueil (comme Pinduoduo) ; les autres
+  /// familles restent accessibles par « Tous les rayons ».
+  List<_HomeTab> get _tabs {
+    final bySlug = {
+      for (final type in _metadata.types) type['slug']?.toString(): type,
+    };
+    return [
+      const _HomeTab.recommended(),
+      const _HomeTab.expiry(),
+      const _HomeTab.restaurants(),
+      for (final slug in homeStripSlugs)
+        if (bySlug[slug] != null) _typeTab(bySlug[slug]!),
+    ];
+  }
 
   List<Map<String, dynamic>> get _tabCategories {
     final typeId = _tab.id;
@@ -276,7 +290,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
       ),
     );
-    if (index != null && mounted) _selectTab(_tabs[index + 3]);
+    if (index != null && mounted) _selectTab(_allTypeTabs[index]);
   }
 
   @override

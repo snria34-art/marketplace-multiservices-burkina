@@ -38,6 +38,28 @@ const _shortTypeLabels = {
   'linge-de-maison': 'Linge',
 };
 
+/// Onglets de la barre d'accueil, dans l'ordre d'affichage (17 familles +
+/// Recommandés, Bientôt périmés et Restaurants = 20 pages).
+const homeStripSlugs = <String>[
+  'epicerie-et-alimentation',
+  'mode-femme',
+  'mode-homme',
+  'chaussures-et-sacs',
+  'sous-vetements-et-lingerie',
+  'bijoux-et-accessoires',
+  'beaute-hygiene-et-soins',
+  'telephones-et-accessoires',
+  'electronique-et-informatique',
+  'electromenager',
+  'maison-meubles-et-decoration',
+  'meubles-et-literie',
+  'bebe-enfants-et-maternite',
+  'sante-et-parapharmacie',
+  'sports-loisirs-et-plein-air',
+  'auto-moto-et-mobilite',
+  'energie-solaire-et-electricite',
+];
+
 const _typeEmoji = {
   'epicerie-et-alimentation': '🍚',
   'mode-et-habillement': '👗',
