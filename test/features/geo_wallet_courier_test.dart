@@ -4,6 +4,7 @@ import 'package:marketplace_multiservices_burkina/features/admin/presentation/ad
 import 'package:marketplace_multiservices_burkina/features/account/presentation/wallet_page.dart';
 import 'package:marketplace_multiservices_burkina/features/courier/presentation/courier_labels.dart';
 import 'package:marketplace_multiservices_burkina/features/delivery/presentation/delivery_tracking_page.dart';
+import 'package:marketplace_multiservices_burkina/features/delivery_company/company_labels.dart';
 import 'package:marketplace_multiservices_burkina/features/geo/geo_repository.dart';
 
 void main() {
@@ -157,15 +158,32 @@ void main() {
       expect(missionRouteSummary(row), contains('De : Boutique Alpha'));
       expect(missionRouteSummary(row), contains('À : Rue 12.34'));
     });
-    test('récapitulatif des courses', () {
-      final line = deliveriesSummaryLine({
-        'today_count': 1,
-        'today_fees': 500,
-        'month_count': 14,
-        'month_fees': 7500,
-      });
-      expect(line, contains('1 course ·'));
-      expect(line, contains('14 courses · 7 500 FCFA'));
+    test('récapitulatif des courses, sans prix', () {
+      final line = deliveriesSummaryLine({'today_count': 1, 'month_count': 14});
+      expect(line, contains('1 course'));
+      expect(line, contains('14 courses'));
+      expect(line, isNot(contains('FCFA')));
+    });
+  });
+
+  group('entreprise de livraison', () {
+    test('statuts et prix jamais automatique', () {
+      expect(companyOrderStatusLabel('ASSIGNED'), contains('en attente du livreur'));
+      expect(companyFeeLabel(null), 'Prix à fixer par le livreur');
+      expect(companyFeeLabel(1500), '1 500 FCFA');
+    });
+    test('adresse sans doublon', () {
+      expect(
+        companyAddressText({'address_line': 'Rue 1', 'sector': 'Secteur 30', 'city': 'Ouaga'}),
+        'Rue 1, Secteur 30, Ouaga',
+      );
+      expect(companyAddressText({'city': 'Bobo', 'sector': 'bobo'}), 'Bobo');
+      expect(companyAddressText(null), '');
+    });
+    test('messages d’erreur', () {
+      expect(companyError('company_not_approved'), contains('pas encore validée'));
+      expect(companyError('courier_not_in_company'), contains('accepté'));
+      expect(companyError('autre'), 'Action impossible. Réessayez.');
     });
   });
 }

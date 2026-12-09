@@ -71,6 +71,11 @@ class _AdminDispatchPageState extends ConsumerState<AdminDispatchPage> {
         title: const Text('Affectation des livreurs'),
         actions: [
           IconButton(
+            tooltip: 'Entreprises de livraison',
+            onPressed: () => context.push('/admin/entreprises-livraison'),
+            icon: const Icon(Icons.business_outlined),
+          ),
+          IconButton(
             tooltip: 'Livraisons impossibles',
             onPressed: () => context.push('/admin/livraisons-impossibles'),
             icon: const Icon(Icons.report_problem_outlined),

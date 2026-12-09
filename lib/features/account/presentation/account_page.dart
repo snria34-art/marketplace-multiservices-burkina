@@ -253,6 +253,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                           '/orders?etape=refund'),
                       (Icons.location_city_outlined, 'Villes et secteurs',
                           '/villes'),
+                      (Icons.local_shipping_outlined, 'Chef des livreurs',
+                          '/entreprise-livraison'),
                       (Icons.apps, 'Tous les modules', '/modules'),
                       (Icons.support_agent, 'Service client', '/messages'),
                       if (isSeller)

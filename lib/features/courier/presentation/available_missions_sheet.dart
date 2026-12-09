@@ -159,8 +159,7 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
                       title: Text(r['shop_name']?.toString() ?? 'Boutique'),
                       subtitle: Text(
                         'Retrait : ${pickupPlaceLabel(r)}\n'
-                        'Livraison : ${deliveryPlaceLabel(r)}\n'
-                        'Frais ${r['delivery_fee'] ?? 0} FCFA'
+                        'Livraison : ${deliveryPlaceLabel(r)}'
                         '${distanceFromMeLabel(_me, r) == null ? '' : '\n${distanceFromMeLabel(_me, r)}'}'
                         '${missionTripLabel(r) == null ? '' : '\n${missionTripLabel(r)}'}',
                       ),

@@ -13,6 +13,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/courier_repository.dart';
 import 'available_missions_sheet.dart';
+import 'courier_company_section.dart';
 import 'courier_labels.dart';
 import 'courier_map.dart';
 
@@ -680,6 +681,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                 const _AvailabilityCard(),
                 const _CourierRatingCard(),
                 const _DeliveriesSummaryCard(),
+                const CourierCompanySection(),
                 const SizedBox(height: 24),
                 const Center(child: Text('Aucune livraison en cours.')),
                 const SizedBox(height: 12),
@@ -711,6 +713,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                     if (_offline) _OfflineBanner(since: _lastAt),
                     const _AvailabilityCard(),
                     const _CourierRatingCard(),
+                    const _DeliveriesSummaryCard(),
+                    const CourierCompanySection(),
                     const SizedBox(height: 8),
                     CourierMapCard(
                       points: mapPoints,
@@ -993,7 +997,7 @@ class _DeliveriesSummaryCardState
             leading: const Icon(Icons.local_shipping_outlined),
             title: Text(deliveriesSummaryLine(data)),
             subtitle: const Text(
-              'Frais de livraison des courses livrées, avant tout partage avec la plateforme.',
+              'Nombre de courses livrées. Votre prix est celui que vous fixez.',
             ),
           ),
         );

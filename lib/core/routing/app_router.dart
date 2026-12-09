@@ -1,6 +1,8 @@
 import '../../features/admin/presentation/admin_delivery_incidents_page.dart';
 import '../../features/geo/villes_page.dart';
 import '../../features/account/presentation/wallet_page.dart';
+import '../../features/admin/presentation/admin_delivery_companies_page.dart';
+import '../../features/delivery_company/delivery_company_page.dart';
 import '../../features/shop/presentation/shop_page.dart';
 import 'dart:async';
 
@@ -382,6 +384,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const AdminDispatchPage(),
       ),
       GoRoute(
+        path: '/admin/entreprises-livraison',
+        builder: (_, _) => const AdminDeliveryCompaniesPage(),
+      ),
+      GoRoute(
         path: '/admin/livraisons-impossibles',
         builder: (_, _) => const AdminDeliveryIncidentsPage(),
       ),
@@ -426,6 +432,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(path: '/courier', builder: (_, _) => const CourierPage()),
+      GoRoute(
+        path: '/entreprise-livraison',
+        builder: (_, _) => const DeliveryCompanyPage(),
+      ),
       GoRoute(
         path: '/restaurants',
         builder: (_, _) => const RestaurantsPage(),

@@ -259,7 +259,16 @@ String? notificationRouteFor(Map<String, dynamic> item) {
   final orderId = data['order_id']?.toString();
   if (type == 'ifu_verified' || type == 'ifu_rejected') return '/seller/fiscal';
   if (type == 'admin_fraud_alert') return '/admin/securite';
-  if (type == 'courier_new_mission') return '/courier';
+  if (type == 'courier_new_mission' || type == 'company_order_assigned' ||
+      type == 'company_courier_invitation') {
+    return '/courier';
+  }
+  if (type == 'company_order_update' || type == 'company_review') {
+    return '/entreprise-livraison';
+  }
+  if (type == 'admin_delivery_company_request') {
+    return '/admin/entreprises-livraison';
+  }
   if (type == 'admin_delivery_issue') return '/admin/livraisons-impossibles';
   if (type == 'admin_seller_request' || type == 'admin_courier_request' ||
       type == 'admin_kyc_submitted') {

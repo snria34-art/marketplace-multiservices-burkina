@@ -137,21 +137,10 @@ String deliveryPlaceLabel(Map<String, dynamic> row, {bool withLine = false}) {
 String missionRouteSummary(Map<String, dynamic> row) =>
     'De : ${pickupPlaceLabel(row)}\nÀ : ${deliveryPlaceLabel(row, withLine: true)}';
 
-/// « Aujourd'hui : 2 courses · 1 000 FCFA — Ce mois : 14 courses · 7 500 FCFA ».
+/// « Aujourd'hui : 2 courses — Ce mois : 14 courses » (aucun prix automatique).
 String deliveriesSummaryLine(Map<String, dynamic> row) {
   int n(String k) => int.tryParse('${row[k]}') ?? 0;
-  int money(String k) => ((num.tryParse('${row[k]}') ?? 0)).round();
   String course(int c) => '$c course${c > 1 ? 's' : ''}';
-  String fcfa(int v) {
-    final t = v.toString();
-    final buf = StringBuffer();
-    for (var i = 0; i < t.length; i++) {
-      if (i > 0 && (t.length - i) % 3 == 0) buf.write(' ');
-      buf.write(t[i]);
-    }
-    return '$buf FCFA';
-  }
-
-  return 'Aujourd’hui : ${course(n('today_count'))} · ${fcfa(money('today_fees'))}\n'
-      'Ce mois : ${course(n('month_count'))} · ${fcfa(money('month_fees'))}';
+  return 'Aujourd’hui : ${course(n('today_count'))}\n'
+      'Ce mois : ${course(n('month_count'))}';
 }
