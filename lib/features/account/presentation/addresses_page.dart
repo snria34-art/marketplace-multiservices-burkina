@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../geo/geo_picker.dart';
@@ -13,6 +15,25 @@ String addressSummary(Map<String, dynamic> row) {
       .where((v) => v.isNotEmpty && seen.add(v.toLowerCase()))
       .join(', ');
 }
+
+/// Nombre maximum de photos par adresse.
+const maxAddressPhotos = 3;
+
+/// Liste propre des chemins de photos d'une adresse.
+List<String> addressPhotoPaths(Map<String, dynamic> row) {
+  final raw = row['photo_paths'];
+  if (raw is! List) return const [];
+  return raw.map((e) => e.toString()).where((e) => e.isNotEmpty).toList();
+}
+
+/// Chemin de stockage : le premier dossier est toujours le client.
+String addressPhotoStoragePath(
+  String userId,
+  String addressId,
+  int micros,
+  String extension,
+) =>
+    '$userId/$addressId-$micros.$extension';
 
 /// Mes adresses de livraison : ajouter, choisir l'adresse par défaut, supprimer.
 class AddressesPage extends ConsumerStatefulWidget {
@@ -69,11 +90,14 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
     );
     if (yes != true) return;
     try {
-      await ref
-          .read(supabaseProvider)!
-          .from('delivery_addresses')
-          .delete()
-          .eq('id', row['id']);
+      final client = ref.read(supabaseProvider)!;
+      await client.from('delivery_addresses').delete().eq('id', row['id']);
+      final photos = addressPhotoPaths(row);
+      if (photos.isNotEmpty) {
+        try {
+          await client.storage.from('address-media').remove(photos);
+        } catch (_) {}
+      }
       _say('Adresse supprimée.');
     } catch (_) {
       _say('Suppression impossible : cette adresse sert peut-être à une commande en cours.');
@@ -196,7 +220,17 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
                   title: Text(
                     '${a['label'] ?? 'Adresse'}${isDefault ? ' · par défaut' : ''}',
                   ),
-                  subtitle: Text('${a['recipient_name']}\n${addressSummary(a)}'),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${a['recipient_name']}\n${addressSummary(a)}'),
+                      _AddressPhotos(
+                        key: ValueKey('photos-${a['id']}'),
+                        address: a,
+                        onChanged: _reload,
+                      ),
+                    ],
+                  ),
                   isThreeLine: true,
                   trailing: PopupMenuButton<String>(
                     onSelected: (v) => v == 'default' ? _makeDefault(a) : _delete(a),
@@ -209,6 +243,134 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
                 ),
               );
             },
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Photos d'une adresse (repères, portail…), ajoutées après l'adresse.
+class _AddressPhotos extends ConsumerStatefulWidget {
+  const _AddressPhotos({super.key, required this.address, required this.onChanged});
+
+  final Map<String, dynamic> address;
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_AddressPhotos> createState() => _AddressPhotosState();
+}
+
+class _AddressPhotosState extends ConsumerState<_AddressPhotos> {
+  bool _busy = false;
+  late final Future<List<String>> _urls = _signed();
+
+  Future<List<String>> _signed() async {
+    final paths = addressPhotoPaths(widget.address);
+    final client = ref.read(supabaseProvider);
+    if (paths.isEmpty || client == null) return const [];
+    final signed = await client.storage.from('address-media').createSignedUrls(paths, 3600);
+    return signed.map((e) => e.signedUrl).toList();
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _save(List<String> paths) async {
+    await ref
+        .read(supabaseProvider)!
+        .from('delivery_addresses')
+        .update({'photo_paths': paths}).eq('id', widget.address['id']);
+  }
+
+  Future<void> _add() async {
+    final client = ref.read(supabaseProvider);
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    final paths = addressPhotoPaths(widget.address);
+    if (paths.length >= maxAddressPhotos) {
+      _say('Maximum $maxAddressPhotos photos par adresse.');
+      return;
+    }
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 80,
+    );
+    if (file == null) return;
+    setState(() => _busy = true);
+    try {
+      final lower = file.name.toLowerCase();
+      final ext = lower.endsWith('.png') ? 'png' : lower.endsWith('.webp') ? 'webp' : 'jpg';
+      final mime = ext == 'jpg' ? 'image/jpeg' : 'image/$ext';
+      final path = addressPhotoStoragePath(
+        user.id,
+        widget.address['id'].toString(),
+        DateTime.now().microsecondsSinceEpoch,
+        ext,
+      );
+      await client.storage.from('address-media').uploadBinary(
+            path,
+            await file.readAsBytes(),
+            fileOptions: FileOptions(contentType: mime, upsert: false),
+          );
+      await _save([...paths, path]);
+      _say('Photo ajoutée.');
+      widget.onChanged();
+    } catch (_) {
+      _say('Photo non ajoutée. Vérifiez le format (JPG, PNG) et réessayez.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _remove(int index) async {
+    final paths = addressPhotoPaths(widget.address);
+    if (index >= paths.length) return;
+    setState(() => _busy = true);
+    try {
+      final removed = paths[index];
+      await _save([...paths]..removeAt(index));
+      await ref.read(supabaseProvider)!.storage.from('address-media').remove([removed]);
+      widget.onChanged();
+    } catch (_) {
+      _say('Suppression impossible. Réessayez.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = addressPhotoPaths(widget.address).length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: FutureBuilder<List<String>>(
+        future: _urls,
+        builder: (context, snap) {
+          final urls = snap.data ?? const <String>[];
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (var i = 0; i < urls.length; i++)
+                GestureDetector(
+                  onLongPress: _busy ? null : () => _remove(i),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(urls[i], width: 64, height: 64, fit: BoxFit.cover),
+                  ),
+                ),
+              if (count < maxAddressPhotos)
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _add,
+                  icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                  label: Text(count == 0 ? 'Ajouter une photo' : 'Ajouter'),
+                ),
+              if (urls.isNotEmpty)
+                const Text('Appui long pour supprimer', style: TextStyle(fontSize: 11)),
+            ],
           );
         },
       ),

@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/media/video_preview_controller_factory.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'widgets_delivery_code.dart';
+import 'unpaid_countdown.dart';
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
 import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
@@ -855,6 +856,19 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
               if (status == 'PENDING_PAYMENT') ...[
+                if (DateTime.tryParse(order['created_at']?.toString() ?? '') != null) ...[
+                  const SizedBox(height: 8),
+                  UnpaidCountdown(
+                    createdAt:
+                        DateTime.parse(order['created_at'].toString()).toLocal(),
+                    onExpired: () {
+                      if (!mounted) return;
+                      Future<void>.delayed(const Duration(minutes: 6), () {
+                        if (mounted) setState(() => _future = _load());
+                      });
+                    },
+                  ),
+                ],
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: () => _resumePayment(data.payment),

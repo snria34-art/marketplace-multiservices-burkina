@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/checkout/presentation/unpaid_countdown.dart';
 import 'package:marketplace_multiservices_burkina/features/account/presentation/addresses_page.dart';
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/admin_agents_page.dart';
 import 'package:latlong2/latlong.dart';
@@ -206,6 +207,30 @@ void main() {
         'Rue 1, Secteur 30, Ouaga',
       );
       expect(addressSummary({'sector': 'Bobo', 'city': 'bobo'}), 'Bobo');
+    });
+    test('photos d adresse', () {
+      expect(addressPhotoPaths({'photo_paths': ['u/a.jpg', '']}), ['u/a.jpg']);
+      expect(addressPhotoPaths({}), isEmpty);
+      expect(addressPhotoStoragePath('u1', 'a1', 5, 'jpg'), 'u1/a1-5.jpg');
+      expect(maxAddressPhotos, 3);
+    });
+  });
+
+  group('commande non payee', () {
+    final created = DateTime(2026, 12, 9, 10);
+    test('temps restant 24 h', () {
+      expect(unpaidTimeLeft(created, created), const Duration(hours: 24));
+      expect(
+        unpaidTimeLeft(created, created.add(const Duration(hours: 25))),
+        Duration.zero,
+      );
+    });
+    test('texte du compte a rebours', () {
+      expect(
+        unpaidCountdownText(const Duration(hours: 23, minutes: 5, seconds: 9)),
+        'Annulée automatiquement dans 23 h 05 min 09 s',
+      );
+      expect(unpaidCountdownText(Duration.zero), 'Annulation en cours…');
     });
   });
 }
