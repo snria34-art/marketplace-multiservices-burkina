@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/providers/repository_providers.dart';
 import '../../../restaurants/presentation/restaurants_page.dart'
     show restaurantRepositoryProvider;
 
@@ -280,6 +281,116 @@ class _DishRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Bandeau « Bons plans » sous les raccourcis : un bloc titre et quatre
+/// produits avec leur photo et leur prix (comme le bandeau de subventions
+/// de Pinduoduo). Les produits en promotion passent d'abord.
+class HomeDealsStrip extends ConsumerStatefulWidget {
+  const HomeDealsStrip({super.key});
+
+  @override
+  ConsumerState<HomeDealsStrip> createState() => _HomeDealsStripState();
+}
+
+/// Produits en promotion d'abord (prix barré), puis les moins chers.
+List<Map<String, dynamic>> pickDeals(List<Map<String, dynamic>> rows, {int max = 4}) {
+  num price(Map<String, dynamic> p) => (p['price'] as num?) ?? 0;
+  bool promo(Map<String, dynamic> p) {
+    final old = p['compare_at_price'];
+    return old is num && old > price(p);
+  }
+
+  final sorted = [...rows.where((p) => price(p) > 0)]
+    ..sort((a, b) {
+      final byPromo = (promo(b) ? 1 : 0) - (promo(a) ? 1 : 0);
+      return byPromo != 0 ? byPromo : price(a).compareTo(price(b));
+    });
+  return sorted.take(max).toList();
+}
+
+class _HomeDealsStripState extends ConsumerState<HomeDealsStrip> {
+  late final Future<List<Map<String, dynamic>>> _future = _load();
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final repo = ref.read(catalogRepositoryProvider);
+    if (repo == null) return const [];
+    return pickDeals(await repo.products(limit: 40));
+  }
+
+  String? _image(Map<String, dynamic> p) {
+    final raw = p['product_images'];
+    if (raw is! List || raw.isEmpty) return null;
+    return (raw.first as Map)['storage_path']?.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = ref.read(catalogRepositoryProvider);
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final deals = snapshot.data ?? const <Map<String, dynamic>>[];
+        if (deals.isEmpty) return const SizedBox.shrink();
+        return Container(
+          margin: const EdgeInsets.only(top: 8),
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          child: Row(
+            children: [
+              InkWell(
+                onTap: () => context.push('/promotions'),
+                child: const SizedBox(
+                  width: 70,
+                  child: Column(
+                    children: [
+                      Text('🔥', style: TextStyle(fontSize: 26)),
+                      Text('Bons plans',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                      Text('Prix du moment',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 10.5, color: Color(0xFF1FA83C))),
+                    ],
+                  ),
+                ),
+              ),
+              for (final deal in deals)
+                Expanded(
+                  child: InkWell(
+                    onTap: () => context.push('/product/${deal['id']}'),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 66,
+                          width: 66,
+                          child: FutureBuilder<String?>(
+                            future: _image(deal) == null || repo == null
+                                ? Future.value(null)
+                                : repo.productImageUrl(_image(deal)!),
+                            builder: (_, img) => img.data == null
+                                ? const Center(child: Text('🛍️', style: TextStyle(fontSize: 28)))
+                                : Image.network(img.data!, fit: BoxFit.cover),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${deal['price']} F',
+                          style: const TextStyle(
+                            color: Color(0xFFE5322D),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

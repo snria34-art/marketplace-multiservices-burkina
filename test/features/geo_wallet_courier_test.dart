@@ -317,6 +317,20 @@ void main() {
     });
   });
 
+  group('bandeau bons plans', () {
+    test('promotions puis moins chers', () {
+      final deals = pickDeals([
+        {'id': 'a', 'price': 500},
+        {'id': 'b', 'price': 900, 'compare_at_price': 1500},
+        {'id': 'c', 'price': 100},
+        {'id': 'd', 'price': 0},
+        {'id': 'e', 'price': 300},
+        {'id': 'f', 'price': 200},
+      ]);
+      expect(deals.map((d) => d['id']), ['b', 'c', 'f', 'e']);
+    });
+  });
+
   group('visuels des nouveaux onglets', () {
     test('20 pages dans la barre', () {
       expect(homeStripSlugs.length + 3, 20);

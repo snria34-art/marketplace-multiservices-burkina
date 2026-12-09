@@ -45,7 +45,7 @@ class _HomeTab {
         kind = 'expiry',
         label = 'Bientôt périmés',
         route = null,
-        highlighted = false,
+        highlighted = true,
         icon = null;
 
   /// Restaurants et plats encore disponibles.
@@ -54,7 +54,7 @@ class _HomeTab {
         kind = 'restaurants',
         label = 'Restaurants',
         route = null,
-        highlighted = false,
+        highlighted = true,
         icon = null;
 
   final String? id;
@@ -341,6 +341,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                     SliverToBoxAdapter(
                       child: _ShortcutRow(onAllAisles: _showAllAisles),
                     ),
+                  if (_tab.isRecommended && _search.isEmpty)
+                    const SliverToBoxAdapter(child: HomeDealsStrip()),
                   if (categories.isNotEmpty)
                     SliverToBoxAdapter(
                       child: _CategoryTileGrid(
@@ -916,11 +918,11 @@ class _ShortcutRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: [
-          item('⚡', 'Bons plans', const Color(0xFFFFE8E6), () => context.push('/promotions')),
-          item('🏆', 'Top ventes', const Color(0xFFFFF4D6), () => context.push('/top-ventes')),
+          item('⚡', 'Vente flash', const Color(0xFFFFE8E6), () => context.push('/promotions')),
           item('👥', 'Achat groupé', const Color(0xFFE6F4EA), () => context.push('/group-buy')),
-          item('🍽️', 'Restaurants', const Color(0xFFFFF0E0), () => context.push('/restaurants')),
-          item('▦', 'Tous les rayons', const Color(0xFFEAF1FF), onAllAisles),
+          item('💳', 'Recharge', const Color(0xFFE6F1FB), () => context.push('/portefeuille')),
+          item('🏆', 'Top ventes', const Color(0xFFFFF4D6), () => context.push('/top-ventes')),
+          item('▦', 'Autres', const Color(0xFFEAF1FF), onAllAisles),
         ],
       ),
     );
