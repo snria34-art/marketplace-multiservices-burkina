@@ -1,4 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/core/diagnostics/error_reporter.dart';
+import 'package:marketplace_multiservices_burkina/core/status/app_status.dart';
+import 'package:marketplace_multiservices_burkina/features/admin/presentation/admin_app_status_page.dart';
+import 'package:marketplace_multiservices_burkina/features/checkout/presentation/cancel_reason_banner.dart';
+
 import 'package:marketplace_multiservices_burkina/features/checkout/presentation/unpaid_countdown.dart';
 import 'package:marketplace_multiservices_burkina/features/account/presentation/addresses_page.dart';
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/admin_agents_page.dart';
@@ -231,6 +236,48 @@ void main() {
         'Annulée automatiquement dans 23 h 05 min 09 s',
       );
       expect(unpaidCountdownText(Duration.zero), 'Annulation en cours…');
+    });
+  });
+
+  group('secours et detection', () {
+    test('etat de l App', () {
+      expect(AppStatus.fromJson(null).bannerText, isNull);
+      expect(AppStatus.fromJson({'maintenance': false}).bannerText, isNull);
+      expect(
+        AppStatus.fromJson({'maintenance': true, 'message': 'Retour 18h'}).bannerText,
+        contains('Retour 18h'),
+      );
+      expect(
+        AppStatus.fromJson({'checkout_paused': true}).bannerText,
+        contains('commandes'),
+      );
+    });
+    test('limite des rapports d erreur', () {
+      final t = ErrorThrottle();
+      final now = DateTime(2026, 12, 9, 12);
+      expect(t.allow('a', now), isTrue);
+      expect(t.allow('a', now.add(const Duration(seconds: 10))), isFalse);
+      expect(t.allow('a', now.add(const Duration(seconds: 61))), isTrue);
+      final t2 = ErrorThrottle();
+      var ok = 0;
+      for (var i = 0; i < 20; i++) {
+        if (t2.allow('e$i', now)) ok++;
+      }
+      expect(ok, 10);
+    });
+    test('bruit reseau ignore', () {
+      expect(isNetworkNoise('SocketException: Failed host lookup'), isTrue);
+      expect(isNetworkNoise(StateError('vrai bug')), isFalse);
+      expect(errorSummary('a\n  b   c'), 'a b c');
+    });
+    test('raison d annulation', () {
+      expect(cancelReasonText('EXPIRED'), contains('24 heures'));
+      expect(cancelReasonText('CUSTOMER'), contains('Vous avez annulé'));
+      expect(cancelReasonText(null), 'Cette commande a été annulée.');
+    });
+    test('erreurs de la page etat', () {
+      expect(appStatusErrorLabel('owner_only'), 'Réservé au propriétaire.');
+      expect(appStatusErrorLabel('admin_only'), contains('administrateurs'));
     });
   });
 }

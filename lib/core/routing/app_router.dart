@@ -78,6 +78,7 @@ import '../../features/admin/presentation/admin_assistant_page.dart';
 import '../../features/admin/presentation/admin_return_policies_page.dart';
 import '../../features/admin/presentation/admin_catalog_moderation_page.dart';
 import '../../features/admin/presentation/admin_platform_health_page.dart';
+import '../../features/admin/presentation/admin_app_status_page.dart';
 import '../../features/admin/presentation/admin_review_moderation_page.dart';
 import '../../features/admin/presentation/admin_accounts_page.dart';
 import '../../features/admin/presentation/admin_refunds_page.dart';
@@ -547,6 +548,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/assistant',
         builder: (_, _) => const AdminAssistantPage(),
+      ),
+      GoRoute(
+        path: '/admin/etat-app',
+        builder: (_, _) => const AdminAppStatusPage(),
       ),
       GoRoute(
         path: '/admin/platform-health',

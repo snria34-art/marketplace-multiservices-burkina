@@ -515,6 +515,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       return 'Un produit du panier n’atteint pas son minimum de commande. '
           'Augmentez la quantité dans le panier.';
     }
+    if (text.contains('checkout_paused')) {
+      return 'Les commandes sont temporairement suspendues. Réessayez dans quelques minutes.';
+    }
     final coupon = _couponMessage(error);
     if (coupon != null) return coupon;
     for (final entry in _groupErrors.entries) {

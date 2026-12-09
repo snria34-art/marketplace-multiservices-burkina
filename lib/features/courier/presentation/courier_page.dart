@@ -13,6 +13,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/courier_repository.dart';
 import 'available_missions_sheet.dart';
+import 'address_photos_button.dart';
 import 'courier_company_section.dart';
 import 'courier_labels.dart';
 import 'courier_map.dart';
@@ -766,6 +767,15 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                         isThreeLine: true,
                         trailing: _actions(item, status),
                       ),
+                      if (status != 'DELIVERED' && item['package_id'] != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: AddressPhotosButton(
+                                packageId: item['package_id'].toString()),
+                          ),
+                        ),
                       if (status == 'ACCEPTED' ||
                           status == 'PICKED_UP' ||
                           status == 'IN_TRANSIT')

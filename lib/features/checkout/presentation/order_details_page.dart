@@ -14,6 +14,7 @@ import '../../../core/media/video_preview_controller_factory.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'widgets_delivery_code.dart';
 import 'unpaid_countdown.dart';
+import 'cancel_reason_banner.dart';
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
 import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
@@ -855,6 +856,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     ),
                   ),
                 ),
+              if (status == 'CANCELLED') ...[
+                const SizedBox(height: 8),
+                CancelReasonBanner(orderId: widget.orderId),
+              ],
               if (status == 'PENDING_PAYMENT') ...[
                 if (DateTime.tryParse(order['created_at']?.toString() ?? '') != null) ...[
                   const SizedBox(height: 8),

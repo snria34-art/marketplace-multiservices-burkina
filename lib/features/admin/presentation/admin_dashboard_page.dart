@@ -444,6 +444,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/etat-app'),
+                icon: const Icon(Icons.health_and_safety_outlined),
+                label: const Text('État de l’App et erreurs'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/agents'),
                 icon: const Icon(Icons.smart_toy_outlined),
                 label: const Text('Agents de surveillance'),

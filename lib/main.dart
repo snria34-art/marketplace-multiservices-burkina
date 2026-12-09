@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app.dart';
 import 'core/auth/auth_recovery_state.dart';
 import 'core/config/supabase_config.dart';
+import 'core/diagnostics/error_reporter.dart';
 import 'core/notifications/push_notification_service.dart';
 import 'core/providers/repository_providers.dart';
 import 'core/widgets/startup_error_app.dart';
@@ -90,5 +91,6 @@ void _installErrorHandlers() {
 void _report(Object error, StackTrace? stack) {
   // Point unique pour brancher plus tard un service de rapport de plantage.
   debugPrint('Erreur non gérée : $error');
+  unawaited(reportClientError(error, stack));
   if (kDebugMode && stack != null) debugPrintStack(stackTrace: stack);
 }

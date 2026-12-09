@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/routing/app_router.dart';
 import 'core/security/personal_code.dart';
+import 'core/status/app_status.dart';
 
 class MarketplaceApp extends ConsumerWidget {
   const MarketplaceApp({super.key});
@@ -33,7 +34,9 @@ class MarketplaceApp extends ConsumerWidget {
       // migré vers material_ui.
       // ignore: deprecated_member_use
       builder: (context, child) => MaterialUiCompatibilityBridge(
-        child: PersonalCodeGate(child: child ?? const SizedBox.shrink()),
+        child: PersonalCodeGate(
+          child: AppStatusBanner(child: child ?? const SizedBox.shrink()),
+        ),
       ),
     );
   }
