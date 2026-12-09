@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/catalog/presentation/widgets/category_visuals.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/presentation/widgets/home_special_tabs.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/presentation/home_page.dart';
 import 'package:marketplace_multiservices_burkina/features/account/presentation/profile_page.dart';
@@ -313,6 +314,19 @@ void main() {
       expect(categoryGridRows(5), 1);
       expect(categoryGridRows(6), 2);
       expect(categoryGridRows(14), 3);
+    });
+  });
+
+  group('visuels des nouveaux onglets', () {
+    test('libelles et images', () {
+      expect(shortTypeLabel('mode-femme', 'Mode femme'), 'Femme');
+      expect(shortTypeLabel('linge-de-maison', 'Linge de maison'), 'Linge');
+      expect(typeEmoji('chaussures-et-sacs'), '👟');
+      expect(categoryEmoji('Beurre de karité'), '🧈');
+      expect(categoryEmoji('Moustiquaires'), '🦟');
+      expect(categoryEmoji('Gaz et réchauds'), '🔥');
+      expect(categoryEmoji('Piles et torches'), '🔋');
+      expect(categoryEmoji('Réseau'), isNot('🪣'));
     });
   });
 

@@ -5,9 +5,9 @@ library;
 
 const _shortTypeLabels = {
   'epicerie-et-alimentation': 'Alimentation',
-  'mode-et-habillement': 'Mode',
+  'mode-et-habillement': 'Pagnes',
   'beaute-hygiene-et-soins': 'Beauté',
-  'electronique-et-informatique': 'High-tech',
+  'electronique-et-informatique': 'Informatique',
   'electromenager': 'Électroménager',
   'maison-meubles-et-decoration': 'Maison',
   'energie-solaire-et-electricite': 'Solaire',
@@ -28,6 +28,14 @@ const _shortTypeLabels = {
   'hotels-restaurants-et-cafes': 'Cuisine pro',
   'seconde-main-et-reconditionne': 'Occasion',
   'cadeaux-fetes-et-evenements': 'Fêtes',
+  'mode-femme': 'Femme',
+  'mode-homme': 'Homme',
+  'chaussures-et-sacs': 'Chaussures et sacs',
+  'sous-vetements-et-lingerie': 'Lingerie',
+  'bijoux-et-accessoires': 'Bijoux',
+  'telephones-et-accessoires': 'Téléphones',
+  'meubles-et-literie': 'Meubles',
+  'linge-de-maison': 'Linge',
 };
 
 const _typeEmoji = {
@@ -55,10 +63,32 @@ const _typeEmoji = {
   'hotels-restaurants-et-cafes': '🍽️',
   'seconde-main-et-reconditionne': '♻️',
   'cadeaux-fetes-et-evenements': '🎁',
+  'mode-femme': '👗',
+  'mode-homme': '👔',
+  'chaussures-et-sacs': '👟',
+  'sous-vetements-et-lingerie': '🩱',
+  'bijoux-et-accessoires': '💍',
+  'telephones-et-accessoires': '📱',
+  'meubles-et-literie': '🛏️',
+  'linge-de-maison': '🧺',
 };
 
 /// Mots-clés (sans accents, minuscules) → image de la sous-catégorie.
 const _keywordEmoji = <(String, String)>[
+  ('karite', '🧈'), ('feminine', '🌸'), ('deodorant', '🧴'),
+  ('moustiquaire', '🦟'), ('bassine', '🪣'), ('plastique', '🪣'),
+  ('rechaud', '🔥'), ('gaz', '🔥'), ('torche', '🔦'), ('piles', '🔋'),
+  ('couture', '🪡'), ('mercerie', '🪡'), ('bazin', '🧵'),
+  ('religieux', '🕌'), ('fonio', '🌾'), ('niebe', '🫘'), ('legumineuse', '🫘'),
+  ('arachide', '🥜'), ('cajou', '🥜'), ('soumbala', '🫘'), ('cafe', '☕'),
+  ('biscuit', '🍪'), ('snack', '🍪'), ('sucre', '🍬'),
+  ('robe', '👗'), ('foulard', '🧣'), ('voile', '🧕'), ('chemise', '👕'),
+  ('pantalon', '👖'), ('boubou', '👘'), ('sandale', '🩴'), ('basket', '👟'),
+  ('sacs a main', '👜'), ('dos', '🎒'), ('lingerie', '🩱'),
+  ('chaussette', '🧦'), ('pyjama', '🩳'), ('sous-vetement', '🩲'),
+  ('collier', '📿'), ('boucle', '💍'), ('coque', '📱'), ('powerbank', '🔋'),
+  ('canape', '🛋️'), ('drap', '🛏️'), ('serviette', '🧻'), ('natte', '🧶'),
+  ('marmite', '🍲'), ('accessoires moto', '🏍️'),
   ('sachet', '🛍️'), ('chauffe-eau', '🚿'), ('tablette', '📲'),
   ('litiere', '🐈'),
   ('riz', '🍚'), ('mais', '🌽'), ('mil', '🌾'), ('farine', '🥖'),
