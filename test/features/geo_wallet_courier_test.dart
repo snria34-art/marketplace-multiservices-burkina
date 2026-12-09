@@ -236,6 +236,10 @@ void main() {
         'Annulée automatiquement dans 23 h 05 min 09 s',
       );
       expect(unpaidCountdownText(Duration.zero), 'Annulation en cours…');
+      expect(
+        unpaidShortText(const Duration(hours: 3, minutes: 7)),
+        '⏱ 3 h 07 min pour payer',
+      );
     });
   });
 

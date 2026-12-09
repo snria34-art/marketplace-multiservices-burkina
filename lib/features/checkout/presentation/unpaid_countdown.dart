@@ -70,3 +70,51 @@ class _UnpaidCountdownState extends State<UnpaidCountdown> {
     );
   }
 }
+
+/// Version courte pour la liste des commandes : « ⏱ 23 h 05 min restantes ».
+String unpaidShortText(Duration left) {
+  if (left <= Duration.zero) return 'Annulation en cours…';
+  final h = left.inHours;
+  final m = left.inMinutes.remainder(60);
+  return '⏱ ${h} h ${m.toString().padLeft(2, '0')} min pour payer';
+}
+
+class UnpaidCountdownChip extends StatefulWidget {
+  const UnpaidCountdownChip({super.key, required this.createdAt});
+
+  final DateTime createdAt;
+
+  @override
+  State<UnpaidCountdownChip> createState() => _UnpaidCountdownChipState();
+}
+
+class _UnpaidCountdownChipState extends State<UnpaidCountdownChip> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = unpaidTimeLeft(widget.createdAt, DateTime.now());
+    return Text(
+      unpaidShortText(left),
+      style: const TextStyle(
+        color: Color(0xFFE5322D),
+        fontWeight: FontWeight.w700,
+        fontSize: 12,
+      ),
+    );
+  }
+}

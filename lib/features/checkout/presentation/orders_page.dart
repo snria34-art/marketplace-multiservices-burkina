@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
+import 'unpaid_countdown.dart';
 
 /// Étapes affichées dans « Moi › Mes commandes ».
 enum OrderBucket {
@@ -157,8 +158,22 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                     ),
                     title: Text(order['order_ref']?.toString() ??
                         'Commande ${orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId}'),
-                    subtitle: Text(
-                      '$status • ${order['created_at']?.toString() ?? ''}',
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$status • ${order['created_at']?.toString() ?? ''}',
+                        ),
+                        if (rawStatus.toUpperCase() == 'PENDING_PAYMENT' &&
+                            DateTime.tryParse(
+                                    order['created_at']?.toString() ?? '') !=
+                                null)
+                          UnpaidCountdownChip(
+                            createdAt: DateTime.parse(
+                                    order['created_at'].toString())
+                                .toLocal(),
+                          ),
+                      ],
                     ),
                     trailing: Text(
                       '${order['total']?.toString() ?? '0'} ${order['currency']?.toString() ?? 'XOF'}',
