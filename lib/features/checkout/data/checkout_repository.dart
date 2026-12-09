@@ -15,7 +15,7 @@ class CheckoutRepository {
     final rows = await client
         .from('delivery_addresses')
         .select(
-          'id,label,recipient_name,phone,address_line,city,latitude,longitude,is_default,created_at',
+          'id,label,recipient_name,phone,address_line,city,region,province,sector,latitude,longitude,is_default,created_at',
         )
         .eq('customer_id', user.id)
         .order('is_default', ascending: false)
@@ -30,6 +30,9 @@ class CheckoutRepository {
     String? phone,
     String? addressLine,
     String? city,
+    String? region,
+    String? province,
+    String? sector,
     double? latitude,
     double? longitude,
     bool isDefault = false,
@@ -48,12 +51,15 @@ class CheckoutRepository {
           'phone': phone,
           'address_line': addressLine,
           'city': city,
+          'region': region,
+          'province': province,
+          'sector': sector,
           'latitude': latitude,
           'longitude': longitude,
           'is_default': isDefault,
         })
         .select(
-          'id,label,recipient_name,phone,address_line,city,latitude,longitude,is_default,created_at',
+          'id,label,recipient_name,phone,address_line,city,region,province,sector,latitude,longitude,is_default,created_at',
         )
         .single();
 

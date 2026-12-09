@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -34,6 +35,8 @@ class _DeliveryTrackingPageState
   late Future<List<Map<String, dynamic>>> _future;
   RealtimeChannel? _channel;
   Timer? _timer;
+  Map<String, Map<String, dynamic>> _contacts = const {};
+  List<Map<String, dynamic>> _route = const [];
 
   @override
   void initState() {
@@ -79,10 +82,22 @@ class _DeliveryTrackingPageState
     }
   }
 
-  Future<List<Map<String, dynamic>>> _load() {
+  Future<List<Map<String, dynamic>>> _load() async {
     final repo = ref.read(deliveryRepositoryProvider);
-    if (repo == null) return Future.value(const []);
-    return repo.packagesForOrder(widget.orderId);
+    if (repo == null) return const [];
+    final packages = await repo.packagesForOrder(widget.orderId);
+    // Contact du livreur et trajet : facultatifs, jamais bloquants.
+    try {
+      _contacts = await repo.courierContacts(widget.orderId);
+    } catch (_) {
+      _contacts = const {};
+    }
+    try {
+      _route = await repo.routePoints(widget.orderId);
+    } catch (_) {
+      _route = const [];
+    }
+    return packages;
   }
 
   @override
@@ -147,7 +162,7 @@ class _DeliveryTrackingPageState
             );
           }
 
-          // Carte en tête : dernière position connue d'un livreur.
+          // Carte en tête : livreur, boutique et adresse de livraison.
           LatLng? mapPoint;
           for (final package in packages) {
             final location = package['latest_location'];
@@ -156,13 +171,28 @@ class _DeliveryTrackingPageState
               if (mapPoint != null) break;
             }
           }
+          LatLng? shopPoint;
+          LatLng? destPoint;
+          for (final row in _route) {
+            shopPoint ??= _latLng(row['shop_latitude'], row['shop_longitude']);
+            destPoint ??= _latLng(row['dest_latitude'], row['dest_longitude']);
+          }
 
           return CustomScrollView(
             slivers: [
               SliverList.list(
             children: [
-              if (mapPoint != null) _TrackingMap(point: mapPoint),
-              for (final package in packages) _PackageCard(package: package),
+              if (mapPoint != null || shopPoint != null || destPoint != null)
+                _TrackingMap(
+                  courier: mapPoint,
+                  shop: shopPoint,
+                  dest: destPoint,
+                ),
+              for (final package in packages)
+                _PackageCard(
+                  package: package,
+                  contact: _contacts[package['id']?.toString() ?? ''],
+                ),
             ],
               ),
               const RecommendedProductsSliver(),
@@ -171,6 +201,15 @@ class _DeliveryTrackingPageState
         },
       ),
     );
+  }
+
+  LatLng? _latLng(dynamic lat, dynamic lng) {
+    final la = num.tryParse('$lat');
+    final lo = num.tryParse('$lng');
+    if (la == null || lo == null) return null;
+    return _valid(la.toDouble(), lo.toDouble())
+        ? LatLng(la.toDouble(), lo.toDouble())
+        : null;
   }
 
   LatLng? _parsePoint(dynamic raw) {
@@ -284,10 +323,37 @@ const _incidents = {
   'CANCELLED': 'Livraison annulée',
 };
 
+/// Date brute d'une étape de livraison (null si elle n'est pas enregistrée).
+Object? deliveryStepTime(Map<String, dynamic> package, String step) {
+  final assignment = package['assignment'];
+  switch (step) {
+    case 'CREATED':
+      return package['created_at'];
+    case 'ASSIGNED':
+      return assignment is Map ? assignment['assigned_at'] : null;
+    case 'PICKED_UP':
+      return package['picked_up_at'];
+    case 'DELIVERED':
+      return package['delivered_at'];
+    default:
+      return null;
+  }
+}
+
 class _PackageCard extends StatelessWidget {
-  const _PackageCard({required this.package});
+  const _PackageCard({required this.package, this.contact});
 
   final Map<String, dynamic> package;
+  final Map<String, dynamic>? contact;
+
+  Future<void> _call(BuildContext context, String phone) async {
+    final opened = await launchUrl(Uri(scheme: 'tel', path: phone));
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible de lancer l’appel.')),
+      );
+    }
+  }
 
   String _short(String id) =>
       id.length > 8 ? id.substring(0, 8).toUpperCase() : id.toUpperCase();
@@ -359,10 +425,19 @@ class _PackageCard extends StatelessWidget {
                 child: Text(
                   assignment == null
                       ? 'Livreur : en attente d’affectation'
-                      : 'Livreur affecté',
+                      : contact == null
+                          ? 'Livreur affecté'
+                          : 'Livreur : ${contact!['courier_name'] ?? 'affecté'}',
                   style: const TextStyle(fontSize: 17),
                 ),
               ),
+              if ((contact?['courier_phone']?.toString() ?? '').isNotEmpty)
+                FilledButton.icon(
+                  onPressed: () =>
+                      _call(context, contact!['courier_phone'].toString()),
+                  icon: const Icon(Icons.call, size: 18),
+                  label: const Text('Appeler'),
+                ),
             ],
           ),
           const Divider(height: 24),
@@ -425,12 +500,25 @@ class _PackageCard extends StatelessWidget {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Text(
-                          _steps[i].$2,
-                          style: const TextStyle(
-                            color: _TrackingColors.muted,
-                            fontSize: 15,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _steps[i].$2,
+                              style: const TextStyle(
+                                color: _TrackingColors.muted,
+                                fontSize: 15,
+                              ),
+                            ),
+                            if (_when(deliveryStepTime(package, _steps[i].$1)) != null)
+                              Text(
+                                _when(deliveryStepTime(package, _steps[i].$1))!,
+                                style: const TextStyle(
+                                  color: _TrackingColors.muted,
+                                  fontSize: 13,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -444,11 +532,19 @@ class _PackageCard extends StatelessWidget {
   }
 }
 
-/// Carte de suivi : on peut la réduire, l'agrandir ou l'ouvrir en plein écran.
+/// Carte de suivi : trajet boutique > livreur > adresse. On peut la réduire,
+/// l'agrandir ou l'ouvrir en plein écran.
 class _TrackingMap extends StatefulWidget {
-  const _TrackingMap({required this.point, this.fullScreen = false});
+  const _TrackingMap({
+    this.courier,
+    this.shop,
+    this.dest,
+    this.fullScreen = false,
+  });
 
-  final LatLng point;
+  final LatLng? courier;
+  final LatLng? shop;
+  final LatLng? dest;
   final bool fullScreen;
 
   @override
@@ -459,6 +555,12 @@ class _TrackingMapState extends State<_TrackingMap> {
   // 0 = réduite, 1 = normale, 2 = grande
   int _level = 1;
   final _controller = MapController();
+
+  List<LatLng> get _points => [
+        if (widget.shop != null) widget.shop!,
+        if (widget.courier != null) widget.courier!,
+        if (widget.dest != null) widget.dest!,
+      ];
 
   double _height(BuildContext context) {
     final screen = MediaQuery.of(context).size.height;
@@ -478,6 +580,19 @@ class _TrackingMapState extends State<_TrackingMap> {
         camera.center, (camera.zoom + delta).clamp(5.0, 19.0).toDouble());
   }
 
+  void _fitAll() {
+    final points = _points;
+    if (points.length < 2) {
+      _controller.move(points.first, 14);
+      return;
+    }
+    _controller.fitCamera(CameraFit.coordinates(
+      coordinates: points,
+      padding: const EdgeInsets.all(48),
+      maxZoom: 16,
+    ));
+  }
+
   Widget _button(IconData icon, String tip, VoidCallback? onTap) => Material(
         color: Colors.white,
         elevation: 2,
@@ -490,13 +605,46 @@ class _TrackingMapState extends State<_TrackingMap> {
         ),
       );
 
+  Marker _marker(LatLng point, IconData icon, String label, Color color) =>
+      Marker(
+        point: point,
+        width: 110,
+        height: 64,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: const [
+                  BoxShadow(blurRadius: 3, color: Colors.black26)
+                ],
+              ),
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
+            Icon(icon, color: color, size: 28),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final points = _points;
     final map = FlutterMap(
       mapController: _controller,
       options: MapOptions(
-        initialCenter: widget.point,
+        initialCenter: points.first,
         initialZoom: 14,
+        initialCameraFit: points.length >= 2
+            ? CameraFit.coordinates(
+                coordinates: points,
+                padding: const EdgeInsets.all(48),
+                maxZoom: 16,
+              )
+            : null,
         minZoom: 5,
         maxZoom: 19,
       ),
@@ -506,14 +654,31 @@ class _TrackingMapState extends State<_TrackingMap> {
           userAgentPackageName: 'marketplace_multiservices_burkina',
           maxZoom: 19,
         ),
+        if (points.length >= 2)
+          PolylineLayer(
+            polylines: [
+              Polyline(
+                points: points,
+                strokeWidth: 4,
+                color: _TrackingColors.green,
+              ),
+            ],
+          ),
         MarkerLayer(
           markers: [
-            Marker(
-              point: widget.point,
-              width: 140,
-              height: 70,
-              child: const _MapBadge(),
-            ),
+            if (widget.shop != null)
+              _marker(widget.shop!, Icons.storefront, 'Boutique',
+                  const Color(0xFF1F6FEB)),
+            if (widget.dest != null)
+              _marker(widget.dest!, Icons.location_on, 'Vous',
+                  _TrackingColors.red),
+            if (widget.courier != null)
+              Marker(
+                point: widget.courier!,
+                width: 140,
+                height: 70,
+                child: const _MapBadge(),
+              ),
           ],
         ),
         SimpleAttributionWidget(
@@ -525,7 +690,11 @@ class _TrackingMapState extends State<_TrackingMap> {
     final controls = Positioned(
       right: 8,
       top: 8,
-      child: Column(
+      bottom: 8,
+      child: Wrap(
+        direction: Axis.vertical,
+        spacing: 6,
+        runSpacing: 6,
         children: [
           if (widget.fullScreen)
             _button(Icons.close, 'Fermer', () => Navigator.of(context).pop())
@@ -535,20 +704,22 @@ class _TrackingMapState extends State<_TrackingMap> {
                 fullscreenDialog: true,
                 builder: (_) => Scaffold(
                   appBar: AppBar(title: const Text('Suivi de livraison')),
-                  body: _TrackingMap(point: widget.point, fullScreen: true),
+                  body: _TrackingMap(
+                    courier: widget.courier,
+                    shop: widget.shop,
+                    dest: widget.dest,
+                    fullScreen: true,
+                  ),
                 ),
               ));
             }),
-            const SizedBox(height: 6),
             _button(Icons.unfold_more, 'Agrandir',
                 _level < 2 ? () => setState(() => _level++) : null),
-            const SizedBox(height: 6),
             _button(Icons.unfold_less, 'Réduire',
                 _level > 0 ? () => setState(() => _level--) : null),
           ],
-          const SizedBox(height: 6),
+          _button(Icons.zoom_out_map, 'Tout voir', _fitAll),
           _button(Icons.add, 'Zoom +', () => _zoom(1)),
-          const SizedBox(height: 6),
           _button(Icons.remove, 'Zoom -', () => _zoom(-1)),
         ],
       ),

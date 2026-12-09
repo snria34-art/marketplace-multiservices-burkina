@@ -247,8 +247,12 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       (Icons.history, 'Vus récemment', '/vus-recemment'),
                       (Icons.notifications_none, 'Notifications',
                           '/notifications'),
+                      (Icons.account_balance_wallet_outlined, 'Portefeuille',
+                          '/portefeuille'),
                       (Icons.currency_exchange, 'Remboursements',
                           '/orders?etape=refund'),
+                      (Icons.location_city_outlined, 'Villes et secteurs',
+                          '/villes'),
                       (Icons.apps, 'Tous les modules', '/modules'),
                       (Icons.support_agent, 'Service client', '/messages'),
                       if (isSeller)

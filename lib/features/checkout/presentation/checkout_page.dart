@@ -1,3 +1,5 @@
+import '../../geo/geo_picker.dart';
+import '../../geo/geo_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -269,6 +271,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         phone: result['phone']?.toString(),
         addressLine: result['address_line']?.toString(),
         city: result['city']?.toString(),
+        region: result['region']?.toString(),
+        province: result['province']?.toString(),
+        sector: result['sector']?.toString(),
         latitude: double.tryParse(result['latitude']?.toString() ?? ''),
         longitude: double.tryParse(result['longitude']?.toString() ?? ''),
       );
@@ -603,7 +608,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       subtitle: Text(
                         '${item['recipient_name']?.toString() ?? ''}\n${item['address_line']?.toString() ?? ''}${item['city']?.toString().isEmpty == true
                                 ? ''
-                                : ' — ${item['city']?.toString() ?? ''}'}',
+                                : ' — ${[
+                                    if ((item['sector']?.toString() ?? '').isNotEmpty) item['sector'],
+                                    item['city'],
+                                  ].join(', ')}'}',
                       ),
                     ),
                   ),
@@ -873,6 +881,7 @@ class _AddressDialogState extends State<_AddressDialog> {
   final _phone = TextEditingController();
   final _address = TextEditingController();
   final _city = TextEditingController();
+  GeoSelection? _geo;
   final _latitude = TextEditingController();
   final _longitude = TextEditingController();
 
@@ -942,10 +951,13 @@ class _AddressDialogState extends State<_AddressDialog> {
               controller: _address,
               decoration: const InputDecoration(labelText: 'Adresse'),
             ),
-            TextField(
-              controller: _city,
-              decoration: const InputDecoration(labelText: 'Ville'),
-            ),
+            GeoPicker(onChanged: (value) => setState(() => _geo = value)),
+            if (_geo == null)
+              TextField(
+                controller: _city,
+                decoration: const InputDecoration(
+                    labelText: 'Ville (si absente de la liste)'),
+              ),
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
@@ -992,7 +1004,10 @@ class _AddressDialogState extends State<_AddressDialog> {
                 'recipient_name': recipient,
                 'phone': _phone.text.trim(),
                 'address_line': _address.text.trim(),
-                'city': _city.text.trim(),
+                'city': _geo?.commune.name ?? _city.text.trim(),
+                'region': _geo?.region.name,
+                'province': _geo?.province.name,
+                'sector': _geo?.sector?.name,
                 'latitude': _latitude.text.trim(),
                 'longitude': _longitude.text.trim(),
               },

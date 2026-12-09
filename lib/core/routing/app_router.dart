@@ -1,3 +1,6 @@
+import '../../features/geo/villes_page.dart';
+import '../../features/account/presentation/wallet_page.dart';
+import '../../features/shop/presentation/shop_page.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -302,6 +305,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/moi', builder: (_, _) => const AccountPage()),
       GoRoute(path: '/agent', builder: (_, _) => const AgentPage()),
       GoRoute(path: '/caisse', builder: (_, _) => const CounterPage()),
+      GoRoute(path: '/villes', builder: (_, _) => const VillesPage()),
+      GoRoute(path: '/portefeuille', builder: (_, _) => const WalletPage()),
+      GoRoute(
+        path: '/boutique/:id',
+        builder: (_, state) => ShopPage(shopId: state.pathParameters['id']!),
+      ),
       GoRoute(path: '/discussions', builder: (_, _) => const ShopConversationsPage()),
       GoRoute(
         path: '/legal/cgu',

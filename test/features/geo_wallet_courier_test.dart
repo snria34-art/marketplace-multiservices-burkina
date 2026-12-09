@@ -1,0 +1,93 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/account/presentation/wallet_page.dart';
+import 'package:marketplace_multiservices_burkina/features/courier/presentation/courier_labels.dart';
+import 'package:marketplace_multiservices_burkina/features/delivery/presentation/delivery_tracking_page.dart';
+import 'package:marketplace_multiservices_burkina/features/geo/geo_repository.dart';
+
+void main() {
+  group('géographie', () {
+    test('parseGeoRows lit régions et communes', () {
+      final regions = parseGeoRows([
+        {'id': 1, 'name': 'Centre'},
+        {'id': 2, 'name': ''},
+        {'name': 'sans id'},
+      ]);
+      expect(regions.length, 1);
+      expect(regions.first.name, 'Centre');
+
+      final communes = parseGeoRows([
+        {'id': 5, 'name': 'Ouagadougou', 'kind': 'URBAINE_STATUT_PARTICULIER', 'province_id': 1},
+        {'id': 6, 'name': 'Saaba', 'kind': 'RURALE', 'province_id': 1},
+      ], parentKey: 'province_id');
+      expect(communes.first.parentId, 1);
+      expect(communes.first.isUrban, isTrue);
+      expect(communes.last.isUrban, isFalse);
+      expect(communes.last.kindLabel, 'Commune rurale');
+    });
+
+    test('GeoSelection.label ajoute le secteur', () {
+      const region = GeoItem(id: 1, name: 'Centre');
+      const province = GeoItem(id: 1, name: 'Kadiogo');
+      const commune = GeoItem(id: 1, name: 'Ouagadougou');
+      const sector = GeoItem(id: 9, name: 'Secteur 12', number: 12);
+      expect(
+        const GeoSelection(region: region, province: province, commune: commune).label,
+        'Ouagadougou',
+      );
+      expect(
+        const GeoSelection(region: region, province: province, commune: commune, sector: sector).label,
+        'Secteur 12, Ouagadougou',
+      );
+    });
+
+    test('deux zones de même id sont égales', () {
+      expect(const GeoItem(id: 3, name: 'Kaya'), const GeoItem(id: 3, name: 'Kaya'));
+    });
+  });
+
+  group('portefeuille', () {
+    test('totaux des remboursements', () {
+      final totals = refundTotals([
+        {'amount': '5000', 'status': 'COMPLETED'},
+        {'amount': 2500, 'status': 'PROCESSING'},
+        {'amount': 1000, 'status': 'REJECTED'},
+        {'amount': 'abc', 'status': 'COMPLETED'},
+      ]);
+      expect(totals.received, 5000);
+      expect(totals.pending, 2500);
+    });
+
+    test('libellés français', () {
+      expect(refundStatusLabel('COMPLETED'), 'Remboursé');
+      expect(refundStatusLabel('FAILED'), 'Échec du versement');
+      expect(refundStatusLabel(null), '-');
+    });
+  });
+
+  group('livreur', () {
+    test('libellés et code court', () {
+      expect(courierStatusLabel('ASSIGNED'), 'À accepter');
+      expect(courierStatusLabel('IN_TRANSIT'), 'En route vers le client');
+      expect(shortPackageCode('abcdef12-3456'), 'ABCDEF12');
+      expect(shortPackageCode(null), '');
+      expect(courierDate('pas une date'), '');
+      expect(courierDate('2026-12-09T16:44:00Z'), isNotEmpty);
+    });
+  });
+
+  group('suivi de livraison', () {
+    test('heure de chaque étape', () {
+      final package = <String, dynamic>{
+        'created_at': '2026-12-09T10:00:00Z',
+        'picked_up_at': '2026-12-09T11:00:00Z',
+        'delivered_at': null,
+        'assignment': {'assigned_at': '2026-12-09T10:30:00Z'},
+      };
+      expect(deliveryStepTime(package, 'CREATED'), '2026-12-09T10:00:00Z');
+      expect(deliveryStepTime(package, 'ASSIGNED'), '2026-12-09T10:30:00Z');
+      expect(deliveryStepTime(package, 'PICKED_UP'), '2026-12-09T11:00:00Z');
+      expect(deliveryStepTime(package, 'DELIVERED'), isNull);
+      expect(deliveryStepTime(package, 'IN_TRANSIT'), isNull);
+    });
+  });
+}

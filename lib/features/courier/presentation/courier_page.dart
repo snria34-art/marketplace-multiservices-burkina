@@ -12,6 +12,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/courier_repository.dart';
 import 'available_missions_sheet.dart';
+import 'courier_labels.dart';
 import 'courier_map.dart';
 
 final courierRepositoryProvider = Provider<CourierRepository?>((ref) {
@@ -469,6 +470,15 @@ class _CourierPageState extends ConsumerState<CourierPage> {
     }
   }
 
+  Future<void> _call(String phone) async {
+    final opened = await launchUrl(Uri(scheme: 'tel', path: phone));
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible de lancer l’appel.')),
+      );
+    }
+  }
+
   Future<void> _openMissions() async {
     final taken = await showAvailableMissions(context);
     if (!mounted || !taken) return;
@@ -525,28 +535,34 @@ class _CourierPageState extends ConsumerState<CourierPage> {
               snapshot.data ?? const <Map<String, dynamic>>[];
 
           if (items.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Aucune livraison en cours.'),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
+            return ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                const SizedBox(height: 24),
+                const Center(child: Text('Aucune livraison en cours.')),
+                const SizedBox(height: 12),
+                Center(
+                  child: FilledButton.icon(
                     onPressed: _openMissions,
                     icon: const Icon(Icons.add_task),
                     label: const Text('Voir les missions disponibles'),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+                const _CourierHistory(),
+              ],
             );
           }
 
           final mapPoints = courierMapPoints(items);
-          return ListView.separated(
+          return RefreshIndicator(
+            onRefresh: () async => setState(() => _future = _load()),
+            child: ListView.separated(
             padding: const EdgeInsets.all(12),
-            itemCount: items.length + 1,
+            itemCount: items.length + 2,
             separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, rawIndex) {
+              if (rawIndex == items.length + 1) return const _CourierHistory();
               if (rawIndex == 0) {
                 return CourierMapCard(
                   points: mapPoints,
@@ -585,10 +601,10 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                           child: Text('${index + 1}'),
                         ),
                         title: Text(
-                          'Colis ${item['package_id']?.toString() ?? '-'}',
+                          '${item['shop_name'] ?? 'Boutique'} · Colis ${shortPackageCode(item['package_id']?.toString())}',
                         ),
                         subtitle: Text(
-                          'État : ${status ?? '-'}\nAffecté le : ${item['assigned_at']?.toString() ?? '-'}',
+                          '${courierStatusLabel(status)}\nAffecté le ${courierDate(item['assigned_at'])}',
                         ),
                         trailing: _actions(item, status),
                       ),
@@ -616,7 +632,14 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                               if (shopAddress.isNotEmpty) ...[
                                 Text('Retrait : $shopAddress'),
                                 if (shopPhone.isNotEmpty)
-                                  Text('Téléphone boutique : $shopPhone'),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                      onPressed: () => _call(shopPhone),
+                                      icon: const Icon(Icons.call_outlined),
+                                      label: Text('Appeler la boutique · $shopPhone'),
+                                    ),
+                                  ),
                                 Align(
                                   alignment: Alignment.centerLeft,
                                   child: TextButton.icon(
@@ -637,7 +660,14 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                                 if (recipientName.isNotEmpty)
                                   Text('Destinataire : $recipientName'),
                                 if (recipientPhone.isNotEmpty)
-                                  Text('Téléphone : $recipientPhone'),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                      onPressed: () => _call(recipientPhone),
+                                      icon: const Icon(Icons.call_outlined),
+                                      label: Text('Appeler le client · $recipientPhone'),
+                                    ),
+                                  ),
                                 Align(
                                   alignment: Alignment.centerLeft,
                                   child: TextButton.icon(
@@ -659,6 +689,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                 ),
               );
             },
+          ),
           );
         },
       ),
@@ -698,5 +729,60 @@ class _CourierPageState extends ConsumerState<CourierPage> {
     }
 
     return const Icon(Icons.check_circle_outline);
+  }
+}
+
+
+/// Historique du livreur : livraisons terminées et annulées.
+class _CourierHistory extends ConsumerStatefulWidget {
+  const _CourierHistory();
+
+  @override
+  ConsumerState<_CourierHistory> createState() => _CourierHistoryState();
+}
+
+class _CourierHistoryState extends ConsumerState<_CourierHistory> {
+  late final Future<List<Map<String, dynamic>>> _future = _load();
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return const [];
+    final rows = await client.rpc('get_courier_dashboard');
+    return [
+      if (rows is List)
+        for (final row in rows)
+          if (row is Map) Map<String, dynamic>.from(row),
+    ].where((r) {
+      final status = r['status']?.toString();
+      return status == 'DELIVERED' || status == 'RETURNED';
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final rows = snapshot.data;
+        if (rows == null || rows.isEmpty) return const SizedBox.shrink();
+        return Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.history),
+            title: Text('Historique · ${rows.length} livraison${rows.length > 1 ? 's' : ''}'),
+            children: [
+              for (final row in rows.take(30))
+                ListTile(
+                  dense: true,
+                  title: Text(
+                    '${row['shop_name'] ?? 'Boutique'} · ${shortPackageCode(row['package_id']?.toString())}',
+                  ),
+                  subtitle: Text(
+                      '${courierStatusLabel(row['status']?.toString())} · ${courierDate(row['assigned_at'])}'),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

@@ -32,6 +32,7 @@ bool routeRequiresAuthentication(String path) {
       _matchesRoute(path, '/orders') ||
       _matchesRoute(path, '/delivery') ||
       _matchesRoute(path, '/follows') ||
+      _matchesRoute(path, '/portefeuille') ||
       _matchesRoute(path, '/group-buy') ||
       _matchesRoute(path, '/messages') ||
       _matchesRoute(path, '/notifications') ||

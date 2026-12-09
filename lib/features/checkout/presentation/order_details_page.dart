@@ -179,7 +179,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     final groups = await client
         .from('order_groups')
         .select(
-          'id,shop_id,status,subtotal,shops(name),order_items(id,product_id,product_name,quantity,unit_price,total_price,restaurant_customizations,kitchen_note)',
+          'id,shop_id,status,subtotal,shops(name),order_items(id,product_id,product_name,quantity,unit_price,total_price,restaurant_customizations,kitchen_note,product_image_path,product_description)',
         )
         .eq('order_id', widget.orderId)
         .order('created_at');
@@ -723,6 +723,14 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              _StatusBanner(
+                status: order['completed_at'] != null ? 'COMPLETED' : status,
+                label: displayStatus,
+                address: order['delivery_address'] is Map
+                    ? (order['delivery_address'] as Map)['address_line']?.toString()
+                    : order['delivery_address']?.toString(),
+              ),
+              const SizedBox(height: 8),
               Card(
                 child: ListTile(
                   leading: const CircleAvatar(
@@ -840,10 +848,26 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 const SizedBox(height: 8),
                 Card(
                   child: ExpansionTile(
-                    title: Text(
-                      group['shops'] is Map
-                          ? (group['shops']['name']?.toString() ?? 'Boutique')
-                          : 'Boutique',
+                    title: InkWell(
+                      onTap: (group['shop_id']?.toString() ?? '').isEmpty
+                          ? null
+                          : () => context.push('/boutique/${group['shop_id']}'),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.storefront_outlined, size: 18),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              group['shops'] is Map
+                                  ? (group['shops']['name']?.toString() ?? 'Boutique')
+                                  : 'Boutique',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, size: 18),
+                        ],
+                      ),
                     ),
                     subtitle: Text(
                       '${_statusLabel(group['status']?.toString())} • ${group['subtotal']?.toString() ?? '0'} XOF',
@@ -1006,6 +1030,63 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     );
   }
 
+  Future<String?> _imageFuture(String? path) {
+    if (path == null || path.isEmpty) return Future.value(null);
+    final catalog = ref.read(catalogRepositoryProvider);
+    return catalog == null ? Future.value(null) : catalog.productImageUrl(path);
+  }
+
+  /// Fiche de l'article telle qu'au moment de l'achat : preuve en cas de litige.
+  void _showSnapshot(Map<String, dynamic> item) {
+    final description = item['product_description']?.toString() ?? '';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Fiche de l’article à l’achat',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              const Text(
+                'Cette fiche est conservée telle qu’elle était au moment de votre achat. '
+                'Elle sert de preuve en cas de litige.',
+                style: TextStyle(color: Color(0xFF8C8C8C)),
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: _SnapshotImage(
+                  path: item['product_image_path']?.toString(),
+                  future: _imageFuture(item['product_image_path']?.toString()),
+                  size: 180,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(item['product_name']?.toString() ?? 'Article',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text('Prix payé : ${item['unit_price'] ?? 0} FCFA l’unité'),
+              Text('Quantité : ${item['quantity'] ?? 0}'),
+              Text('Total : ${item['total_price'] ?? 0} FCFA'),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(description),
+              ],
+              if (orderItemDetails(item).isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(orderItemDetails(item)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _items({
     required Map<String, dynamic> group,
     required bool delivered,
@@ -1028,9 +1109,14 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       final productId = item['product_id']?.toString() ?? '';
 
       return ListTile(
+        onTap: () => _showSnapshot(item),
+        leading: _SnapshotImage(
+          path: item['product_image_path']?.toString(),
+          future: _imageFuture(item['product_image_path']?.toString()),
+        ),
         title: Text(item['product_name']?.toString() ?? 'Article'),
         subtitle: Text(
-          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${item['total_price']?.toString() ?? '0'} FCFA'
+          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${item['unit_price']?.toString() ?? '0'} FCFA l’unité • ${item['total_price']?.toString() ?? '0'} FCFA'
           '${orderItemDetails(item).isEmpty ? '' : '\n${orderItemDetails(item)}'}',
         ),
         trailing: delivered
@@ -1345,4 +1431,101 @@ String paymentLabel(String? provider, String? status) {
     _ => status ?? '-',
   };
   return '$p • $s';
+}
+
+
+/// Photo de l'article au moment de l'achat.
+class _SnapshotImage extends StatelessWidget {
+  const _SnapshotImage({required this.path, required this.future, this.size = 52});
+
+  final String? path;
+  final Future<String?> future;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget placeholder() => Container(
+          width: size,
+          height: size,
+          color: const Color(0xFFEFEFEF),
+          child: const Icon(Icons.image_outlined, color: Color(0xFF8C8C8C)),
+        );
+    if (path == null || path!.isEmpty) return placeholder();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: FutureBuilder<String?>(
+        future: future,
+        builder: (context, snapshot) {
+          final url = snapshot.data;
+          if (url == null) return placeholder();
+          return Image.network(url,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => placeholder());
+        },
+      ),
+    );
+  }
+}
+
+/// Bandeau d'état en haut de la commande (livrée, en route, annulée…).
+class _StatusBanner extends StatelessWidget {
+  const _StatusBanner({required this.status, required this.label, this.address});
+
+  final String status;
+  final String label;
+  final String? address;
+
+  static ({Color color, IconData icon}) style(String status) {
+    switch (status) {
+      case 'DELIVERED':
+      case 'COMPLETED':
+        return (color: const Color(0xFF1A9A3C), icon: Icons.check_circle);
+      case 'IN_TRANSIT':
+      case 'PARTIALLY_FULFILLED':
+        return (color: const Color(0xFF1F6FEB), icon: Icons.local_shipping);
+      case 'CANCELLED':
+      case 'REFUNDED':
+      case 'DISPUTED':
+        return (color: const Color(0xFFE5322D), icon: Icons.error);
+      default:
+        return (color: const Color(0xFFE08A00), icon: Icons.schedule);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final look = style(status);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: look.color,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(look.icon, color: Colors.white, size: 30),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700)),
+                if ((address ?? '').isNotEmpty)
+                  Text(address!,
+                      style: const TextStyle(color: Colors.white70),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
