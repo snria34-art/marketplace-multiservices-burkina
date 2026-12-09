@@ -1,5 +1,6 @@
 import '../../features/admin/presentation/admin_delivery_incidents_page.dart';
 import '../../features/geo/villes_page.dart';
+import '../../features/account/presentation/addresses_page.dart';
 import '../../features/account/presentation/wallet_page.dart';
 import '../../features/admin/presentation/admin_agents_page.dart';
 import '../../features/admin/presentation/admin_delivery_companies_page.dart';
@@ -311,6 +312,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/caisse', builder: (_, _) => const CounterPage()),
       GoRoute(path: '/villes', builder: (_, _) => const VillesPage()),
       GoRoute(path: '/portefeuille', builder: (_, _) => const WalletPage()),
+      GoRoute(path: '/mes-adresses', builder: (_, _) => const AddressesPage()),
       GoRoute(
         path: '/boutique/:id',
         builder: (_, state) => ShopPage(shopId: state.pathParameters['id']!),

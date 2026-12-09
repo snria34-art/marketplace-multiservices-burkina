@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/account/presentation/addresses_page.dart';
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/admin_agents_page.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/admin_delivery_incidents_page.dart';
@@ -195,6 +196,16 @@ void main() {
       expect(agentStatusLabel(null), 'Jamais lancé');
       expect(agentFindingLine({'count': 3, 'title': 'Stocks incohérents'}),
           '3 · Stocks incohérents');
+    });
+  });
+
+  group('adresses du client', () {
+    test('résumé sans doublon', () {
+      expect(
+        addressSummary({'address_line': 'Rue 1', 'sector': 'Secteur 30', 'city': 'Ouaga'}),
+        'Rue 1, Secteur 30, Ouaga',
+      );
+      expect(addressSummary({'sector': 'Bobo', 'city': 'bobo'}), 'Bobo');
     });
   });
 }

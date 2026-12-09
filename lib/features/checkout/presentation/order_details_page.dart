@@ -643,6 +643,33 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     }
   }
 
+  Future<void> _cancelUnpaid() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Annuler cette commande ?'),
+        content: const Text(
+          'Elle n’est pas encore payée. Les articles seront remis en stock.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Non')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Annuler la commande')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await client.rpc('cancel_unpaid_order', params: {'p_order_id': widget.orderId});
+      if (!mounted) return;
+      setState(() => _future = _load());
+      _showReviewMessage('Commande annulée.');
+    } catch (_) {
+      _showReviewMessage('Annulation impossible : un paiement est peut-être en cours.');
+    }
+  }
+
   Future<void> _reorder() async {
     final client = ref.read(supabaseProvider);
     if (client == null) return;
@@ -833,6 +860,12 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   onPressed: () => _resumePayment(data.payment),
                   icon: const Icon(Icons.payment_outlined),
                   label: const Text('Reprendre le paiement'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _cancelUnpaid,
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('Annuler la commande'),
                 ),
               ],
               if ((order['delivery_address'] as dynamic) != null)
