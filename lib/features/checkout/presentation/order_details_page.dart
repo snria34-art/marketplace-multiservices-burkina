@@ -919,6 +919,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
               ],
+              if (delivered || order['completed_at'] != null)
+                _CourierRatingPrompt(orderId: widget.orderId),
               if (data.deliveryEvidence.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -1525,6 +1527,131 @@ class _StatusBanner extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+/// Invite à noter le livreur une fois le colis livré.
+class _CourierRatingPrompt extends ConsumerStatefulWidget {
+  const _CourierRatingPrompt({required this.orderId});
+
+  final String orderId;
+
+  @override
+  ConsumerState<_CourierRatingPrompt> createState() =>
+      _CourierRatingPromptState();
+}
+
+class _CourierRatingPromptState extends ConsumerState<_CourierRatingPrompt> {
+  late Future<List<Map<String, dynamic>>> _future = _load();
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    try {
+      final rows = await ref
+          .read(supabaseProvider)
+          ?.rpc('order_rateable_packages', params: {'p_order_id': widget.orderId});
+      return [
+        if (rows is List)
+          for (final r in rows)
+            if (r is Map && r['rated'] != true) Map<String, dynamic>.from(r),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _rate(Map<String, dynamic> row) async {
+    var stars = 5;
+    final comment = TextEditingController();
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text('Noter ${row['courier_name'] ?? 'le livreur'}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 1; i <= 5; i++)
+                    IconButton(
+                      onPressed: () => setLocal(() => stars = i),
+                      icon: Icon(
+                        i <= stars ? Icons.star : Icons.star_border,
+                        color: const Color(0xFFF5A623),
+                        size: 32,
+                      ),
+                    ),
+                ],
+              ),
+              TextField(
+                controller: comment,
+                maxLength: 300,
+                minLines: 1,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Commentaire (facultatif)'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Plus tard'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Envoyer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final text = comment.text.trim();
+    comment.dispose();
+    if (send != true || !mounted) return;
+    try {
+      await ref.read(supabaseProvider)?.rpc('rate_courier', params: {
+        'p_package_id': row['package_id'],
+        'p_stars': stars,
+        'p_comment': text.isEmpty ? null : text,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Merci pour votre avis.')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Avis impossible pour le moment.')));
+    }
+    setState(() => _future = _load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final rows = snapshot.data ?? const [];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return Column(
+          children: [
+            for (final row in rows)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.delivery_dining),
+                  title: const Text('Comment s’est passée la livraison ?'),
+                  subtitle: Text('Noter ${row['courier_name'] ?? 'le livreur'}'),
+                  trailing: FilledButton(
+                    onPressed: () => _rate(row),
+                    child: const Text('Noter'),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

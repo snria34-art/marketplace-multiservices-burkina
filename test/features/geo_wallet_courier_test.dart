@@ -100,6 +100,14 @@ void main() {
       expect(incidentResolutions.keys, ['REDELIVER', 'RETURN_TO_SHOP', 'CUSTOMER_CONTACTED', 'CLOSED']);
     });
 
+    test('messages d’erreur des actions', () {
+      expect(courierActionError('code_attempts_locked'), contains('30 minutes'));
+      expect(courierActionError('delivery_photo_required'), contains('photo'));
+      expect(courierActionError('SocketException: Failed host lookup'), contains('Pas de connexion'));
+      expect(courierActionError('active_courier_assignment_required'), contains('plus active'));
+      expect(courierActionError('boom'), 'Action impossible pour le moment. Réessayez.');
+    });
+
     test('messages de signalement', () {
       expect(deliveryIssueError('issue_already_reported'), contains('10 minutes'));
       expect(deliveryIssueError('active_courier_assignment_required'), contains('plus active'));

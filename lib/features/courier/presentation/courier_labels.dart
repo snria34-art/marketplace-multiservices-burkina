@@ -76,3 +76,28 @@ String? distanceFromMeLabel(LatLng? me, Map<String, dynamic> row) {
       : '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
   return 'Boutique à $text de vous';
 }
+
+/// Message lisible pour une action de livraison qui échoue.
+String courierActionError(Object error) {
+  final text = error.toString();
+  if (text.contains('code_attempts_locked')) {
+    return 'Trop d’essais faux : ce code est bloqué 30 minutes. L’administration est prévenue.';
+  }
+  if (text.contains('pickup_photo_required') ||
+      text.contains('delivery_photo_required')) {
+    return 'La photo du colis est obligatoire avant le code.';
+  }
+  final lower = text.toLowerCase();
+  if (lower.contains('socketexception') ||
+      lower.contains('clientexception') ||
+      lower.contains('failed host lookup') ||
+      lower.contains('timeout') ||
+      lower.contains('connection')) {
+    return 'Pas de connexion. Réessayez quand le réseau revient.';
+  }
+  if (text.contains('active_courier_assignment_required') ||
+      text.contains('assignment_not_found')) {
+    return 'Cette mission n’est plus active. Actualisez la liste.';
+  }
+  return 'Action impossible pour le moment. Réessayez.';
+}

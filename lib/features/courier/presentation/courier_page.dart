@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -39,19 +40,40 @@ class _CourierPageState extends ConsumerState<CourierPage> {
   bool _locatingMe = false;
   bool _locationInFlight = false;
   bool _locationErrorShown = false;
+  bool _busy = false;
+  bool _offline = false;
+  List<Map<String, dynamic>>? _last;
+  DateTime? _lastAt;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _future = _load();
+    // Actualisation douce : les missions confiées par l'équipe apparaissent seules.
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || _busy) return;
+      setState(() => _future = _load());
+    });
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
     final repo = ref.read(courierRepositoryProvider);
     if (repo == null) return const [];
-    final items = await repo.assignments();
-    _loadCashToCollect(items);
-    return items;
+    try {
+      final items = await repo.assignments();
+      _last = items;
+      _lastAt = DateTime.now();
+      _offline = false;
+      _loadCashToCollect(items);
+      return items;
+    } catch (_) {
+      // Sans réseau : on garde la dernière liste connue.
+      final cached = _last;
+      if (cached == null) rethrow;
+      _offline = true;
+      return cached;
+    }
   }
 
   Future<void> _loadCashToCollect(List<Map<String, dynamic>> items) async {
@@ -309,7 +331,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
     String action,
   ) async {
     final repo = ref.read(courierRepositoryProvider);
-    if (repo == null) return;
+    if (repo == null || _busy) return;
+    setState(() => _busy = true);
 
     try {
       final packageId = assignment['package_id'].toString();
@@ -384,6 +407,10 @@ class _CourierPageState extends ConsumerState<CourierPage> {
         );
       }
       if (!mounted) return;
+      _last = remainingAssignments;
+      _lastAt = DateTime.now();
+      _offline = false;
+      _loadCashToCollect(remainingAssignments);
       setState(() => _future = Future.value(remainingAssignments));
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -391,15 +418,11 @@ class _CourierPageState extends ConsumerState<CourierPage> {
       );
     } catch (error) {
       if (!mounted) return;
-      final text = error.toString();
-      final message = text.contains('code_attempts_locked')
-          ? 'Trop d’essais faux : ce code est bloqué 30 minutes. L’administration est prévenue.'
-          : text.contains('pickup_photo_required') || text.contains('delivery_photo_required')
-              ? 'La photo du colis est obligatoire avant le code.'
-              : 'Action impossible : $text';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
+        SnackBar(content: Text(courierActionError(error))),
       );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -441,6 +464,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _locationSubscription?.cancel();
     super.dispose();
   }
@@ -584,6 +608,11 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                   ),
           ),
           IconButton(
+            tooltip: 'Aide : service client',
+            icon: const Icon(Icons.support_agent),
+            onPressed: () => context.push('/messages'),
+          ),
+          IconButton(
             tooltip: 'Missions disponibles',
             icon: const Icon(Icons.add_task),
             onPressed: _openMissions,
@@ -594,13 +623,25 @@ class _CourierPageState extends ConsumerState<CourierPage> {
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
 
           if (snapshot.hasError) {
             return Center(
-              child: Text('Erreur : ${snapshot.error}'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.wifi_off, size: 36),
+                  const SizedBox(height: 8),
+                  const Text('Chargement impossible. Vérifiez votre connexion.'),
+                  TextButton(
+                    onPressed: () => setState(() => _future = _load()),
+                    child: const Text('Réessayer'),
+                  ),
+                ],
+              ),
             );
           }
 
@@ -611,7 +652,9 @@ class _CourierPageState extends ConsumerState<CourierPage> {
             return ListView(
               padding: const EdgeInsets.all(12),
               children: [
+                if (_offline) _OfflineBanner(since: _lastAt),
                 const _AvailabilityCard(),
+                const _CourierRatingCard(),
                 const SizedBox(height: 24),
                 const Center(child: Text('Aucune livraison en cours.')),
                 const SizedBox(height: 12),
@@ -640,7 +683,9 @@ class _CourierPageState extends ConsumerState<CourierPage> {
               if (rawIndex == 0) {
                 return Column(
                   children: [
+                    if (_offline) _OfflineBanner(since: _lastAt),
                     const _AvailabilityCard(),
+                    const _CourierRatingCard(),
                     const SizedBox(height: 8),
                     CourierMapCard(
                       points: mapPoints,
@@ -798,28 +843,28 @@ class _CourierPageState extends ConsumerState<CourierPage> {
   ) {
     if (status == 'ASSIGNED') {
       return FilledButton(
-        onPressed: () => _action(item, 'accept'),
+        onPressed: _busy ? null : () => _action(item, 'accept'),
         child: const Text('Accepter'),
       );
     }
 
     if (status == 'ACCEPTED') {
       return FilledButton.tonal(
-        onPressed: () => _action(item, 'pickup'),
+        onPressed: _busy ? null : () => _action(item, 'pickup'),
         child: const Text('Photo + retrait'),
       );
     }
 
     if (status == 'PICKED_UP') {
       return FilledButton.tonal(
-        onPressed: () => _action(item, 'start'),
+        onPressed: _busy ? null : () => _action(item, 'start'),
         child: const Text('Démarrer'),
       );
     }
 
     if (status == 'IN_TRANSIT') {
       return FilledButton(
-        onPressed: () => _action(item, 'deliver'),
+        onPressed: _busy ? null : () => _action(item, 'deliver'),
         child: const Text('Livrer le colis'),
       );
     }
@@ -946,6 +991,74 @@ class _AvailabilityCardState extends ConsumerState<_AvailabilityCard> {
           color: available ? const Color(0xFF1A9A3C) : const Color(0xFF8C8C8C),
         ),
       ),
+    );
+  }
+}
+
+
+/// Bandeau affiché quand le réseau manque : les missions affichées sont les dernières connues.
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner({this.since});
+
+  final DateTime? since;
+
+  @override
+  Widget build(BuildContext context) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    final time = since == null ? '' : ' (dernière mise à jour ${two(since!.hour)}:${two(since!.minute)})';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        'Pas de connexion : ces missions sont les dernières connues$time. Les actions reprendront avec le réseau.',
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
+/// Moyenne des notes laissées par les clients.
+class _CourierRatingCard extends ConsumerStatefulWidget {
+  const _CourierRatingCard();
+
+  @override
+  ConsumerState<_CourierRatingCard> createState() => _CourierRatingCardState();
+}
+
+class _CourierRatingCardState extends ConsumerState<_CourierRatingCard> {
+  late final Future<Map<String, dynamic>?> _future = _load();
+
+  Future<Map<String, dynamic>?> _load() async {
+    try {
+      final rows = await ref.read(supabaseProvider)?.rpc('courier_my_rating');
+      if (rows is List && rows.isNotEmpty && rows.first is Map) {
+        return Map<String, dynamic>.from(rows.first as Map);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final row = snapshot.data;
+        final total = (row?['total'] as num?)?.toInt() ?? 0;
+        if (row == null || total == 0) return const SizedBox.shrink();
+        return Card(
+          child: ListTile(
+            leading: const Icon(Icons.star, color: Color(0xFFF5A623)),
+            title: Text('Note moyenne : ${row['average']} / 5'),
+            subtitle: Text('$total avis de clients'),
+          ),
+        );
+      },
     );
   }
 }
