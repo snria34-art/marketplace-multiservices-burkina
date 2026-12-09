@@ -161,40 +161,7 @@ class _DeliveryTrackingPageState
             slivers: [
               SliverList.list(
             children: [
-              if (mapPoint != null)
-                SizedBox(
-                  height: 240,
-                  child: FlutterMap(
-                    options: MapOptions(
-                      initialCenter: mapPoint,
-                      initialZoom: 14,
-                      minZoom: 5,
-                      maxZoom: 19,
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName:
-                            'marketplace_multiservices_burkina',
-                        maxZoom: 19,
-                      ),
-                      MarkerLayer(
-                        markers: [
-                          Marker(
-                            point: mapPoint,
-                            width: 140,
-                            height: 70,
-                            child: const _MapBadge(),
-                          ),
-                        ],
-                      ),
-                      SimpleAttributionWidget(
-                        source: const Text('OpenStreetMap contributors'),
-                      ),
-                    ],
-                  ),
-                ),
+              if (mapPoint != null) _TrackingMap(point: mapPoint),
               for (final package in packages) _PackageCard(package: package),
             ],
               ),
@@ -473,6 +440,127 @@ class _PackageCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Carte de suivi : on peut la réduire, l'agrandir ou l'ouvrir en plein écran.
+class _TrackingMap extends StatefulWidget {
+  const _TrackingMap({required this.point, this.fullScreen = false});
+
+  final LatLng point;
+  final bool fullScreen;
+
+  @override
+  State<_TrackingMap> createState() => _TrackingMapState();
+}
+
+class _TrackingMapState extends State<_TrackingMap> {
+  // 0 = réduite, 1 = normale, 2 = grande
+  int _level = 1;
+  final _controller = MapController();
+
+  double _height(BuildContext context) {
+    final screen = MediaQuery.of(context).size.height;
+    switch (_level) {
+      case 0:
+        return 130;
+      case 2:
+        return screen * 0.65;
+      default:
+        return 240;
+    }
+  }
+
+  void _zoom(double delta) {
+    final camera = _controller.camera;
+    _controller.move(
+        camera.center, (camera.zoom + delta).clamp(5.0, 19.0).toDouble());
+  }
+
+  Widget _button(IconData icon, String tip, VoidCallback? onTap) => Material(
+        color: Colors.white,
+        elevation: 2,
+        shape: const CircleBorder(),
+        child: IconButton(
+          tooltip: tip,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(icon, size: 20),
+          onPressed: onTap,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final map = FlutterMap(
+      mapController: _controller,
+      options: MapOptions(
+        initialCenter: widget.point,
+        initialZoom: 14,
+        minZoom: 5,
+        maxZoom: 19,
+      ),
+      children: [
+        TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'marketplace_multiservices_burkina',
+          maxZoom: 19,
+        ),
+        MarkerLayer(
+          markers: [
+            Marker(
+              point: widget.point,
+              width: 140,
+              height: 70,
+              child: const _MapBadge(),
+            ),
+          ],
+        ),
+        SimpleAttributionWidget(
+          source: const Text('OpenStreetMap contributors'),
+        ),
+      ],
+    );
+
+    final controls = Positioned(
+      right: 8,
+      top: 8,
+      child: Column(
+        children: [
+          if (widget.fullScreen)
+            _button(Icons.close, 'Fermer', () => Navigator.of(context).pop())
+          else ...[
+            _button(Icons.fullscreen, 'Plein écran', () {
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                fullscreenDialog: true,
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('Suivi de livraison')),
+                  body: _TrackingMap(point: widget.point, fullScreen: true),
+                ),
+              ));
+            }),
+            const SizedBox(height: 6),
+            _button(Icons.unfold_more, 'Agrandir',
+                _level < 2 ? () => setState(() => _level++) : null),
+            const SizedBox(height: 6),
+            _button(Icons.unfold_less, 'Réduire',
+                _level > 0 ? () => setState(() => _level--) : null),
+          ],
+          const SizedBox(height: 6),
+          _button(Icons.add, 'Zoom +', () => _zoom(1)),
+          const SizedBox(height: 6),
+          _button(Icons.remove, 'Zoom -', () => _zoom(-1)),
+        ],
+      ),
+    );
+
+    if (widget.fullScreen) {
+      return Stack(children: [Positioned.fill(child: map), controls]);
+    }
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      height: _height(context),
+      child: Stack(children: [Positioned.fill(child: map), controls]),
     );
   }
 }
