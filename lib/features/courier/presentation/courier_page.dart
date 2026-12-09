@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/location/device_location_service.dart';
@@ -11,6 +12,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/courier_repository.dart';
 import 'available_missions_sheet.dart';
+import 'courier_map.dart';
 
 final courierRepositoryProvider = Provider<CourierRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -32,6 +34,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
   /// Montant à encaisser (paiement à la livraison), par colis.
   Map<String, num> _cashToCollect = const {};
   bool _locationStarting = false;
+  LatLng? _me;
+  bool _locatingMe = false;
   bool _locationInFlight = false;
   bool _locationErrorShown = false;
 
@@ -156,6 +160,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
   }
 
   Future<void> _recordLocation(Position position) async {
+    if (mounted) setState(() => _me = LatLng(position.latitude, position.longitude));
     if (!_sharingLocation || _locationInFlight) return;
 
     final repo = ref.read(courierRepositoryProvider);
@@ -449,6 +454,21 @@ class _CourierPageState extends ConsumerState<CourierPage> {
     );
   }
 
+  /// Affiche la position du livreur sur la carte (sans la transmettre au client).
+  Future<void> _locateMe() async {
+    if (_locatingMe) return;
+    setState(() => _locatingMe = true);
+    try {
+      final position = await DeviceLocationService.current();
+      if (!mounted) return;
+      setState(() => _me = LatLng(position.latitude, position.longitude));
+    } catch (_) {
+      _showLocationMessage('Position indisponible : activez le GPS et autorisez la localisation.');
+    } finally {
+      if (mounted) setState(() => _locatingMe = false);
+    }
+  }
+
   Future<void> _openMissions() async {
     final taken = await showAvailableMissions(context);
     if (!mounted || !taken) return;
@@ -521,11 +541,21 @@ class _CourierPageState extends ConsumerState<CourierPage> {
             );
           }
 
+          final mapPoints = courierMapPoints(items);
           return ListView.separated(
             padding: const EdgeInsets.all(12),
-            itemCount: items.length,
+            itemCount: items.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (_, index) {
+            itemBuilder: (_, rawIndex) {
+              if (rawIndex == 0) {
+                return CourierMapCard(
+                  points: mapPoints,
+                  me: _me,
+                  locating: _locatingMe,
+                  onLocateMe: _locateMe,
+                );
+              }
+              final index = rawIndex - 1;
               final item = items[index];
               final status = item['status']?.toString();
 
@@ -550,6 +580,10 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       ListTile(
+                        leading: CircleAvatar(
+                          radius: 14,
+                          child: Text('${index + 1}'),
+                        ),
                         title: Text(
                           'Colis ${item['package_id']?.toString() ?? '-'}',
                         ),

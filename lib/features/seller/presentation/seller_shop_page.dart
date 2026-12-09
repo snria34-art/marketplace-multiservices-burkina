@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 
 class SellerShopPage extends ConsumerStatefulWidget {
@@ -12,6 +13,8 @@ class SellerShopPage extends ConsumerStatefulWidget {
 
 class _SellerShopPageState extends ConsumerState<SellerShopPage> {
   late Future<Map<String, dynamic>?> _future;
+  bool _locating = false;
+  Map<String, dynamic>? _location;
 
   @override
   void initState() {
@@ -47,7 +50,40 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
         .limit(1);
 
     if ((rows as List).isEmpty) return null;
-    return Map<String, dynamic>.from(rows.first as Map);
+    final shop = Map<String, dynamic>.from(rows.first as Map);
+    try {
+      final loc = await client.rpc('seller_shop_location', params: {'p_shop_id': shop['id']});
+      _location = loc is Map ? Map<String, dynamic>.from(loc) : null;
+    } catch (_) {
+      _location = null;
+    }
+    return shop;
+  }
+
+  /// Enregistre la position GPS actuelle : le livreur la voit sur sa carte.
+  Future<void> _saveLocation(Map<String, dynamic> shop) async {
+    if (_locating) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _locating = true);
+    try {
+      final position = await DeviceLocationService.current();
+      await ref.read(supabaseProvider)!.rpc('seller_set_shop_location', params: {
+        'p_shop_id': shop['id'],
+        'p_latitude': position.latitude,
+        'p_longitude': position.longitude,
+      });
+      if (!mounted) return;
+      setState(() {
+        _location = {'latitude': position.latitude, 'longitude': position.longitude};
+      });
+      messenger.showSnackBar(const SnackBar(content: Text('Position de la boutique enregistrée.')));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Position non enregistrée : activez le GPS et autorisez la localisation.')),
+      );
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   Future<void> _editHandling(Map<String, dynamic> shop) async {
@@ -217,6 +253,22 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
               ListTile(
                 leading: const Icon(Icons.location_on_outlined),
                 title: Text(shop['address']?.toString() ?? 'Non renseignée'),
+              ),
+              ListTile(
+                leading: Icon(
+                  _location == null ? Icons.my_location : Icons.check_circle,
+                  color: _location == null ? null : Colors.green,
+                ),
+                title: Text(_location == null
+                    ? 'Position GPS de la boutique non enregistrée'
+                    : 'Position GPS de la boutique enregistrée'),
+                subtitle: const Text(
+                    'Placez-vous dans la boutique puis touchez ici : les livreurs '
+                    'verront votre point de retrait sur leur carte.'),
+                trailing: _locating
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.edit_location_alt_outlined),
+                onTap: () => _saveLocation(shop),
               ),
               ListTile(
                 leading: const Icon(Icons.local_shipping_outlined),
