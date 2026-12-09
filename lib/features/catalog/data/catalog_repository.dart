@@ -42,6 +42,7 @@ class CatalogRepository {
     String? categoryId,
     Iterable<String>? categoryIds,
     String? search,
+    int? expiringWithinDays,
     int offset = 0,
     int limit = 24,
   }) async {
@@ -86,6 +87,17 @@ class CatalogRepository {
     }
 
     var query = client.from('products').select(columns).eq('status', 'ACTIVE');
+    if (expiringWithinDays != null) {
+      final today = DateTime.now();
+      String day(DateTime d) => d.toIso8601String().substring(0, 10);
+      final rows = await query
+          .eq('is_expirable', true)
+          .gte('expiry_date', day(today))
+          .lte('expiry_date', day(today.add(Duration(days: expiringWithinDays))))
+          .order('expiry_date', ascending: true)
+          .range(offset, end);
+      return _maps(rows);
+    }
     if (scopeIds != null) {
       query = scopeIds.length == 1
           ? query.eq('category_id', scopeIds.first)

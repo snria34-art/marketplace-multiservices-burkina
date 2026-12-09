@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/catalog/presentation/widgets/home_special_tabs.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/presentation/home_page.dart';
 import 'package:marketplace_multiservices_burkina/features/account/presentation/profile_page.dart';
 import 'package:marketplace_multiservices_burkina/core/diagnostics/error_reporter.dart';
@@ -312,6 +313,42 @@ void main() {
       expect(categoryGridRows(5), 1);
       expect(categoryGridRows(6), 2);
       expect(categoryGridRows(14), 3);
+    });
+  });
+
+  group('onglets bientot perimes et restaurants', () {
+    test('jours avant peremption', () {
+      final now = DateTime(2026, 12, 9, 15);
+      expect(daysUntilExpiry('2026-12-09', now), 0);
+      expect(daysUntilExpiry('2026-12-10', now), 1);
+      expect(daysUntilExpiry('2027-01-08', now), 30);
+      expect(daysUntilExpiry('2026-12-01', now), lessThan(0));
+      expect(daysUntilExpiry(null, now), isNull);
+      expect(expiryLabel(0), 'Expire aujourd’hui');
+      expect(expiryLabel(1), 'Expire demain');
+      expect(expiryLabel(12), 'Expire dans 12 jours');
+    });
+
+    test('plats disponibles en premier', () {
+      final dishes = restaurantDishes({
+        'restaurant_menus': [
+          {
+            'restaurant_menu_items': [
+              {'name': 'A', 'active': false, 'sort_order': 0},
+              {'name': 'B', 'active': true, 'sort_order': 2},
+              {'name': 'C', 'active': true, 'sort_order': 1},
+            ],
+          },
+        ],
+      });
+      expect(dishes.map((d) => d['name']), ['C', 'B', 'A']);
+      expect(dishIsAvailable(dishes.last), isFalse);
+      expect(restaurantDishes(const {}), isEmpty);
+    });
+
+    test('restaurant suspendu masque', () {
+      expect(restaurantIsOpen({'shops': {'status': 'ACTIVE'}}), isTrue);
+      expect(restaurantIsOpen({'shops': {'status': 'SUSPENDED'}}), isFalse);
     });
   });
 }

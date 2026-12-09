@@ -9,6 +9,7 @@ import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
 import 'widgets/category_visuals.dart';
 import 'widgets/image_search.dart';
+import 'widgets/home_special_tabs.dart';
 import 'widgets/product_grid.dart';
 
 /// Couleurs de l'accueil « vitrine » : rouge pour les prix et l'onglet actif,
@@ -26,23 +27,46 @@ class _Palette {
 class _HomeTab {
   const _HomeTab.recommended()
       : id = null,
+        kind = 'recommended',
         label = 'Recommandés',
         route = null,
         highlighted = false,
         icon = null;
 
   const _HomeTab.type(this.id, this.label)
-      : route = null,
+      : kind = 'type',
+        route = null,
+        highlighted = false,
+        icon = null;
+
+  /// Produits dont la date de péremption approche (anti-gaspillage).
+  const _HomeTab.expiry()
+      : id = null,
+        kind = 'expiry',
+        label = 'Bientôt périmés',
+        route = null,
+        highlighted = false,
+        icon = null;
+
+  /// Restaurants et plats encore disponibles.
+  const _HomeTab.restaurants()
+      : id = null,
+        kind = 'restaurants',
+        label = 'Restaurants',
+        route = null,
         highlighted = false,
         icon = null;
 
   final String? id;
+  final String kind;
   final String label;
   final String? route;
   final bool highlighted;
   final IconData? icon;
 
-  bool get isRecommended => id == null && route == null;
+  bool get isRecommended => kind == 'recommended';
+  bool get isExpiry => kind == 'expiry';
+  bool get isRestaurants => kind == 'restaurants';
 }
 
 class HomePage extends ConsumerStatefulWidget {
@@ -101,6 +125,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   List<_HomeTab> get _tabs => [
         const _HomeTab.recommended(),
+        const _HomeTab.expiry(),
+        const _HomeTab.restaurants(),
         for (final type in _metadata.types)
           _HomeTab.type(
             type['id']?.toString(),
@@ -125,6 +151,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     final repo = ref.read(catalogRepositoryProvider);
     if (repo == null) return;
 
+    // L'onglet Restaurants a son propre flux (plats), pas de grille produits.
+    if (_tab.isRestaurants) {
+      if (mounted) setState(() => _products = const []);
+      return;
+    }
+
     if (reset) {
       _page = 0;
       _hasMore = true;
@@ -142,6 +174,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             ? _tabCategories.map((c) => c['id'].toString())
             : null,
         search: _search,
+        expiringWithinDays: _tab.isExpiry ? expiryWindowDays : null,
         offset: _page * _pageSize,
         limit: _pageSize,
       );
@@ -243,7 +276,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
       ),
     );
-    if (index != null && mounted) _selectTab(_tabs[index + 1]);
+    if (index != null && mounted) _selectTab(_tabs[index + 3]);
   }
 
   @override
@@ -334,7 +367,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ),
                       ),
                     ),
-                  ..._productSlivers(),
+                  if (_tab.isRestaurants && _search.isEmpty)
+                    const SliverToBoxAdapter(child: RestaurantsFeed())
+                  else ...[
+                    if (_tab.isExpiry && _search.isEmpty)
+                      const SliverToBoxAdapter(child: ExpiryIntro()),
+                    ..._productSlivers(),
+                  ],
                   const SliverToBoxAdapter(child: SizedBox(height: 16)),
                 ],
               ),
@@ -384,7 +423,9 @@ class _HomePageState extends ConsumerState<HomePage> {
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'Aucun produit disponible pour le moment.',
+                _tab.isExpiry
+                    ? 'Aucun produit proche de sa date de péremption.'
+                    : 'Aucun produit disponible pour le moment.',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -486,7 +527,7 @@ class _SearchAndTabsHeader extends SliverPersistentHeaderDelegate {
   bool _isSelected(_HomeTab tab) =>
       tab.route == null &&
       tab.id == selected.id &&
-      tab.isRecommended == selected.isRecommended;
+      tab.kind == selected.kind;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
