@@ -14,6 +14,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/media/video_preview_controller_factory.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'widgets_delivery_code.dart';
+import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
+import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
@@ -748,6 +750,18 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                               const Expanded(child: Text('Numéro')),
                               SelectableText(formatOrderRef(order['order_number']),
                                   style: const TextStyle(fontWeight: FontWeight.w700)),
+                              IconButton(
+                                tooltip: 'Copier le numéro',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.copy, size: 18),
+                                onPressed: () async {
+                                  await Clipboard.setData(ClipboardData(
+                                      text: formatOrderRef(order['order_number'])));
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Numéro copié.')));
+                                },
+                              ),
                             ],
                           ),
                         ),
@@ -835,6 +849,22 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       '${_statusLabel(group['status']?.toString())} • ${group['subtotal']?.toString() ?? '0'} XOF',
                     ),
                     children: [
+                      if ((group['shop_id']?.toString() ?? '').isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.chat_bubble_outline),
+                            label: const Text('Contacter la boutique'),
+                            onPressed: () => contactShop(
+                              context,
+                              ref,
+                              shopId: group['shop_id'].toString(),
+                              shopName: group['shops'] is Map
+                                  ? (group['shops']['name']?.toString() ?? 'la boutique')
+                                  : 'la boutique',
+                            ),
+                          ),
+                        ),
                       ..._items(
                         group: group,
                         delivered: group['status']?.toString() == 'DELIVERED',
