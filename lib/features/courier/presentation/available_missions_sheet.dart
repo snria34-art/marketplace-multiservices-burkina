@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import 'courier_labels.dart';
 
 /// Missions disponibles : colis prêts sans livreur. Le premier qui prend la mission l'obtient.
 Future<bool> showAvailableMissions(BuildContext context) async {
@@ -103,7 +104,15 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
               }
               final rows = snapshot.data ?? const <Map<String, dynamic>>[];
               if (rows.isEmpty) {
-                return const Center(child: Text('Aucune mission pour le moment.'));
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Aucune mission pour le moment. Si vous êtes hors ligne, passez disponible dans l’espace livreur.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
               }
               return ListView.separated(
                 padding: const EdgeInsets.all(12),
@@ -118,7 +127,8 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
                       title: Text(r['shop_name']?.toString() ?? 'Boutique'),
                       subtitle: Text(
                         '${r['shop_address'] ?? ''}\n'
-                        'Vers : ${r['city'] ?? '—'} • Livraison ${r['delivery_fee'] ?? 0} FCFA',
+                        'Vers : ${r['city'] ?? '—'} • Livraison ${r['delivery_fee'] ?? 0} FCFA'
+                        '${missionTripLabel(r) == null ? '' : '\n${missionTripLabel(r)}'}',
                       ),
                       isThreeLine: true,
                       trailing: busy

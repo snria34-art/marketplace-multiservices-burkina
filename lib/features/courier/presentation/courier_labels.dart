@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 /// Libellé français de l'état d'une livraison côté livreur.
 String courierStatusLabel(String? status) => switch (status) {
       'ASSIGNED' => 'À accepter',
@@ -25,4 +27,40 @@ String courierDate(Object? raw) {
   if (d == null) return '';
   String two(int v) => v.toString().padLeft(2, '0');
   return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
+
+/// Raison de livraison impossible -> libellé.
+const deliveryIssueReasons = {
+  'CUSTOMER_ABSENT': 'Client absent',
+  'ADDRESS_NOT_FOUND': 'Adresse introuvable',
+  'CUSTOMER_REFUSED': 'Colis refusé par le client',
+  'OTHER': 'Autre problème',
+};
+
+/// Message lisible pour une erreur de signalement.
+String deliveryIssueError(Object error) {
+  final text = error.toString();
+  if (text.contains('issue_already_reported')) {
+    return 'Un problème a déjà été signalé pour ce colis il y a moins de 10 minutes.';
+  }
+  if (text.contains('active_courier_assignment_required')) {
+    return 'Cette mission n’est plus active.';
+  }
+  return 'Signalement impossible pour le moment.';
+}
+
+/// Estimation du trajet boutique > client : distance à vol d'oiseau et durée
+/// approximative en moto (25 km/h, détours de 30 % inclus). Null sans coordonnées.
+String? missionTripLabel(Map<String, dynamic> row) {
+  double? n(String key) => double.tryParse('${row[key]}');
+  final a = n('shop_latitude'), b = n('shop_longitude');
+  final c = n('delivery_latitude'), d = n('delivery_longitude');
+  if (a == null || b == null || c == null || d == null) return null;
+  final meters = const Distance()(LatLng(a, b), LatLng(c, d));
+  final km = meters / 1000;
+  final minutes = (km * 1.3 / 25 * 60).ceil().clamp(1, 600);
+  final distance = meters < 1000
+      ? '${meters.round()} m'
+      : '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
+  return 'Trajet environ $distance · $minutes min';
 }

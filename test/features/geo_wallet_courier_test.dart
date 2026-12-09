@@ -73,6 +73,25 @@ void main() {
       expect(courierDate('pas une date'), '');
       expect(courierDate('2026-12-09T16:44:00Z'), isNotEmpty);
     });
+
+    test('estimation du trajet d’une mission', () {
+      expect(missionTripLabel({'shop_latitude': 12.37, 'shop_longitude': -1.52}), isNull);
+      final label = missionTripLabel({
+        'shop_latitude': 12.3714,
+        'shop_longitude': -1.5197,
+        'delivery_latitude': '12.4000',
+        'delivery_longitude': '-1.5197',
+      });
+      expect(label, matches(RegExp(r'^Trajet environ 3,[12] km · \d+ min$')));
+      expect(label, contains('min'));
+    });
+
+    test('messages de signalement', () {
+      expect(deliveryIssueError('issue_already_reported'), contains('10 minutes'));
+      expect(deliveryIssueError('active_courier_assignment_required'), contains('plus active'));
+      expect(deliveryIssueError('autre'), contains('impossible'));
+      expect(deliveryIssueReasons.length, 4);
+    });
   });
 
   group('suivi de livraison', () {

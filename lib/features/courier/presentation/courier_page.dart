@@ -470,6 +470,79 @@ class _CourierPageState extends ConsumerState<CourierPage> {
     }
   }
 
+  Future<void> _reportIssue(Map<String, dynamic> item) async {
+    final packageId = item['package_id']?.toString();
+    if (packageId == null) return;
+    String reason = 'CUSTOMER_ABSENT';
+    final note = TextEditingController();
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Livraison impossible'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final e in deliveryIssueReasons.entries)
+                  ListTile(
+                    dense: true,
+                    leading: Icon(reason == e.key
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked),
+                    title: Text(e.value),
+                    onTap: () => setLocal(() => reason = e.key),
+                  ),
+                TextField(
+                  controller: note,
+                  maxLength: 500,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Précision (facultatif)',
+                  ),
+                ),
+                const Text(
+                  'Le client et l’équipe sont prévenus. Essayez d’abord de l’appeler.',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Signaler'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final text = note.text.trim();
+    note.dispose();
+    if (send != true || !mounted) return;
+    try {
+      await ref.read(supabaseProvider)?.rpc('courier_report_delivery_issue', params: {
+        'p_package_id': packageId,
+        'p_reason': reason,
+        'p_note': text.isEmpty ? null : text,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Problème signalé au client et à l’équipe.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(deliveryIssueError(error))),
+      );
+    }
+  }
+
   Future<void> _call(String phone) async {
     final opened = await launchUrl(Uri(scheme: 'tel', path: phone));
     if (!opened && mounted) {
@@ -538,6 +611,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
             return ListView(
               padding: const EdgeInsets.all(12),
               children: [
+                const _AvailabilityCard(),
                 const SizedBox(height: 24),
                 const Center(child: Text('Aucune livraison en cours.')),
                 const SizedBox(height: 12),
@@ -564,11 +638,17 @@ class _CourierPageState extends ConsumerState<CourierPage> {
             itemBuilder: (_, rawIndex) {
               if (rawIndex == items.length + 1) return const _CourierHistory();
               if (rawIndex == 0) {
-                return CourierMapCard(
-                  points: mapPoints,
-                  me: _me,
-                  locating: _locatingMe,
-                  onLocateMe: _locateMe,
+                return Column(
+                  children: [
+                    const _AvailabilityCard(),
+                    const SizedBox(height: 8),
+                    CourierMapCard(
+                      points: mapPoints,
+                      me: _me,
+                      locating: _locatingMe,
+                      onLocateMe: _locateMe,
+                    ),
+                  ],
                 );
               }
               final index = rawIndex - 1;
@@ -608,6 +688,22 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                         ),
                         trailing: _actions(item, status),
                       ),
+                      if (status == 'ACCEPTED' ||
+                          status == 'PICKED_UP' ||
+                          status == 'IN_TRANSIT')
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: TextButton.icon(
+                              onPressed: () => _reportIssue(item),
+                              icon: const Icon(Icons.report_problem_outlined,
+                                  color: Color(0xFFE5322D)),
+                              label: const Text('Livraison impossible',
+                                  style: TextStyle(color: Color(0xFFE5322D))),
+                            ),
+                          ),
+                        ),
                       if ((_cashToCollect['${item['package_id']}'] ?? 0) > 0)
                         Container(
                           width: double.infinity,
@@ -783,6 +879,73 @@ class _CourierHistoryState extends ConsumerState<_CourierHistory> {
           ),
         );
       },
+    );
+  }
+}
+
+
+/// Interrupteur disponible / hors ligne : hors ligne, plus aucune mission n'est proposée.
+class _AvailabilityCard extends ConsumerStatefulWidget {
+  const _AvailabilityCard();
+
+  @override
+  ConsumerState<_AvailabilityCard> createState() => _AvailabilityCardState();
+}
+
+class _AvailabilityCardState extends ConsumerState<_AvailabilityCard> {
+  bool? _available;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await ref.read(supabaseProvider)?.rpc('courier_is_available');
+      if (mounted) setState(() => _available = r == true);
+    } catch (_) {
+      if (mounted) setState(() => _available = null);
+    }
+  }
+
+  Future<void> _set(bool value) async {
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(supabaseProvider)
+          ?.rpc('courier_set_available', params: {'p_available': value});
+      if (mounted) setState(() => _available = value);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Changement impossible pour le moment.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final available = _available;
+    if (available == null) return const SizedBox.shrink();
+    return Card(
+      child: SwitchListTile(
+        value: available,
+        onChanged: _busy ? null : _set,
+        title: Text(available ? 'Je suis disponible' : 'Je suis hors ligne'),
+        subtitle: Text(available
+            ? 'Les nouvelles missions vous sont proposées.'
+            : 'Aucune nouvelle mission ne vous est proposée. Vos missions en cours continuent.'),
+        secondary: Icon(
+          available ? Icons.circle : Icons.circle_outlined,
+          color: available ? const Color(0xFF1A9A3C) : const Color(0xFF8C8C8C),
+        ),
+      ),
     );
   }
 }
