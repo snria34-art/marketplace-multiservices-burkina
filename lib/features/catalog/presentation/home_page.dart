@@ -416,12 +416,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     if (_products.isEmpty && !_loadingProducts) {
-      return const [
+      return [
         SliverFillRemaining(
           hasScrollBody: false,
           child: Center(
             child: Padding(
-              padding: EdgeInsets.all(24),
+              padding: const EdgeInsets.all(24),
               child: Text(
                 _tab.isExpiry
                     ? 'Aucun produit proche de sa date de péremption.'
