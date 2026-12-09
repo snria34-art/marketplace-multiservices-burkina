@@ -64,3 +64,15 @@ String? missionTripLabel(Map<String, dynamic> row) {
       : '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
   return 'Trajet environ $distance · $minutes min';
 }
+
+/// « À 1,2 km de vous » : distance à vol d'oiseau jusqu'à la boutique de la mission.
+String? distanceFromMeLabel(LatLng? me, Map<String, dynamic> row) {
+  final lat = double.tryParse('${row['shop_latitude']}');
+  final lng = double.tryParse('${row['shop_longitude']}');
+  if (me == null || lat == null || lng == null) return null;
+  final meters = const Distance()(me, LatLng(lat, lng));
+  final text = meters < 1000
+      ? '${meters.round()} m'
+      : '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+  return 'Boutique à $text de vous';
+}

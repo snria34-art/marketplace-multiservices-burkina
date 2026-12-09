@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 
@@ -69,6 +70,11 @@ class _AdminDispatchPageState extends ConsumerState<AdminDispatchPage> {
       appBar: AppBar(
         title: const Text('Affectation des livreurs'),
         actions: [
+          IconButton(
+            tooltip: 'Livraisons impossibles',
+            onPressed: () => context.push('/admin/livraisons-impossibles'),
+            icon: const Icon(Icons.report_problem_outlined),
+          ),
           IconButton(
             onPressed: () => setState(() => _future = _load()),
             icon: const Icon(Icons.refresh),

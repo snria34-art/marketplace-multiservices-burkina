@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:latlong2/latlong.dart';
+
+import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'courier_labels.dart';
 
@@ -27,12 +30,21 @@ class _AvailableMissions extends ConsumerStatefulWidget {
 class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
   late Future<List<Map<String, dynamic>>> _future = _load();
   String? _busyId;
+  LatLng? _me;
 
   Future<List<Map<String, dynamic>>> _load() async {
     final client = ref.read(supabaseProvider);
     if (client == null) return const [];
     final rows = await client.rpc('courier_available_packages');
     if (rows is! List) return const [];
+    // Position du livreur : facultative, jamais bloquante.
+    if (_me == null) {
+      try {
+        final p = await DeviceLocationService.current()
+            .timeout(const Duration(seconds: 6));
+        _me = LatLng(p.latitude, p.longitude);
+      } catch (_) {}
+    }
     return rows.map((r) => Map<String, dynamic>.from(r as Map)).toList();
   }
 
@@ -128,6 +140,7 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
                       subtitle: Text(
                         '${r['shop_address'] ?? ''}\n'
                         'Vers : ${r['city'] ?? '—'} • Livraison ${r['delivery_fee'] ?? 0} FCFA'
+                        '${distanceFromMeLabel(_me, r) == null ? '' : '\n${distanceFromMeLabel(_me, r)}'}'
                         '${missionTripLabel(r) == null ? '' : '\n${missionTripLabel(r)}'}',
                       ),
                       isThreeLine: true,

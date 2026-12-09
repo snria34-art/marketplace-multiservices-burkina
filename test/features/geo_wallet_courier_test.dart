@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:marketplace_multiservices_burkina/features/admin/presentation/admin_delivery_incidents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/account/presentation/wallet_page.dart';
 import 'package:marketplace_multiservices_burkina/features/courier/presentation/courier_labels.dart';
 import 'package:marketplace_multiservices_burkina/features/delivery/presentation/delivery_tracking_page.dart';
@@ -84,6 +86,18 @@ void main() {
       });
       expect(label, matches(RegExp(r'^Trajet environ 3,[12] km · \d+ min$')));
       expect(label, contains('min'));
+    });
+
+    test('distance jusqu’à la boutique', () {
+      final row = {'shop_latitude': 12.3714, 'shop_longitude': -1.5197};
+      expect(distanceFromMeLabel(null, row), isNull);
+      expect(distanceFromMeLabel(const LatLng(12.3714, -1.5197), {}), isNull);
+      expect(distanceFromMeLabel(const LatLng(12.3714, -1.5197), row), 'Boutique à 0 m de vous');
+      expect(distanceFromMeLabel(const LatLng(12.3814, -1.5197), row), startsWith('Boutique à 1,1 km'));
+    });
+
+    test('décisions de l’équipe', () {
+      expect(incidentResolutions.keys, ['REDELIVER', 'RETURN_TO_SHOP', 'CUSTOMER_CONTACTED', 'CLOSED']);
     });
 
     test('messages de signalement', () {

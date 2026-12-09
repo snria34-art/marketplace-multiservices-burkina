@@ -1,3 +1,4 @@
+import '../../features/admin/presentation/admin_delivery_incidents_page.dart';
 import '../../features/geo/villes_page.dart';
 import '../../features/account/presentation/wallet_page.dart';
 import '../../features/shop/presentation/shop_page.dart';
@@ -379,6 +380,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/livraisons',
         builder: (_, _) => const AdminDispatchPage(),
+      ),
+      GoRoute(
+        path: '/admin/livraisons-impossibles',
+        builder: (_, _) => const AdminDeliveryIncidentsPage(),
       ),
       GoRoute(
         path: '/admin/connexions',
