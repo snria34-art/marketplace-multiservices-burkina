@@ -177,7 +177,7 @@ void main() {
         companyAddressText({'address_line': 'Rue 1', 'sector': 'Secteur 30', 'city': 'Ouaga'}),
         'Rue 1, Secteur 30, Ouaga',
       );
-      expect(companyAddressText({'city': 'Bobo', 'sector': 'bobo'}), 'Bobo');
+      expect(companyAddressText({'sector': 'Bobo', 'city': 'bobo'}), 'Bobo');
       expect(companyAddressText(null), '');
     });
     test('messages d’erreur', () {
