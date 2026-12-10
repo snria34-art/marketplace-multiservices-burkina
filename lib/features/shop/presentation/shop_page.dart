@@ -68,6 +68,19 @@ List<Map<String, dynamic>> shopOffers(List<Map<String, dynamic>> products,
   return promo.take(max).toList();
 }
 
+/// Produits d'un onglet de la boutique : 0 Accueil (6 nouveautés),
+/// 1 Tous les produits, 3 Promotions (plus forte remise d'abord).
+List<Map<String, dynamic>> shopTabProducts(List<Map<String, dynamic>> all, int tab) {
+  switch (tab) {
+    case 0:
+      return all.take(6).toList();
+    case 3:
+      return shopOffers(all, max: all.length);
+    default:
+      return all;
+  }
+}
+
 /// La boutique est-elle en vacances à cette date ?
 bool shopOnVacation(Object? until, DateTime now) {
   final date = DateTime.tryParse(until?.toString() ?? '');
@@ -83,6 +96,8 @@ class _ShopData {
 
 class _ShopPageState extends ConsumerState<ShopPage> {
   late Future<_ShopData> _future;
+  int _tab = 0;
+  Future<List<Map<String, dynamic>>>? _reviews;
 
   @override
   void initState() {
@@ -127,6 +142,60 @@ class _ShopPageState extends ConsumerState<ShopPage> {
       Map<String, dynamic>.from(shop),
       [for (final r in rows as List) Map<String, dynamic>.from(r as Map)],
       following,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _loadReviews() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return const [];
+    final rows = await client
+        .from('reviews')
+        .select('id,product_id,rating,body,created_at')
+        .eq('shop_id', widget.shopId)
+        .order('created_at', ascending: false)
+        .limit(30);
+    return [for (final r in rows as List) Map<String, dynamic>.from(r as Map)];
+  }
+
+  /// Produits montrés selon l'onglet : Accueil = nouveautés, Tous les
+  /// produits, Promotions = produits en promotion.
+  List<Map<String, dynamic>> _visibleProducts(List<Map<String, dynamic>> all) =>
+      shopTabProducts(all, _tab);
+
+  Widget _productGrid(List<Map<String, dynamic>> products, dynamic catalog) {
+    return SliverPadding(
+      padding: const EdgeInsets.all(6),
+      sliver: SliverLayoutBuilder(
+        builder: (context, constraints) {
+          const gap = 6.0;
+          final columns = constraints.crossAxisExtent >= 700 ? 3 : 2;
+          final width =
+              (constraints.crossAxisExtent - gap * (columns - 1)) / columns;
+          return SliverGrid(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: gap,
+              mainAxisSpacing: gap,
+              mainAxisExtent: width + 112,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final product = products[index];
+                final path = firstProductImagePath(product);
+                return ProductTile(
+                  product: product,
+                  imageUrl: path == null || catalog == null
+                      ? Future.value(null)
+                      : catalog.productImageUrl(path),
+                  onOpen: () => context.push('/product/${product['id']}'),
+                  onAdd: () => addProductToCart(context, ref, product),
+                );
+              },
+              childCount: products.length,
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -207,62 +276,45 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                   ),
                 ),
                 SliverToBoxAdapter(
-                  child: _ShopOffers(
-                    offers: shopOffers(data.products),
+                  child: _ShopTabs(
+                    selected: _tab,
                     reviews: shopReviewCount(data.products),
-                    imageUrl: (p) {
-                      final path = firstProductImagePath(p);
-                      return path == null || catalog == null
-                          ? Future.value(null)
-                          : catalog.productImageUrl(path);
-                    },
+                    onSelected: (i) => setState(() {
+                      _tab = i;
+                      if (i == 2) _reviews ??= _loadReviews();
+                    }),
                   ),
                 ),
-                if (data.products.isEmpty)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: Text('Aucun produit pour le moment.')),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.all(6),
-                    sliver: SliverLayoutBuilder(
-                      builder: (context, constraints) {
-                        const gap = 6.0;
-                        final columns =
-                            constraints.crossAxisExtent >= 700 ? 3 : 2;
-                        final width =
-                            (constraints.crossAxisExtent - gap * (columns - 1)) /
-                                columns;
-                        return SliverGrid(
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: columns,
-                            crossAxisSpacing: gap,
-                            mainAxisSpacing: gap,
-                            mainAxisExtent: width + 112,
-                          ),
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final product = data.products[index];
-                              final path = firstProductImagePath(product);
-                              return ProductTile(
-                                product: product,
-                                imageUrl: path == null || catalog == null
-                                    ? Future.value(null)
-                                    : catalog.productImageUrl(path),
-                                onOpen: () => context
-                                    .push('/product/${product['id']}'),
-                                onAdd: () =>
-                                    addProductToCart(context, ref, product),
-                              );
-                            },
-                            childCount: data.products.length,
-                          ),
-                        );
+                if (_tab == 0)
+                  SliverToBoxAdapter(
+                    child: _ShopOffers(
+                      offers: shopOffers(data.products),
+                      reviews: shopReviewCount(data.products),
+                      imageUrl: (p) {
+                        final path = firstProductImagePath(p);
+                        return path == null || catalog == null
+                            ? Future.value(null)
+                            : catalog.productImageUrl(path);
                       },
                     ),
                   ),
+                if (_tab == 2)
+                  SliverToBoxAdapter(
+                    child: _ShopReviews(future: _reviews ?? _loadReviews()),
+                  )
+                else ...[
+                  if (_visibleProducts(data.products).isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Text(_tab == 3
+                            ? 'Aucune promotion pour le moment.'
+                            : 'Aucun produit pour le moment.'),
+                      ),
+                    )
+                  else
+                    _productGrid(_visibleProducts(data.products), catalog),
+                ],
               ],
             ),
           );
@@ -536,6 +588,108 @@ class _ShopOffers extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ShopTabs extends StatelessWidget {
+  const _ShopTabs({
+    required this.selected,
+    required this.reviews,
+    required this.onSelected,
+  });
+
+  final int selected;
+  final int reviews;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = ['Accueil', 'Tous les produits', 'Avis ($reviews)', 'Promotions'];
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      height: 46,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        itemCount: labels.length,
+        itemBuilder: (_, i) {
+          final active = i == selected;
+          return InkWell(
+            onTap: () => onSelected(i),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(labels[i],
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: active ? FontWeight.w800 : FontWeight.w400,
+                        color: active ? const Color(0xFFE5322D) : const Color(0xFF222222),
+                      )),
+                  const SizedBox(height: 4),
+                  Container(
+                    height: 3,
+                    width: active ? 26 : 0,
+                    color: const Color(0xFFE5322D),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ShopReviews extends StatelessWidget {
+  const _ShopReviews({required this.future});
+
+  final Future<List<Map<String, dynamic>>> future;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final rows = snap.data ?? const <Map<String, dynamic>>[];
+        if (snap.hasError || rows.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: Text('Pas encore d’avis.')),
+          );
+        }
+        return Container(
+          color: Colors.white,
+          child: Column(
+            children: [
+              for (final r in rows)
+                ListTile(
+                  title: Row(
+                    children: [
+                      for (var i = 0; i < 5; i++)
+                        Icon(i < _n(r['rating']).round() ? Icons.star : Icons.star_border,
+                            size: 15, color: const Color(0xFFE5322D)),
+                    ],
+                  ),
+                  subtitle: Text('${r['body'] ?? ''}'),
+                  onTap: r['product_id'] == null
+                      ? null
+                      : () => context.push('/product/${r['product_id']}'),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -377,6 +377,15 @@ void main() {
       expect(shopRating(products), 4.0);
       expect(shopRating([{'id': 'x'}]), isNull);
     });
+    test('produits par onglet', () {
+      final many = [
+        for (var i = 0; i < 9; i++)
+          {'id': '$i', 'price': 100, if (i == 7) 'compare_at_price': 200},
+      ];
+      expect(shopTabProducts(many, 0).length, 6);
+      expect(shopTabProducts(many, 1).length, 9);
+      expect(shopTabProducts(many, 3).map((p) => p['id']), ['7']);
+    });
     test('offres et vacances', () {
       expect(shopOffers(products).map((p) => p['id']), ['a', 'b']);
       final now = DateTime(2026, 12, 10);
