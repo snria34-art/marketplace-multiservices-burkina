@@ -89,6 +89,7 @@ import '../../features/admin/presentation/admin_stats_page.dart';
 import '../../features/admin/presentation/admin_disputes_page.dart';
 import '../../features/admin/presentation/owner_space_page.dart';
 import '../../features/admin/presentation/owner_terms_page.dart';
+import '../../features/admin/presentation/owner_delivery_page.dart';
 import '../../features/relay/presentation/relay_pages.dart';
 import '../../features/support/presentation/support_pages.dart';
 import '../../features/coupons/presentation/my_coupons_page.dart';
@@ -559,7 +560,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const AdminAssistantPage(),
       ),
       GoRoute(path: '/relais', builder: (_, _) => const RelayOperatorPage()),
-      GoRoute(path: '/admin/termes-interdits', builder: (_, _) => const OwnerTermsPage()),
+      GoRoute(path: '/admin/prix-livraison', builder: (_, _) => const OwnerDeliveryPage()),
       GoRoute(path: '/admin/termes-interdits', builder: (_, _) => const OwnerTermsPage()),
       GoRoute(path: '/aide', builder: (_, _) => const HelpPage()),
       GoRoute(

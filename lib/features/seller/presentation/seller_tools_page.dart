@@ -119,6 +119,7 @@ class SellerToolsPage extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/seller/payouts'),
           ),
+          if (flags.isOn('sponsored_ads'))
           ListTile(
             leading: const Icon(Icons.rocket_launch_outlined),
             title: const Text('Publicité (produits sponsorisés)'),

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_delivery_page.dart';
 import 'package:marketplace_multiservices_burkina/features/loyalty/presentation/rewards_hub_page.dart';
 import 'package:marketplace_multiservices_burkina/core/status/feature_flags.dart';
 import 'package:marketplace_multiservices_burkina/features/disputes/presentation/dispute_pages.dart' show disputeDeadlineLabel;
@@ -569,6 +570,32 @@ void main() {
     test('regroupe coupons, parrainage et portefeuille', () {
       expect(rewardsHubEntries.map((e) => e.$3),
           ['/mes-coupons', '/parrainage', '/portefeuille']);
+    });
+  });
+
+  group('prix de livraison propriétaire', () {
+    test('résumé lisible', () {
+      expect(
+          deliveryRuleSummary({
+            'min_distance_km': 0,
+            'max_distance_km': 5,
+            'base_fee': 1000,
+            'per_km_fee': 0,
+            'per_stop_fee': 0
+          }),
+          'de 0 à 5 km : 1000 FCFA de base');
+      expect(
+          deliveryRuleSummary({
+            'min_distance_km': 15,
+            'max_distance_km': null,
+            'base_fee': 2000,
+            'per_km_fee': 100,
+            'per_stop_fee': 0
+          }),
+          'à partir de 15 km : 2000 FCFA de base + 100 FCFA/km');
+    });
+    test('messages d\'erreur', () {
+      expect(deliveryErrorLabel('distance_invalid'), contains('Distances'));
     });
   });
 }
