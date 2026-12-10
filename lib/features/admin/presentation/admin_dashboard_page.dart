@@ -444,6 +444,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/support'),
+                icon: const Icon(Icons.support_agent),
+                label: const Text('Demandes d’aide'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/proprietaire'),
                 icon: const Icon(Icons.verified_user_outlined),
                 label: const Text('Espace propriétaire (vérifications, fonctions)'),

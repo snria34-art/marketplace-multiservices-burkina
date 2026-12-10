@@ -258,6 +258,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       (Icons.local_shipping_outlined, 'Chef des livreurs',
                           '/entreprise-livraison'),
                       (Icons.apps, 'Tous les modules', '/modules'),
+                      (Icons.help_outline, 'Aide et support', '/aide'),
                       (Icons.support_agent, 'Service client', '/messages'),
                       if (isSeller)
                         (Icons.storefront_outlined, 'Espace vendeur', '/seller')

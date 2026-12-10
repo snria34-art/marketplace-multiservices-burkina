@@ -3,6 +3,7 @@ import 'package:marketplace_multiservices_burkina/core/status/feature_flags.dart
 import 'package:marketplace_multiservices_burkina/features/disputes/presentation/dispute_pages.dart' show disputeDeadlineLabel;
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_space_page.dart';
 import 'package:marketplace_multiservices_burkina/features/relay/presentation/relay_pages.dart';
+import 'package:marketplace_multiservices_burkina/features/support/presentation/support_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/shop_chat/presentation/shop_chat_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/ai/presentation/shop_agents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop/presentation/shop_page.dart';
@@ -530,6 +531,21 @@ void main() {
       final l = shopTrustLabels({'repeat_rate': 42, 'reply_hours': 0.4, 'dispute_rate': 2});
       expect(l, ['Clients qui reviennent : 42 %', 'Répond en moins d’1 h', 'Litiges : 2 %']);
       expect(shopTrustLabels({'reply_hours': 5.2}), ['Répond en 5 h environ']);
+    });
+  });
+
+  group('centre d’aide', () {
+    test('messages d’erreur et thèmes', () {
+      expect(supportErrorLabel(Exception('too_many_open_tickets')), contains('5 demandes'));
+      expect(supportErrorLabel(Exception('autre')), 'Action impossible. Réessayez.');
+      expect(supportCategories.length, 6);
+      expect(supportStatusLabels['ANSWERED'], 'Réponse reçue');
+    });
+    test('la FAQ ne promet ni retour ni remboursement', () {
+      for (final q in supportFaq) {
+        expect('${q.$1} ${q.$2}'.toLowerCase(), isNot(contains('rembours')));
+        expect('${q.$1} ${q.$2}'.toLowerCase(), isNot(contains('garanti')));
+      }
     });
   });
 }

@@ -89,6 +89,7 @@ import '../../features/admin/presentation/admin_stats_page.dart';
 import '../../features/admin/presentation/admin_disputes_page.dart';
 import '../../features/admin/presentation/owner_space_page.dart';
 import '../../features/relay/presentation/relay_pages.dart';
+import '../../features/support/presentation/support_pages.dart';
 import '../../features/coupons/presentation/my_coupons_page.dart';
 import '../../features/shop_chat/presentation/shop_chat_pages.dart';
 import '../../features/legal/legal_texts.dart';
@@ -556,6 +557,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const AdminAssistantPage(),
       ),
       GoRoute(path: '/relais', builder: (_, _) => const RelayOperatorPage()),
+      GoRoute(path: '/aide', builder: (_, _) => const HelpPage()),
+      GoRoute(
+        path: '/aide/:id',
+        builder: (_, state) => SupportThreadPage(ticketId: state.pathParameters['id']!),
+      ),
+      GoRoute(path: '/admin/support', builder: (_, _) => const AdminSupportPage()),
       GoRoute(path: '/admin/points-relais', builder: (_, _) => const OwnerRelaysPage()),
       GoRoute(
         path: '/admin/proprietaire',
