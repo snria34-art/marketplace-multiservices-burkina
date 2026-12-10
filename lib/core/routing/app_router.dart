@@ -56,6 +56,7 @@ import '../../features/marketing/presentation/admin_marketing_pages.dart';
 import '../../features/seller/presentation/seller_vacation_page.dart';
 import '../../features/tax/presentation/tax_pages.dart';
 import '../../features/ai/presentation/ai_pages.dart';
+import '../../features/ai/presentation/shop_agents_page.dart';
 import '../../features/growth/presentation/growth_pages.dart';
 import '../../features/marketing/presentation/seller_marketing_pages.dart';
 import '../../features/modules/presentation/service_module_sliver.dart'
@@ -502,6 +503,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/assistante', builder: (_, _) => const ShoppingAssistantPage()),
       GoRoute(path: '/seller/assistante-ia', builder: (_, _) => const SellerAiPage()),
+      GoRoute(path: '/seller/agents-ia', builder: (_, _) => const ShopAgentsPage()),
       GoRoute(path: '/devis', builder: (_, _) => const MyRfqsPage()),
       GoRoute(path: '/seller/devis', builder: (_, _) => const SellerRfqsPage()),
       GoRoute(path: '/seller/ventes-flash', builder: (_, _) => const SellerFlashSalesPage()),

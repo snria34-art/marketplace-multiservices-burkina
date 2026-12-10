@@ -23,6 +23,12 @@ class SellerToolsPage extends StatelessWidget {
             onTap: () => context.push('/seller/assistante-ia'),
           ),
           ListTile(
+            leading: const Icon(Icons.smart_toy_outlined),
+            title: const Text('Agents de ma boutique (stock, promotions)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/agents-ia'),
+          ),
+          ListTile(
             leading: const Icon(Icons.request_quote_outlined),
             title: const Text('Demandes de devis (achats en gros)'),
             trailing: const Icon(Icons.chevron_right),

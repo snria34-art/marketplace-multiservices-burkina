@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/ai/presentation/shop_agents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop/presentation/shop_page.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/presentation/widgets/category_visuals.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/presentation/widgets/home_special_tabs.dart';
@@ -315,6 +316,33 @@ void main() {
       expect(categoryGridRows(5), 1);
       expect(categoryGridRows(6), 2);
       expect(categoryGridRows(14), 3);
+    });
+  });
+
+  group('agents de boutique', () {
+    final now = DateTime(2026, 12, 10);
+    Map<String, dynamic> p(String id, int q, {int res = 0, int low = 0, String? exp, String status = 'ACTIVE'}) => {
+          'id': id, 'name': 'P$id', 'status': status, 'low_stock_threshold': low,
+          'is_expirable': exp != null, 'expiry_date': exp,
+          'inventory': {'quantity': q, 'reserved_quantity': res},
+        };
+    test('agent stock', () {
+      final f = stockAgent([
+        p('a', 0), p('b', 5, low: 10), p('c', 100, exp: '2026-12-15'),
+        p('d', 100), p('e', 0, status: 'DRAFT'), p('f', 3, res: 3),
+      ], now);
+      expect(f.map((x) => x.productId), ['a', 'c', 'f', 'b']);
+      expect(f.first.title, 'Rupture de stock');
+    });
+    test('agent promotions', () {
+      final f = promoAgent([
+        p('a', 0, exp: '2026-12-12'), p('b', 20, exp: '2026-12-12'),
+        p('c', 80), p('d', 10),
+      ], now);
+      expect(f.map((x) => x.productId), ['b', 'c']);
+      expect(suggestedDiscount(3), 30);
+      expect(suggestedDiscount(10), 20);
+      expect(suggestedDiscount(25), 15);
     });
   });
 
