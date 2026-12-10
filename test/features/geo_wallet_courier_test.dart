@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/loyalty/presentation/rewards_hub_page.dart';
 import 'package:marketplace_multiservices_burkina/core/status/feature_flags.dart';
 import 'package:marketplace_multiservices_burkina/features/disputes/presentation/dispute_pages.dart' show disputeDeadlineLabel;
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_space_page.dart';
@@ -561,6 +562,13 @@ void main() {
     test('normalisation identique au serveur', () {
       expect(normalizeProhibitedTerm('  Cocaïne '), 'cocaine');
       expect(normalizeProhibitedTerm('Arme à feu'), 'arme a feu');
+    });
+  });
+
+  group('hub avantages', () {
+    test('regroupe coupons, parrainage et portefeuille', () {
+      expect(rewardsHubEntries.map((e) => e.$3),
+          ['/mes-coupons', '/parrainage', '/portefeuille']);
     });
   });
 }

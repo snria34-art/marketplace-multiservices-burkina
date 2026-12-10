@@ -99,6 +99,7 @@ import '../../features/disputes/presentation/dispute_pages.dart';
 import '../../features/counter/presentation/counter_page.dart';
 import '../../features/counter/presentation/staff_report_page.dart';
 import '../../features/referral/presentation/referral_page.dart';
+import '../../features/loyalty/presentation/rewards_hub_page.dart';
 import '../../features/admin/presentation/admin_finance_page.dart';
 import '../../features/admin/presentation/admin_partners_page.dart';
 import '../../features/admin/presentation/admin_security_page.dart';
@@ -613,6 +614,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/promotions', builder: (_, _) => const PromotionsPage()),
       GoRoute(path: '/mes-coupons', builder: (_, _) => const MyCouponsPage()),
+      GoRoute(path: '/avantages', builder: (_, _) => const RewardsHubPage()),
       GoRoute(path: '/parrainage', builder: (_, _) => const ReferralPage()),
       GoRoute(path: '/seller/shop', builder: (_, _) => const SellerShopPage()),
       GoRoute(path: '/seller/coupons', builder: (_, _) => const SellerCouponsPage()),
