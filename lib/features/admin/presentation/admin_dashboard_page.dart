@@ -444,6 +444,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/proprietaire'),
+                icon: const Icon(Icons.verified_user_outlined),
+                label: const Text('Espace propriétaire (vérifications, fonctions)'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/etat-app'),
                 icon: const Icon(Icons.health_and_safety_outlined),
                 label: const Text('État de l’App et erreurs'),

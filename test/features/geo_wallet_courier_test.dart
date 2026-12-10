@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:marketplace_multiservices_burkina/core/status/feature_flags.dart';
 import 'package:marketplace_multiservices_burkina/features/disputes/presentation/dispute_pages.dart' show disputeDeadlineLabel;
+import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_space_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop_chat/presentation/shop_chat_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/ai/presentation/shop_agents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop/presentation/shop_page.dart';
@@ -491,6 +492,21 @@ void main() {
     test('aucun délai pour un litige clos ou une date inconnue', () {
       expect(disputeDeadlineLabel('RESOLVED', created.toIso8601String(), DateTime.utc(2026, 12, 2)), isNull);
       expect(disputeDeadlineLabel('OPEN', null, DateTime.utc(2026, 12, 2)), isNull);
+    });
+  });
+
+  group('espace propriétaire', () {
+    test('liste seulement les vérifications en attente', () {
+      final items = ownerTodoItems({'sellers_pending': 2, 'couriers_pending': 0, 'disputes_open': '1'});
+      expect(items.length, 2);
+      expect(items.first.$2, 2);
+      expect(items.last.$3, '/admin/litiges');
+      expect(ownerTodoItems(const {}), isEmpty);
+    });
+
+    test('chaque interrupteur a un nom lisible', () {
+      expect(ownerFeatureLabels['group_buy']!.$1, 'Achat groupé');
+      expect(ownerFeatureLabels.length, 22);
     });
   });
 }
