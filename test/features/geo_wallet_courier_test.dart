@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/samples/presentation/sample_pages.dart';
+import 'package:marketplace_multiservices_burkina/features/resellers/presentation/reseller_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/marketing/presentation/seller_marketing_hub_page.dart';
 import 'package:marketplace_multiservices_burkina/features/legal/legal_texts.dart';
 import 'package:marketplace_multiservices_burkina/features/marketing/presentation/sponsored_feed.dart';
@@ -514,7 +516,7 @@ void main() {
 
     test('chaque interrupteur a un nom lisible', () {
       expect(ownerFeatureLabels['group_buy']!.$1, 'Achat groupé');
-      expect(ownerFeatureLabels.length, 22);
+      expect(ownerFeatureLabels.length, 23);
     });
   });
 
@@ -637,6 +639,15 @@ void main() {
       expect(off.any((e) => e.$3 == '/seller/publicite'), isFalse);
       expect(off.any((e) => e.$3 == '/seller/ventes-flash'), isFalse);
       expect(off.any((e) => e.$3 == '/seller/coupons'), isTrue);
+    });
+  });
+
+  group('échantillons et revendeurs', () {
+    test('prix de revente et messages', () {
+      expect(resalePrice(27500, 1500), 29000);
+      expect(sampleErrorLabel('sample_already_requested'), contains('déjà'));
+      expect(resellerErrorLabel('margin_invalid'), contains('marge'));
+      expect(sampleStatusLabels['ACCEPTED'], contains('boutique'));
     });
   });
 }

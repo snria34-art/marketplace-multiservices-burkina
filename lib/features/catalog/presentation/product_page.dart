@@ -17,6 +17,8 @@ import '../../growth/presentation/growth_pages.dart' show ShopBadgesRow;
 import '../../seller/presentation/seller_vacation_page.dart' show shopOnVacation, vacationLabel;
 import '../../marketing/presentation/marketing_widgets.dart';
 import 'widgets/product_illustration.dart';
+import '../../samples/presentation/sample_pages.dart' show SampleRequestCard;
+import '../../resellers/presentation/reseller_pages.dart' show ResellerPickCard;
 
 class _C {
   static const red = Color(0xFFE5322D);
@@ -663,6 +665,10 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                 ],
               ),
             ),
+          ),
+          SliverToBoxAdapter(child: SampleRequestCard(productId: widget.productId)),
+          SliverToBoxAdapter(
+            child: ResellerPickCard(productId: widget.productId, price: priceNum),
           ),
           // ---- Avis
           SliverToBoxAdapter(

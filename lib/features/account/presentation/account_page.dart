@@ -8,6 +8,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../seller/presentation/seller_staff_page.dart' show staffRoleLabels;
 import '../../../core/widgets/main_bottom_bar.dart';
+import '../../../core/status/feature_flags.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../checkout/presentation/orders_page.dart';
 
@@ -96,6 +97,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
 
   @override
   Widget build(BuildContext context) {
+    final acctFlags =
+        ref.watch(featureFlagsProvider).asData?.value ?? FeatureFlags.allOn;
     final user = ref.watch(supabaseProvider)?.auth.currentUser;
     final meta = user?.userMetadata ?? const <String, dynamic>{};
     final name = (meta['full_name'] ?? meta['name'] ?? user?.email ?? '')
@@ -259,6 +262,10 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                           '/entreprise-livraison'),
                       (Icons.apps, 'Tous les modules', '/modules'),
                       (Icons.card_giftcard, 'Mes avantages', '/avantages'),
+                      if (acctFlags.isOn('samples'))
+                        (Icons.inventory_2_outlined, 'Mes échantillons', '/mes-echantillons'),
+                      if (acctFlags.isOn('resellers'))
+                        (Icons.sell_outlined, 'Ma sélection de revendeur', '/revendeur'),
                       (Icons.help_outline, 'Aide et support', '/aide'),
                       (Icons.support_agent, 'Service client', '/messages'),
                       if (isSeller)
