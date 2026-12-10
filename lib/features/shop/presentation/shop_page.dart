@@ -20,6 +20,60 @@ class ShopPage extends ConsumerStatefulWidget {
   ConsumerState<ShopPage> createState() => _ShopPageState();
 }
 
+num _n(Object? v) => v is num ? v : num.tryParse(v?.toString() ?? '') ?? 0;
+
+Map<String, dynamic> _stats(Map<String, dynamic> p) {
+  final raw = p['product_sales_stats'];
+  if (raw is Map) return Map<String, dynamic>.from(raw);
+  if (raw is List && raw.isNotEmpty && raw.first is Map) {
+    return Map<String, dynamic>.from(raw.first as Map);
+  }
+  return const {};
+}
+
+/// Pièces vendues par la boutique (somme des produits).
+int shopSoldTotal(List<Map<String, dynamic>> products) =>
+    products.fold<int>(0, (sum, p) => sum + _n(_stats(p)['sold_total']).toInt());
+
+/// Nombre d'avis sur l'ensemble des produits.
+int shopReviewCount(List<Map<String, dynamic>> products) =>
+    products.fold<int>(0, (sum, p) => sum + _n(_stats(p)['reviews_count']).toInt());
+
+/// Note moyenne pondérée par le nombre d'avis ; null s'il n'y en a aucun.
+double? shopRating(List<Map<String, dynamic>> products) {
+  var total = 0.0;
+  var count = 0;
+  for (final p in products) {
+    final s = _stats(p);
+    final c = _n(s['reviews_count']).toInt();
+    if (c > 0) {
+      total += _n(s['rating_avg']).toDouble() * c;
+      count += c;
+    }
+  }
+  return count == 0 ? null : total / count;
+}
+
+/// Offres limitées : produits en promotion, plus forte remise d'abord.
+List<Map<String, dynamic>> shopOffers(List<Map<String, dynamic>> products,
+    {int max = 3}) {
+  double rate(Map<String, dynamic> p) {
+    final old = _n(p['compare_at_price']).toDouble();
+    final now = _n(p['price']).toDouble();
+    return old > now && old > 0 ? (old - now) / old : 0;
+  }
+
+  final promo = products.where((p) => rate(p) > 0).toList()
+    ..sort((a, b) => rate(b).compareTo(rate(a)));
+  return promo.take(max).toList();
+}
+
+/// La boutique est-elle en vacances à cette date ?
+bool shopOnVacation(Object? until, DateTime now) {
+  final date = DateTime.tryParse(until?.toString() ?? '');
+  return date != null && date.isAfter(now);
+}
+
 class _ShopData {
   const _ShopData(this.shop, this.products, this.following);
   final Map<String, dynamic>? shop;
@@ -42,7 +96,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
 
     final shop = await client
         .from('shops')
-        .select('id,name,description,logo_url,cover_url,address,status')
+        .select('id,name,description,logo_url,cover_url,address,status,verification_status,handling_hours,vacation_until,vacation_message')
         .eq('id', widget.shopId)
         .maybeSingle();
     if (shop == null) return const _ShopData(null, [], false);
@@ -100,7 +154,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
   Widget build(BuildContext context) {
     final catalog = ref.watch(catalogRepositoryProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Boutique')),
+      appBar: AppBar(title: const Text('Boutique'), actions: [IconButton(tooltip: 'Rechercher', icon: const Icon(Icons.search), onPressed: () => context.go('/'))]),
       body: FutureBuilder<_ShopData>(
         future: _future,
         builder: (context, snapshot) {
@@ -130,72 +184,38 @@ class _ShopPageState extends ConsumerState<ShopPage> {
             child: CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(
-                  child: Container(
-                    color: Colors.white,
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 30,
-                              backgroundImage:
-                                  logo.startsWith('http') ? NetworkImage(logo) : null,
-                              child: logo.startsWith('http')
-                                  ? null
-                                  : const Icon(Icons.storefront_outlined, size: 30),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(name,
-                                  style: const TextStyle(
-                                      fontSize: 20, fontWeight: FontWeight.w700)),
-                            ),
-                          ],
-                        ),
-                        if (description.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Text(description),
-                        ],
-                        if (address.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              const Icon(Icons.place_outlined, size: 18),
-                              const SizedBox(width: 4),
-                              Expanded(child: Text(address)),
-                            ],
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: FilledButton.icon(
-                                onPressed: _toggleFollow,
-                                icon: Icon(data.following
-                                    ? Icons.check
-                                    : Icons.add),
-                                label: Text(data.following ? 'Suivie' : 'Suivre'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () {
-                                  if (!_loggedIn()) return;
-                                  contactShop(context, ref,
-                                      shopId: widget.shopId, shopName: name);
-                                },
-                                icon: const Icon(Icons.chat_bubble_outline),
-                                label: const Text('Écrire'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                  child: _ShopHeader(
+                    name: name,
+                    logo: logo,
+                    sold: shopSoldTotal(data.products),
+                    rating: shopRating(data.products),
+                    verified:
+                        shop['verification_status']?.toString() == 'VERIFIED',
+                    handlingHours: shop['handling_hours'],
+                    vacation: shopOnVacation(shop['vacation_until'], DateTime.now())
+                        ? (shop['vacation_message']?.toString() ?? 'Boutique en vacances.')
+                        : null,
+                    description: description,
+                    address: address,
+                    following: data.following,
+                    onFollow: _toggleFollow,
+                    onChat: () {
+                      if (!_loggedIn()) return;
+                      contactShop(context, ref,
+                          shopId: widget.shopId, shopName: name);
+                    },
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: _ShopOffers(
+                    offers: shopOffers(data.products),
+                    reviews: shopReviewCount(data.products),
+                    imageUrl: (p) {
+                      final path = firstProductImagePath(p);
+                      return path == null || catalog == null
+                          ? Future.value(null)
+                          : catalog.productImageUrl(path);
+                    },
                   ),
                 ),
                 if (data.products.isEmpty)
@@ -247,6 +267,274 @@ class _ShopPageState extends ConsumerState<ShopPage> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _ShopHeader extends StatelessWidget {
+  const _ShopHeader({
+    required this.name,
+    required this.logo,
+    required this.sold,
+    required this.rating,
+    required this.verified,
+    required this.handlingHours,
+    required this.vacation,
+    required this.description,
+    required this.address,
+    required this.following,
+    required this.onFollow,
+    required this.onChat,
+  });
+
+  final String name;
+  final String logo;
+  final int sold;
+  final double? rating;
+  final bool verified;
+  final Object? handlingHours;
+  final String? vacation;
+  final String description;
+  final String address;
+  final bool following;
+  final VoidCallback onFollow;
+  final VoidCallback onChat;
+
+  @override
+  Widget build(BuildContext context) {
+    const red = Color(0xFFE5322D);
+    final stars = rating == null ? 0 : rating!.round().clamp(0, 5);
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  color: const Color(0xFFF1F1F1),
+                  child: logo.startsWith('http')
+                      ? Image.network(logo, fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(Icons.storefront_outlined, size: 30))
+                      : const Icon(Icons.storefront_outlined, size: 30),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            sold > 0 ? '$sold pièces vendues' : 'Nouvelle boutique',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12.5, color: Color(0xFF8A5A2B)),
+                          ),
+                        ),
+                        if (rating != null) ...[
+                          const SizedBox(width: 6),
+                          for (var i = 0; i < 5; i++)
+                            Icon(i < stars ? Icons.star : Icons.star_border,
+                                size: 14, color: red),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                children: [
+                  SizedBox(
+                    height: 32,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                          foregroundColor: red,
+                          side: const BorderSide(color: red),
+                          padding: const EdgeInsets.symmetric(horizontal: 12)),
+                      onPressed: onFollow,
+                      child: Text(following ? '✓ Suivie' : '+ Suivre'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 32,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                          foregroundColor: red,
+                          side: const BorderSide(color: red),
+                          padding: const EdgeInsets.symmetric(horizontal: 10)),
+                      onPressed: onChat,
+                      icon: const Icon(Icons.chat_bubble_outline, size: 15),
+                      label: const Text('Message'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F3F5),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Icon(verified ? Icons.verified_user : Icons.storefront_outlined,
+                    size: 18,
+                    color: verified ? const Color(0xFF1FA83C) : const Color(0xFF8C8C8C)),
+                const SizedBox(width: 6),
+                Text(verified ? 'Boutique vérifiée' : 'Boutique',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                const Spacer(),
+                if (handlingHours != null)
+                  Flexible(
+                    child: Text('Préparation : $handlingHours h',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF666666))),
+                  ),
+              ],
+            ),
+          ),
+          if (vacation != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF4D6),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text('🌴 $vacation', style: const TextStyle(fontSize: 12.5)),
+            ),
+          if (description.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(description, style: const TextStyle(fontSize: 13)),
+          ],
+          if (address.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(Icons.place_outlined, size: 16),
+                const SizedBox(width: 4),
+                Expanded(child: Text(address, style: const TextStyle(fontSize: 12.5))),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// « Offres limitées » de la boutique : trois produits en promotion.
+class _ShopOffers extends StatelessWidget {
+  const _ShopOffers({
+    required this.offers,
+    required this.reviews,
+    required this.imageUrl,
+  });
+
+  final List<Map<String, dynamic>> offers;
+  final int reviews;
+  final Future<String?> Function(Map<String, dynamic>) imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    const red = Color(0xFFE5322D);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: const Color(0xFFFFF1F1),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.local_offer, color: red, size: 18),
+              const SizedBox(width: 6),
+              const Text('Offres limitées',
+                  style: TextStyle(color: red, fontWeight: FontWeight.w800, fontSize: 16)),
+              const Spacer(),
+              if (reviews > 0)
+                Text('$reviews avis',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF666666))),
+            ],
+          ),
+          if (offers.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text('Pas d’offre en ce moment.',
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFF666666))),
+            )
+          else ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final offer in offers)
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => context.push('/product/${offer['id']}'),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AspectRatio(
+                              aspectRatio: 1,
+                              child: FutureBuilder<String?>(
+                                future: imageUrl(offer),
+                                builder: (_, img) => ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: img.data == null
+                                      ? Container(
+                                          color: Colors.white,
+                                          alignment: Alignment.center,
+                                          child: const Text('🛍️', style: TextStyle(fontSize: 28)))
+                                      : Image.network(img.data!, fit: BoxFit.cover),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(offer['name']?.toString() ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13)),
+                            Text('${offer['price']} FCFA',
+                                style: const TextStyle(
+                                    color: red, fontWeight: FontWeight.w800, fontSize: 14)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                for (var i = offers.length; i < 3; i++) const Expanded(child: SizedBox()),
+              ],
+            ),
+          ],
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Text('Tous les produits',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          ),
+        ],
       ),
     );
   }

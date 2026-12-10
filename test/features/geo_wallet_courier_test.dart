@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/shop/presentation/shop_page.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/presentation/widgets/category_visuals.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/presentation/widgets/home_special_tabs.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/presentation/home_page.dart';
@@ -314,6 +315,29 @@ void main() {
       expect(categoryGridRows(5), 1);
       expect(categoryGridRows(6), 2);
       expect(categoryGridRows(14), 3);
+    });
+  });
+
+  group('vitrine boutique', () {
+    final products = <Map<String, dynamic>>[
+      {'id': 'a', 'price': 100, 'compare_at_price': 200,
+       'product_sales_stats': {'sold_total': 10, 'reviews_count': 2, 'rating_avg': 5}},
+      {'id': 'b', 'price': 90, 'compare_at_price': 100,
+       'product_sales_stats': [{'sold_total': 5, 'reviews_count': 2, 'rating_avg': 3}]},
+      {'id': 'c', 'price': 50},
+    ];
+    test('totaux et note', () {
+      expect(shopSoldTotal(products), 15);
+      expect(shopReviewCount(products), 4);
+      expect(shopRating(products), 4.0);
+      expect(shopRating([{'id': 'x'}]), isNull);
+    });
+    test('offres et vacances', () {
+      expect(shopOffers(products).map((p) => p['id']), ['a', 'b']);
+      final now = DateTime(2026, 12, 10);
+      expect(shopOnVacation('2026-12-20', now), isTrue);
+      expect(shopOnVacation('2026-12-01', now), isFalse);
+      expect(shopOnVacation(null, now), isFalse);
     });
   });
 
