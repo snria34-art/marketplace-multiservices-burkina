@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/providers/repository_providers.dart';
 
 /// Recherche par photo : choisit une photo (appareil ou galerie), la réduit,
 /// demande les mots-clés à la fonction `search-by-image` et les renvoie.
@@ -118,3 +121,19 @@ Future<String?> searchByImage(
     return null;
   }
 }
+
+/// Vrai si la recherche par photo est configurée côté serveur. Un appel à vide
+/// reçoit 503 tant que la clé IA est absente ; toute autre réponse (ou une
+/// panne réseau) laisse le bouton visible.
+final imageSearchAvailableProvider = FutureProvider<bool>((ref) async {
+  final client = ref.watch(supabaseProvider);
+  if (client == null) return true;
+  try {
+    await client.functions.invoke('search-by-image', body: const {});
+    return true;
+  } on FunctionException catch (error) {
+    return !(error.status == 503 || error.status == 404);
+  } catch (_) {
+    return true;
+  }
+});
