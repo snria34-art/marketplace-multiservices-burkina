@@ -1,3 +1,4 @@
+// ignore_for_file: use_build_context_synchronously  (le helper _say vérifie context.mounted)
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
