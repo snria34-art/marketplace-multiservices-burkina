@@ -87,9 +87,27 @@ bool shopOnVacation(Object? until, DateTime now) {
   return date != null && date.isAfter(now);
 }
 
+/// Phrases de confiance affichées sur la vitrine ; une valeur absente n'est pas affichée.
+List<String> shopTrustLabels(Map<String, dynamic>? trust) {
+  if (trust == null) return const [];
+  final out = <String>[];
+  final repeat = num.tryParse('${trust['repeat_rate']}');
+  if (repeat != null) out.add('Clients qui reviennent : ${repeat.round()} %');
+  final reply = num.tryParse('${trust['reply_hours']}');
+  if (reply != null) {
+    out.add(reply < 1
+        ? 'Répond en moins d’1 h'
+        : 'Répond en ${reply.round()} h environ');
+  }
+  final dispute = num.tryParse('${trust['dispute_rate']}');
+  if (dispute != null) out.add('Litiges : ${dispute.round()} %');
+  return out;
+}
+
 class _ShopData {
-  const _ShopData(this.shop, this.products, this.following);
+  const _ShopData(this.shop, this.products, this.following, [this.trust]);
   final Map<String, dynamic>? shop;
+  final Map<String, dynamic>? trust;
   final List<Map<String, dynamic>> products;
   final bool following;
 }
@@ -138,10 +156,17 @@ class _ShopPageState extends ConsumerState<ShopPage> {
       } catch (_) {}
     }
 
+    Map<String, dynamic>? trust;
+    try {
+      final t = await client.rpc('shop_trust_stats', params: {'p_shop_id': widget.shopId});
+      if (t is Map) trust = Map<String, dynamic>.from(t);
+    } catch (_) {}
+
     return _ShopData(
       Map<String, dynamic>.from(shop),
       [for (final r in rows as List) Map<String, dynamic>.from(r as Map)],
       following,
+      trust,
     );
   }
 
@@ -266,6 +291,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                         : null,
                     description: description,
                     address: address,
+                    trustLabels: shopTrustLabels(data.trust),
                     following: data.following,
                     onFollow: _toggleFollow,
                     onChat: () {
@@ -335,6 +361,7 @@ class _ShopHeader extends StatelessWidget {
     required this.vacation,
     required this.description,
     required this.address,
+    required this.trustLabels,
     required this.following,
     required this.onFollow,
     required this.onChat,
@@ -349,6 +376,7 @@ class _ShopHeader extends StatelessWidget {
   final String? vacation;
   final String description;
   final String address;
+  final List<String> trustLabels;
   final bool following;
   final VoidCallback onFollow;
   final VoidCallback onChat;
@@ -465,6 +493,25 @@ class _ShopHeader extends StatelessWidget {
               ],
             ),
           ),
+          if (trustLabels.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final t in trustLabels)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF6EC),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(t, style: const TextStyle(fontSize: 11.5, color: Color(0xFF1B6B2D))),
+                    ),
+                ],
+              ),
+            ),
           if (vacation != null)
             Container(
               width: double.infinity,

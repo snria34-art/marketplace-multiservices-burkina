@@ -522,4 +522,14 @@ void main() {
       expect(relayErrorLabel(Exception('autre')), 'Action impossible. Réessayez.');
     });
   });
+
+  group('confiance de la boutique', () {
+    test('phrases affichées seulement quand les chiffres existent', () {
+      expect(shopTrustLabels(null), isEmpty);
+      expect(shopTrustLabels({'repeat_rate': null, 'reply_hours': null, 'dispute_rate': null}), isEmpty);
+      final l = shopTrustLabels({'repeat_rate': 42, 'reply_hours': 0.4, 'dispute_rate': 2});
+      expect(l, ['Clients qui reviennent : 42 %', 'Répond en moins d’1 h', 'Litiges : 2 %']);
+      expect(shopTrustLabels({'reply_hours': 5.2}), ['Répond en 5 h environ']);
+    });
+  });
 }
