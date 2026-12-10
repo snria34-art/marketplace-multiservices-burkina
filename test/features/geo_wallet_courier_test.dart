@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/marketing/presentation/seller_marketing_hub_page.dart';
 import 'package:marketplace_multiservices_burkina/features/legal/legal_texts.dart';
 import 'package:marketplace_multiservices_burkina/features/marketing/presentation/sponsored_feed.dart';
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_delivery_page.dart';
@@ -624,6 +625,18 @@ void main() {
       expect(kTermsText.contains('remboursé intégralement'), isFalse);
       expect(kTermsText.contains('l’acheteur est alors remboursé'), isFalse);
       expect(kTermsText.contains('ne sont pas garanties'), isTrue);
+    });
+  });
+
+  group('hub marketing vendeur', () {
+    test('masque la publicité quand l\'interrupteur est éteint', () {
+      final on = visibleMarketingEntries(const FeatureFlags());
+      expect(on.any((e) => e.$3 == '/seller/publicite'), isTrue);
+      final off = visibleMarketingEntries(
+          const FeatureFlags({'sponsored_ads': false, 'flash_sales': false}));
+      expect(off.any((e) => e.$3 == '/seller/publicite'), isFalse);
+      expect(off.any((e) => e.$3 == '/seller/ventes-flash'), isFalse);
+      expect(off.any((e) => e.$3 == '/seller/coupons'), isTrue);
     });
   });
 }

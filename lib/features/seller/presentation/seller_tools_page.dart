@@ -42,6 +42,12 @@ class SellerToolsPage extends ConsumerWidget {
             onTap: () => context.push('/seller/devis'),
           ),
           ListTile(
+            leading: const Icon(Icons.campaign_outlined),
+            title: const Text('Marketing (coupons, promotions, publicité)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/marketing'),
+          ),
+          ListTile(
             leading: const Icon(Icons.bolt),
             title: const Text('Ventes flash'),
             trailing: const Icon(Icons.chevron_right),

@@ -101,6 +101,7 @@ import '../../features/counter/presentation/counter_page.dart';
 import '../../features/counter/presentation/staff_report_page.dart';
 import '../../features/referral/presentation/referral_page.dart';
 import '../../features/loyalty/presentation/rewards_hub_page.dart';
+import '../../features/marketing/presentation/seller_marketing_hub_page.dart';
 import '../../features/admin/presentation/admin_finance_page.dart';
 import '../../features/admin/presentation/admin_partners_page.dart';
 import '../../features/admin/presentation/admin_security_page.dart';
@@ -618,6 +619,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/avantages', builder: (_, _) => const RewardsHubPage()),
       GoRoute(path: '/parrainage', builder: (_, _) => const ReferralPage()),
       GoRoute(path: '/seller/shop', builder: (_, _) => const SellerShopPage()),
+      GoRoute(path: '/seller/marketing', builder: (_, _) => const SellerMarketingHubPage()),
       GoRoute(path: '/seller/coupons', builder: (_, _) => const SellerCouponsPage()),
       GoRoute(path: '/seller/promotions', builder: (_, _) => const SellerPromotionsPage()),
       GoRoute(path: '/seller/clients', builder: (_, _) => const SellerClientsPage()),
