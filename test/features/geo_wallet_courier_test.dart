@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/core/status/feature_flags.dart';
 import 'package:marketplace_multiservices_burkina/features/shop_chat/presentation/shop_chat_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/ai/presentation/shop_agents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop/presentation/shop_page.dart';
@@ -459,6 +460,20 @@ void main() {
     test('restaurant suspendu masque', () {
       expect(restaurantIsOpen({'shops': {'status': 'ACTIVE'}}), isTrue);
       expect(restaurantIsOpen({'shops': {'status': 'SUSPENDED'}}), isFalse);
+    });
+  });
+
+  group('interrupteurs de fonctions', () {
+    test('une fonction inconnue reste activée', () {
+      expect(FeatureFlags.allOn.isOn('group_buy'), isTrue);
+      expect(const FeatureFlags({'group_buy': false}).isOn('flash_sales'), isTrue);
+    });
+
+    test('lecture de la réponse du serveur', () {
+      final f = FeatureFlags.fromJson({'group_buy': false, 'rfq': true});
+      expect(f.isOn('group_buy'), isFalse);
+      expect(f.isOn('rfq'), isTrue);
+      expect(FeatureFlags.fromJson(null).isOn('rfq'), isTrue);
     });
   });
 }

@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class SellerToolsPage extends StatelessWidget {
+import '../../../core/status/feature_flags.dart';
+
+class SellerToolsPage extends ConsumerWidget {
   const SellerToolsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final flags = ref.watch(featureFlagsProvider).asData?.value ?? FeatureFlags.allOn;
     return Scaffold(
       appBar: AppBar(title: const Text('Espace vendeur')),
       body: ListView(
@@ -16,19 +20,22 @@ class SellerToolsPage extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/seller/dashboard'),
           ),
-          ListTile(
+          if (flags.isOn('ai_shopping_assistant'))
+            ListTile(
             leading: const Icon(Icons.auto_awesome),
             title: const Text('Assistante IA (descriptions, réponses, conseils)'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/seller/assistante-ia'),
           ),
-          ListTile(
+          if (flags.isOn('shop_ai_agents'))
+            ListTile(
             leading: const Icon(Icons.smart_toy_outlined),
             title: const Text('Agents de ma boutique (stock, promotions)'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/seller/agents-ia'),
           ),
-          ListTile(
+          if (flags.isOn('rfq'))
+            ListTile(
             leading: const Icon(Icons.request_quote_outlined),
             title: const Text('Demandes de devis (achats en gros)'),
             trailing: const Icon(Icons.chevron_right),

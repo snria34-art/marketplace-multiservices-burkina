@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/status/feature_flags.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
 import 'widgets/category_visuals.dart';
@@ -138,14 +139,17 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   /// Les ~20 onglets de la barre d'accueil (comme Pinduoduo) ; les autres
   /// familles restent accessibles par « Tous les rayons ».
+  FeatureFlags get _flags =>
+      ref.watch(featureFlagsProvider).asData?.value ?? FeatureFlags.allOn;
+
   List<_HomeTab> get _tabs {
     final bySlug = {
       for (final type in _metadata.types) type['slug']?.toString(): type,
     };
     return [
       const _HomeTab.recommended(),
-      const _HomeTab.expiry(),
-      const _HomeTab.restaurants(),
+      if (_flags.isOn('expiry_tab')) const _HomeTab.expiry(),
+      if (_flags.isOn('restaurants')) const _HomeTab.restaurants(),
       for (final slug in homeStripSlugs)
         if (bySlug[slug] != null) _typeTab(bySlug[slug]!),
     ];
@@ -339,7 +343,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     // Une seule rangée de raccourcis (comme Pinduoduo), le
                     // reste de l'écran est pour les produits.
                     SliverToBoxAdapter(
-                      child: _ShortcutRow(onAllAisles: _showAllAisles),
+                      child: _ShortcutRow(onAllAisles: _showAllAisles, flags: _flags),
                     ),
                   if (_tab.isRecommended && _search.isEmpty)
                     const SliverToBoxAdapter(child: HomeDealsStrip()),
@@ -879,9 +883,10 @@ class _RankingStrip extends StatelessWidget {
 /// Une rangée de 5 raccourcis ronds, comme « 限时秒杀 · 9块9特卖 · … » sur
 /// Pinduoduo. Les rayons complets s'ouvrent seulement à la demande.
 class _ShortcutRow extends StatelessWidget {
-  const _ShortcutRow({required this.onAllAisles});
+  const _ShortcutRow({required this.onAllAisles, required this.flags});
 
   final VoidCallback onAllAisles;
+  final FeatureFlags flags;
 
   @override
   Widget build(BuildContext context) {
@@ -918,8 +923,10 @@ class _ShortcutRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: [
-          item('⚡', 'Vente flash', const Color(0xFFFFE8E6), () => context.push('/promotions')),
-          item('👥', 'Achat groupé', const Color(0xFFE6F4EA), () => context.push('/group-buy')),
+          if (flags.isOn('flash_sales'))
+            item('⚡', 'Vente flash', const Color(0xFFFFE8E6), () => context.push('/promotions')),
+          if (flags.isOn('group_buy'))
+            item('👥', 'Achat groupé', const Color(0xFFE6F4EA), () => context.push('/group-buy')),
           item('💳', 'Recharge', const Color(0xFFE6F1FB), () => context.push('/portefeuille')),
           item('🏆', 'Top ventes', const Color(0xFFFFF4D6), () => context.push('/top-ventes')),
           item('▦', 'Autres', const Color(0xFFEAF1FF), onAllAisles),
