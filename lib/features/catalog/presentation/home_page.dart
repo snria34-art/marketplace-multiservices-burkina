@@ -127,6 +127,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       if (_flags.isOn('sponsored_ads')) {
         final ads = await repo.sponsored(limit: 6);
         if (mounted) setState(() => _ads = ads);
+        unawaited(repo.recordAdEvents(
+            [for (final a in ads) '${a['id']}'], 'impression'));
       }
     } catch (_) {}
     await _loadProducts(reset: true);
