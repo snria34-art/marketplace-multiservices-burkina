@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../../marketing/presentation/marketing_widgets.dart';
+import '../../marketing/presentation/sponsored_feed.dart';
 import '../../growth/presentation/growth_pages.dart' show DishOfDayStrip, FlashSaleStrip;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -84,6 +86,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   late Future<_CatalogMetadata> _metadataFuture;
   List<Map<String, dynamic>> _products = [];
+  List<Map<String, dynamic>> _ads = const [];
   _HomeTab _tab = const _HomeTab.recommended();
   String? _selectedCategoryId;
   String _search = '';
@@ -120,6 +123,12 @@ class _HomePageState extends ConsumerState<HomePage> {
       repo.categories(),
     ]);
     _metadata = _CatalogMetadata(types: results[0], categories: results[1]);
+    try {
+      if (_flags.isOn('sponsored_ads')) {
+        final ads = await repo.sponsored(limit: 6);
+        if (mounted) setState(() => _ads = ads);
+      }
+    } catch (_) {}
     await _loadProducts(reset: true);
     return _metadata;
   }
@@ -457,6 +466,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     final catalog = ref.read(catalogRepositoryProvider);
+    final feed = _tab.isRecommended && _search.isEmpty
+        ? weaveSponsored(_products, _ads)
+        : [for (final p in _products) (p, false)];
 
     return [
       SliverPadding(
@@ -478,23 +490,51 @@ class _HomePageState extends ConsumerState<HomePage> {
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
-                  if (index >= _products.length) {
+                  if (index >= feed.length) {
                     return const Center(
                       child: CircularProgressIndicator(color: _Palette.red),
                     );
                   }
-                  final product = _products[index];
+                  final product = feed[index].$1;
+                  final sponsored = feed[index].$2;
                   final storagePath = _firstImagePath(product);
-                  return ProductTile(
+                  final tile = ProductTile(
                     product: product,
-                    onOpen: () => context.push('/product/${product['id']}'),
+                    onOpen: () {
+                      if (sponsored) {
+                        unawaited(catalog?.recordAdEvents(
+                            ['${product['id']}'], 'click'));
+                      }
+                      context.push('/product/${product['id']}');
+                    },
                     imageUrl: storagePath == null || catalog == null
                         ? Future.value(null)
                         : catalog.productImageUrl(storagePath),
                     onAdd: () => _addToCart(product),
                   );
+                  if (!sponsored) return tile;
+                  return Stack(children: [
+                    Positioned.fill(child: tile),
+                    const Positioned(
+                      top: 6,
+                      left: 6,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color(0xCC000000),
+                          borderRadius: BorderRadius.all(Radius.circular(4)),
+                        ),
+                        child: Padding(
+                          padding:
+                              EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          child: Text('Sponsorisé',
+                              style: TextStyle(
+                                  color: Colors.white, fontSize: 10)),
+                        ),
+                      ),
+                    ),
+                  ]);
                 },
-                childCount: _products.length + (_loadingProducts ? 1 : 0),
+                childCount: feed.length + (_loadingProducts ? 1 : 0),
               ),
             );
           },

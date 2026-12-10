@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/marketing/presentation/sponsored_feed.dart';
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_delivery_page.dart';
 import 'package:marketplace_multiservices_burkina/features/loyalty/presentation/rewards_hub_page.dart';
 import 'package:marketplace_multiservices_burkina/core/status/feature_flags.dart';
@@ -596,6 +597,24 @@ void main() {
     });
     test('messages d\'erreur', () {
       expect(deliveryErrorLabel('distance_invalid'), contains('Distances'));
+    });
+  });
+
+  group('publicité dans la liste', () {
+    test('un produit sponsorisé toutes les 9 cases, sans doublon', () {
+      final products = [for (var i = 0; i < 16; i++) {'id': 'p$i'}];
+      final ads = [
+        {'id': 'p3'},
+        {'id': 'a1'},
+        {'id': 'a2'},
+      ];
+      final feed = weaveSponsored(products, ads);
+      expect(feed.length, 18);
+      expect(feed[8].$1['id'], 'a1');
+      expect(feed[8].$2, isTrue);
+      expect(feed[17].$1['id'], 'a2');
+      expect(feed.where((e) => e.$2).length, 2);
+      expect(weaveSponsored(products, const []).length, 16);
     });
   });
 }
