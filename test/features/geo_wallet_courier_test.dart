@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:marketplace_multiservices_burkina/core/status/feature_flags.dart';
+import 'package:marketplace_multiservices_burkina/features/disputes/presentation/dispute_pages.dart' show disputeDeadlineLabel;
 import 'package:marketplace_multiservices_burkina/features/shop_chat/presentation/shop_chat_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/ai/presentation/shop_agents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop/presentation/shop_page.dart';
@@ -474,6 +475,22 @@ void main() {
       expect(f.isOn('group_buy'), isFalse);
       expect(f.isOn('rfq'), isTrue);
       expect(FeatureFlags.fromJson(null).isOn('rfq'), isTrue);
+    });
+  });
+
+  group('délai de réponse aux litiges', () {
+    final created = DateTime.utc(2026, 12, 1, 8);
+    test('délai restant puis dépassé', () {
+      expect(disputeDeadlineLabel('OPEN', created.toIso8601String(), DateTime.utc(2026, 12, 1, 20)),
+          'Répondre sous 2 j 12 h');
+      expect(disputeDeadlineLabel('OPEN', created.toIso8601String(), DateTime.utc(2026, 12, 4, 7, 30)),
+          'Répondre sous 30 min');
+      expect(disputeDeadlineLabel('UNDER_REVIEW', created.toIso8601String(), DateTime.utc(2026, 12, 5)),
+          'Délai de réponse dépassé');
+    });
+    test('aucun délai pour un litige clos ou une date inconnue', () {
+      expect(disputeDeadlineLabel('RESOLVED', created.toIso8601String(), DateTime.utc(2026, 12, 2)), isNull);
+      expect(disputeDeadlineLabel('OPEN', null, DateTime.utc(2026, 12, 2)), isNull);
     });
   });
 }

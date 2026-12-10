@@ -12,6 +12,22 @@ const disputeStatusLabels = {
   'CLOSED': 'Clos',
 };
 
+/// Délai laissé à la boutique pour répondre à un litige.
+const disputeResponseHours = 72;
+
+/// Texte du délai de réponse, ou null quand le litige est clos ou la date inconnue.
+String? disputeDeadlineLabel(Object? status, Object? createdAt, DateTime now) {
+  if (status != 'OPEN' && status != 'UNDER_REVIEW') return null;
+  final created = DateTime.tryParse('$createdAt');
+  if (created == null) return null;
+  final due = created.add(const Duration(hours: disputeResponseHours));
+  final left = due.difference(now);
+  if (left.isNegative) return 'Délai de réponse dépassé';
+  if (left.inHours >= 24) return 'Répondre sous ${left.inDays} j ${left.inHours % 24} h';
+  if (left.inHours >= 1) return 'Répondre sous ${left.inHours} h';
+  return 'Répondre sous ${left.inMinutes} min';
+}
+
 /// Fil d'un litige (client ou boutique) : messages de chacun et de l'administration.
 class DisputeThreadPage extends ConsumerStatefulWidget {
   const DisputeThreadPage({super.key, required this.disputeId});
@@ -107,6 +123,7 @@ class _DisputeThreadPageState extends ConsumerState<DisputeThreadPage> {
                   leading: const Icon(Icons.gavel_outlined),
                   title: Text('${d['reason']}'),
                   subtitle: Text('${disputeStatusLabels[d['status']] ?? d['status']}'
+                      '${disputeDeadlineLabel(d['status'], d['created_at'], DateTime.now()) == null ? '' : '\n${disputeDeadlineLabel(d['status'], d['created_at'], DateTime.now())}'}'
                       '${d['resolution'] == null ? '' : '\nDécision : ${d['resolution']}'}'),
                 ),
               ),
@@ -205,7 +222,8 @@ class SellerDisputesPage extends ConsumerWidget {
                       ListTile(
                         leading: const Icon(Icons.gavel_outlined),
                         title: Text('${d['reason']}'),
-                        subtitle: Text(disputeStatusLabels[d['status']] ?? '${d['status']}'),
+                        subtitle: Text(disputeStatusLabels[d['status']] ?? '${d['status']}'
+                            '${disputeDeadlineLabel(d['status'], d['created_at'], DateTime.now()) == null ? '' : ' · ${disputeDeadlineLabel(d['status'], d['created_at'], DateTime.now())}'}'),
                         onTap: () => context.push('/litiges/${d['id']}'),
                       ),
                   ],
