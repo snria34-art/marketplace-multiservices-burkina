@@ -6,6 +6,19 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
+import '../../ai/presentation/ai_pages.dart' show callAssistant, aiErrorMessage;
+
+/// Dernière question du client dans une discussion (messages qui ne sont pas
+/// les nôtres), ou null s'il n'y en a pas.
+String? lastCustomerQuestion(List<Map> messages) {
+  for (final m in messages.reversed) {
+    if (m['mine'] != true) {
+      final body = '${m['body'] ?? ''}'.trim();
+      if (body.isNotEmpty) return body;
+    }
+  }
+  return null;
+}
 
 String _chatError(Object e) {
   final t = e.toString();
@@ -150,6 +163,7 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
   final _scroll = ScrollController();
   Timer? _timer;
   bool _sending = false;
+  bool _suggesting = false;
 
   @override
   void initState() {
@@ -208,6 +222,31 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
     }
   }
 
+  /// L'IA propose une réponse que la boutique relit, corrige et envoie
+  /// elle-même : rien n'est envoyé automatiquement.
+  Future<void> _suggest(String? shopName) async {
+    final messages = (_data?['messages'] as List? ?? const []).whereType<Map>().toList();
+    final question = lastCustomerQuestion(messages);
+    if (question == null || _suggesting) return;
+    setState(() => _suggesting = true);
+    try {
+      final r = await callAssistant(ref, 'seller_reply',
+          payload: {'question': question, 'product_name': shopName ?? ''});
+      final reply = '${r['reply'] ?? ''}'.trim();
+      if (mounted && reply.isNotEmpty) {
+        _input.text = reply;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Suggestion prête : relisez-la, complétez les [crochets], puis envoyez.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(aiErrorMessage(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _suggesting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = _data;
@@ -263,6 +302,20 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
                         },
                       ),
                     ),
+                    if (d['side'] == 'SHOP')
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: TextButton.icon(
+                            onPressed: _suggesting ? null : () => _suggest(d['shop_name']?.toString()),
+                            icon: _suggesting
+                                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Icon(Icons.auto_awesome, size: 16),
+                            label: const Text('Suggérer une réponse (IA)'),
+                          ),
+                        ),
+                      ),
                     SafeArea(
                       top: false,
                       child: Padding(

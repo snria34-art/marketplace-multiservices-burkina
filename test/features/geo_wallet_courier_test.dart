@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/shop_chat/presentation/shop_chat_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/ai/presentation/shop_agents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop/presentation/shop_page.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/presentation/widgets/category_visuals.dart';
@@ -316,6 +317,22 @@ void main() {
       expect(categoryGridRows(5), 1);
       expect(categoryGridRows(6), 2);
       expect(categoryGridRows(14), 3);
+    });
+  });
+
+  group('suggestion de reponse', () {
+    test('derniere question du client', () {
+      expect(lastCustomerQuestion([]), isNull);
+      expect(
+        lastCustomerQuestion([
+          {'mine': false, 'body': 'Bonjour, taille M ?'},
+          {'mine': true, 'body': 'Oui'},
+          {'mine': false, 'body': '  Livraison demain ? '},
+          {'mine': true, 'body': 'Je vérifie'},
+        ]),
+        'Livraison demain ?',
+      );
+      expect(lastCustomerQuestion([{'mine': true, 'body': 'x'}]), isNull);
     });
   });
 
