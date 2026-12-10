@@ -65,19 +65,18 @@ class _SellerPlanPageState extends ConsumerState<SellerPlanPage> {
           final rate = (d['percent_rate'] as num?) ?? 0;
           return ListView(padding: const EdgeInsets.all(12), children: [
             Card(
-              child: RadioListTile<String>(
-                value: 'PERCENT',
-                groupValue: plan,
-                onChanged: (v) => _choose('PERCENT'),
+              child: ListTile(
+                leading: Icon(plan == 'PERCENT' ? Icons.radio_button_checked : Icons.radio_button_off),
+                onTap: () => _choose('PERCENT'),
                 title: const Text('Commission en pourcentage'),
                 subtitle: Text('Vous payez $rate % sur chaque vente livrée. Rien à payer si vous ne vendez pas.'),
               ),
             ),
             Card(
-              child: RadioListTile<String>(
-                value: 'MONTHLY',
-                groupValue: plan,
-                onChanged: fee == null ? null : (v) => _choose('MONTHLY'),
+              child: ListTile(
+                leading: Icon(plan == 'MONTHLY' ? Icons.radio_button_checked : Icons.radio_button_off),
+                enabled: fee != null,
+                onTap: fee == null ? null : () => _choose('MONTHLY'),
                 title: const Text('Abonnement mensuel'),
                 subtitle: Text(fee == null
                     ? 'Pas encore proposé.'
