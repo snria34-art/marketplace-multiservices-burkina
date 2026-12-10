@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/seller/presentation/seller_plan_page.dart';
 import 'package:marketplace_multiservices_burkina/features/checkout/presentation/order_details_page.dart' show returnErrorLabel;
 import 'package:marketplace_multiservices_burkina/features/samples/presentation/sample_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/resellers/presentation/reseller_pages.dart';
@@ -657,6 +658,15 @@ void main() {
     test('messages de refus lisibles', () {
       expect(returnErrorLabel('standard_return_window_expired'), contains('7 jours'));
       expect(returnErrorLabel('return_already_open'), contains('déjà'));
+    });
+  });
+
+  group('forfait vendeur', () {
+    test('libellés', () {
+      expect(planLabel('MONTHLY'), 'Abonnement mensuel');
+      expect(planLabel('PERCENT'), 'Commission en pourcentage');
+      expect(planErrorLabel('plan_change_too_soon'), contains('30 jours'));
+      expect(planErrorLabel('monthly_not_available'), contains('pas encore'));
     });
   });
 }

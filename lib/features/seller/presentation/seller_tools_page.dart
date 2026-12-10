@@ -49,6 +49,12 @@ class SellerToolsPage extends ConsumerWidget {
               onTap: () => context.push('/seller/echantillons'),
             ),
           ListTile(
+            leading: const Icon(Icons.workspace_premium_outlined),
+            title: const Text('Mon forfait (commission ou abonnement)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/forfait'),
+          ),
+          ListTile(
             leading: const Icon(Icons.campaign_outlined),
             title: const Text('Marketing (coupons, promotions, publicité)'),
             trailing: const Icon(Icons.chevron_right),

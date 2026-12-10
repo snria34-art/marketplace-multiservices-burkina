@@ -174,6 +174,13 @@ class _OwnerSpacePageState extends ConsumerState<OwnerSpacePage> {
                         onTap: () => context.push('/admin/termes-interdits'),
                       ),
                       ListTile(
+                        leading: const Icon(Icons.workspace_premium_outlined),
+                        title: const Text('Forfaits des vendeurs'),
+                        subtitle: const Text('Abonnement mensuel ou pourcentage, paiements reçus.'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/admin/forfaits'),
+                      ),
+                      ListTile(
                         leading: const Icon(Icons.local_shipping_outlined),
                         title: const Text('Prix de livraison'),
                         subtitle: const Text('Fixer, modifier, activer ou désactiver les tarifs.'),
