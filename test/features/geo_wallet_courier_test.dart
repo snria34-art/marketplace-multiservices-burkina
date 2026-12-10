@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/checkout/presentation/order_details_page.dart' show returnErrorLabel;
 import 'package:marketplace_multiservices_burkina/features/samples/presentation/sample_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/resellers/presentation/reseller_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/marketing/presentation/seller_marketing_hub_page.dart';
@@ -626,7 +627,8 @@ void main() {
     test('ne promettent ni retour ni remboursement garanti', () {
       expect(kTermsText.contains('remboursé intégralement'), isFalse);
       expect(kTermsText.contains('l’acheteur est alors remboursé'), isFalse);
-      expect(kTermsText.contains('ne sont pas garanties'), isTrue);
+      expect(kTermsText.contains('dans les 7 jours'), isTrue);
+      expect(kTermsText.contains('à la charge de l’acheteur'), isTrue);
     });
   });
 
@@ -648,6 +650,13 @@ void main() {
       expect(sampleErrorLabel('sample_already_requested'), contains('déjà'));
       expect(resellerErrorLabel('margin_invalid'), contains('marge'));
       expect(sampleStatusLabels['ACCEPTED'], contains('boutique'));
+    });
+  });
+
+  group('retour 7 jours', () {
+    test('messages de refus lisibles', () {
+      expect(returnErrorLabel('standard_return_window_expired'), contains('7 jours'));
+      expect(returnErrorLabel('return_already_open'), contains('déjà'));
     });
   });
 }

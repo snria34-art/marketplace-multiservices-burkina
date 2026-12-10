@@ -440,13 +440,25 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Demander un retour'),
-        content: TextField(
-          controller: controller,
-          maxLines: 5,
-          decoration: const InputDecoration(
-            labelText: 'Motif du retour',
-            border: OutlineInputBorder(),
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Retour possible dans les 7 jours suivant la livraison, si l’article est en bon état. '
+              'Un article en mauvais état n’est pas accepté. Les frais de retour sont à votre charge.',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                labelText: 'Motif du retour',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -486,7 +498,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Retour refusé : $error')));
+          .showSnackBar(SnackBar(content: Text(returnErrorLabel(error))));
     }
   }
 
@@ -1709,4 +1721,17 @@ class _CourierRatingPromptState extends ConsumerState<_CourierRatingPrompt> {
       },
     );
   }
+}
+
+
+/// Message lisible pour une demande de retour refusée.
+String returnErrorLabel(Object error) {
+  final t = error.toString();
+  if (t.contains('standard_return_window_expired')) {
+    return 'Le délai de retour de 7 jours après la livraison est dépassé.';
+  }
+  if (t.contains('return_already_open')) return 'Une demande de retour est déjà en cours pour cet article.';
+  if (t.contains('delivered_item_not_found')) return 'Cet article n’a pas encore été livré.';
+  if (t.contains('reason_required')) return 'Indiquez le motif du retour.';
+  return 'Retour impossible pour le moment. Réessayez ou contactez l’assistance.';
 }

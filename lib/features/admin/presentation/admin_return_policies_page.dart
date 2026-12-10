@@ -82,7 +82,7 @@ class _AdminReturnPoliciesPageState extends ConsumerState<AdminReturnPoliciesPag
                 child: Padding(
                   padding: EdgeInsets.all(12),
                   child: Text(
-                    'Les retours commerciaux ordinaires peuvent être réglés à 24 h, 48 h ou 72 h après livraison. Les réclamations légales et les litiges restent traités séparément.',
+                    'Les retours commerciaux ordinaires peuvent être réglés à 24 h, 48 h, 72 h ou 7 jours après livraison. Les réclamations légales et les litiges restent traités séparément.',
                   ),
                 ),
               ),
@@ -97,13 +97,14 @@ class _AdminReturnPoliciesPageState extends ConsumerState<AdminReturnPoliciesPag
                       width: 118,
                       child: DropdownButton<int>(
                         isExpanded: true,
-                        value: [24, 48, 72].contains(row['return_window_hours'])
+                        value: [24, 48, 72, 168].contains(row['return_window_hours'])
                             ? row['return_window_hours'] as int
                             : 72,
                         items: const [
                           DropdownMenuItem(value: 24, child: Text('24 heures')),
                           DropdownMenuItem(value: 48, child: Text('48 heures')),
                           DropdownMenuItem(value: 72, child: Text('72 heures')),
+                          DropdownMenuItem(value: 168, child: Text('7 jours')),
                         ],
                         onChanged: _saving.contains(row['category_id'].toString())
                             ? null

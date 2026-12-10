@@ -34,7 +34,7 @@ Lorsque des paiements en ligne sont proposés, ils sont traités par des prestat
 Le délai de préparation indiqué par la Boutique et le délai de livraison sont donnés à titre indicatif. La remise du colis est confirmée par un code de livraison communiqué à l’acheteur : ne le donnez au livreur qu’à réception du colis.
 
 7. Annulation, retours, remboursements
-Une Boutique peut refuser une commande en indiquant le motif. Les conditions de retour et de remboursement ne sont pas garanties par la Plateforme : elles dépendent de chaque situation et sont examinées au cas par cas. En cas de problème, contactez l’assistance depuis l’application.
+Une Boutique peut refuser une commande en indiquant le motif. L’acheteur peut demander le retour d’un article dans les 7 jours suivant la livraison, à condition que l’article soit en bon état. Un article retourné en mauvais état n’est pas accepté. Les frais de retour sont à la charge de l’acheteur. Les modalités de remboursement sont confirmées par la Plateforme après examen de la demande. En cas de problème, contactez l’assistance depuis l’application.
 
 8. Litiges
 En cas de désaccord, l’acheteur ouvre un litige depuis sa commande. L’administration examine les échanges et les preuves, peut associer la Boutique, puis rend une décision motivée. Cette procédure ne prive pas les parties de leurs recours légaux.
