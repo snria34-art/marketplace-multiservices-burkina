@@ -1105,8 +1105,12 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
                     for (final c in couriers)
                       Card(
                         child: ListTile(
+                          leading: c['overdue'] == true
+                              ? const Icon(Icons.warning_amber_rounded, color: Colors.red)
+                              : null,
                           title: Text('${c['name']}'),
-                          subtitle: Text('${c['orders']} commande(s) livrée(s)'),
+                          subtitle: Text('${c['orders']} commande(s) livrée(s)'
+                              '${c['overdue'] == true ? ' · remise en retard (plus de 24 h)' : ''}'),
                           trailing: FilledButton(
                             onPressed: () => _remitted(c),
                             child: Text('Reçu ${fcfa(c['amount'])}'),
