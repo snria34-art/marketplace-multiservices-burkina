@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/media/video_preview_controller_factory.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../relay/presentation/relay_picker.dart';
 import 'widgets_delivery_code.dart';
 import 'unpaid_countdown.dart';
 import 'cancel_reason_banner.dart';
@@ -952,6 +953,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 ),
               ],
               const SizedBox(height: 12),
+              if (status != 'CANCELLED' && status != 'REFUNDED' && !delivered)
+                RelayPickerCard(orderId: widget.orderId),
               if (status != 'CANCELLED' &&
                   status != 'REFUNDED' &&
                   status != 'PENDING_PAYMENT')
