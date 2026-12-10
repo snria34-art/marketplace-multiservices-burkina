@@ -22,22 +22,22 @@ Marketplace Multiservices Burkina (« la Plateforme ») met en relation des ache
 L’utilisateur doit être majeur ou disposer de l’accord de son représentant légal. Il fournit des informations exactes et protège ses identifiants et son code personnel. Toute action réalisée avec son compte est réputée faite par lui. La Plateforme peut suspendre un compte en cas de fraude, d’abus ou de non-respect des présentes conditions.
 
 3. Commandes et prix
-Les prix sont affichés en francs CFA (XOF), toutes taxes applicables comprises. Les prix de gros (paliers), minimums de commande et coupons s’appliquent selon les conditions affichées au moment du paiement. La commande est ferme une fois le paiement confirmé par le prestataire (CinetPay, Wave ou autre moyen proposé).
+Les prix sont affichés en francs CFA (XOF), toutes taxes applicables comprises. Les prix de gros (paliers), minimums de commande et coupons s’appliquent selon les conditions affichées au moment du paiement. La commande est ferme une fois le mode de paiement proposé validé (paiement à la livraison ou autre moyen disponible dans l’application).
 
 4. Achats groupés
-Un achat groupé dure 24 heures. Il est réussi lorsque le nombre d’acheteurs ayant payé atteint l’objectif. S’il échoue, chaque participant ayant payé est remboursé intégralement après validation par l’administration.
+Un achat groupé dure 24 heures. Il est réussi lorsque le nombre d’acheteurs ayant payé atteint l’objectif. S’il échoue, la commande de chaque participant n’est pas exécutée ; les modalités éventuelles de remboursement sont communiquées par la Plateforme.
 
 5. Paiement
-Les paiements sont traités par des prestataires agréés ; la Plateforme ne conserve pas les données complètes de carte ou de compte Mobile Money. Les fonds sont conservés jusqu’à la livraison puis reversés aux Boutiques, déduction faite de la commission de la Plateforme.
+Lorsque des paiements en ligne sont proposés, ils sont traités par des prestataires agréés ; la Plateforme ne conserve pas les données complètes de carte ou de compte Mobile Money. Les sommes dues aux Boutiques leur sont reversées après la livraison, selon les conditions en vigueur.
 
 6. Livraison
 Le délai de préparation indiqué par la Boutique et le délai de livraison sont donnés à titre indicatif. La remise du colis est confirmée par un code de livraison communiqué à l’acheteur : ne le donnez au livreur qu’à réception du colis.
 
 7. Annulation, retours, remboursements
-Une Boutique peut refuser une commande en indiquant le motif : l’acheteur est alors remboursé. L’acheteur peut demander un retour ou un remboursement depuis le détail de sa commande, dans le délai indiqué. Les remboursements sont versés sur le moyen de paiement d’origine après validation.
+Une Boutique peut refuser une commande en indiquant le motif. Les conditions de retour et de remboursement ne sont pas garanties par la Plateforme : elles dépendent de chaque situation et sont examinées au cas par cas. En cas de problème, contactez l’assistance depuis l’application.
 
 8. Litiges
-En cas de désaccord, l’acheteur ouvre un litige depuis sa commande. L’administration examine les échanges et les preuves, peut associer la Boutique, puis décide d’un remboursement total, partiel ou d’un rejet motivé. Cette procédure ne prive pas les parties de leurs recours légaux.
+En cas de désaccord, l’acheteur ouvre un litige depuis sa commande. L’administration examine les échanges et les preuves, peut associer la Boutique, puis rend une décision motivée. Cette procédure ne prive pas les parties de leurs recours légaux.
 
 9. Obligations des Boutiques
 Les Boutiques garantissent la légalité, la conformité et la description exacte de leurs produits, respectent les prix affichés, préparent les commandes dans le délai annoncé et répondent aux messages des clients. Les produits interdits par la loi burkinabè ou par la charte de la Plateforme sont refusés. Les Boutiques sont responsables de leurs employés et des actions faites avec leurs comptes.

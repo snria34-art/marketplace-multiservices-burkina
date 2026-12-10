@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/legal/legal_texts.dart';
 import 'package:marketplace_multiservices_burkina/features/marketing/presentation/sponsored_feed.dart';
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_delivery_page.dart';
 import 'package:marketplace_multiservices_burkina/features/loyalty/presentation/rewards_hub_page.dart';
@@ -615,6 +616,14 @@ void main() {
       expect(feed[17].$1['id'], 'a2');
       expect(feed.where((e) => e.$2).length, 2);
       expect(weaveSponsored(products, const []).length, 16);
+    });
+  });
+
+  group('conditions générales', () {
+    test('ne promettent ni retour ni remboursement garanti', () {
+      expect(kTermsText.contains('remboursé intégralement'), isFalse);
+      expect(kTermsText.contains('l’acheteur est alors remboursé'), isFalse);
+      expect(kTermsText.contains('ne sont pas garanties'), isTrue);
     });
   });
 }
