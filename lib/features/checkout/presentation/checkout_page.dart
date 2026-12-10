@@ -496,6 +496,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     'cod_amount_too_high': 'Montant trop élevé pour le paiement à la livraison : payez par Mobile Money.',
     'cod_single_shop_only': 'Paiement à la livraison : une seule boutique par commande.',
     'cod_too_many_open': 'Vous avez déjà des commandes à payer à la livraison en cours.',
+    'cod_blocked_failed_deliveries': 'Le paiement à la livraison n’est plus disponible après plusieurs livraisons échouées : payez par Mobile Money.',
     'cod_disabled': 'Le paiement à la livraison est momentanément indisponible.',
     'shop_on_vacation': 'Une boutique de votre panier est en pause. Retirez ses produits pour continuer.',
     'variant_required': 'Choisissez la taille ou le modèle d’un produit du panier.',
