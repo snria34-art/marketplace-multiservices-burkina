@@ -4,6 +4,8 @@ import 'package:marketplace_multiservices_burkina/features/disputes/presentation
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_space_page.dart';
 import 'package:marketplace_multiservices_burkina/features/relay/presentation/relay_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/support/presentation/support_pages.dart';
+import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_terms_page.dart';
+import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_terms_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop_chat/presentation/shop_chat_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/ai/presentation/shop_agents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop/presentation/shop_page.dart';
@@ -546,6 +548,20 @@ void main() {
         expect('${q.$1} ${q.$2}'.toLowerCase(), isNot(contains('rembours')));
         expect('${q.$1} ${q.$2}'.toLowerCase(), isNot(contains('garanti')));
       }
+    });
+  });
+
+  group('termes interdits', () {
+    test('normalisation identique au serveur', () {
+      expect(normalizeProhibitedTerm('  Cocaïne '), 'cocaine');
+      expect(normalizeProhibitedTerm('Arme à feu'), 'arme a feu');
+    });
+  });
+
+  group('termes interdits', () {
+    test('normalisation identique au serveur', () {
+      expect(normalizeProhibitedTerm('  Cocaïne '), 'cocaine');
+      expect(normalizeProhibitedTerm('Arme à feu'), 'arme a feu');
     });
   });
 }
