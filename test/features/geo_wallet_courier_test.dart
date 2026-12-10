@@ -5,7 +5,6 @@ import 'package:marketplace_multiservices_burkina/features/admin/presentation/ow
 import 'package:marketplace_multiservices_burkina/features/relay/presentation/relay_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/support/presentation/support_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_terms_page.dart';
-import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_terms_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop_chat/presentation/shop_chat_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/ai/presentation/shop_agents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop/presentation/shop_page.dart';
