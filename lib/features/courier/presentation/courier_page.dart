@@ -412,6 +412,15 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           personConsent: privacy['person_consent'] ?? false,
         );
         if (!mounted) return;
+        final relay = await repo.relayFor(packageId);
+        if (!mounted) return;
+        if (relay != null) {
+          await repo.dropAtRelay(packageId);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Colis déposé au point relais ${relay['name']}. Le client est prévenu.')),
+          );
+        } else {
         var confirmed = false;
         while (!confirmed) {
           final code = await _askCode('Code de livraison (donné par le client)', 6);
@@ -419,6 +428,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           confirmed = await repo.confirmDelivery(packageId: packageId, deliveryCode: code);
           if (!mounted) return;
           if (!confirmed) _showWrongCode();
+        }
         }
       }
 

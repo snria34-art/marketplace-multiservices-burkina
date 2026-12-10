@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:marketplace_multiservices_burkina/core/status/feature_flags.dart';
 import 'package:marketplace_multiservices_burkina/features/disputes/presentation/dispute_pages.dart' show disputeDeadlineLabel;
 import 'package:marketplace_multiservices_burkina/features/admin/presentation/owner_space_page.dart';
+import 'package:marketplace_multiservices_burkina/features/relay/presentation/relay_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/shop_chat/presentation/shop_chat_pages.dart';
 import 'package:marketplace_multiservices_burkina/features/ai/presentation/shop_agents_page.dart';
 import 'package:marketplace_multiservices_burkina/features/shop/presentation/shop_page.dart';
@@ -507,6 +508,18 @@ void main() {
     test('chaque interrupteur a un nom lisible', () {
       expect(ownerFeatureLabels['group_buy']!.$1, 'Achat groupé');
       expect(ownerFeatureLabels.length, 22);
+    });
+  });
+
+  group('points relais', () {
+    test('groupe des colis du relais', () {
+      expect(relayPackageGroup({'received_at': null, 'collected_at': null}), 'incoming');
+      expect(relayPackageGroup({'received_at': '2026-12-10', 'collected_at': null}), 'ready');
+      expect(relayPackageGroup({'received_at': '2026-12-10', 'collected_at': '2026-12-11'}), 'done');
+    });
+    test('messages d’erreur clairs', () {
+      expect(relayErrorLabel(Exception('not_relay_operator')), contains('responsable'));
+      expect(relayErrorLabel(Exception('autre')), 'Action impossible. Réessayez.');
     });
   });
 }

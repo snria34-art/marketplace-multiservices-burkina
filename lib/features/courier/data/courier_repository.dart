@@ -123,6 +123,20 @@ class CourierRepository {
     return result != null;
   }
 
+  /// Nom et adresse du point relais où déposer ce colis, ou null (remise au client).
+  Future<Map<String, dynamic>?> relayFor(String packageId) async {
+    try {
+      final r = await client.rpc('courier_package_relay', params: {'p_package_id': packageId});
+      return r is Map ? Map<String, dynamic>.from(r) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> dropAtRelay(String packageId) async {
+    await client.rpc('courier_drop_at_relay', params: {'p_package_id': packageId});
+  }
+
   Future<void> recordLocation({
     required double latitude,
     required double longitude,
