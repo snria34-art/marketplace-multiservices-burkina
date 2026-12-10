@@ -115,7 +115,7 @@ List<AgentFinding> promoAgent(List<Map<String, dynamic>> products, DateTime now)
         productId: id,
         productName: name,
         title: 'Vente flash −${suggestedDiscount(days)} %',
-        advice: 'Date proche (${days} j) et ${s.available} en stock : '
+        advice: 'Date proche ($days j) et ${s.available} en stock : '
             'une remise évite la perte.',
         level: days <= 7 ? 2 : 1,
       ));
