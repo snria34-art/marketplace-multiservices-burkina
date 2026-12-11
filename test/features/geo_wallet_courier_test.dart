@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/checkout/presentation/cod_confirm_card.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/data/price_filter.dart';
 import 'package:marketplace_multiservices_burkina/features/seller/presentation/seller_plan_page.dart';
 import 'package:marketplace_multiservices_burkina/features/checkout/presentation/order_details_page.dart' show returnErrorLabel;
@@ -699,6 +700,13 @@ void main() {
       expect(f.isDefault, isTrue);
       expect(applyPriceFilter(rows, f).length, 3);
       expect(f.copyWith(min: 1, max: 2).copyWith(clearBudget: true).hasBudget, isFalse);
+    });
+  });
+
+  group('confirmation paiement à la livraison', () {
+    test('messages d\'erreur', () {
+      expect(codConfirmErrorLabel('order_not_owned'), contains('pas la vôtre'));
+      expect(codConfirmErrorLabel('autre'), contains('Réessayez'));
     });
   });
 }

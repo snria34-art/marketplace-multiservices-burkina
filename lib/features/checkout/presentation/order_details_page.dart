@@ -15,6 +15,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../relay/presentation/relay_picker.dart';
 import 'widgets_delivery_code.dart';
 import 'unpaid_countdown.dart';
+import 'cod_confirm_card.dart';
 import 'cancel_reason_banner.dart';
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
 import 'package:flutter/services.dart';
@@ -771,6 +772,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     ? (order['delivery_address'] as Map)['address_line']?.toString()
                     : order['delivery_address']?.toString(),
               ),
+              if (cod && status == 'PAID') CodConfirmCard(orderId: widget.orderId),
               const SizedBox(height: 8),
               Card(
                 child: ListTile(
