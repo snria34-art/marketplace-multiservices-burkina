@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/checkout/presentation/orders_page.dart' show OrderBucket, orderStatusLabel;
 import 'package:marketplace_multiservices_burkina/features/checkout/presentation/cod_confirm_card.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/data/price_filter.dart';
 import 'package:marketplace_multiservices_burkina/features/seller/presentation/seller_plan_page.dart';
@@ -707,6 +708,19 @@ void main() {
     test('messages d\'erreur', () {
       expect(codConfirmErrorLabel('order_not_owned'), contains('pas la vôtre'));
       expect(codConfirmErrorLabel('autre'), contains('Réessayez'));
+    });
+  });
+
+  group('commande à payer à la livraison', () {
+    test('reste en attente de paiement jusqu\'à l\'encaissement', () {
+      final o = {'status': 'PAID', 'awaiting_cash': true};
+      expect(orderStatusLabel(o), contains('En attente de paiement'));
+      expect(OrderBucket.of(o), OrderBucket.pay);
+    });
+    test('payée en ligne : inchangé', () {
+      final o = {'status': 'PAID'};
+      expect(orderStatusLabel(o), 'Payée');
+      expect(OrderBucket.of(o), OrderBucket.preparing);
     });
   });
 }

@@ -759,7 +759,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           final displayStatus = order['completed_at'] != null
               ? 'Commande terminée'
               : cod && status == 'PAID'
-                  ? 'Confirmée · à payer à la livraison'
+                  ? 'En attente de paiement · à payer à la livraison'
                   : _statusLabel(status);
 
           return ListView(

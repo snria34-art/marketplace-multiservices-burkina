@@ -36,6 +36,9 @@ enum OrderBucket {
   /// Étape d'une commande ; une commande terminée n'est plus « à évaluer ».
   static OrderBucket? of(Map<String, dynamic> order) {
     final status = order['status']?.toString().toUpperCase() ?? '';
+    // Paiement à la livraison : tant que le livreur n'a rien encaissé, la
+    // commande est « à payer ».
+    if (order['awaiting_cash'] == true) return pay;
     for (final bucket in values) {
       if (bucket.statuses.contains(status)) {
         if (bucket == review && order['completed_at'] != null) return null;
@@ -44,6 +47,17 @@ enum OrderBucket {
     }
     return null;
   }
+}
+
+/// Libellé affiché pour une commande ; « en attente de paiement » tant que
+/// l'argent n'est pas encaissé, y compris à la livraison.
+String orderStatusLabel(Map<String, dynamic> order) {
+  final raw = order['status']?.toString().toUpperCase() ?? '';
+  if (order['completed_at'] != null) return 'Commande terminée';
+  if (order['awaiting_cash'] == true) {
+    return 'En attente de paiement · à payer à la livraison';
+  }
+  return _statusLabels[raw] ?? raw.replaceAll('_', ' ');
 }
 
 const _statusLabels = {
@@ -79,10 +93,21 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     _future = _load();
   }
 
-  Future<List<Map<String, dynamic>>> _load() {
+  Future<List<Map<String, dynamic>>> _load() async {
     final repo = ref.read(checkoutRepositoryProvider);
-    if (repo == null) return Future.value(const []);
-    return repo.orders(limit: 50);
+    if (repo == null) return const [];
+    final rows = await repo.orders(limit: 50);
+    try {
+      final r = await ref.read(supabaseProvider)?.rpc('my_cod_pending_orders');
+      final ids = r is List ? r.map((e) => e.toString()).toSet() : <String>{};
+      if (ids.isEmpty) return rows;
+      return [
+        for (final o in rows)
+          ids.contains(o['order_id']?.toString()) ? {...o, 'awaiting_cash': true} : o,
+      ];
+    } catch (_) {
+      return rows;
+    }
   }
 
   @override
@@ -145,10 +170,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
               itemBuilder: (_, index) {
                 final order = orders[index];
                 final rawStatus = order['status']?.toString() ?? '';
-                final status = order['completed_at'] != null
-                    ? 'Commande terminée'
-                    : (_statusLabels[rawStatus.toUpperCase()] ??
-                        rawStatus.replaceAll('_', ' '));
+                final status = orderStatusLabel(order);
                 final orderId = order['order_id']?.toString() ?? '';
 
                 return Card(
