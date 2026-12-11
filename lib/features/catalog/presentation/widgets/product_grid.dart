@@ -299,6 +299,8 @@ class ProductTile extends StatelessWidget {
                   return Image.network(
                     url,
                     fit: BoxFit.cover,
+                    // Décodage réduit : évite de charger en mémoire les photos complètes de la grille.
+                    cacheWidth: 600,
                     errorBuilder: (_, _, _) => ProductIllustration(name: name),
                   );
                 },

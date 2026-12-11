@@ -591,7 +591,7 @@ class _TopSalesPageState extends ConsumerState<TopSalesPage> {
                                           color: _muted),
                                     );
                                   }
-                                  return Image.network(url, fit: BoxFit.cover);
+                                  return Image.network(url, fit: BoxFit.cover, cacheWidth: 480);
                                 },
                               ),
                             ),

@@ -388,6 +388,7 @@ class _ShopAvatar extends StatelessWidget {
     if (url == null || !url.startsWith('http')) return fallback;
     return ClipOval(
       child: Image.network(url, width: 54, height: 54, fit: BoxFit.cover,
+          cacheWidth: 216,
           errorBuilder: (_, _, _) => fallback),
     );
   }

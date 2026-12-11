@@ -1090,6 +1090,7 @@ class _VerticalDiscoveryPageState
                         onPressed: () async {
                           final picked = await ImagePicker().pickImage(
                             source: ImageSource.gallery,
+                            maxWidth: 2000,
                             imageQuality: 90,
                           );
                           if (picked != null && mounted) {
@@ -1103,6 +1104,7 @@ class _VerticalDiscoveryPageState
                         onPressed: () async {
                           final picked = await ImagePicker().pickImage(
                             source: ImageSource.camera,
+                            maxWidth: 2000,
                             imageQuality: 90,
                           );
                           if (picked != null && mounted) {

@@ -607,7 +607,7 @@ class _ShopOffers extends StatelessWidget {
                                           color: Colors.white,
                                           alignment: Alignment.center,
                                           child: const Text('🛍️', style: TextStyle(fontSize: 28)))
-                                      : Image.network(img.data!, fit: BoxFit.cover),
+                                      : Image.network(img.data!, fit: BoxFit.cover, cacheWidth: 800),
                                 ),
                               ),
                             ),

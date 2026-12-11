@@ -333,7 +333,7 @@ class _OptionGroupEditorState extends ConsumerState<_OptionGroupEditor> {
                                   child: o.uploading
                                       ? const CircularProgressIndicator(strokeWidth: 2)
                                       : o.imageUrl != null
-                                          ? Image.network(o.imageUrl!, fit: BoxFit.cover, width: 56, height: 56)
+                                          ? Image.network(o.imageUrl!, fit: BoxFit.cover, width: 56, height: 56, cacheWidth: 224)
                                           : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                                               Text(foodEmoji(o.name.text), style: const TextStyle(fontSize: 20)),
                                               const Text('Photo', style: TextStyle(fontSize: 10, color: Colors.black54)),

@@ -205,6 +205,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
         child: url == null
             ? const Icon(Icons.inventory_2_outlined, color: Color(0xFF8C8C8C))
             : Image.network(url, fit: BoxFit.cover,
+                cacheWidth: (size * 4).round(),
                 errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)),
       ),
     );

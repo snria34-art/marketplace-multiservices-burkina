@@ -765,7 +765,7 @@ class IngredientTile extends StatelessWidget {
                       child: Opacity(
                         opacity: soldOut ? 0.4 : 1,
                         child: imageUrl != null && imageUrl!.isNotEmpty
-                            ? Image.network(imageUrl!, width: 84, fit: BoxFit.cover,
+                            ? Image.network(imageUrl!, width: 84, fit: BoxFit.cover, cacheWidth: 336,
                                 errorBuilder: (_, _, _) => Center(child: Text(foodEmoji(name), style: const TextStyle(fontSize: 26))))
                             : Center(child: Text(foodEmoji(name), style: const TextStyle(fontSize: 26))),
                       ),

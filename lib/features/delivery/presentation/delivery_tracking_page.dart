@@ -582,6 +582,7 @@ class _TrackingMapState extends State<_TrackingMap> {
 
   void _fitAll() {
     final points = _points;
+    if (points.isEmpty) return;
     if (points.length < 2) {
       _controller.move(points.first, 14);
       return;

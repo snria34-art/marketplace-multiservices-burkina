@@ -1532,6 +1532,7 @@ class _SnapshotImage extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
+              cacheWidth: (size * 4).round(),
               errorBuilder: (_, _, _) => placeholder());
         },
       ),

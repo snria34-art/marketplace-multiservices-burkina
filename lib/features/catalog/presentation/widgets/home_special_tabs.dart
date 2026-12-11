@@ -371,7 +371,7 @@ class _HomeDealsStripState extends ConsumerState<HomeDealsStrip> {
                                 : repo.productImageUrl(_image(deal)!),
                             builder: (_, img) => img.data == null
                                 ? const Center(child: Text('🛍️', style: TextStyle(fontSize: 28)))
-                                : Image.network(img.data!, fit: BoxFit.cover),
+                                : Image.network(img.data!, fit: BoxFit.cover, cacheWidth: 264),
                           ),
                         ),
                         const SizedBox(height: 4),

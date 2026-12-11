@@ -365,7 +365,7 @@ class _AddressPhotosState extends ConsumerState<_AddressPhotos> {
                   onLongPress: _busy ? null : () => _remove(i),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.network(urls[i], width: 64, height: 64, fit: BoxFit.cover),
+                    child: Image.network(urls[i], width: 64, height: 64, fit: BoxFit.cover, cacheWidth: 256),
                   ),
                 ),
               if (count < maxAddressPhotos)
