@@ -45,6 +45,16 @@ List<Map<String, dynamic>> applyPriceFilter(
   return out;
 }
 
+extension PriceSortApi on PriceSort {
+  /// Valeur attendue par les fonctions SQL de la base.
+  String get apiName => switch (this) {
+        PriceSort.recent => 'recent',
+        PriceSort.cheapest => 'cheapest',
+        PriceSort.priciest => 'priciest',
+        PriceSort.popular => 'popular',
+      };
+}
+
 String priceSortLabel(PriceSort s) => switch (s) {
       PriceSort.recent => 'Nouveautés',
       PriceSort.cheapest => 'Moins chers',

@@ -3,18 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/price_filter.dart';
 
 /// Barre « tri par prix + budget » au-dessus de la liste de produits.
-/// [habitual] = budget habituel du client, proposé en un geste s'il existe.
 class PriceFilterBar extends StatelessWidget {
   const PriceFilterBar({
     super.key,
     required this.filter,
     required this.onChanged,
-    this.habitual,
   });
 
   final PriceFilter filter;
   final ValueChanged<PriceFilter> onChanged;
-  final ({num low, num high})? habitual;
 
   Future<void> _pickBudget(BuildContext context) async {
     final min = TextEditingController(text: filter.min?.toString() ?? '');
@@ -65,7 +62,7 @@ class PriceFilterBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: [
-          for (final s in const [PriceSort.recent, PriceSort.cheapest, PriceSort.priciest])
+          for (final s in const [PriceSort.recent, PriceSort.popular, PriceSort.cheapest, PriceSort.priciest])
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
@@ -82,16 +79,6 @@ class PriceFilterBar extends StatelessWidget {
               onPressed: () => _pickBudget(context),
             ),
           ),
-          if (habitual != null && !filter.hasBudget)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ActionChip(
-                avatar: const Icon(Icons.favorite_border, size: 16),
-                label: Text('Mon budget habituel (${habitual!.low}–${habitual!.high})'),
-                onPressed: () => onChanged(
-                    PriceFilter(sort: filter.sort, min: habitual!.low, max: habitual!.high)),
-              ),
-            ),
           if (filter.hasBudget)
             TextButton(
               onPressed: () => onChanged(filter.copyWith(clearBudget: true)),

@@ -689,6 +689,11 @@ void main() {
       final r = applyPriceFilter(rows, const PriceFilter(min: 2000, max: 10000));
       expect(r.map((e) => e['name']), ['a']);
     });
+    test('noms envoyés à la base', () {
+      expect(PriceSort.popular.apiName, 'popular');
+      expect(PriceSort.cheapest.apiName, 'cheapest');
+      expect(PriceSort.recent.apiName, 'recent');
+    });
     test('par défaut rien ne change', () {
       const f = PriceFilter();
       expect(f.isDefault, isTrue);

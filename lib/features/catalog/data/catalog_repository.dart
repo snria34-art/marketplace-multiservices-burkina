@@ -83,13 +83,16 @@ class CatalogRepository {
               'p_category_ids': scopeIds,
               'p_limit': limit,
               'p_offset': offset,
+              'p_sort': filter.sort.apiName,
+              'p_min': filter.min,
+              'p_max': filter.max,
             },
           )
           .select(columns);
-      return applyPriceFilter(_maps(rows), filter);
+      return _maps(rows);
     }
 
-    var query = client.from('products').select(columns).eq('status', 'ACTIVE');
+    final query = client.from('products').select(columns).eq('status', 'ACTIVE');
     if (expiringWithinDays != null) {
       final today = DateTime.now();
       String day(DateTime d) => d.toIso8601String().substring(0, 10);
@@ -101,21 +104,18 @@ class CatalogRepository {
           .range(offset, end);
       return _maps(rows);
     }
-    if (scopeIds != null) {
-      query = scopeIds.length == 1
-          ? query.eq('category_id', scopeIds.first)
-          : query.inFilter('category_id', scopeIds);
-    }
-
-    if (filter.min != null) query = query.gte('price', filter.min!);
-    if (filter.max != null) query = query.lte('price', filter.max!);
-    final ordered = switch (filter.sort) {
-      PriceSort.cheapest => query.order('price', ascending: true),
-      PriceSort.priciest => query.order('price', ascending: false),
-      _ => query.order('created_at', ascending: false),
-    };
-    final rows = await ordered.range(offset, end);
-
+    // Liste sans recherche : tri choisi, budget, ou mélange automatique de
+    // prix (côté base) tant que le client n'a rien choisi.
+    final rows = await client
+        .rpc('browse_products', params: {
+          'p_category_ids': scopeIds,
+          'p_sort': filter.sort.apiName,
+          'p_min': filter.min,
+          'p_max': filter.max,
+          'p_limit': limit,
+          'p_offset': offset,
+        })
+        .select(columns);
     return _maps(rows);
   }
 
@@ -404,6 +404,19 @@ class CatalogRepository {
     if (!_signedIn) return const [];
     final data = await client.rpc('my_recent_searches');
     return data is List ? data.map((e) => e.toString()).toList() : const [];
+  }
+
+  /// Articles proches quand la recherche ne trouve rien exactement.
+  Future<List<Map<String, dynamic>>> similarProducts(String term, {int limit = 12}) async {
+    final rows = await client
+        .rpc('similar_products', params: {'p_query': term, 'p_limit': limit})
+        .select(
+          'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
+          'group_price,group_target,status,is_expirable,expiry_date,created_at,'
+          'shops(name,status),product_images(storage_path,sort_order,alt_text),'
+          'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)',
+        );
+    return _maps(rows);
   }
 
   /// Budget habituel du client (prix bas / médian / haut), d'après ses achats

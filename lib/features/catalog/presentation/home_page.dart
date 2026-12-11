@@ -93,7 +93,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   String? _selectedCategoryId;
   String _search = '';
   PriceFilter _filter = const PriceFilter();
-  ({num low, num high})? _habitual;
+  bool _showingSimilar = false;
   int _page = 0;
   bool _loadingProducts = false;
   bool _hasMore = true;
@@ -105,7 +105,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   void initState() {
     super.initState();
     _metadataFuture = _loadMetadata();
-    _loadHabitual();
     _scrollController.addListener(_onScroll);
   }
 
@@ -216,7 +215,21 @@ class _HomePageState extends ConsumerState<HomePage> {
 
       if (!mounted || requestId != _productRequestId) return;
 
+      // Rien ne correspond à la recherche : on propose des articles proches.
+      if (reset && rows.isEmpty && _search.isNotEmpty) {
+        final similar = await repo.similarProducts(_search);
+        if (!mounted || requestId != _productRequestId) return;
+        setState(() {
+          _products = similar;
+          _showingSimilar = similar.isNotEmpty;
+          _hasMore = false;
+          _productsError = null;
+        });
+        return;
+      }
+
       setState(() {
+        _showingSimilar = false;
         _products = reset ? rows : [..._products, ...rows];
         _hasMore = rows.length == _pageSize;
         if (_hasMore) _page++;
@@ -229,19 +242,6 @@ class _HomePageState extends ConsumerState<HomePage> {
       if (mounted && requestId == _productRequestId) {
         setState(() => _loadingProducts = false);
       }
-    }
-  }
-
-  Future<void> _loadHabitual() async {
-    try {
-      final r = await ref.read(catalogRepositoryProvider)?.myPricePreference();
-      final count = num.tryParse('${r?['count']}') ?? 0;
-      final lo = num.tryParse('${r?['low']}');
-      final hi = num.tryParse('${r?['high']}');
-      if (!mounted || count < 3 || lo == null || hi == null || hi <= 0) return;
-      setState(() => _habitual = (low: lo, high: hi));
-    } catch (_) {
-      // Pas de budget habituel : on n'affiche simplement pas le raccourci.
     }
   }
 
@@ -376,7 +376,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                     SliverToBoxAdapter(
                       child: PriceFilterBar(
                         filter: _filter,
-                        habitual: _habitual,
                         onChanged: _setFilter,
                       ),
                     ),
@@ -418,7 +417,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                           children: [
                             Expanded(
                               child: Text(
-                                'Résultats pour « $_search »',
+                                _showingSimilar
+                                    ? 'Aucun résultat pour « $_search ». Articles similaires :'
+                                    : 'Résultats pour « $_search »',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
