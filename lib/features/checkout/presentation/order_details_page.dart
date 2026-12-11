@@ -17,6 +17,7 @@ import 'widgets_delivery_code.dart';
 import 'unpaid_countdown.dart';
 import 'cod_confirm_card.dart';
 import 'cancel_reason_banner.dart';
+import '../friend_payment_share.dart';
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
 import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
@@ -256,26 +257,29 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     );
   }
 
-  Future<void> _resumePayment(Map<String, dynamic>? payment) async {
+  Future<String?> _pickProvider(Map<String, dynamic>? payment) async {
     final provider = payment?['provider']?.toString();
-    final selected = provider == 'WAVE' || provider == 'CINETPAY'
-        ? provider
-        : await showDialog<String>(
-            context: context,
-            builder: (dialogContext) => SimpleDialog(
-              title: const Text('Choisir le paiement'),
-              children: [
-                SimpleDialogOption(
-                  onPressed: () => Navigator.pop(dialogContext, 'CINETPAY'),
-                  child: const Text('Orange Money / Moov Money'),
-                ),
-                SimpleDialogOption(
-                  onPressed: () => Navigator.pop(dialogContext, 'WAVE'),
-                  child: const Text('Wave'),
-                ),
-              ],
-            ),
-          );
+    if (provider == 'WAVE' || provider == 'CINETPAY') return provider;
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Choisir le paiement'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'CINETPAY'),
+            child: const Text('Orange Money / Moov Money'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'WAVE'),
+            child: const Text('Wave'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _resumePayment(Map<String, dynamic>? payment) async {
+    final selected = await _pickProvider(payment);
     if (!mounted || selected == null) return;
 
     try {
@@ -317,6 +321,58 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       );
     }
   }
+
+  /// Copie un message avec le lien de paiement de la commande, puis ouvre
+  /// WhatsApp : l'acheteur choisit lui-même l'ami, l'app ne voit aucun numéro.
+  Future<void> _shareForFriend(
+    Map<String, dynamic>? payment,
+    String orderRef,
+  ) async {
+    final selected = await _pickProvider(payment);
+    if (!mounted || selected == null) return;
+
+    try {
+      final repo = ref.read(checkoutRepositoryProvider);
+      if (repo == null) throw StateError('Service de paiement indisponible.');
+      final session = await repo.createPaymentSession(
+        orderId: widget.orderId,
+        provider: selected,
+      );
+      if (!mounted) return;
+
+      final paymentUri = safePaymentUri(session['checkout_url']?.toString());
+      if (paymentUri == null) {
+        throw StateError('Lien de paiement indisponible.');
+      }
+      final message = friendPaymentMessage(
+        orderRef: orderRef,
+        paymentUri: paymentUri,
+      );
+      await Clipboard.setData(ClipboardData(text: message));
+      if (!mounted) return;
+
+      final opened = await launchUrl(
+        whatsappShareUri(message),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            opened
+                ? 'Message prêt dans WhatsApp : choisissez votre ami.'
+                : 'Message copié : envoyez-le à votre ami pour qu’il paye.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Partage impossible : $error')),
+      );
+    }
+  }
+
   Future<void> _requestRefund(num maxAmount) async {
     final amountController = TextEditingController(text: maxAmount.toString());
     final reasonController = TextEditingController();
@@ -894,6 +950,15 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   onPressed: () => _resumePayment(data.payment),
                   icon: const Icon(Icons.payment_outlined),
                   label: const Text('Reprendre le paiement'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => _shareForFriend(
+                    data.payment,
+                    formatOrderRef(order['order_number']),
+                  ),
+                  icon: const Icon(Icons.group_add_outlined),
+                  label: const Text('Faire payer un ami'),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(

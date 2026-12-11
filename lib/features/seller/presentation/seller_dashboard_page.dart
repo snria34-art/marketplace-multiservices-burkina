@@ -46,7 +46,7 @@ class _SellerDashboardPageState
     _sellerId = await repo.sellerId();
     if (_sellerId == null) return 0;
 
-    return repo.balance(_sellerId!);
+    return repo.payoutAvailable(_sellerId!);
   }
 
   Future<void> _requestPayout() async {
@@ -107,7 +107,9 @@ class _SellerDashboardPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Demande impossible : $error',
+            error.toString().contains('cod_cash_not_remitted')
+                ? 'Une partie de ce solde vient de commandes à la livraison dont le cash n’est pas encore remis à la plateforme. Ce montant sera disponible après la remise.'
+                : 'Demande impossible : $error',
           ),
         ),
       );

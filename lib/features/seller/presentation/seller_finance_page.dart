@@ -220,7 +220,7 @@ class _BalanceCard extends StatelessWidget {
           children: [
             const Text('Disponible pour un versement'),
             Text(
-              f(b?['available'] ?? balance),
+              f(b?['payout_available'] ?? b?['available'] ?? balance),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -228,6 +228,7 @@ class _BalanceCard extends StatelessWidget {
             if (b != null) ...[
               const SizedBox(height: 8),
               _line('En attente (fenêtre de retour en cours)', f(b['pending'])),
+              _line('Bloqué : cash à la livraison non remis', f(b['cod_pending_remittance'])),
               _line('Ventes', f(b['gross_sales'])),
               _line('Commissions', '− ${f(b['commissions'])}'),
               _line('Remboursements', '− ${f(b['refunds'])}'),

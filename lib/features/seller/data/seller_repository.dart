@@ -29,6 +29,16 @@ class SellerRepository {
     return (rows.first as Map)['id']?.toString();
   }
 
+  /// Montant retirable : le solde moins le cash des commandes à la livraison
+  /// que la plateforme n'a pas encore reçu du livreur.
+  Future<num> payoutAvailable(String sellerId) async {
+    final raw = await client.rpc('my_seller_balance');
+    if (raw is Map && raw['payout_available'] != null) {
+      return num.tryParse(raw['payout_available'].toString()) ?? 0;
+    }
+    return balance(sellerId);
+  }
+
   Future<num> balance(String sellerId) async {
     const pageSize = 500;
     var lastId = 0;
