@@ -736,4 +736,13 @@ void main() {
       expect(sellerCodLine({}), isNull);
     });
   });
+
+  group('offre de lancement vendeur', () {
+    test('0 % : message de lancement', () {
+      expect(launchOfferText(0), contains('0 % de commission'));
+    });
+    test('commission fixée : plus de message', () {
+      expect(launchOfferText(5), isNull);
+    });
+  });
 }

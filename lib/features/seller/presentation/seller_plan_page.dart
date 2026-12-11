@@ -15,6 +15,13 @@ String planErrorLabel(Object e) {
   return 'Une erreur est survenue. Réessayez.';
 }
 
+/// Message de lancement : tant qu'aucune commission n'est fixée (0 %), le
+/// vendeur garde 100 % de ses ventes. Rien à reprogrammer quand elle change.
+String? launchOfferText(num rate) => rate <= 0
+    ? 'Offre de lancement : 0 % de commission. Vous gardez 100 % de vos ventes. '
+        'Nous vous préviendrons 30 jours avant tout changement.'
+    : null;
+
 /// Texte court d'un forfait, utilisé dans l'espace vendeur et chez le propriétaire.
 String planLabel(String plan) => plan == 'MONTHLY' ? 'Abonnement mensuel' : 'Commission en pourcentage';
 
@@ -63,13 +70,24 @@ class _SellerPlanPageState extends ConsumerState<SellerPlanPage> {
           final plan = (d['plan'] ?? 'PERCENT').toString();
           final fee = d['monthly_fee'] as num?;
           final rate = (d['percent_rate'] as num?) ?? 0;
+          final launch = launchOfferText(rate);
           return ListView(padding: const EdgeInsets.all(12), children: [
+            if (launch != null)
+              Card(
+                color: const Color(0xFFE8F5E9),
+                child: ListTile(
+                  leading: const Icon(Icons.celebration_outlined, color: Colors.green),
+                  title: Text(launch),
+                ),
+              ),
             Card(
               child: ListTile(
                 leading: Icon(plan == 'PERCENT' ? Icons.radio_button_checked : Icons.radio_button_off),
                 onTap: () => _choose('PERCENT'),
                 title: const Text('Commission en pourcentage'),
-                subtitle: Text('Vous payez $rate % sur chaque vente livrée. Rien à payer si vous ne vendez pas.'),
+                subtitle: Text(rate <= 0
+                    ? 'Aucune commission pour le moment. Rien à payer si vous ne vendez pas.'
+                    : 'Vous payez $rate % sur chaque vente livrée. Rien à payer si vous ne vendez pas.'),
               ),
             ),
             Card(
