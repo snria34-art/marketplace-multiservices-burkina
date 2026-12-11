@@ -8,6 +8,15 @@ import 'widgets/order_group_actions.dart';
 import 'widgets/ready_packages_card.dart';
 import '../../cart/domain/cart_line.dart';
 
+/// Règle affichée au vendeur pour une commande à payer à la livraison.
+String? sellerCodLine(Map<String, dynamic> group) {
+  final c = group['cod_confirmed'];
+  if (c is! bool) return null;
+  return c
+      ? 'À payer à la livraison · confirmée par le client'
+      : 'À payer à la livraison · en attente de confirmation du client : ne pas expédier';
+}
+
 class SellerOrdersPage extends ConsumerStatefulWidget {
   const SellerOrdersPage({super.key});
 
@@ -78,6 +87,22 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
         for (final row in rows) {
           final state = byOrder[row['order_id']?.toString()];
           if (state != null) row['group_buy'] = state;
+        }
+      }
+    } catch (_) {
+      // Information complémentaire : la liste reste utilisable sans elle.
+    }
+    // Commandes à payer à la livraison : confirmées ou non par le client.
+    try {
+      final cod = await client.rpc('seller_cod_order_states');
+      if (cod is List) {
+        final byOrder = <String, bool>{
+          for (final raw in cod.whereType<Map>())
+            raw['order_id'].toString(): raw['confirmed'] == true,
+        };
+        for (final row in rows) {
+          final c = byOrder[row['order_id']?.toString()];
+          if (c != null) row['cod_confirmed'] = c;
         }
       }
     } catch (_) {
@@ -213,7 +238,9 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                               group['status']?.toString() ??
                               '-'} • Sous-total : ${group['subtotal']?.toString() ?? '0'} FCFA${_groupBuyLine(group) == null
                               ? ''
-                              : '\n${_groupBuyLine(group)!}'}',
+                              : '\n${_groupBuyLine(group)!}'}${sellerCodLine(group) == null
+                              ? ''
+                              : '\n${sellerCodLine(group)!}'}',
                     ),
                     initiallyExpanded: const {'PAID', 'CONFIRMED', 'PREPARING'}
                         .contains(group['status']),

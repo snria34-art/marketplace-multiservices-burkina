@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/seller/presentation/seller_orders_page.dart' show sellerCodLine;
 import 'package:marketplace_multiservices_burkina/features/checkout/presentation/orders_page.dart' show OrderBucket, orderStatusLabel;
 import 'package:marketplace_multiservices_burkina/features/checkout/presentation/cod_confirm_card.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/data/price_filter.dart';
@@ -721,6 +722,18 @@ void main() {
       final o = {'status': 'PAID'};
       expect(orderStatusLabel(o), 'Payée');
       expect(OrderBucket.of(o), OrderBucket.preparing);
+    });
+  });
+
+  group('règle vendeur paiement à la livraison', () {
+    test('non confirmée : ne pas expédier', () {
+      expect(sellerCodLine({'cod_confirmed': false}), contains('ne pas expédier'));
+    });
+    test('confirmée', () {
+      expect(sellerCodLine({'cod_confirmed': true}), contains('confirmée'));
+    });
+    test('commande en ligne : rien', () {
+      expect(sellerCodLine({}), isNull);
     });
   });
 }
