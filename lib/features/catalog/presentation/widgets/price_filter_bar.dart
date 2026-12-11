@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/price_filter.dart';
 
@@ -58,7 +58,9 @@ class PriceFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
+    return Material(
+      type: MaterialType.transparency,
+      child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
@@ -96,6 +98,7 @@ class PriceFilterBar extends StatelessWidget {
               child: const Text('Effacer le budget'),
             ),
         ],
+      ),
       ),
     );
   }
