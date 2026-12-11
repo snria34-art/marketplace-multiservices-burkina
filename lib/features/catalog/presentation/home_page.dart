@@ -11,7 +11,9 @@ import '../../../core/status/feature_flags.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
 import 'widgets/category_visuals.dart';
+import '../data/price_filter.dart';
 import 'widgets/image_search.dart';
+import 'widgets/price_filter_bar.dart';
 import 'widgets/home_special_tabs.dart';
 import 'widgets/product_grid.dart';
 
@@ -90,6 +92,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   _HomeTab _tab = const _HomeTab.recommended();
   String? _selectedCategoryId;
   String _search = '';
+  PriceFilter _filter = const PriceFilter();
+  ({num low, num high})? _habitual;
   int _page = 0;
   bool _loadingProducts = false;
   bool _hasMore = true;
@@ -101,6 +105,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   void initState() {
     super.initState();
     _metadataFuture = _loadMetadata();
+    _loadHabitual();
     _scrollController.addListener(_onScroll);
   }
 
@@ -203,6 +208,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             ? _tabCategories.map((c) => c['id'].toString())
             : null,
         search: _search,
+        filter: _filter,
         expiringWithinDays: _tab.isExpiry ? expiryWindowDays : null,
         offset: _page * _pageSize,
         limit: _pageSize,
@@ -224,6 +230,24 @@ class _HomePageState extends ConsumerState<HomePage> {
         setState(() => _loadingProducts = false);
       }
     }
+  }
+
+  Future<void> _loadHabitual() async {
+    try {
+      final r = await ref.read(catalogRepositoryProvider)?.myPricePreference();
+      final count = num.tryParse('${r?['count']}') ?? 0;
+      final lo = num.tryParse('${r?['low']}');
+      final hi = num.tryParse('${r?['high']}');
+      if (!mounted || count < 3 || lo == null || hi == null || hi <= 0) return;
+      setState(() => _habitual = (low: lo, high: hi));
+    } catch (_) {
+      // Pas de budget habituel : on n'affiche simplement pas le raccourci.
+    }
+  }
+
+  void _setFilter(PriceFilter f) {
+    setState(() => _filter = f);
+    _loadProducts(reset: true);
   }
 
   void _onScroll() {
@@ -348,6 +372,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                       onSearch: _applySearch,
                     ),
                   ),
+                  if (!_tab.isRestaurants)
+                    SliverToBoxAdapter(
+                      child: PriceFilterBar(
+                        filter: _filter,
+                        habitual: _habitual,
+                        onChanged: _setFilter,
+                      ),
+                    ),
                   if (_tab.isRecommended && _search.isEmpty)
                     const SliverToBoxAdapter(child: HomeBannerCarousel()),
                   if (_tab.isRecommended && _search.isEmpty)

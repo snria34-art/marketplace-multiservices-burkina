@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'price_filter.dart';
+
 class _CachedSignedUrl {
   const _CachedSignedUrl(this.value, this.expiresAt);
 
@@ -43,6 +45,7 @@ class CatalogRepository {
     Iterable<String>? categoryIds,
     String? search,
     int? expiringWithinDays,
+    PriceFilter filter = const PriceFilter(),
     int offset = 0,
     int limit = 24,
   }) async {
@@ -83,7 +86,7 @@ class CatalogRepository {
             },
           )
           .select(columns);
-      return _maps(rows);
+      return applyPriceFilter(_maps(rows), filter);
     }
 
     var query = client.from('products').select(columns).eq('status', 'ACTIVE');
@@ -104,9 +107,14 @@ class CatalogRepository {
           : query.inFilter('category_id', scopeIds);
     }
 
-    final rows = await query
-        .order('created_at', ascending: false)
-        .range(offset, end);
+    if (filter.min != null) query = query.gte('price', filter.min!);
+    if (filter.max != null) query = query.lte('price', filter.max!);
+    final ordered = switch (filter.sort) {
+      PriceSort.cheapest => query.order('price', ascending: true),
+      PriceSort.priciest => query.order('price', ascending: false),
+      _ => query.order('created_at', ascending: false),
+    };
+    final rows = await ordered.range(offset, end);
 
     return _maps(rows);
   }
@@ -396,6 +404,13 @@ class CatalogRepository {
     if (!_signedIn) return const [];
     final data = await client.rpc('my_recent_searches');
     return data is List ? data.map((e) => e.toString()).toList() : const [];
+  }
+
+  /// Budget habituel du client (prix bas / médian / haut), d'après ses achats
+  /// et les produits qu'il a consultés. `count` = 0 si on ne sait pas encore.
+  Future<Map<String, dynamic>> myPricePreference() async {
+    final r = await client.rpc('my_price_preference');
+    return r is Map ? Map<String, dynamic>.from(r) : const {'count': 0};
   }
 
   Future<List<String>> popularSearches() async {

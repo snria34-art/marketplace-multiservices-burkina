@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/features/catalog/data/price_filter.dart';
 import 'package:marketplace_multiservices_burkina/features/seller/presentation/seller_plan_page.dart';
 import 'package:marketplace_multiservices_burkina/features/checkout/presentation/order_details_page.dart' show returnErrorLabel;
 import 'package:marketplace_multiservices_burkina/features/samples/presentation/sample_pages.dart';
@@ -667,6 +668,32 @@ void main() {
       expect(planLabel('PERCENT'), 'Commission en pourcentage');
       expect(planErrorLabel('plan_change_too_soon'), contains('30 jours'));
       expect(planErrorLabel('monthly_not_available'), contains('pas encore'));
+    });
+  });
+
+  group('tri par prix et budget', () {
+    final rows = [
+      {'name': 'a', 'price': 5000},
+      {'name': 'b', 'price': 1500},
+      {'name': 'c', 'price': 27500},
+    ];
+    test('moins chers d\'abord', () {
+      final r = applyPriceFilter(rows, const PriceFilter(sort: PriceSort.cheapest));
+      expect(r.map((e) => e['name']), ['b', 'a', 'c']);
+    });
+    test('plus chers d\'abord', () {
+      final r = applyPriceFilter(rows, const PriceFilter(sort: PriceSort.priciest));
+      expect(r.first['name'], 'c');
+    });
+    test('budget min et max', () {
+      final r = applyPriceFilter(rows, const PriceFilter(min: 2000, max: 10000));
+      expect(r.map((e) => e['name']), ['a']);
+    });
+    test('par défaut rien ne change', () {
+      const f = PriceFilter();
+      expect(f.isDefault, isTrue);
+      expect(applyPriceFilter(rows, f).length, 3);
+      expect(f.copyWith(min: 1, max: 2).copyWith(clearBudget: true).hasBudget, isFalse);
     });
   });
 }
