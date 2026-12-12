@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'geo_repository.dart';
 
-/// Choix en cascade : région, province, commune (ville), secteur.
-/// Le secteur n'est proposé que pour les villes qui en ont (Ouagadougou,
-/// Bobo-Dioulasso).
+/// Choix en cascade : région, province, commune (ville), puis quartier ou
+/// secteur. Le quartier est proposé pour les villes qui en ont (Ouagadougou) ;
+/// sinon le secteur, pour les villes qui en ont (Bobo-Dioulasso, Koudougou...).
 class GeoPicker extends ConsumerStatefulWidget {
   const GeoPicker({super.key, required this.onChanged});
 
@@ -21,9 +21,11 @@ class _GeoPickerState extends ConsumerState<GeoPicker> {
   List<GeoItem> _provinces = const [];
   List<GeoItem> _communes = const [];
   List<GeoItem> _sectors = const [];
+  List<GeoItem> _quartiers = const [];
   GeoItem? _region;
   GeoItem? _province;
   GeoItem? _commune;
+  // Quartier ou secteur choisi, selon ce que la commune propose.
   GeoItem? _sector;
   bool _loading = true;
   bool _failed = false;
@@ -69,6 +71,7 @@ class _GeoPickerState extends ConsumerState<GeoPicker> {
       _provinces = const [];
       _communes = const [];
       _sectors = const [];
+      _quartiers = const [];
     });
     _emit();
     if (item == null) return;
@@ -83,6 +86,7 @@ class _GeoPickerState extends ConsumerState<GeoPicker> {
       _sector = null;
       _communes = const [];
       _sectors = const [];
+      _quartiers = const [];
     });
     _emit();
     if (item == null) return;
@@ -95,11 +99,24 @@ class _GeoPickerState extends ConsumerState<GeoPicker> {
       _commune = item;
       _sector = null;
       _sectors = const [];
+      _quartiers = const [];
     });
     _emit();
     if (item == null) return;
-    final list = await ref.read(geoRepositoryProvider)!.sectors(item.id);
-    if (mounted && _commune == item) setState(() => _sectors = list);
+    final repo = ref.read(geoRepositoryProvider)!;
+    final sectors = await repo.sectors(item.id);
+    final quartiers = await repo.quartiers(item.id);
+    if (mounted && _commune == item) {
+      setState(() {
+        _sectors = sectors;
+        _quartiers = quartiers;
+      });
+    }
+  }
+
+  void _pickLocal(GeoItem? item) {
+    setState(() => _sector = item);
+    _emit();
   }
 
   Widget _drop(String label, GeoItem? value, List<GeoItem> items,
@@ -133,11 +150,10 @@ class _GeoPickerState extends ConsumerState<GeoPicker> {
         _drop('Région', _region, _regions, _pickRegion),
         _drop('Province', _province, _provinces, _pickProvince),
         _drop('Commune (ville)', _commune, _communes, _pickCommune),
-        if (_sectors.isNotEmpty)
-          _drop('Secteur', _sector, _sectors, (item) {
-            setState(() => _sector = item);
-            _emit();
-          }),
+        if (_quartiers.isNotEmpty)
+          _drop('Quartier', _sector, _quartiers, _pickLocal)
+        else if (_sectors.isNotEmpty)
+          _drop('Secteur', _sector, _sectors, _pickLocal),
       ],
     );
   }

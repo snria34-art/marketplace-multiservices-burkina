@@ -111,6 +111,7 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
     final phone = TextEditingController();
     final line = TextEditingController();
     final city = TextEditingController();
+    final quartier = TextEditingController();
     GeoSelection? geo;
     String? error;
     final ok = await showDialog<bool>(
@@ -131,6 +132,11 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
                   TextField(
                     controller: city,
                     decoration: const InputDecoration(labelText: 'Ville (si absente de la liste)'),
+                  ),
+                if (geo != null && geo!.sector == null)
+                  TextField(
+                    controller: quartier,
+                    decoration: const InputDecoration(labelText: 'Quartier ou village (facultatif)'),
                   ),
                 if (error != null)
                   Padding(
@@ -158,8 +164,8 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
         ),
       ),
     );
-    final values = [label.text, name.text, phone.text, line.text, city.text];
-    for (final c in [label, name, phone, line, city]) {
+    final values = [label.text, name.text, phone.text, line.text, city.text, quartier.text];
+    for (final c in [label, name, phone, line, city, quartier]) {
       c.dispose();
     }
     if (ok != true || !mounted) return;
@@ -172,7 +178,8 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
             city: geo?.commune.name ?? values[4].trim(),
             region: geo?.region.name,
             province: geo?.province.name,
-            sector: geo?.sector?.name,
+            sector: geo?.sector?.name ??
+                (values[5].trim().isEmpty ? null : values[5].trim()),
           );
       _say('Adresse ajoutée.');
     } catch (_) {

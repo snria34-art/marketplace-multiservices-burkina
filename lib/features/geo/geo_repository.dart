@@ -85,6 +85,7 @@ class GeoRepository {
   final _provinces = <int, List<GeoItem>>{};
   final _communes = <int, List<GeoItem>>{};
   final _sectors = <int, List<GeoItem>>{};
+  final _quartiers = <int, List<GeoItem>>{};
 
   Future<List<GeoItem>> regions() async {
     return _regions ??= parseGeoRows(
@@ -123,6 +124,24 @@ class GeoRepository {
         .eq('commune_id', communeId)
         .order('number');
     return _sectors[communeId] = parseGeoRows(rows, parentKey: 'commune_id');
+  }
+
+  /// Quartiers d'une commune (Ouagadougou pour l'instant). Liste vide si la
+  /// table n'est pas disponible : l'adresse reste possible sans quartier.
+  Future<List<GeoItem>> quartiers(int communeId) async {
+    final cached = _quartiers[communeId];
+    if (cached != null) return cached;
+    try {
+      final rows = await client
+          .from('bf_quartiers')
+          .select('id,name,commune_id')
+          .eq('commune_id', communeId)
+          .order('name');
+      return _quartiers[communeId] =
+          parseGeoRows(rows, parentKey: 'commune_id');
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// Recherche d'une commune par son nom (au moins 2 lettres).
