@@ -4,6 +4,8 @@
 /// aucun nouveau moyen de paiement. L'app ne demande ni ne stocke le numéro de
 /// l'ami : c'est l'acheteur qui choisit le contact dans son application.
 
+library;
+
 /// Renvoie l'adresse de paiement si c'est une URL HTTPS sans identifiants, sinon null.
 Uri? safePaymentUri(String? raw) {
   final url = raw?.trim();
