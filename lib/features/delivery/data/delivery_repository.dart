@@ -19,7 +19,7 @@ class DeliveryRepository {
     final groups = await client
         .from('order_groups')
         .select(
-          'id,shop_id,shops(name),order_packages(id,status,picked_up_at,delivered_at,updated_at,delivery_assignments(id,courier_id,status,accepted_at,completed_at))',
+          'id,shop_id,shops(name),order_packages(id,status,created_at,picked_up_at,delivered_at,updated_at,delivery_assignments(id,courier_id,status,assigned_at,accepted_at,completed_at))',
         )
         .eq('order_id', orderId)
         .order('created_at');
@@ -88,6 +88,34 @@ class DeliveryRepository {
     }
 
     return result;
+  }
+
+  /// Nom et numéro du livreur affecté, par colis (réservé à l'acheteur).
+  Future<Map<String, Map<String, dynamic>>> courierContacts(
+    String orderId,
+  ) async {
+    final rows = await client
+        .rpc('order_courier_contact', params: {'p_order_id': orderId});
+    final result = <String, Map<String, dynamic>>{};
+    if (rows is List) {
+      for (final row in rows) {
+        if (row is! Map) continue;
+        final id = row['package_id']?.toString();
+        if (id != null) result[id] = Map<String, dynamic>.from(row);
+      }
+    }
+    return result;
+  }
+
+  /// Boutique(s) et adresse de livraison de la commande, pour tracer le trajet.
+  Future<List<Map<String, dynamic>>> routePoints(String orderId) async {
+    final rows = await client
+        .rpc('order_route_points', params: {'p_order_id': orderId});
+    return [
+      if (rows is List)
+        for (final row in rows)
+          if (row is Map) Map<String, dynamic>.from(row),
+    ];
   }
 
   Future<RealtimeChannel> watchOrder(

@@ -1,11 +1,78 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'package:material_ui/material_ui.dart';
+import '../../marketing/presentation/marketing_widgets.dart';
+import '../../marketing/presentation/sponsored_feed.dart';
+import '../../growth/presentation/growth_pages.dart' show DishOfDayStrip, FlashSaleStrip;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/status/feature_flags.dart';
 import '../../../core/widgets/app_error_view.dart';
-import '../../../core/widgets/account_session_action_button.dart';
-import '../../modules/presentation/service_module_sliver.dart';
+import '../../../core/widgets/main_bottom_bar.dart';
+import 'widgets/category_visuals.dart';
+import '../data/price_filter.dart';
+import 'widgets/image_search.dart';
+import 'widgets/price_filter_bar.dart';
+import 'widgets/home_special_tabs.dart';
+import 'widgets/product_grid.dart';
+
+/// Couleurs de l'accueil « vitrine » : rouge pour les prix et l'onglet actif,
+/// vert pour les offres spéciales (commande groupée, anti-gaspillage).
+class _Palette {
+  static const red = Color(0xFFE5322D);
+  static const green = Color(0xFF1FA83C);
+  static const searchBg = Color(0xFFF1F1F1);
+  static const pageBg = Color(0xFFF4F4F4);
+  static const textMuted = Color(0xFF8C8C8C);
+}
+
+/// Onglet de l'accueil : « Recommandés », un raccourci spécial ou un type
+/// de catégorie venant de la base.
+class _HomeTab {
+  const _HomeTab.recommended()
+      : id = null,
+        kind = 'recommended',
+        label = 'Recommandés',
+        route = null,
+        highlighted = false,
+        icon = null;
+
+  const _HomeTab.type(this.id, this.label)
+      : kind = 'type',
+        route = null,
+        highlighted = false,
+        icon = null;
+
+  /// Produits dont la date de péremption approche (anti-gaspillage).
+  const _HomeTab.expiry()
+      : id = null,
+        kind = 'expiry',
+        label = 'Bientôt périmés',
+        route = null,
+        highlighted = true,
+        icon = null;
+
+  /// Restaurants et plats encore disponibles.
+  const _HomeTab.restaurants()
+      : id = null,
+        kind = 'restaurants',
+        label = 'Restaurants',
+        route = null,
+        highlighted = true,
+        icon = null;
+
+  final String? id;
+  final String kind;
+  final String label;
+  final String? route;
+  final bool highlighted;
+  final IconData? icon;
+
+  bool get isRecommended => kind == 'recommended';
+  bool get isExpiry => kind == 'expiry';
+  bool get isRestaurants => kind == 'restaurants';
+}
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -15,17 +82,24 @@ class HomePage extends ConsumerStatefulWidget {
 }
 
 class _HomePageState extends ConsumerState<HomePage> {
+  static const _pageSize = 24;
+
   final _scrollController = ScrollController();
 
   late Future<_CatalogMetadata> _metadataFuture;
   List<Map<String, dynamic>> _products = [];
-  String? _selectedTypeId;
+  List<Map<String, dynamic>> _ads = const [];
+  _HomeTab _tab = const _HomeTab.recommended();
   String? _selectedCategoryId;
+  String _search = '';
+  PriceFilter _filter = const PriceFilter();
+  bool _showingSimilar = false;
   int _page = 0;
   bool _loadingProducts = false;
   bool _hasMore = true;
   int _productRequestId = 0;
   String? _productsError;
+  _CatalogMetadata _metadata = const _CatalogMetadata(types: [], categories: []);
 
   @override
   void initState() {
@@ -44,7 +118,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<_CatalogMetadata> _loadMetadata() async {
     final repo = ref.read(catalogRepositoryProvider);
-
     if (repo == null) {
       return const _CatalogMetadata(types: [], categories: []);
     }
@@ -53,31 +126,69 @@ class _HomePageState extends ConsumerState<HomePage> {
       repo.categoryTypes(),
       repo.categories(),
     ]);
-
-    final types = results[0];
-    final categories = results[1];
-
-    if (!mounted) {
-      return _CatalogMetadata(types: types, categories: categories);
-    }
-
-    if (types.isNotEmpty && _selectedTypeId == null) {
-      _selectedTypeId = types.first['id']?.toString();
-    }
-
+    _metadata = _CatalogMetadata(types: results[0], categories: results[1]);
+    try {
+      if (_flags.isOn('sponsored_ads')) {
+        final ads = await repo.sponsored(limit: 6);
+        if (mounted) setState(() => _ads = ads);
+        unawaited(repo.recordAdEvents(
+            [for (final a in ads) '${a['id']}'], 'impression'));
+      }
+    } catch (_) {}
     await _loadProducts(reset: true);
+    return _metadata;
+  }
 
-    return _CatalogMetadata(
-      types: types,
-      categories: categories,
-    );
+  _HomeTab _typeTab(Map<String, dynamic> type) => _HomeTab.type(
+        type['id']?.toString(),
+        shortTypeLabel(
+          type['slug']?.toString(),
+          type['name']?.toString() ?? '',
+        ),
+      );
+
+  /// Tous les types, dans l'ordre de la base (pour « Tous les rayons »).
+  List<_HomeTab> get _allTypeTabs => [
+        for (final type in _metadata.types) _typeTab(type),
+      ];
+
+  /// Les ~20 onglets de la barre d'accueil (comme Pinduoduo) ; les autres
+  /// familles restent accessibles par « Tous les rayons ».
+  FeatureFlags get _flags =>
+      ref.watch(featureFlagsProvider).asData?.value ?? FeatureFlags.allOn;
+
+  List<_HomeTab> get _tabs {
+    final bySlug = {
+      for (final type in _metadata.types) type['slug']?.toString(): type,
+    };
+    return [
+      const _HomeTab.recommended(),
+      if (_flags.isOn('expiry_tab')) const _HomeTab.expiry(),
+      if (_flags.isOn('restaurants')) const _HomeTab.restaurants(),
+      for (final slug in homeStripSlugs)
+        if (bySlug[slug] != null) _typeTab(bySlug[slug]!),
+    ];
+  }
+
+  List<Map<String, dynamic>> get _tabCategories {
+    final typeId = _tab.id;
+    if (typeId == null) return const [];
+    return _metadata.categories
+        .where((item) => item['category_type_id']?.toString() == typeId)
+        .toList();
   }
 
   Future<void> _loadProducts({required bool reset}) async {
-    if ((!reset && _loadingProducts) || (!reset && !_hasMore)) return;
+    if (!reset && (_loadingProducts || !_hasMore)) return;
 
     final repo = ref.read(catalogRepositoryProvider);
     if (repo == null) return;
+
+    // L'onglet Restaurants a son propre flux (plats), pas de grille produits.
+    if (_tab.isRestaurants) {
+      if (mounted) setState(() => _products = const []);
+      return;
+    }
 
     if (reset) {
       _page = 0;
@@ -91,20 +202,36 @@ class _HomePageState extends ConsumerState<HomePage> {
     try {
       final rows = await repo.products(
         categoryId: _selectedCategoryId,
-        offset: _page * 24,
-        limit: 24,
+        // Onglet d'un type : produits de toutes ses catégories.
+        categoryIds: _selectedCategoryId == null && _tab.id != null
+            ? _tabCategories.map((c) => c['id'].toString())
+            : null,
+        search: _search,
+        filter: _filter,
+        expiringWithinDays: _tab.isExpiry ? expiryWindowDays : null,
+        offset: _page * _pageSize,
+        limit: _pageSize,
       );
 
       if (!mounted || requestId != _productRequestId) return;
 
-      setState(() {
-        if (reset) {
-          _products = rows;
-        } else {
-          _products = [..._products, ...rows];
-        }
+      // Rien ne correspond à la recherche : on propose des articles proches.
+      if (reset && rows.isEmpty && _search.isNotEmpty) {
+        final similar = await repo.similarProducts(_search);
+        if (!mounted || requestId != _productRequestId) return;
+        setState(() {
+          _products = similar;
+          _showingSimilar = similar.isNotEmpty;
+          _hasMore = false;
+          _productsError = null;
+        });
+        return;
+      }
 
-        _hasMore = rows.length == 24;
+      setState(() {
+        _showingSimilar = false;
+        _products = reset ? rows : [..._products, ...rows];
+        _hasMore = rows.length == _pageSize;
         if (_hasMore) _page++;
         _productsError = null;
       });
@@ -118,12 +245,29 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
+  void _setFilter(PriceFilter f) {
+    setState(() => _filter = f);
+    _loadProducts(reset: true);
+  }
+
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-
     if (_scrollController.position.extentAfter < 700) {
       _loadProducts(reset: false);
     }
+  }
+
+  void _selectTab(_HomeTab tab) {
+    if (tab.route != null) {
+      context.push(tab.route!);
+      return;
+    }
+    setState(() {
+      _tab = tab;
+      _selectedCategoryId = null;
+    });
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    _loadProducts(reset: true);
   }
 
   void _selectCategory(String? categoryId) {
@@ -131,16 +275,13 @@ class _HomePageState extends ConsumerState<HomePage> {
     _loadProducts(reset: true);
   }
 
-  List<Map<String, dynamic>> _visibleCategories(
-    _CatalogMetadata metadata,
-  ) {
-    if (_selectedTypeId == null) return metadata.categories;
-
-    return metadata.categories
-        .where(
-          (item) => item['category_type_id']?.toString() == _selectedTypeId,
-        )
-        .toList();
+  void _applySearch(String value) {
+    setState(() => _search = value.trim());
+    if (_search.isNotEmpty) {
+      // Recherches récentes / populaires.
+      ref.read(catalogRepositoryProvider)?.logSearch(_search);
+    }
+    _loadProducts(reset: true);
   }
 
   Future<void> _addToCart(Map<String, dynamic> product) async {
@@ -154,389 +295,816 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     try {
       await cart.addToCart(productId: product['id'].toString());
-
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Produit ajouté au panier.')),
       );
     } catch (error) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Impossible d’ajouter le produit : ' + error.toString(),
-          ),
-        ),
+        SnackBar(content: Text('Impossible d’ajouter le produit : $error')),
       );
     }
+  }
+
+  /// « Tous les rayons » : la grille complète, seulement à la demande.
+  Future<void> _showAllAisles() async {
+    final index = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Tous les rayons',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              _TypeGrid(
+                types: _metadata.types,
+                onSelected: (i) => Navigator.pop(sheet, i),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (index != null && mounted) _selectTab(_allTypeTabs[index]);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Marketplace Burkina'),
-        actions: [
-          IconButton(
-            tooltip: 'Panier',
-            onPressed: () => context.push('/cart'),
-            icon: const Icon(Icons.shopping_cart_outlined),
-          ),
-          const AccountSessionActionButton(),
-        ],
-      ),
-      body: FutureBuilder<_CatalogMetadata>(
-        future: _metadataFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              snapshot.data == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      backgroundColor: _Palette.pageBg,
+      body: SafeArea(
+        bottom: false,
+        child: FutureBuilder<_CatalogMetadata>(
+          future: _metadataFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                snapshot.data == null) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return AppErrorView(
+                message: 'Impossible de charger le catalogue : '
+                    '${snapshot.error}',
+                onRetry: () =>
+                    setState(() => _metadataFuture = _loadMetadata()),
+              );
+            }
 
-          if (snapshot.hasError) {
-            return AppErrorView(
-              message: 'Impossible de charger le catalogue : ' +
-                  snapshot.error.toString(),
-              onRetry: () {
-                setState(() => _metadataFuture = _loadMetadata());
-              },
-            );
-          }
+            final categories = _tabCategories;
 
-          final metadata = snapshot.data ??
-              const _CatalogMetadata(types: [], categories: []);
-
-          final categories = _visibleCategories(metadata);
-
-          return CustomScrollView(
-            controller: _scrollController,
-            slivers: [
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _CatalogHeaderDelegate(
-                  types: metadata.types,
-                  categories: categories,
-                  selectedTypeId: _selectedTypeId,
-                  selectedCategoryId: _selectedCategoryId,
-                  onTypeSelected: (id) {
-                    setState(() {
-                      _selectedTypeId = id;
-                      _selectedCategoryId = null;
-                    });
-                    _loadProducts(reset: true);
-                  },
-                  onCategorySelected: _selectCategory,
-                ),
-              ),
-              const ServiceModuleSliver(),
-              if (_productsError != null && _products.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.wifi_off_outlined, size: 42),
-                          const SizedBox(height: 8),
-                          const Text('Le catalogue n’a pas pu être chargé.'),
-                          Text(
-                            _productsError!,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            onPressed: () => _loadProducts(reset: true),
-                            child: const Text('Réessayer'),
-                          ),
-                        ],
+            return RefreshIndicator(
+              color: _Palette.red,
+              onRefresh: () => _loadProducts(reset: true),
+              child: CustomScrollView(
+                controller: _scrollController,
+                slivers: [
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _SearchAndTabsHeader(
+                      tabs: _tabs,
+                      selected: _tab,
+                      search: _search,
+                      onTabSelected: _selectTab,
+                      onSearch: _applySearch,
+                    ),
+                  ),
+                  if (!_tab.isRestaurants)
+                    SliverToBoxAdapter(
+                      child: PriceFilterBar(
+                        filter: _filter,
+                        onChanged: _setFilter,
                       ),
                     ),
-                  ),
-                )
-              else if (_products.isEmpty && !_loadingProducts)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Text('Aucun produit disponible actuellement.'),
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.all(12),
-                  sliver: SliverGrid(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        if (index >= _products.length) {
-                          return const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(16),
-                              child: CircularProgressIndicator(),
+                  if (_tab.isRecommended && _search.isEmpty)
+                    const SliverToBoxAdapter(child: HomeBannerCarousel()),
+                  if (_tab.isRecommended && _search.isEmpty)
+                    // Une seule rangée de raccourcis (comme Pinduoduo), le
+                    // reste de l'écran est pour les produits.
+                    SliverToBoxAdapter(
+                      child: _ShortcutRow(onAllAisles: _showAllAisles, flags: _flags),
+                    ),
+                  if (_tab.isRecommended && _search.isEmpty)
+                    const SliverToBoxAdapter(child: HomeDealsStrip()),
+                  if (categories.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: _CategoryTileGrid(
+                        categories: categories,
+                        selectedId: _selectedCategoryId,
+                        onSelected: (id) => _selectCategory(
+                          id == _selectedCategoryId ? null : id,
+                        ),
+                      ),
+                    ),
+                  if (categories.isNotEmpty && _search.isEmpty)
+                    const SliverToBoxAdapter(child: _RankingStrip()),
+                  if (_tab.isRecommended && _search.isEmpty)
+                    const SliverToBoxAdapter(child: FlashSaleStrip()),
+                  if (_tab.isRecommended && _search.isEmpty)
+                    const SliverToBoxAdapter(child: DishOfDayStrip()),
+                  if (_tab.isRecommended &&
+                      _search.isEmpty &&
+                      _flags.isOn('sponsored_ads'))
+                    const SliverToBoxAdapter(child: SponsoredStrip()),
+                  if (_search.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _showingSimilar
+                                    ? 'Aucun résultat pour « $_search ». Articles similaires :'
+                                    : 'Résultats pour « $_search »',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
-                          );
-                        }
-
-                        final product = _products[index];
-                        final rawImages = product['product_images'];
-                        final firstImage = rawImages is List &&
-                                rawImages.isNotEmpty &&
-                                rawImages.first is Map
-                            ? Map<String, dynamic>.from(rawImages.first as Map)
-                            : const <String, dynamic>{};
-                        final storagePath =
-                            firstImage['storage_path']?.toString();
-                        final catalog = ref.read(catalogRepositoryProvider);
-
-                        return _ProductCard(
-                          product: product,
-                          imageUrl: storagePath == null || catalog == null
-                              ? Future.value(null)
-                              : catalog.productImageUrl(storagePath),
-                          onAdd: () => _addToCart(product),
-                        );
-                      },
-                      childCount:
-                          _products.length + (_loadingProducts ? 1 : 0),
+                            TextButton(
+                              onPressed: () => _applySearch(''),
+                              child: const Text('Effacer'),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 220,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      mainAxisExtent: 320,
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
+                  if (_tab.isRestaurants && _search.isEmpty)
+                    const SliverToBoxAdapter(child: RestaurantsFeed())
+                  else ...[
+                    if (_tab.isExpiry && _search.isEmpty)
+                      const SliverToBoxAdapter(child: ExpiryIntro()),
+                    ..._productSlivers(),
+                  ],
+                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                ],
+              ),
+            );
+          },
+        ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/services'),
-        icon: const Icon(Icons.apps_outlined),
-        label: const Text('Services'),
-      ),
+      bottomNavigationBar: const MainBottomBar(current: MainTab.home),
     );
+  }
+
+  List<Widget> _productSlivers() {
+    if (_productsError != null && _products.isEmpty) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.wifi_off_outlined, size: 42),
+                  const SizedBox(height: 8),
+                  const Text('Le catalogue n’a pas pu être chargé.'),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _Palette.red,
+                    ),
+                    onPressed: () => _loadProducts(reset: true),
+                    child: const Text('Réessayer'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
+
+    if (_products.isEmpty && !_loadingProducts) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                _tab.isExpiry
+                    ? 'Aucun produit proche de sa date de péremption.'
+                    : 'Aucun produit disponible pour le moment.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
+
+    final catalog = ref.read(catalogRepositoryProvider);
+    final feed = _tab.isRecommended && _search.isEmpty
+        ? weaveSponsored(_products, _ads)
+        : [for (final p in _products) (p, false)];
+
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.only(top: 8),
+        sliver: SliverLayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 6.0;
+            final columns = constraints.crossAxisExtent >= 700 ? 3 : 2;
+            final width =
+                (constraints.crossAxisExtent - gap * (columns - 1)) / columns;
+
+            return SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: gap,
+                mainAxisSpacing: gap,
+                // Image carrée + titre (2 lignes) + badges + prix.
+                mainAxisExtent: width + 112,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  if (index >= feed.length) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: _Palette.red),
+                    );
+                  }
+                  final product = feed[index].$1;
+                  final sponsored = feed[index].$2;
+                  final storagePath = _firstImagePath(product);
+                  final tile = ProductTile(
+                    product: product,
+                    onOpen: () {
+                      if (sponsored) {
+                        unawaited(catalog?.recordAdEvents(
+                            ['${product['id']}'], 'click'));
+                      }
+                      context.push('/product/${product['id']}');
+                    },
+                    imageUrl: storagePath == null || catalog == null
+                        ? Future.value(null)
+                        : catalog.productImageUrl(storagePath),
+                    onAdd: () => _addToCart(product),
+                  );
+                  if (!sponsored) return tile;
+                  return Stack(children: [
+                    Positioned.fill(child: tile),
+                    const Positioned(
+                      top: 6,
+                      left: 6,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color(0xCC000000),
+                          borderRadius: BorderRadius.all(Radius.circular(4)),
+                        ),
+                        child: Padding(
+                          padding:
+                              EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          child: Text('Sponsorisé',
+                              style: TextStyle(
+                                  color: Colors.white, fontSize: 10)),
+                        ),
+                      ),
+                    ),
+                  ]);
+                },
+                childCount: feed.length + (_loadingProducts ? 1 : 0),
+              ),
+            );
+          },
+        ),
+      ),
+    ];
+  }
+
+  static String? _firstImagePath(Map<String, dynamic> product) {
+    final raw = product['product_images'];
+    if (raw is! List || raw.isEmpty) return null;
+    final images = raw.whereType<Map>().toList()
+      ..sort((a, b) => ((a['sort_order'] as num?) ?? 0)
+          .compareTo((b['sort_order'] as num?) ?? 0));
+    return images.isEmpty ? null : images.first['storage_path']?.toString();
   }
 }
 
 class _CatalogMetadata {
-  const _CatalogMetadata({
-    required this.types,
-    required this.categories,
-  });
+  const _CatalogMetadata({required this.types, required this.categories});
 
   final List<Map<String, dynamic>> types;
   final List<Map<String, dynamic>> categories;
 }
 
-class _CatalogHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _CatalogHeaderDelegate({
-    required this.types,
-    required this.categories,
-    required this.selectedTypeId,
-    required this.selectedCategoryId,
-    required this.onTypeSelected,
-    required this.onCategorySelected,
+// ---------------------------------------------------------------------------
+// En-tête fixe : barre de recherche + onglets texte défilants
+// ---------------------------------------------------------------------------
+class _SearchAndTabsHeader extends SliverPersistentHeaderDelegate {
+  _SearchAndTabsHeader({
+    required this.tabs,
+    required this.selected,
+    required this.search,
+    required this.onTabSelected,
+    required this.onSearch,
   });
 
-  final List<Map<String, dynamic>> types;
-  final List<Map<String, dynamic>> categories;
-  final String? selectedTypeId;
-  final String? selectedCategoryId;
-  final ValueChanged<String?> onTypeSelected;
-  final ValueChanged<String?> onCategorySelected;
+  final List<_HomeTab> tabs;
+  final _HomeTab selected;
+  final String search;
+  final ValueChanged<_HomeTab> onTabSelected;
+  final ValueChanged<String> onSearch;
+
+  static const _height = 108.0;
 
   @override
-  double get minExtent => 152;
+  double get minExtent => _height;
 
   @override
-  double get maxExtent => 152;
+  double get maxExtent => _height;
+
+  bool _isSelected(_HomeTab tab) =>
+      tab.route == null &&
+      tab.id == selected.id &&
+      tab.kind == selected.kind;
 
   @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
     return Material(
-      elevation: overlapsContent ? 2 : 0,
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-        child: Column(
-          children: [
-            SizedBox(
-              height: 42,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: types.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, index) {
-                  final type = types[index];
-                  final id = type['id']?.toString();
+      color: Colors.white,
+      elevation: overlaps ? 1 : 0,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: _SearchField(initial: search, onSubmitted: onSearch),
+          ),
+          SizedBox(
+            height: 48,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              itemCount: tabs.length,
+              itemBuilder: (context, index) {
+                final tab = tabs[index];
+                final active = _isSelected(tab);
+                final color = tab.highlighted
+                    ? _Palette.green
+                    : active
+                        ? _Palette.red
+                        : const Color(0xFF222222);
 
-                  return ChoiceChip(
-                    selected: id == selectedTypeId,
-                    onSelected: (_) => onTypeSelected(id),
-                    label: Text(type['name']?.toString() ?? ''),
-                  );
-                },
-              ),
-            ),
-            SizedBox(
-              height: 92,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: categories.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (_, index) {
-                  final category = categories[index];
-                  final id = category['id']?.toString();
-                  final selected = id == selectedCategoryId;
-
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(42),
-                    onTap: () => onCategorySelected(
-                      selected ? null : id,
-                    ),
-                    child: SizedBox(
-                      width: 72,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          CircleAvatar(
-                            radius: 28,
-                            child: Icon(
-                              selected
-                                  ? Icons.check
-                                  : Icons.category_outlined,
+                return InkWell(
+                  onTap: () => onTabSelected(tab),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (tab.icon != null) ...[
+                              Icon(tab.icon, size: 17, color: color),
+                              const SizedBox(width: 2),
+                            ],
+                            Text(
+                              tab.label,
+                              style: TextStyle(
+                                fontSize: 17,
+                                color: color,
+                                fontWeight: active || tab.highlighted
+                                    ? FontWeight.w800
+                                    : FontWeight.w400,
+                              ),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          height: 3,
+                          width: active ? 28 : 0,
+                          decoration: BoxDecoration(
+                            color: _Palette.red,
+                            borderRadius: BorderRadius.circular(2),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            category['name']?.toString() ?? '',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
-          ],
-        ),
+          ),
+          const Divider(height: 1, thickness: 0.5),
+        ],
       ),
     );
   }
 
   @override
-  bool shouldRebuild(covariant _CatalogHeaderDelegate oldDelegate) {
-    return oldDelegate.types != types ||
-        oldDelegate.categories != categories ||
-        oldDelegate.selectedTypeId != selectedTypeId ||
-        oldDelegate.selectedCategoryId != selectedCategoryId;
-  }
+  bool shouldRebuild(covariant _SearchAndTabsHeader old) =>
+      old.tabs.length != tabs.length ||
+      old.selected != selected ||
+      old.search != search;
 }
 
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({
-    required this.product,
-    required this.imageUrl,
-    required this.onAdd,
-  });
+class _SearchField extends StatefulWidget {
+  const _SearchField({required this.initial, required this.onSubmitted});
 
-  final Map<String, dynamic> product;
-  final Future<String?> imageUrl;
-  final VoidCallback onAdd;
+  final String initial;
+  final ValueChanged<String> onSubmitted;
+
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void didUpdateWidget(covariant _SearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initial != _controller.text && widget.initial.isEmpty) {
+      _controller.clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openSearch() async {
+    final query = await context.push<String>(
+      '/recherche',
+      extra: _controller.text,
+    );
+    if (query == null || !mounted) return;
+    _controller.text = query;
+    widget.onSubmitted(query);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final rawShop = product['shops'];
-    final shop = rawShop is Map
-        ? Map<String, dynamic>.from(rawShop)
-        : const <String, dynamic>{};
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: FutureBuilder<String?>(
-              future: imageUrl,
-              builder: (context, snapshot) {
-                final url = snapshot.data;
-                if (url == null || url.isEmpty) {
-                  return const _ProductImagePlaceholder();
-                }
-                return Image.network(
-                  url,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) =>
-                      const _ProductImagePlaceholder(),
-                );
-              },
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-            child: Text(
-              product['name']?.toString() ?? 'Produit',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              (product['price']?.toString() ?? '0') + ' XOF',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    shop['name']?.toString() ?? 'Boutique',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
+    return SizedBox(
+      height: 42,
+      child: TextField(
+        controller: _controller,
+        // Ouvre la page de recherche (récentes, populaires, photo).
+        readOnly: true,
+        onTap: _openSearch,
+        maxLength: 80,
+        textAlignVertical: TextAlignVertical.center,
+        decoration: InputDecoration(
+          counterText: '',
+          isDense: true,
+          filled: true,
+          fillColor: _Palette.searchBg,
+          hintText: 'Riz 25 kg en gros, pagne, téléphone…',
+          hintStyle: const TextStyle(color: _Palette.textMuted, fontSize: 16),
+          prefixIcon: const Icon(Icons.search, color: _Palette.textMuted),
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Consumer(
+                builder: (context, ref, _) => ref
+                            .watch(imageSearchAvailableProvider)
+                            .asData
+                            ?.value ==
+                        false
+                    ? const SizedBox.shrink()
+                    : IconButton(
+                  tooltip: 'Chercher avec une photo',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    final query = await searchByImage(
+                      context,
+                      ref.read(supabaseProvider),
+                    );
+                    if (query == null || !mounted) return;
+                    _controller.text = query;
+                    widget.onSubmitted(query);
+                  },
+                  icon: const Icon(
+                    Icons.photo_camera_outlined,
+                    color: _Palette.textMuted,
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Ajouter au panier',
-                  onPressed: onAdd,
-                  icon: const Icon(Icons.add_shopping_cart_outlined),
+              ),
+              IconButton(
+                tooltip: 'Rechercher',
+                visualDensity: VisualDensity.compact,
+                onPressed: _openSearch,
+                icon: const Icon(
+                  Icons.arrow_forward,
+                  color: _Palette.textMuted,
+                ),
+              ),
+            ],
+          ),
+          contentPadding: EdgeInsets.zero,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: _Palette.red, width: 1),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Grille des catégories
+// ---------------------------------------------------------------------------
+/// Nombre de colonnes de la grille de catégories d'un onglet.
+const categoryGridColumns = 5;
+
+/// Nombre de lignes occupées par `count` catégories dans la grille.
+int categoryGridRows(int count, {int columns = categoryGridColumns}) =>
+    count <= 0 ? 0 : (count + columns - 1) ~/ columns;
+
+/// Grille de catégories d'un onglet, sur plusieurs lignes comme Pinduoduo :
+/// chaque case = photo (ou pictogramme) + nom. Un second appui désélectionne.
+class _CategoryTileGrid extends StatelessWidget {
+  const _CategoryTileGrid({
+    required this.categories,
+    required this.selectedId,
+    required this.onSelected,
+  });
+
+  final List<Map<String, dynamic>> categories;
+  final String? selectedId;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: categories.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: categoryGridColumns,
+          mainAxisExtent: 88,
+        ),
+        itemBuilder: (context, index) {
+          final category = categories[index];
+          final id = category['id']?.toString();
+          final selected = id != null && id == selectedId;
+          final image = (category['image_url'] ?? category['icon_url'])?.toString();
+          return InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => onSelected(id),
+            child: Column(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: selected
+                      ? BoxDecoration(
+                          border: Border.all(color: _Palette.red, width: 2),
+                          borderRadius: BorderRadius.circular(8),
+                        )
+                      : null,
+                  child: _CategoryPicture(
+                    url: image,
+                    emoji: categoryEmoji(category['name']?.toString() ?? ''),
+                    emojiSize: 26,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  category['name']?.toString() ?? '',
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.15,
+                    color: selected ? _Palette.red : const Color(0xFF555555),
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Deux cartes sous la grille : « Classement » et « Bons plans »
+/// (comme 排行榜 et 品质优选 sur Pinduoduo).
+class _RankingStrip extends StatelessWidget {
+  const _RankingStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(String emoji, String title, String subtitle, String route) {
+      return Expanded(
+        child: InkWell(
+          onTap: () => context.push(route),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Text(emoji, style: const TextStyle(fontSize: 22)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 14)),
+                      Text(subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF999999))),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      child: Row(
+        children: [
+          card('🏆', 'Classement', 'Mis à jour chaque jour', '/top-ventes'),
+          Container(width: 1, height: 36, color: const Color(0xFFEEEEEE)),
+          card('🔥', 'Bons plans', 'Promotions du moment', '/promotions'),
         ],
       ),
     );
   }
 }
 
-class _ProductImagePlaceholder extends StatelessWidget {
-  const _ProductImagePlaceholder();
+// ---------------------------------------------------------------------------
+// Raccourcis ronds de l'onglet Recommandés (vers des fonctions réelles)
+// ---------------------------------------------------------------------------
+/// Une rangée de 5 raccourcis ronds, comme « 限时秒杀 · 9块9特卖 · … » sur
+/// Pinduoduo. Les rayons complets s'ouvrent seulement à la demande.
+class _ShortcutRow extends StatelessWidget {
+  const _ShortcutRow({required this.onAllAisles, required this.flags});
+
+  final VoidCallback onAllAisles;
+  final FeatureFlags flags;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Icon(Icons.image_outlined, size: 54),
+    Widget item(String emoji, String label, Color bg, VoidCallback onTap) => Expanded(
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+                    child: Text(emoji, style: const TextStyle(fontSize: 24)),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF333333)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Row(
+        children: [
+          if (flags.isOn('flash_sales'))
+            item('⚡', 'Vente flash', const Color(0xFFFFE8E6), () => context.push('/promotions')),
+          if (flags.isOn('group_buy'))
+            item('👥', 'Achat groupé', const Color(0xFFE6F4EA), () => context.push('/group-buy')),
+          item('💳', 'Recharge', const Color(0xFFE6F1FB), () => context.push('/portefeuille')),
+          item('🏆', 'Top ventes', const Color(0xFFFFF4D6), () => context.push('/top-ventes')),
+          item('▦', 'Autres', const Color(0xFFEAF1FF), onAllAisles),
+        ],
+      ),
+    );
+  }
+}
+
+/// Onglet « Recommandés » : les rayons en grille d'images (5 par ligne).
+class _TypeGrid extends StatelessWidget {
+  const _TypeGrid({required this.types, required this.onSelected});
+
+  final List<Map<String, dynamic>> types;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = types.take(15).toList();
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: visible.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 5,
+          mainAxisExtent: 96,
+        ),
+        itemBuilder: (context, index) {
+          final type = visible[index];
+          final slug = type['slug']?.toString();
+          return InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => onSelected(index),
+            child: Column(
+              children: [
+                SizedBox(
+                  width: 62,
+                  height: 62,
+                  child: _CategoryPicture(
+                    url: type['image_url']?.toString(),
+                    emoji: typeEmoji(slug),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  shortTypeLabel(slug, type['name']?.toString() ?? ''),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF444444),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+
+
+/// Photo d'un rayon ou d'une catégorie, comme sur Pinduoduo : photo sur fond
+/// blanc, sans cadre. Tant qu'aucune photo n'est ajoutée (Administration →
+/// Photos des catégories), un pictogramme en couleur la remplace.
+class _CategoryPicture extends StatelessWidget {
+  const _CategoryPicture({required this.url, required this.emoji, this.emojiSize = 32});
+
+  final String? url;
+  final String emoji;
+  final double emojiSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF6F6F6),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(emoji, style: TextStyle(fontSize: emojiSize)),
+    );
+    final link = url;
+    if (link == null || !link.startsWith('http')) return fallback;
+    return Image.network(
+      link,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => fallback,
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : const SizedBox.shrink(),
     );
   }
 }

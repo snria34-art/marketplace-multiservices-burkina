@@ -41,14 +41,26 @@ class CartRepository {
     final items = await client
         .from('cart_items')
         .select(
-          'id,product_id,variant_id,quantity,unit_price,created_at,products(name,price)',
+          'id,product_id,variant_id,quantity,unit_price,created_at,products(name,price),product_variants(name)',
         )
         .eq('cart_id', cartId)
         .order('created_at');
 
-    cart['items'] = (items as List)
+    final rows = (items as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+
+    // Restauration : choix du client, supplément par unité et note cuisine.
+    Map<String, dynamic> details = const {};
+    try {
+      final d = await client.rpc('cart_restaurant_details', params: {'p_cart_id': cartId});
+      if (d is Map) details = Map<String, dynamic>.from(d);
+    } catch (_) {}
+    for (final row in rows) {
+      final d = details[row['id'].toString()];
+      if (d is Map) row['restaurant'] = Map<String, dynamic>.from(d);
+    }
+    cart['items'] = rows;
 
     return cart;
   }
@@ -68,6 +80,13 @@ class CartRepository {
         'p_quantity': quantity,
       },
     );
+  }
+
+  Future<void> setNote(String cartItemId, String note) async {
+    await client.rpc('set_cart_item_note', params: {
+      'p_cart_item_id': cartItemId,
+      'p_note': note.trim(),
+    });
   }
 
   Future<void> remove(String cartItemId) async {

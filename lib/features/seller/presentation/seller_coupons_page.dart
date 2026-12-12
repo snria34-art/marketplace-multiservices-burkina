@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -39,7 +39,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
     final rows = await client
         .from('coupons')
         .select(
-          'id,code,discount_type,discount_value,min_order_amount,max_uses,used_count,starts_at,ends_at,active',
+          'id,code,discount_type,discount_value,min_order_amount,max_uses,used_count,starts_at,ends_at,active,visibility,first_order_only',
         )
         .eq('seller_id', sellerId)
         .order('ends_at', ascending: false)
@@ -76,13 +76,73 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Coupon créé : ' + id.toString())),
+        SnackBar(content: Text('Coupon créé : $id')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Coupon refusé : ' + error.toString())),
+        SnackBar(content: Text('Coupon refusé : $error')),
+      );
+    }
+  }
+
+  Future<void> _setOptions(Map<String, dynamic> coupon,
+      {String? visibility, bool? firstOrder}) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      await client.rpc('set_coupon_options', params: {
+        'p_coupon_id': coupon['id'],
+        'p_visibility': visibility ?? coupon['visibility'] ?? 'PUBLIC',
+        'p_first_order_only': firstOrder ?? coupon['first_order_only'] == true,
+      });
+      if (mounted) setState(() => _future = _load());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Modification refusée : $error')),
+      );
+    }
+  }
+
+  Future<void> _grant(Map<String, dynamic> coupon) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Offrir ${coupon['code']} à mes clients ?'),
+        content: const Text(
+          'Tous les clients qui ont déjà acheté dans votre boutique recevront '
+          'le coupon et une notification. La remise sera à votre charge.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Offrir'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      final n = await client.rpc('seller_grant_coupon',
+          params: {'p_coupon_id': coupon['id']});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(n == 0
+            ? 'Aucun nouveau client à qui l’offrir.'
+            : 'Coupon offert à $n client(s).'),
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Envoi impossible : $error')),
       );
     }
   }
@@ -100,7 +160,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Modification refusée : ' + error.toString())),
+        SnackBar(content: Text('Modification refusée : $error')),
       );
     }
   }
@@ -129,7 +189,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ' + snapshot.error.toString()));
+            return Center(child: Text('Erreur : ${snapshot.error}'));
           }
 
           final coupons = snapshot.data ?? const <Map<String, dynamic>>[];
@@ -142,7 +202,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
             itemCount: coupons.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, index) {
               final coupon = coupons[index];
               final value = coupon['discount_value']?.toString() ?? '0';
@@ -150,22 +210,46 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
               final used = coupon['used_count']?.toString() ?? '0';
               final max = coupon['max_uses']?.toString() ?? '∞';
 
+              final private = coupon['visibility'] == 'PRIVATE';
               return Card(
-                child: SwitchListTile(
+                child: Column(
+                  children: [
+                    SwitchListTile(
                   title: Text(coupon['code']?.toString() ?? 'COUPON'),
                   subtitle: Text(
-                    type +
-                        ' ' +
-                        value +
-                        ' • utilisations ' +
-                        used +
-                        '/' +
-                        max +
-                        '\nExpire : ' +
-                        (coupon['ends_at']?.toString() ?? '-'),
+                    '$type $value • utilisations $used/$max\nExpire : ${coupon['ends_at']?.toString() ?? '-'}',
                   ),
                   value: coupon['active'] == true,
                   onChanged: (value) => _toggle(coupon, value),
+                ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          FilterChip(
+                            label: const Text('Privé'),
+                            tooltip: 'Réservé aux clients à qui vous l’offrez',
+                            selected: private,
+                            onSelected: (v) => _setOptions(coupon,
+                                visibility: v ? 'PRIVATE' : 'PUBLIC'),
+                          ),
+                          FilterChip(
+                            label: const Text('1re commande'),
+                            selected: coupon['first_order_only'] == true,
+                            onSelected: (v) => _setOptions(coupon, firstOrder: v),
+                          ),
+                          if (coupon['active'] == true)
+                            ActionChip(
+                              avatar: const Icon(Icons.send, size: 18),
+                              label: const Text('Offrir à mes clients'),
+                              onPressed: () => _grant(coupon),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               );
             },
@@ -305,7 +389,7 @@ class _CouponDialogState extends State<_CouponDialog> {
               lastDate: DateTime.now().add(const Duration(days: 3650)),
               initialDate: DateTime.now().add(const Duration(days: 30)),
             );
-            if (ends == null || !mounted) return;
+            if (ends == null || !context.mounted) return;
 
             Navigator.pop(
               context,

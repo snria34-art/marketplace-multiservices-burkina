@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -97,7 +97,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Modification refusée : ' + error.toString())),
+        SnackBar(content: Text('Modification refusée : $error')),
       );
     }
   }
@@ -136,7 +136,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return Center(child: Text('Erreur : ' + snapshot.error.toString()));
+                  return Center(child: Text('Erreur : ${snapshot.error}'));
                 }
 
                 final rows = (snapshot.data ?? const <Map<String, dynamic>>[])
@@ -159,7 +159,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                   itemCount: rows.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (_, index) {
                     final user = rows[index];
                     final current = user['status']?.toString() ?? 'ACTIVE';
@@ -181,9 +181,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
                         ),
                         title: Text(name),
                         subtitle: Text(
-                          current +
-                              ' • vérification ' +
-                              (user['verification_status']?.toString() ?? '-'),
+                          '$current • vérification ${user['verification_status']?.toString() ?? '-'}',
                         ),
                         trailing: PopupMenuButton<String>(
                           onSelected: (value) => _setStatus(user, value),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -47,7 +47,17 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
     ]);
     final ledger = results[2] as List;
 
+    // Soldes détaillés calculés depuis les écritures (si le serveur les fournit).
+    Map<String, dynamic>? breakdown;
+    try {
+      final raw = await repo.client.rpc('my_seller_balance');
+      if (raw is Map) breakdown = Map<String, dynamic>.from(raw);
+    } catch (_) {
+      breakdown = null;
+    }
+
     return _FinanceSnapshot(
+      breakdown: breakdown,
       balance: results[0] as num,
       payouts: results[1] as List<Map<String, dynamic>>,
       ledger: ledger
@@ -103,16 +113,7 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.account_balance_wallet_outlined),
-                  title: const Text('Solde'),
-                  trailing: Text(
-                    data.balance.toString() + ' XOF',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ),
+              _BalanceCard(balance: data.balance, breakdown: data.breakdown),
               const SizedBox(height: 12),
               Text(
                 'Demandes de paiement',
@@ -127,14 +128,12 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
                     child: ListTile(
                       leading: const Icon(Icons.payments_outlined),
                       title: Text(
-                        (row['amount']?.toString() ?? '0') +
-                            ' ' +
-                            (row['currency']?.toString() ?? 'XOF'),
+                        '${row['amount']?.toString() ?? '0'} ${row['currency']?.toString() ?? 'XOF'}',
                       ),
                       subtitle: Text(
-                        (row['provider']?.toString() ?? '-') +
-                            ' • ' +
-                            (row['status']?.toString() ?? '-'),
+                        '${row['provider']?.toString() ?? '-'} • ${_payoutLabels[row['status']] ??
+                                row['status']?.toString() ??
+                                '-'}',
                       ),
                     ),
                   ),
@@ -148,12 +147,12 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
               ...data.ledger.map(
                 (row) => ListTile(
                   leading: const Icon(Icons.receipt_long_outlined),
-                  title: Text(row['entry_type']?.toString() ?? '-'),
-                  subtitle: Text(row['created_at']?.toString() ?? '-'),
+                  title: Text(_entryLabels[row['entry_type']] ??
+                      row['entry_type']?.toString() ??
+                      '-'),
+                  subtitle: Text(_date(row['created_at'])),
                   trailing: Text(
-                    (row['amount']?.toString() ?? '0') +
-                        ' ' +
-                        (row['currency']?.toString() ?? 'XOF'),
+                    '${row['amount']?.toString() ?? '0'} FCFA',
                   ),
                 ),
               ),
@@ -167,12 +166,88 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
 
 class _FinanceSnapshot {
   const _FinanceSnapshot({
+    required this.breakdown,
     required this.balance,
     required this.payouts,
     required this.ledger,
   });
 
+  final Map<String, dynamic>? breakdown;
   final num balance;
   final List<Map<String, dynamic>> payouts;
   final List<Map<String, dynamic>> ledger;
+}
+
+const _entryLabels = {
+  'SALE': 'Vente',
+  'COMMISSION': 'Commission plateforme',
+  'REFUND': 'Remboursement client',
+  'COMMISSION_REVERSAL': 'Commission rendue',
+  'SALE_REVERSAL': 'Vente annulée',
+  'PAYOUT': 'Versement demandé',
+  'PAYOUT_REVERSAL': 'Versement échoué (recrédité)',
+  'ADJUSTMENT': 'Ajustement',
+};
+
+const _payoutLabels = {
+  'PENDING': 'En cours',
+  'PAID': 'Payé',
+  'FAILED': 'Échoué',
+};
+
+String _date(Object? value) {
+  final d = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+  if (d == null) return '-';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
+
+class _BalanceCard extends StatelessWidget {
+  const _BalanceCard({required this.balance, required this.breakdown});
+
+  final num balance;
+  final Map<String, dynamic>? breakdown;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = breakdown;
+    String f(Object? v) => '${v ?? 0} FCFA';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Disponible pour un versement'),
+            Text(
+              f(b?['payout_available'] ?? b?['available'] ?? balance),
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            if (b != null) ...[
+              const SizedBox(height: 8),
+              _line('En attente (fenêtre de retour en cours)', f(b['pending'])),
+              _line('Bloqué : cash à la livraison non remis', f(b['cod_pending_remittance'])),
+              _line('Ventes', f(b['gross_sales'])),
+              _line('Commissions', '− ${f(b['commissions'])}'),
+              _line('Remboursements', '− ${f(b['refunds'])}'),
+              _line('Coupons de la boutique', '− ${f(b['coupons'])}'),
+              _line('Déjà versé', '− ${f(b['paid_out'])}'),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _line(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
+            Text(value, style: const TextStyle(fontSize: 13)),
+          ],
+        ),
+      );
 }

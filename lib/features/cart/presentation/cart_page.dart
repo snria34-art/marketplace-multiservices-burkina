@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../domain/cart_line.dart';
 
 class CartPage extends ConsumerStatefulWidget {
   const CartPage({super.key});
@@ -51,25 +52,43 @@ class _CartPageState extends ConsumerState<CartPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Mise à jour impossible : ' + error.toString(),
+            'Mise à jour impossible : $error',
           ),
         ),
       );
     }
   }
 
-  double _total(Map<String, dynamic> cart) {
-    final items = cart['items'];
-    if (items is! List) return 0;
-
-    return items.fold<double>(0, (sum, raw) {
-      final item = Map<String, dynamic>.from(raw as Map);
-      final price =
-          double.tryParse(item['unit_price']?.toString() ?? '') ?? 0;
-      final quantity =
-          int.tryParse(item['quantity']?.toString() ?? '') ?? 0;
-      return sum + (price * quantity);
-    });
+  Future<void> _editNote(Map<String, dynamic> item) async {
+    final repo = ref.read(cartRepositoryProvider);
+    if (repo == null) return;
+    final controller = TextEditingController(text: cartLineNote(item) ?? '');
+    final note = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Note pour la cuisine'),
+        content: TextField(
+          controller: controller,
+          maxLength: 200,
+          maxLines: 3,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Ex. sans piment, sauce à part…'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(d, controller.text), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (note == null) return;
+    try {
+      await repo.setNote(item['id'].toString(), note);
+      if (mounted) setState(() => _future = _load());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Note non enregistrée : $error')));
+    }
   }
 
   @override
@@ -105,7 +124,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                 if (snapshot.hasError) {
                   return Center(
                     child: Text(
-                      'Erreur du panier : ' + snapshot.error.toString(),
+                      'Erreur du panier : ${snapshot.error}',
                     ),
                   );
                 }
@@ -123,13 +142,13 @@ class _CartPageState extends ConsumerState<CartPage> {
                 return ListView.separated(
                   padding: const EdgeInsets.all(12),
                   itemCount: items.length + 2,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (_, index) {
                     if (index == items.length) {
                       return ListTile(
                         title: const Text('Sous-total'),
                         trailing: Text(
-                          _total(cart!).toStringAsFixed(0) + ' XOF',
+                          '${cartTotal(items).round()} FCFA',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       );
@@ -138,10 +157,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                     if (index == items.length + 1) {
                       return FilledButton.icon(
                         onPressed: () =>
-                            context.push('/checkout/' + cart!['id'].toString()),
+                            context.push('/checkout/${cart!['id']}'),
                         icon: const Icon(Icons.lock_outline),
                         label: const Text('Choisir la livraison et payer'),
                       );
+                      // Les prix de gros éventuels sont appliqués au paiement.
                     }
 
                     final item =
@@ -157,8 +177,29 @@ class _CartPageState extends ConsumerState<CartPage> {
                         title: Text(
                           product['name']?.toString() ?? 'Produit',
                         ),
-                        subtitle: Text(
-                          (item['unit_price']?.toString() ?? '0') + ' XOF',
+                        isThreeLine: cartLineIsRestaurant(item),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (item['product_variants'] is Map)
+                              Text('${(item['product_variants'] as Map)['name']}'),
+                            if (cartLineChoices(item).isNotEmpty)
+                              Text('🍽️ ${cartLineChoices(item)}',
+                                  maxLines: 2, overflow: TextOverflow.ellipsis),
+                            if (cartLineNote(item) != null)
+                              Text('📝 ${cartLineNote(item)}',
+                                  style: const TextStyle(fontStyle: FontStyle.italic)),
+                            Text('${cartLineUnitPrice(item).round()} FCFA'
+                                '${quantity > 1 ? ' × $quantity = ${(cartLineUnitPrice(item) * quantity).round()} FCFA' : ''}',
+                                style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (cartLineIsRestaurant(item))
+                              TextButton.icon(
+                                style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                                onPressed: () => _editNote(item),
+                                icon: const Icon(Icons.edit_note, size: 18),
+                                label: Text(cartLineNote(item) == null ? 'Ajouter une note pour la cuisine' : 'Modifier la note'),
+                              ),
+                          ],
                         ),
                         trailing: SizedBox(
                           width: 176,

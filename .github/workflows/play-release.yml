@@ -1,0 +1,101 @@
+name: Publication Google Play (AAB signé)
+
+# Lancement manuel uniquement (onglet Actions → « Publication Google Play » → Run workflow).
+# Prérequis : 4 secrets GitHub créés par le propriétaire (voir docs/PUBLICATION_PLAY_STORE.md) :
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# La clé d'envoi n'est jamais stockée dans le dépôt.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version affichée (ex. 1.0.0)'
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérification des secrets
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PK: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          missing=""
+          [ -z "$KS" ] && missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -z "$KSP" ] && missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -z "$KA" ] && missing="$missing ANDROID_KEY_ALIAS"
+          [ -z "$KP" ] && missing="$missing ANDROID_KEY_PASSWORD"
+          [ -z "$PK" ] && missing="$missing SUPABASE_PUBLISHABLE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets GitHub manquants :$missing (voir docs/PUBLICATION_PLAY_STORE.md)"
+            exit 1
+          fi
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.x'
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Clé de signature (temporaire)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > android/app/upload-keystore.jks
+          {
+            echo "storePassword=$KSP"
+            echo "keyPassword=$KP"
+            echo "keyAlias=$KA"
+            echo "storeFile=upload-keystore.jks"
+          } > android/key.properties
+      - name: Dépendances et tests
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Firebase (google-services.json depuis le secret GitHub)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            python3 -c "import json;d=json.load(open('android/app/google-services.json'));print('Firebase :',d['project_info']['project_id'],[c['client_info']['android_client_info']['package_name'] for c in d['client']])"
+          else
+            echo "::warning::Secret GOOGLE_SERVICES_JSON absent : APK sans notifications push."
+          fi
+      - name: Construction de l'AAB
+        env:
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build appbundle --release \
+            --build-name=${{ inputs.version_name }} \
+            --build-number=$((1000 + ${{ github.run_number }})) \
+            --obfuscate --split-debug-info=build/symboles \
+            --dart-define=SUPABASE_URL=https://piojnvhpqbyvaijzhatm.supabase.co \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          cp build/app/outputs/bundle/release/app-release.aab marketplace-burkina-${{ inputs.version_name }}.aab
+      - name: Nettoyage de la clé
+        if: always()
+        run: rm -f android/app/upload-keystore.jks android/key.properties
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marketplace-burkina-aab
+          path: marketplace-burkina-*.aab
+          retention-days: 30

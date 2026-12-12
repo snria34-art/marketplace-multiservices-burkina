@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -63,7 +63,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
           if (snapshot.hasError) {
             return Center(
               child: Text(
-                'Erreur : ' + snapshot.error.toString(),
+                'Erreur : ${snapshot.error}',
               ),
             );
           }
@@ -82,7 +82,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
           return ListView.separated(
             padding: const EdgeInsets.all(12),
             itemCount: products.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, index) {
               final product = products[index];
 
@@ -95,11 +95,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                     product['name']?.toString() ?? 'Produit',
                   ),
                   subtitle: Text(
-                    'Expiration : ' +
-                        (product['expiry_date']?.toString() ?? '-') +
-                        '\nPrix : ' +
-                        (product['price']?.toString() ?? '0') +
-                        ' XOF',
+                    'Expiration : ${product['expiry_date']?.toString() ?? '-'}\nPrix : ${product['price']?.toString() ?? '0'} XOF',
                   ),
                 ),
               );

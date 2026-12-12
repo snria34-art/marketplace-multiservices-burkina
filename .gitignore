@@ -26,3 +26,5 @@ Thumbs.db
 # Android signing material
 android/key.properties
 android/app/upload-keystore.jks
+config/prod.json
+android/app/google-services.json

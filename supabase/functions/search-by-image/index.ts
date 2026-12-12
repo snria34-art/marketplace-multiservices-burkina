@@ -1,0 +1,113 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+// Recherche par photo : l'App envoie une photo réduite (JPEG en base64),
+// la fonction renvoie quelques mots-clés en français à chercher dans le
+// catalogue. Aucune photo n'est stockée. Réservé aux comptes connectés.
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+const openAiKey = Deno.env.get("OPENAI_API_KEY") ?? "";
+const model = Deno.env.get("OPENAI_VISION_MODEL") ?? "gpt-4o-mini";
+const MAX_BASE64 = 1_500_000; // ~1,1 Mo d'image
+
+function json(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+  if (!openAiKey) {
+    // Aide au réglage : noms (jamais les valeurs) des secrets qui ressemblent à OPENAI.
+    const similar = Object.keys(Deno.env.toObject()).filter((name) => name.toUpperCase().includes("OPENAI"));
+    return json(503, { error: "image_search_not_configured", expected: "OPENAI_API_KEY", similar_names: similar });
+  }
+
+  const authorization = req.headers.get("Authorization") ?? "";
+  if (!authorization.startsWith("Bearer ")) return json(401, { error: "authentication_required" });
+  const authResponse = await fetch(supabaseUrl + "/auth/v1/user", {
+    headers: { apikey: anonKey, Authorization: authorization },
+  });
+  if (!authResponse.ok) return json(401, { error: "invalid_session" });
+
+  let image = "";
+  try {
+    const input = await req.json();
+    image = String(input?.image_base64 ?? "");
+  } catch (_) {
+    return json(400, { error: "invalid_body" });
+  }
+  if (!image || image.length > MAX_BASE64 || !/^[A-Za-z0-9+/=]+$/.test(image)) {
+    return json(400, { error: "invalid_image" });
+  }
+
+  // API « Responses » (/v1/responses) : autorisée par une clé « Restricted »
+  // avec Model capabilities → Responses = Write.
+  const aiResponse = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + openAiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      max_output_tokens: 80,
+      store: false,
+      instructions: "Tu aides un client d'une marketplace au Burkina Faso à retrouver un produit à partir d'une photo. " +
+        "Réponds avec 1 à 4 mots-clés simples en français (nom générique du produit, ex. « sac de riz », « pagne wax », « ventilateur »), sans marque inventée. " +
+        "Si la photo ne montre pas de produit identifiable, found=false et query vide.",
+      input: [
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: "Quel produit est sur cette photo ?" },
+            { type: "input_image", image_url: "data:image/jpeg;base64," + image, detail: "low" },
+          ],
+        },
+      ],
+      text: {
+        format: {
+          type: "json_schema",
+          name: "image_search_query",
+          strict: true,
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+              query: { type: "string" },
+              found: { type: "boolean" },
+            },
+            required: ["query", "found"],
+          },
+        },
+      },
+    }),
+  });
+  if (!aiResponse.ok) {
+    console.error("openai_error", aiResponse.status, (await aiResponse.text()).slice(0, 300));
+    return json(502, { error: "vision_failed", upstream_status: aiResponse.status });
+  }
+  try {
+    const data = await aiResponse.json();
+    let text = typeof data?.output_text === "string" ? data.output_text : "";
+    if (!text && Array.isArray(data?.output)) {
+      for (const item of data.output) {
+        for (const part of item?.content ?? []) {
+          if (part?.type === "output_text" && typeof part.text === "string") text += part.text;
+        }
+      }
+    }
+    const parsed = JSON.parse(text || "{}");
+    const query = String(parsed.query ?? "").trim().slice(0, 60);
+    return json(200, { query: parsed.found ? query : "", found: Boolean(parsed.found) && query.length > 0 });
+  } catch (_) {
+    return json(502, { error: "vision_parse_failed" });
+  }
+});

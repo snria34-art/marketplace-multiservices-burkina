@@ -15,7 +15,7 @@ class TransportRepository {
         )
         .gte('departure_at', now)
         .inFilter('status', ['SCHEDULED', 'BOARDING'])
-        .order('departure_at')
+        .order('departure_at', ascending: true)
         .limit(100);
 
     return (rows as List)

@@ -1,0 +1,29 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:marketplace_multiservices_burkina/features/notifications/presentation/notifications_page.dart';
+
+void main() {
+  test('baisse de prix et réponse du vendeur ouvrent la fiche produit', () {
+    expect(
+      notificationRouteFor({
+        'type': 'price_drop',
+        'data': {'product_id': 'p1'},
+      }),
+      '/product/p1',
+    );
+    expect(
+      notificationRouteFor({
+        'type': 'product_answer',
+        'data': {'product_id': 'p2'},
+      }),
+      '/product/p2',
+    );
+  });
+
+  test('question client : ouvre la page vendeur des questions', () {
+    expect(
+      notificationRouteFor({'type': 'product_question', 'data': {}}),
+      '/seller/questions',
+    );
+  });
+}

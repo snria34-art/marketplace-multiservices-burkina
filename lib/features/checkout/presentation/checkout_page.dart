@@ -1,18 +1,34 @@
-import 'package:flutter/material.dart';
+import '../../geo/geo_picker.dart';
+import '../../geo/geo_repository.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/security_messages.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
     super.key,
     required this.cartId,
-  });
+  }) : groupProductId = null,
+       groupBuyId = null;
+
+  /// Paiement d'un achat groupé : rejoindre [groupBuyId] ou lancer un groupe.
+  const CheckoutPage.groupBuy({
+    super.key,
+    required String productId,
+    this.groupBuyId,
+  }) : cartId = '',
+       groupProductId = productId;
 
   final String cartId;
+  final String? groupProductId;
+  final String? groupBuyId;
+
+  bool get isGroupBuy => groupProductId != null;
 
   @override
   ConsumerState<CheckoutPage> createState() => _CheckoutPageState();
@@ -22,10 +38,83 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   late Future<List<Map<String, dynamic>>> _addressesFuture;
   String? _selectedAddressId;
   Map<String, dynamic>? _selectedAddress;
+
+  /// Heure de livraison souhaitée (null = dès que possible).
+  DateTime? _deliveryAt;
+
+  Future<void> _pickDeliveryTime() async {
+    final now = DateTime.now();
+    final day = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.today),
+              title: const Text('Aujourd’hui'),
+              onTap: () => Navigator.pop(sheetContext, 0),
+            ),
+            ListTile(
+              leading: const Icon(Icons.event),
+              title: const Text('Demain'),
+              onTap: () => Navigator.pop(sheetContext, 1),
+            ),
+            ListTile(
+              leading: const Icon(Icons.date_range),
+              title: const Text('Après-demain'),
+              onTap: () => Navigator.pop(sheetContext, 2),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 12, minute: 0),
+      helpText: 'Heure de livraison souhaitée',
+    );
+    if (time == null || !mounted) return;
+    final date = DateTime(now.year, now.month, now.day + day, time.hour, time.minute);
+    if (date.isBefore(now.add(const Duration(minutes: 30)))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choisissez une heure au moins 30 minutes plus tard.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _deliveryAt = date);
+  }
+
+  String _formatDeliveryAt(DateTime at) {
+    final now = DateTime.now();
+    final days = DateTime(at.year, at.month, at.day)
+        .difference(DateTime(now.year, now.month, now.day))
+        .inDays;
+    final dayLabel = days == 0
+        ? 'aujourd’hui'
+        : days == 1
+            ? 'demain'
+            : 'après-demain';
+    final hh = at.hour.toString().padLeft(2, '0');
+    final mm = at.minute.toString().padLeft(2, '0');
+    return '$hh h $mm, $dayLabel';
+  }
   Map<String, dynamic>? _quote;
-  String _paymentProvider = 'CINETPAY';
+  // Prestataire par défaut ; le routage définitif doit venir du serveur.
+  static const _paymentProvider = 'CINETPAY';
   final TextEditingController _couponController = TextEditingController();
+  Map<String, dynamic>? _couponPreview;
+  String? _couponError;
+  bool _couponLoading = false;
   bool _loading = false;
+
+  /// Paiement à la livraison (réglages de l'admin : activé, plafond).
+  bool _cashOnDelivery = false;
+  Map<String, dynamic> _cod = const {};
   bool _quoteLoading = false;
   bool _quoteError = false;
   int _quoteRequestId = 0;
@@ -42,11 +131,20 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   void initState() {
     super.initState();
     _idempotencyKey =
-        'checkout-' +
-        DateTime.now().toUtc().microsecondsSinceEpoch.toString();
+        'checkout-${DateTime.now().toUtc().microsecondsSinceEpoch}';
 
     _addressesFuture = _loadAddresses();
+    if (!widget.isGroupBuy) _loadCod();
   }
+
+  Future<void> _loadCod() async {
+    try {
+      final r = await ref.read(supabaseProvider)?.rpc('cod_settings');
+      if (r is Map && mounted) setState(() => _cod = Map<String, dynamic>.from(r));
+    } catch (_) {}
+  }
+
+  bool get _codAvailable => !widget.isGroupBuy && _cod['enabled'] == true;
 
   Future<List<Map<String, dynamic>>> _loadAddresses() async {
     final repo = ref.read(checkoutRepositoryProvider);
@@ -94,6 +192,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       return Future.error(StateError('Service indisponible.'));
     }
 
+    if (widget.isGroupBuy) {
+      return repo.quoteGroupBuy(
+        productId: widget.groupProductId!,
+        address: address,
+      );
+    }
+
     return repo.calculateDeliveryFee(
       cartId: widget.cartId,
       address: address,
@@ -131,7 +236,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Impossible de calculer la livraison : ' + error.toString(),
+            'Impossible de calculer la livraison : $error',
           ),
         ),
       );
@@ -166,6 +271,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         phone: result['phone']?.toString(),
         addressLine: result['address_line']?.toString(),
         city: result['city']?.toString(),
+        region: result['region']?.toString(),
+        province: result['province']?.toString(),
+        sector: result['sector']?.toString(),
         latitude: double.tryParse(result['latitude']?.toString() ?? ''),
         longitude: double.tryParse(result['longitude']?.toString() ?? ''),
       );
@@ -193,7 +301,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Création de l’adresse impossible : ' + error.toString(),
+            'Création de l’adresse impossible : $error',
           ),
         ),
       );
@@ -223,21 +331,53 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
       // Do not create an order or reserve inventory until the chosen provider
       // has all server-side credentials needed for payment and webhooks.
-      await repo.ensurePaymentProviderConfigured(
-        provider: _paymentProvider,
-      );
+      if (!_cashOnDelivery) {
+        await repo.ensurePaymentProviderConfigured(
+          provider: _paymentProvider,
+        );
+      }
       if (!mounted) return;
 
-      final orderId = await repo.checkout(
-        cartId: widget.cartId,
-        addressId: addressId,
-        deliveryFee: fee,
-        couponCode: _couponController.text.trim().isEmpty
-            ? null
-            : _couponController.text.trim(),
-        idempotencyKey: _idempotencyKey,
-      );
+      final String orderId;
+      if (widget.isGroupBuy) {
+        final result = await repo.checkoutGroupBuy(
+          productId: widget.groupProductId!,
+          addressId: addressId,
+          idempotencyKey: _idempotencyKey,
+          groupBuyId: widget.groupBuyId,
+        );
+        orderId = result['order_id'].toString();
+      } else {
+        // Heure souhaitée enregistrée sur le panier, recopiée sur la commande.
+        final client = ref.read(supabaseProvider);
+        await client?.rpc('set_cart_delivery_time', params: {
+          'p_at': _deliveryAt?.toUtc().toIso8601String(),
+        });
+        orderId = await repo.checkout(
+          cartId: widget.cartId,
+          addressId: addressId,
+          deliveryFee: fee,
+          couponCode: _couponController.text.trim().isEmpty
+              ? null
+              : _couponController.text.trim(),
+          idempotencyKey: _idempotencyKey,
+        );
+      }
       if (!mounted) return;
+
+      if (_cashOnDelivery) {
+        // La commande part en préparation ; le client paie au livreur.
+        await ref.read(supabaseProvider)?.rpc('choose_cash_on_delivery',
+            params: {'p_order_id': orderId});
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Commande confirmée : vous payerez à la livraison.'),
+          ),
+        );
+        context.go('/orders/$orderId');
+        return;
+      }
 
       final paymentSession = await repo.createPaymentSession(
         orderId: orderId,
@@ -276,22 +416,125 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           ),
         ),
       );
-      context.go('/orders/' + orderId);
+      context.go('/orders/$orderId');
     } catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Checkout impossible : ' + error.toString())),
+        SnackBar(content: Text(_checkoutError(error))),
       );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
+  static const _couponErrors = {
+    'coupon_invalid': 'Code inconnu ou désactivé.',
+    'coupon_not_started': 'Ce coupon n’est pas encore valable.',
+    'coupon_expired': 'Ce coupon a expiré.',
+    'coupon_exhausted': 'Ce coupon a atteint son nombre d’utilisations.',
+    'coupon_already_used': 'Vous avez déjà utilisé ce coupon.',
+    'coupon_not_applicable': 'Ce coupon ne concerne aucun produit de votre panier.',
+    'coupon_minimum_not_reached': 'Montant minimum du coupon non atteint.',
+    'coupon_first_order_only': 'Ce coupon est réservé à la première commande.',
+  };
+
+  String? _couponMessage(Object error) {
+    final text = error.toString();
+    for (final e in _couponErrors.entries) {
+      if (text.contains(e.key)) {
+        final hint = RegExp(r'Minimum [0-9.]+ FCFA').firstMatch(text)?.group(0);
+        return e.key == 'coupon_minimum_not_reached' && hint != null
+            ? '${e.value} ($hint)'
+            : e.value;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _applyCoupon() async {
+    final code = _couponController.text.trim();
+    if (code.isEmpty) {
+      setState(() {
+        _couponPreview = null;
+        _couponError = null;
+      });
+      return;
+    }
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    setState(() => _couponLoading = true);
+    try {
+      final data = await client.rpc('preview_coupon',
+          params: {'p_cart_id': widget.cartId, 'p_code': code});
+      if (!mounted) return;
+      setState(() {
+        _couponPreview = data is Map ? Map<String, dynamic>.from(data) : null;
+        _couponError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _couponPreview = null;
+        _couponError = _couponMessage(error) ?? 'Coupon refusé : $error';
+      });
+    } finally {
+      if (mounted) setState(() => _couponLoading = false);
+    }
+  }
+
+  static const _groupErrors = {
+    'group_buy_unavailable':
+        'Cet achat groupé vient de se terminer. Revenez à la fiche produit pour en rejoindre ou en lancer un autre.',
+    'group_buy_already_joined': 'Vous faites déjà partie de cet achat groupé.',
+    'group_buy_payment_pending':
+        'Un paiement est déjà en attente pour ce groupe : terminez-le depuis Mes commandes.',
+    'group_buy_not_offered': 'Ce produit n’est pas proposé en achat groupé.',
+    'group_buy_variant_not_eligible':
+        'Cette variante n’est pas disponible au prix groupé.',
+    'insufficient_inventory': 'Stock insuffisant pour ce produit.',
+    'cod_amount_too_high': 'Montant trop élevé pour le paiement à la livraison : payez par Mobile Money.',
+    'cod_single_shop_only': 'Paiement à la livraison : une seule boutique par commande.',
+    'cod_too_many_open': 'Vous avez déjà des commandes à payer à la livraison en cours.',
+    'cod_blocked_failed_deliveries': 'Le paiement à la livraison n’est plus disponible après plusieurs livraisons échouées : payez par Mobile Money.',
+    'cod_disabled': 'Le paiement à la livraison est momentanément indisponible.',
+    'shop_on_vacation': 'Une boutique de votre panier est en pause. Retirez ses produits pour continuer.',
+    'variant_required': 'Choisissez la taille ou le modèle d’un produit du panier.',
+    'delivery_pricing_not_configured':
+        'La livraison n’est pas encore configurée pour cette zone.',
+  };
+
+  String _checkoutError(Object error) {
+    final security = securityErrorMessage(error);
+    if (security != null) return security;
+    final text = error.toString();
+    if (text.contains('invalid_delivery_time')) {
+      return 'Heure de livraison trop proche ou trop lointaine : choisissez '
+          'au moins 30 minutes plus tard (7 jours au maximum).';
+    }
+    if (text.contains('min_order_not_reached')) {
+      return 'Un produit du panier n’atteint pas son minimum de commande. '
+          'Augmentez la quantité dans le panier.';
+    }
+    if (text.contains('checkout_paused')) {
+      return 'Les commandes sont temporairement suspendues. Réessayez dans quelques minutes.';
+    }
+    final coupon = _couponMessage(error);
+    if (coupon != null) return coupon;
+    for (final entry in _groupErrors.entries) {
+      if (text.contains(entry.key)) return entry.value;
+    }
+    return 'Commande impossible : $text';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Finaliser la commande')),
+      appBar: AppBar(
+        title: Text(
+          widget.isGroupBuy ? 'Achat groupé' : 'Finaliser la commande',
+        ),
+      ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _addressesFuture,
         builder: (context, snapshot) {
@@ -308,7 +551,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           if (snapshot.hasError) {
             return Center(
               child: Text(
-                'Erreur des adresses : ' + snapshot.error.toString(),
+                'Erreur des adresses : ${snapshot.error}',
               ),
             );
           }
@@ -319,6 +562,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              if (widget.isGroupBuy) _GroupBuyNotice(
+                joining: widget.groupBuyId != null,
+                unitPrice: _quote?['unit_price'],
+                total: _quote?['total'],
+              ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -343,28 +591,81 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
                 )
               else
-                ...addresses.map(
-                  (item) => Card(
+                RadioGroup<String>(
+                  groupValue: _selectedAddressId,
+                  onChanged: (id) {
+                    for (final item in addresses) {
+                      if (item['id'].toString() == id) _selectAddress(item);
+                    }
+                  },
+                  child: Column(
+                    children: [
+                for (final item in addresses)
+                  Card(
                     child: RadioListTile<String>(
                       value: item['id'].toString(),
-                      groupValue: _selectedAddressId,
-                      onChanged: (_) => _selectAddress(item),
                       title: Text(
                         item['label']?.toString() ??
                             item['recipient_name']?.toString() ??
                             'Adresse',
                       ),
                       subtitle: Text(
-                        (item['recipient_name']?.toString() ?? '') +
-                            '\n' +
-                            (item['address_line']?.toString() ?? '') +
-                            (item['city']?.toString().isEmpty == true
+                        '${item['recipient_name']?.toString() ?? ''}\n${item['address_line']?.toString() ?? ''}${item['city']?.toString().isEmpty == true
                                 ? ''
-                                : ' — ' + (item['city']?.toString() ?? '')),
+                                : ' — ${[
+                                    if ((item['sector']?.toString() ?? '').isNotEmpty) item['sector'],
+                                    item['city'],
+                                  ].join(', ')}'}',
                       ),
                     ),
                   ),
+                    ],
+                  ),
                 ),
+              if (!widget.isGroupBuy) ...[
+                const SizedBox(height: 18),
+                Text(
+                  'Quand livrer ?',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                RadioGroup<bool>(
+                  groupValue: _deliveryAt != null,
+                  onChanged: (scheduled) {
+                    if (scheduled == true) {
+                      _pickDeliveryTime();
+                    } else {
+                      setState(() => _deliveryAt = null);
+                    }
+                  },
+                  child: Card(
+                  child: Column(
+                    children: [
+                      const RadioListTile<bool>(
+                        value: false,
+                        title: Text('Dès que possible'),
+                      ),
+                      RadioListTile<bool>(
+                        value: true,
+                        title: const Text('Programmer une heure'),
+                        subtitle: Text(
+                          _deliveryAt == null
+                              ? 'Ex. : vers 12 h au bureau ou à la maison'
+                              : 'Vers ${_formatDeliveryAt(_deliveryAt!)}',
+                        ),
+                        secondary: _deliveryAt == null
+                            ? null
+                            : IconButton(
+                                tooltip: 'Changer l’heure',
+                                onPressed: _pickDeliveryTime,
+                                icon: const Icon(Icons.edit_calendar_outlined),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                ),
+              ],
               const SizedBox(height: 18),
               Text(
                 'Livraison',
@@ -374,16 +675,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               Card(
                 child: ListTile(
                   title: Text(
-                    fee == null ? 'Devis non calculé' : fee + ' XOF',
+                    fee == null ? 'Devis non calculé' : '$fee XOF',
                   ),
                   subtitle: Text(
                     distance == null
-                        ? 'Sélectionnez une adresse'
-                        : 'Distance : ' +
-                            distance +
-                            ' km • ' +
-                            (stops ?? '1') +
-                            ' point(s)',
+                        ? (fee == null
+                            ? 'Sélectionnez une adresse'
+                            : 'Livraison depuis la boutique')
+                        : 'Distance : $distance km • ${stops ?? '1'} point(s)',
                   ),
                   trailing: _quoteLoading
                       ? const SizedBox(
@@ -411,6 +710,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     ),
                   ),
                 ),
+              if (!widget.isGroupBuy) ...[
               const SizedBox(height: 18),
               Text(
                 'Code promotionnel',
@@ -421,40 +721,81 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 controller: _couponController,
                 enabled: !_loading,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
+                onChanged: (_) {
+                  if (_couponPreview != null || _couponError != null) {
+                    setState(() {
+                      _couponPreview = null;
+                      _couponError = null;
+                    });
+                  }
+                },
+                onSubmitted: (_) => _applyCoupon(),
+                decoration: InputDecoration(
                   labelText: 'Code coupon (optionnel)',
                   hintText: 'Ex. PROMO10',
-                  prefixIcon: Icon(Icons.local_offer_outlined),
+                  prefixIcon: const Icon(Icons.local_offer_outlined),
+                  errorText: _couponError,
+                  suffixIcon: TextButton(
+                    onPressed: _loading || _couponLoading ? null : _applyCoupon,
+                    child: Text(_couponLoading ? '…' : 'Appliquer'),
+                  ),
                 ),
               ),
+              if (_couponPreview != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.check_circle, color: Colors.green),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Remise ${_couponPreview!['scope'] == 'PLATFORM' ? 'plateforme' : 'boutique'} : '
+                          '−${_couponPreview!['discount']} FCFA'
+                          '${_quote?['customer_fee'] == null ? '' : '\nÀ payer : ${(num.tryParse('${_couponPreview!['subtotal']}') ?? 0) + (num.tryParse('${_quote!['customer_fee']}') ?? 0) - (num.tryParse('${_couponPreview!['discount']}') ?? 0)} FCFA (livraison comprise)'}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 18),
               Text(
                 'Paiement',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: _paymentProvider,
-                decoration: const InputDecoration(
-                  labelText: 'Opérateur',
+              // Le client ne choisit pas le prestataire : le routage
+              // (CinetPay, Wave…) est décidé côté serveur (§14 du cahier).
+              RadioGroup<bool>(
+                groupValue: _cashOnDelivery,
+                onChanged: (v) => setState(() => _cashOnDelivery = v ?? false),
+                child: Column(
+                  children: [
+                    const RadioListTile<bool>(
+                      value: false,
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Icon(Icons.phone_android),
+                      title: Text('Mobile Money'),
+                      subtitle: Text(
+                        'Orange Money, Moov Money ou Wave : vous choisirez votre '
+                        'opérateur sur la page de paiement sécurisée.',
+                      ),
+                    ),
+                    if (_codAvailable)
+                      RadioListTile<bool>(
+                        value: true,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.payments_outlined),
+                        title: const Text('Payer à la livraison'),
+                        subtitle: Text(
+                          'En espèces ou Mobile Money au livreur. Commandes d’une seule '
+                          'boutique jusqu’à ${_cod['max_amount'] ?? 50000} FCFA.',
+                        ),
+                      ),
+                  ],
                 ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'CINETPAY',
-                    child: Text('Orange Money / Moov Money'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'WAVE',
-                    child: Text('Wave'),
-                  ),
-                ],
-                onChanged: _loading
-                    ? null
-                    : (value) {
-                        if (value != null) {
-                          setState(() => _paymentProvider = value);
-                        }
-                      },
               ),
               const SizedBox(height: 18),
               FilledButton.icon(
@@ -466,12 +807,66 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 label: Text(
                   _loading
                       ? 'Traitement…'
-                      : 'Créer la commande et le paiement',
+                      : widget.isGroupBuy
+                          ? 'Payer et participer'
+                          : _cashOnDelivery
+                              ? 'Commander · payer à la livraison'
+                              : 'Créer la commande et le paiement',
                 ),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Rappel des règles de l'achat groupé avant le paiement.
+class _GroupBuyNotice extends StatelessWidget {
+  const _GroupBuyNotice({
+    required this.joining,
+    required this.unitPrice,
+    required this.total,
+  });
+
+  final bool joining;
+  final Object? unitPrice;
+  final Object? total;
+
+  @override
+  Widget build(BuildContext context) {
+    final price = unitPrice == null ? null : '$unitPrice FCFA';
+    return Card(
+      color: const Color(0xFFFFF7E0),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              joining ? 'Vous rejoignez un achat groupé' : 'Achat groupé',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            if (price != null) Text('Prix groupé : $price'),
+            if (total != null) Text('Total avec livraison : $total FCFA'),
+            const SizedBox(height: 6),
+            Text(
+              joining
+                  ? 'Vous comptez dans le groupe dès que votre paiement est confirmé.'
+                  : 'S’il n’y a pas de groupe ouvert, vous en lancez un : '
+                      'partagez-le après le paiement. Seuls les acheteurs '
+                      'qui ont payé comptent.',
+            ),
+            const Text(
+              'Le groupe dure 24 heures. S’il n’est pas complet, vous êtes '
+              'remboursé intégralement.',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -490,6 +885,7 @@ class _AddressDialogState extends State<_AddressDialog> {
   final _phone = TextEditingController();
   final _address = TextEditingController();
   final _city = TextEditingController();
+  GeoSelection? _geo;
   final _latitude = TextEditingController();
   final _longitude = TextEditingController();
 
@@ -516,7 +912,7 @@ class _AddressDialogState extends State<_AddressDialog> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Position indisponible : ' + error.toString())),
+        SnackBar(content: Text('Position indisponible : $error')),
       );
     }
   }
@@ -530,7 +926,19 @@ class _AddressDialogState extends State<_AddressDialog> {
           children: [
             TextField(
               controller: _label,
-              decoration: const InputDecoration(labelText: 'Libellé'),
+              decoration: const InputDecoration(
+                labelText: 'Libellé (Maison, Bureau…)',
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final label in const ['Maison', 'Bureau', 'Travail'])
+                  ActionChip(
+                    label: Text(label),
+                    onPressed: () => _label.text = label,
+                  ),
+              ],
             ),
             TextField(
               controller: _recipient,
@@ -547,10 +955,13 @@ class _AddressDialogState extends State<_AddressDialog> {
               controller: _address,
               decoration: const InputDecoration(labelText: 'Adresse'),
             ),
-            TextField(
-              controller: _city,
-              decoration: const InputDecoration(labelText: 'Ville'),
-            ),
+            GeoPicker(onChanged: (value) => setState(() => _geo = value)),
+            if (_geo == null)
+              TextField(
+                controller: _city,
+                decoration: const InputDecoration(
+                    labelText: 'Ville (si absente de la liste)'),
+              ),
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
@@ -597,7 +1008,10 @@ class _AddressDialogState extends State<_AddressDialog> {
                 'recipient_name': recipient,
                 'phone': _phone.text.trim(),
                 'address_line': _address.text.trim(),
-                'city': _city.text.trim(),
+                'city': _geo?.commune.name ?? _city.text.trim(),
+                'region': _geo?.region.name,
+                'province': _geo?.province.name,
+                'sector': _geo?.sector?.name,
                 'latitude': _latitude.text.trim(),
                 'longitude': _longitude.text.trim(),
               },

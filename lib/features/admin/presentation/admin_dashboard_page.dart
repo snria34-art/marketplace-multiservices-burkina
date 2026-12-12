@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../ai/presentation/ai_pages.dart' show showAdminDailySummary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -34,7 +35,7 @@ class _AdminDashboardPageState
     final moduleRows = await client
         .from('marketplace_modules')
         .select('key,label,route,enabled,sort_order')
-        .order('sort_order')
+        .order('sort_order', ascending: true)
         .limit(100);
 
     final map = dashboard is Map
@@ -76,7 +77,7 @@ class _AdminDashboardPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Modification refusée : ' + error.toString(),
+            'Modification refusée : $error',
           ),
         ),
       );
@@ -97,12 +98,12 @@ class _AdminDashboardPageState
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Notification de test créée : ' + id.toString())),
+        SnackBar(content: Text('Notification de test créée : $id')),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Test push impossible : ' + error.toString())),
+        SnackBar(content: Text('Test push impossible : $error')),
       );
     }
   }
@@ -112,9 +113,9 @@ class _AdminDashboardPageState
     if (client == null) return;
 
     final results = await Future.wait([
-      client.from('company').select('id,legal_name').order('legal_name').limit(100),
-      client.from('share_classes').select('id,company_id,name,nominal_value').order('name').limit(200),
-      client.from('profiles').select('id,display_name,status').order('display_name').limit(500),
+      client.from('company').select('id,legal_name').order('legal_name', ascending: true).limit(100),
+      client.from('share_classes').select('id,company_id,name,nominal_value').order('name', ascending: true).limit(200),
+      client.from('profiles').select('id,display_name,status').order('display_name', ascending: true).limit(500),
     ]);
 
     final companies = (results[0] as List)
@@ -176,10 +177,7 @@ class _AdminDashboardPageState
                       return DropdownMenuItem<String>(
                         value: row['id'].toString(),
                         child: Text(
-                          row['name'].toString() +
-                              ' • ' +
-                              row['nominal_value'].toString() +
-                              ' XOF',
+                          '${row['name']} • ${row['nominal_value']} XOF',
                         ),
                       );
                     }).toList(),
@@ -286,13 +284,13 @@ class _AdminDashboardPageState
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Associé activé : ' + holdingId.toString())),
+        SnackBar(content: Text('Associé activé : $holdingId')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Activation refusée : ' + error.toString())),
+        SnackBar(content: Text('Activation refusée : $error')),
       );
     }
   }
@@ -323,8 +321,7 @@ class _AdminDashboardPageState
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Accès ou chargement impossible : ' +
-                      snapshot.error.toString(),
+                  'Accès ou chargement impossible : ${snapshot.error}',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -399,6 +396,18 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => showAdminDailySummary(context, ref),
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Point du jour par l’IA'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/paiement-livraison'),
+                icon: const Icon(Icons.payments_outlined),
+                label: const Text('Paiement à la livraison (espèces livreurs)'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/assistant'),
                 icon: const Icon(Icons.support_agent_outlined),
                 label: const Text('Ouvrir mon assistant technique IA'),
@@ -417,6 +426,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/connexions'),
+                icon: const Icon(Icons.badge_outlined),
+                label: const Text('Connexions des professionnels'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/accounts'),
                 icon: const Icon(Icons.manage_accounts_outlined),
                 label: const Text('Gérer les comptes utilisateurs'),
@@ -426,6 +441,132 @@ class _AdminDashboardPageState
                 onPressed: () => context.push('/admin/refunds'),
                 icon: const Icon(Icons.currency_exchange_outlined),
                 label: const Text('Gérer les remboursements'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/support'),
+                icon: const Icon(Icons.support_agent),
+                label: const Text('Demandes d’aide'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/proprietaire'),
+                icon: const Icon(Icons.verified_user_outlined),
+                label: const Text('Espace propriétaire (vérifications, fonctions)'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/etat-app'),
+                icon: const Icon(Icons.health_and_safety_outlined),
+                label: const Text('État de l’App et erreurs'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/agents'),
+                icon: const Icon(Icons.smart_toy_outlined),
+                label: const Text('Agents de surveillance'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/entreprises-livraison'),
+                icon: const Icon(Icons.local_shipping_outlined),
+                label: const Text('Entreprises de livraison'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/securite'),
+                icon: const Icon(Icons.shield_outlined),
+                label: const Text('Sécurité et fraude'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/partenaires'),
+                icon: const Icon(Icons.how_to_reg_outlined),
+                label: const Text('Valider vendeurs et livreurs'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/suppressions'),
+                icon: const Icon(Icons.person_remove_outlined),
+                label: const Text('Suppressions de compte'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/litiges'),
+                icon: const Icon(Icons.gavel_outlined),
+                label: const Text('Litiges'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/photos-categories'),
+                icon: const Icon(Icons.image_outlined),
+                label: const Text('Photos des catégories'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/rapport-mensuel'),
+                icon: const Icon(Icons.summarize_outlined),
+                label: const Text('Rapport mensuel (impôts, IFU)'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/commandes'),
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: const Text('Toutes les commandes'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/rayons'),
+                icon: const Icon(Icons.category_outlined),
+                label: const Text('Rayons et catégories'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/bannieres'),
+                icon: const Icon(Icons.view_carousel_outlined),
+                label: const Text('Bannières d’accueil'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/annonces'),
+                icon: const Icon(Icons.campaign_outlined),
+                label: const Text('Annonces aux utilisateurs'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/publicites'),
+                icon: const Icon(Icons.rocket_launch_outlined),
+                label: const Text('Publicités vendeurs'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/communaute'),
+                icon: const Icon(Icons.chat_outlined),
+                label: const Text('WhatsApp et réseaux'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/statistiques'),
+                icon: const Icon(Icons.bar_chart),
+                label: const Text('Statistiques'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/finance'),
+                icon: const Icon(Icons.account_balance_outlined),
+                label: const Text('Finances et commissions'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/coupons'),
+                icon: const Icon(Icons.local_offer_outlined),
+                label: const Text('Coupons plateforme'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/livraisons'),
+                icon: const Icon(Icons.delivery_dining_outlined),
+                label: const Text('Affecter les livreurs'),
               ),
               const SizedBox(height: 8),
               FilledButton.icon(

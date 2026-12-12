@@ -1,6 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../../legal/legal_texts.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show OtpType;
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/routing/route_access.dart';
@@ -16,12 +19,21 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _signUp = false;
+  bool _acceptTerms = false;
   bool _loading = false;
+
+  // Connexion par téléphone : code à 6 chiffres reçu par SMS.
+  bool _byPhone = false;
+  final _phone = TextEditingController();
+  final _code = TextEditingController();
+  String? _codeSentTo;
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _phone.dispose();
+    _code.dispose();
     super.dispose();
   }
 
@@ -42,16 +54,39 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       return;
     }
 
+    if (_signUp && !_acceptTerms) {
+      _show('Acceptez les conditions générales et la politique de confidentialité.');
+      return;
+    }
+
     setState(() => _loading = true);
     try {
       if (_signUp) {
-        await client.auth.signUp(
+        final res = await client.auth.signUp(
           email: email,
           password: password,
+          // Le lien de l'e-mail rouvre l'App (et non « localhost »).
+          emailRedirectTo: kIsWeb
+              ? Uri.base.resolve('/marketplace-multiservices-burkina/').toString()
+              : 'marketplaceburkina://auth/callback',
+          data: {
+            'terms_version': kTermsVersion,
+            'terms_accepted_at': DateTime.now().toUtc().toIso8601String(),
+          },
         );
-        _show(
-          'Compte créé. Vérifiez votre email si la confirmation est activée.',
-        );
+        // Supabase ne dit pas « email déjà utilisé » (protection) : il renvoie
+        // un utilisateur sans identité et n'envoie aucun e-mail.
+        if (isRepeatedSignUp(res.user?.identities?.length)) {
+          _show(
+            'Cet e-mail a déjà un compte. Connectez-vous avec votre mot de passe, '
+            'ou touchez « Mot de passe oublié ? ».',
+          );
+        } else {
+          _show(
+            'Compte créé. Ouvrez l’e-mail de confirmation sur ce téléphone, puis connectez-vous.',
+          );
+        }
+        if (mounted) setState(() => _signUp = false);
       } else {
         await client.auth.signInWithPassword(
           email: email,
@@ -65,11 +100,124 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         }
       }
     } catch (error) {
-      _show('Échec de l’authentification : $error');
+      _show(emailAuthError('$error'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  Future<void> _sendCode() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final phone = normalizeBurkinaPhone(_phone.text);
+    if (phone == null) {
+      _show('Numéro invalide. Exemple : 70 12 34 56');
+      return;
+    }
+    if (!_acceptTerms) {
+      _show('Acceptez les conditions générales et la politique de confidentialité.');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await client.auth.signInWithOtp(
+        phone: phone,
+        data: {
+          'terms_version': kTermsVersion,
+          'terms_accepted_at': DateTime.now().toUtc().toIso8601String(),
+        },
+      );
+      if (mounted) setState(() => _codeSentTo = phone);
+      _show('Code envoyé par SMS au $phone.');
+    } catch (error) {
+      _show(phoneAuthError('$error'));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _verifyCode() async {
+    final client = ref.read(supabaseProvider);
+    final phone = _codeSentTo;
+    if (client == null || phone == null) return;
+    final code = _code.text.replaceAll(RegExp(r'\D'), '');
+    if (code.length != 6) {
+      _show('Le code contient 6 chiffres.');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await client.auth.verifyOTP(phone: phone, token: code, type: OtpType.sms);
+      if (mounted) {
+        final returnTo = sanitizeInternalLocation(
+          GoRouterState.of(context).uri.queryParameters['from'],
+        );
+        context.go(returnTo ?? '/');
+      }
+    } catch (error) {
+      _show(phoneAuthError('$error'));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  List<Widget> _phoneForm() => [
+        TextField(
+          controller: _phone,
+          enabled: _codeSentTo == null,
+          keyboardType: TextInputType.phone,
+          autofillHints: const [AutofillHints.telephoneNumber],
+          decoration: const InputDecoration(
+            labelText: 'Numéro de téléphone',
+            prefixText: '+226 ',
+            hintText: '70 12 34 56',
+            prefixIcon: Icon(Icons.phone_android),
+          ),
+        ),
+        if (_codeSentTo == null) ...[
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _acceptTerms,
+            onChanged: (v) => setState(() => _acceptTerms = v ?? false),
+            title: const Text('J’accepte les conditions générales et la politique de confidentialité'),
+          ),
+          TextButton(
+            onPressed: () => context.push('/legal/cgu'),
+            child: const Text('Lire les conditions'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _loading ? null : _sendCode,
+            child: Text(_loading ? 'Envoi…' : 'Recevoir le code par SMS'),
+          ),
+        ] else ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: _code,
+            keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            maxLength: 6,
+            decoration: const InputDecoration(
+              labelText: 'Code reçu par SMS',
+              prefixIcon: Icon(Icons.sms_outlined),
+            ),
+          ),
+          FilledButton(
+            onPressed: _loading ? null : _verifyCode,
+            child: Text(_loading ? 'Vérification…' : 'Valider'),
+          ),
+          TextButton(
+            onPressed: _loading
+                ? null
+                : () => setState(() {
+                      _codeSentTo = null;
+                      _code.clear();
+                    }),
+            child: const Text('Changer de numéro / renvoyer le code'),
+          ),
+        ],
+      ];
 
   void _show(String message) {
     if (!mounted) return;
@@ -88,6 +236,16 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Email'), icon: Icon(Icons.email_outlined)),
+              ButtonSegment(value: true, label: Text('Téléphone'), icon: Icon(Icons.phone_android)),
+            ],
+            selected: {_byPhone},
+            onSelectionChanged: (v) => setState(() => _byPhone = v.first),
+          ),
+          const SizedBox(height: 16),
+          if (_byPhone) ..._phoneForm() else ...[
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
@@ -107,6 +265,29 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               prefixIcon: Icon(Icons.lock_outline),
             ),
           ),
+          if (_signUp) ...[
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _acceptTerms,
+              onChanged: (v) => setState(() => _acceptTerms = v ?? false),
+              title: const Text('J’accepte les conditions générales et la politique de confidentialité'),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () => context.push('/legal/cgu'),
+                  child: const Text('Lire les conditions'),
+                ),
+                TextButton(
+                  onPressed: () => context.push('/legal/confidentialite'),
+                  child: const Text('Lire la politique'),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 18),
           FilledButton(
             onPressed: _loading ? null : _submit,
@@ -133,8 +314,60 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                   : 'Créer un nouveau compte',
             ),
           ),
+          ],
         ],
       ),
     );
   }
+}
+
+/// Inscription avec un e-mail déjà enregistré : Supabase répond « succès »
+/// mais sans aucune identité attachée.
+bool isRepeatedSignUp(int? identitiesCount) => identitiesCount == 0;
+
+/// « 70 12 34 56 », « 0022670123456 », « +226 70123456 » → « +22670123456 ».
+String? normalizeBurkinaPhone(String raw) {
+  var d = raw.replaceAll(RegExp(r'\D'), '');
+  if (d.startsWith('00')) d = d.substring(2);
+  if (d.length == 8) d = '226$d';
+  if (!RegExp(r'^226\d{8}$').hasMatch(d)) return null;
+  return '+$d';
+}
+
+String phoneAuthError(String error) {
+  final e = error.toLowerCase();
+  if (e.contains('expired') || (e.contains('invalid') && e.contains('token'))) {
+    return 'Code incorrect ou expiré. Demandez un nouveau code.';
+  }
+  if (e.contains('rate') || e.contains('too many') || e.contains('security purposes')) {
+    return 'Trop de demandes. Patientez une minute avant de redemander un code.';
+  }
+  if (e.contains('sms') || e.contains('hook') || e.contains('provider')) {
+    return 'Le SMS n’a pas pu partir. Réessayez dans un instant.';
+  }
+  return 'Connexion impossible : $error';
+}
+
+
+String emailAuthError(String error) {
+  final e = error.toLowerCase();
+  if (e.contains('invalid login credentials')) {
+    return 'E-mail ou mot de passe incorrect.';
+  }
+  if (e.contains('email not confirmed')) {
+    return 'Confirmez d’abord votre e-mail : ouvrez le lien reçu, puis reconnectez-vous.';
+  }
+  if (e.contains('rate limit') || e.contains('security purposes')) {
+    return 'Trop d’essais. Patientez une minute puis réessayez.';
+  }
+  if (e.contains('password') && (e.contains('weak') || e.contains('at least'))) {
+    return 'Mot de passe trop faible : au moins 6 caractères, mélangez lettres et chiffres.';
+  }
+  if (e.contains('invalid') && e.contains('email')) {
+    return 'Adresse e-mail invalide.';
+  }
+  if (e.contains('signup') && e.contains('disabled')) {
+    return 'Les inscriptions sont fermées pour le moment.';
+  }
+  return 'Échec de l’authentification : $error';
 }

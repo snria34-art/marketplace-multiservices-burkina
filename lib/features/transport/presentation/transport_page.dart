@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -90,7 +90,7 @@ class _TransportPageState extends ConsumerState<TransportPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Réservation créée : ' + booking,
+            'Réservation créée : $booking',
           ),
         ),
       );
@@ -99,7 +99,7 @@ class _TransportPageState extends ConsumerState<TransportPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Réservation impossible : ' + error.toString()),
+          content: Text('Réservation impossible : $error'),
         ),
       );
     }
@@ -156,17 +156,10 @@ class _TransportPageState extends ConsumerState<TransportPage> {
                         child: Icon(Icons.directions_bus_outlined),
                       ),
                       title: Text(
-                        (departure['name']?.toString() ?? '?') +
-                            ' → ' +
-                            (arrival['name']?.toString() ?? '?'),
+                        '${departure['name']?.toString() ?? '?'} → ${arrival['name']?.toString() ?? '?'}',
                       ),
                       subtitle: Text(
-                        (company['name']?.toString() ?? 'Compagnie') +
-                            '\nDépart : ' +
-                            (trip['departure_at']?.toString() ?? '') +
-                            '\nPrix : ' +
-                            (trip['price']?.toString() ?? '0') +
-                            ' XOF',
+                        '${company['name']?.toString() ?? 'Compagnie'}\nDépart : ${trip['departure_at']?.toString() ?? ''}\nPrix : ${trip['price']?.toString() ?? '0'} XOF',
                       ),
                       trailing: FilledButton(
                         onPressed: () => _reserve(trip),
@@ -203,10 +196,7 @@ class _TransportPageState extends ConsumerState<TransportPage> {
                         ticket['passenger_name']?.toString() ?? 'Passager',
                       ),
                       subtitle: Text(
-                        'Billet : ' +
-                            (ticket['id']?.toString() ?? '-') +
-                            '\nÉtat : ' +
-                            (ticket['status']?.toString() ?? '-'),
+                        'Billet : ${ticket['id']?.toString() ?? '-'}\nÉtat : ${ticket['status']?.toString() ?? '-'}',
                       ),
                     ),
                   );

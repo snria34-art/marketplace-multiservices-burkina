@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -14,7 +14,7 @@ class ServiceModuleSliver extends ConsumerWidget {
 
     return state.when(
       loading: () => const SliverToBoxAdapter(child: SizedBox(height: 0)),
-      error: (_, __) => const SliverToBoxAdapter(child: SizedBox(height: 0)),
+      error: (_, _) => const SliverToBoxAdapter(child: SizedBox(height: 0)),
       data: (modules) {
         final visible = modules
             .where((module) => _supportedRoutes.contains(module.route))
@@ -171,5 +171,72 @@ IconData _iconFor(String? name) {
       return Icons.inventory_2_outlined;
     default:
       return Icons.apps_outlined;
+  }
+}
+
+/// Page « Tous les modules » (ouverte depuis « Moi ») : grille de 4 colonnes.
+/// Les modules ne sont plus affichés sur l'accueil.
+class ModulesPage extends ConsumerWidget {
+  const ModulesPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(enabledModulesProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tous les modules')),
+      body: state.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => Center(
+          child: TextButton.icon(
+            onPressed: () => ref.invalidate(enabledModulesProvider),
+            icon: const Icon(Icons.refresh),
+            label: const Text('Réessayer'),
+          ),
+        ),
+        data: (modules) {
+          final visible = modules
+              .where((module) => _supportedRoutes.contains(module.route))
+              .toList();
+          if (visible.isEmpty) {
+            return const Center(child: Text('Aucun module disponible.'));
+          }
+          return GridView.builder(
+            padding: const EdgeInsets.all(12),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4,
+              mainAxisExtent: 96,
+              crossAxisSpacing: 4,
+              mainAxisSpacing: 8,
+            ),
+            itemCount: visible.length,
+            itemBuilder: (context, index) {
+              final module = visible[index];
+              return InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => GoRouter.of(context).push(module.route),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      _iconFor(module.iconName),
+                      size: 28,
+                      color: const Color(0xFFE5322D),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      module.label,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 }

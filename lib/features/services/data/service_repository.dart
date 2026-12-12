@@ -10,7 +10,7 @@ class ServiceRepository {
         .from('service_categories')
         .select('id,name,slug,icon_url,sort_order')
         .eq('active', true)
-        .order('sort_order')
+        .order('sort_order', ascending: true)
         .limit(100);
 
     return _maps(rows);

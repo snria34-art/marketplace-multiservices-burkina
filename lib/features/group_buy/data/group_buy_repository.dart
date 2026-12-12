@@ -17,7 +17,7 @@ class GroupBuyRepository {
         .eq('status', 'OPEN')
         .lte('starts_at', now)
         .gt('ends_at', now)
-        .order('ends_at')
+        .order('ends_at', ascending: true)
         .limit(100);
 
     return (rows as List)
@@ -25,22 +25,13 @@ class GroupBuyRepository {
         .toList();
   }
 
-  Future<String> join({
-    required String groupBuyId,
-    int quantity = 1,
-  }) async {
-    if (quantity <= 0 || quantity > 1000) {
-      throw ArgumentError('Quantité invalide.');
-    }
-
-    final result = await client.rpc(
-      'join_group_buy',
-      params: {
-        'p_group_buy_id': groupBuyId,
-        'p_quantity': quantity,
-      },
-    );
-
-    return result.toString();
+  /// Mes participations (payées, en attente de paiement, remboursées…).
+  Future<List<Map<String, dynamic>>> mine() async {
+    if (client.auth.currentUser == null) return const [];
+    final rows = await client.rpc('my_group_buys');
+    if (rows is! List) return const [];
+    return rows
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
   }
 }
