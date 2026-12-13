@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'price_filter.dart';
+
 class _CachedSignedUrl {
   const _CachedSignedUrl(this.value, this.expiresAt);
 
@@ -16,9 +18,9 @@ class CatalogRepository {
   Future<List<Map<String, dynamic>>> categoryTypes() async {
     final rows = await client
         .from('category_types')
-        .select('id,name,slug,is_active,sort_order')
+        .select('id,name,slug,is_active,sort_order,image_url')
         .eq('is_active', true)
-        .order('sort_order')
+        .order('sort_order', ascending: true)
         .limit(50);
 
     return _maps(rows);
@@ -31,14 +33,19 @@ class CatalogRepository {
           'id,category_type_id,parent_id,name,slug,icon_url,image_url,is_active,sort_order',
         )
         .eq('is_active', true)
-        .order('sort_order')
-        .limit(200);
+        .order('category_type_id', ascending: true)
+        .order('sort_order', ascending: true)
+        .limit(1000);
 
     return _maps(rows);
   }
 
   Future<List<Map<String, dynamic>>> products({
     String? categoryId,
+    Iterable<String>? categoryIds,
+    String? search,
+    int? expiringWithinDays,
+    PriceFilter filter = const PriceFilter(),
     int offset = 0,
     int limit = 24,
   }) async {
@@ -47,24 +54,186 @@ class CatalogRepository {
     }
 
     final end = offset + limit - 1;
+    const columns =
+        'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
+        'group_price,group_target,status,is_expirable,expiry_date,created_at,'
+        'shops(name,status),product_images(storage_path,sort_order,alt_text),'
+        'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)';
 
-    var query = client
+    List<String>? scopeIds;
+    if (categoryId != null && categoryId.isNotEmpty) {
+      scopeIds = [categoryId];
+    } else if (categoryIds != null) {
+      scopeIds = categoryIds.where((id) => id.isNotEmpty).toList();
+      // Onglet sans catégorie : aucun produit plutôt que tout le catalogue.
+      if (scopeIds.isEmpty) return const [];
+    }
+
+    final term = search?.trim() ?? '';
+    if (term.isNotEmpty) {
+      if (term.length > 80) throw ArgumentError('Recherche trop longue.');
+      // Recherche intelligente côté base : sans accents, mots dans n'importe
+      // quel ordre, nom + description + boutique, résultats les plus
+      // pertinents d'abord.
+      final rows = await client
+          .rpc(
+            'search_products',
+            params: {
+              'p_query': term,
+              'p_category_ids': scopeIds,
+              'p_limit': limit,
+              'p_offset': offset,
+              'p_sort': filter.sort.apiName,
+              'p_min': filter.min,
+              'p_max': filter.max,
+            },
+          )
+          .select(columns);
+      return _maps(rows);
+    }
+
+    final query = client.from('products').select(columns).eq('status', 'ACTIVE');
+    if (expiringWithinDays != null) {
+      final today = DateTime.now();
+      String day(DateTime d) => d.toIso8601String().substring(0, 10);
+      final rows = await query
+          .eq('is_expirable', true)
+          .gte('expiry_date', day(today))
+          .lte('expiry_date', day(today.add(Duration(days: expiringWithinDays))))
+          .order('expiry_date', ascending: true)
+          .range(offset, end);
+      return _maps(rows);
+    }
+    // Liste sans recherche : tri choisi, budget, ou mélange automatique de
+    // prix (côté base) tant que le client n'a rien choisi.
+    final rows = await client
+        .rpc('browse_products', params: {
+          'p_category_ids': scopeIds,
+          'p_sort': filter.sort.apiName,
+          'p_min': filter.min,
+          'p_max': filter.max,
+          'p_limit': limit,
+          'p_offset': offset,
+        })
+        .select(columns);
+    return _maps(rows);
+  }
+
+  /// Fiche produit : produit actif, sa boutique et toutes ses images.
+  Future<Map<String, dynamic>?> product(String productId) async {
+    final row = await client
         .from('products')
         .select(
           'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
-          'status,is_expirable,expiry_date,created_at,'
-          'shops(name,status),product_images(storage_path,sort_order,alt_text)',
+          'group_price,group_target,status,is_expirable,expiry_date,created_at,'
+          'shops(id,name,status,handling_hours,vacation_until,vacation_message),product_images(storage_path,sort_order,alt_text)',
         )
-        .eq('status', 'ACTIVE');
+        .eq('id', productId)
+        .eq('status', 'ACTIVE')
+        .maybeSingle();
+    return row == null ? null : Map<String, dynamic>.from(row);
+  }
 
-    if (categoryId != null && categoryId.isNotEmpty) {
-      query = query.eq('category_id', categoryId);
+  /// Achats groupés ouverts sur ce produit, du plus urgent au moins urgent.
+  Future<List<Map<String, dynamic>>> openGroupBuys(String productId) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    final rows = await client
+        .from('group_buys')
+        .select(
+          'id,product_id,title,target_quantity,current_quantity,group_price,'
+          'starts_at,ends_at,status',
+        )
+        .eq('product_id', productId)
+        .eq('status', 'OPEN')
+        .lte('starts_at', now)
+        .gt('ends_at', now)
+        .order('ends_at', ascending: true)
+        .limit(5);
+    return _maps(rows);
+  }
+
+  /// Options d'achat : variantes (conditionnements), minimum de commande,
+  /// paliers de prix dégressifs.
+  Future<Map<String, dynamic>> buyOptions(String productId) async {
+    final data = await client.rpc(
+      'product_buy_options',
+      params: {'p_product_id': productId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Vendeur : variantes, photos du produit, minimum et paliers.
+  Future<Map<String, dynamic>> sellerVariants(String productId) async {
+    final data = await client.rpc(
+      'seller_product_variants',
+      params: {'p_product_id': productId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Résumé achat groupé : personnes en train de grouper, places restantes,
+  /// achats groupés réussis de la boutique.
+  Future<Map<String, dynamic>> groupSummary(String productId) async {
+    final data = await client.rpc(
+      'product_group_summary',
+      params: {'p_product_id': productId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Coupons utilisables sur ce produit (boutique et plateforme).
+  Future<List<Map<String, dynamic>>> productCoupons(String productId) async {
+    final data = await client.rpc(
+      'product_coupons',
+      params: {'p_product_id': productId},
+    );
+    return [
+      for (final c in (data is List ? data : const []))
+        if (c is Map) Map<String, dynamic>.from(c),
+    ];
+  }
+
+  /// Achats groupés en cours avec un aperçu des participants
+  /// (photo + prénom raccourci, jamais le nom complet).
+  Future<List<Map<String, dynamic>>> groupBuyPreviews(String productId) async {
+    final rows = await client.rpc(
+      'group_buy_public_previews',
+      params: {'p_product_id': productId},
+    );
+    final result = <Map<String, dynamic>>[];
+    for (final raw in (rows is List ? rows : const [])) {
+      final row = Map<String, dynamic>.from(raw as Map);
+      final people = <Map<String, dynamic>>[];
+      for (final rawPerson in (row['participants'] is List
+          ? row['participants'] as List
+          : const [])) {
+        final person = Map<String, dynamic>.from(rawPerson as Map);
+        final avatar = person['avatar_url']?.toString() ?? '';
+        person['avatar_url'] = avatar.isEmpty
+            ? null
+            : avatar.startsWith('http')
+                ? avatar
+                : client.storage.from('avatars').getPublicUrl(avatar);
+        people.add(person);
+      }
+      row['participants'] = people;
+      result.add(row);
     }
+    return result;
+  }
 
-    final rows = await query
+  /// Derniers avis publiés du produit.
+  Future<List<Map<String, dynamic>>> productReviews(
+    String productId, {
+    int limit = 3,
+  }) async {
+    final rows = await client
+        .from('reviews')
+        .select('id,rating,body,created_at')
+        .eq('product_id', productId)
+        .eq('status', 'PUBLISHED')
         .order('created_at', ascending: false)
-        .range(offset, end);
-
+        .limit(limit);
     return _maps(rows);
   }
 
@@ -113,6 +282,187 @@ class CatalogRepository {
     } on StorageException {
       return null;
     }
+  }
+
+  // ------------------------------------------------------------------
+  // Découverte : vus récemment, recommandations, recherches, Q&R
+  // ------------------------------------------------------------------
+
+  static const _cardColumns =
+      'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
+      'group_price,group_target,status,is_expirable,expiry_date,created_at,'
+      'shops(name,status),product_images(storage_path,sort_order,alt_text),'
+      'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)';
+
+  bool get _signedIn => client.auth.currentUser != null;
+
+  /// Note la consultation d'une fiche (sans effet si personne n'est connecté).
+  Future<void> recordView(String productId) async {
+    if (!_signedIn) return;
+    try {
+      await client.rpc('record_product_view', params: {'p_product_id': productId});
+    } catch (_) {
+      // L'historique ne doit jamais gêner l'ouverture de la fiche.
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> recentProducts({int limit = 40}) async {
+    if (!_signedIn) return const [];
+    final rows = await client
+        .rpc('my_recent_products', params: {'p_limit': limit})
+        .select(_cardColumns);
+    return _maps(rows);
+  }
+
+  Future<void> clearRecentProducts() async {
+    await client.rpc('clear_my_recent_products');
+  }
+
+  /// « Pour vous » (sans produit) ou « Produits similaires » (avec produit).
+  Future<List<Map<String, dynamic>>> recommended({
+    String? productId,
+    int offset = 0,
+    int limit = 20,
+  }) async {
+    final rows = await client
+        .rpc('recommended_products', params: {
+          'p_product_id': productId,
+          'p_limit': limit,
+          'p_offset': offset,
+        })
+        .select(_cardColumns);
+    return _maps(rows);
+  }
+
+  /// « Top ventes » : classement (catégories optionnelles).
+  /// Produits en vente flash (prix réduit pendant quelques heures).
+  Future<List<Map<String, dynamic>>> flashSale({int limit = 12}) async {
+    final rows = await client
+        .rpc('flash_sale_products', params: {'p_limit': limit})
+        .select(_cardColumns);
+    return _maps(rows);
+  }
+
+  /// Plats du jour des restaurants ouverts (portions encore disponibles).
+  Future<List<Map<String, dynamic>>> dishesOfDay({int limit = 12}) async {
+    final rows = await client
+        .rpc('dishes_of_day', params: {'p_limit': limit})
+        .select(_cardColumns);
+    return _maps(rows);
+  }
+
+  /// Produits sponsorisés (publicité vendeur validée par l'admin).
+  Future<List<Map<String, dynamic>>> sponsored({int limit = 6}) async {
+    final rows = await client
+        .rpc('sponsored_products', params: {'p_limit': limit})
+        .select(_cardColumns);
+    return _maps(rows);
+  }
+
+  /// Compte les affichages ('impression') ou les clics ('click').
+  Future<void> recordAdEvents(List<String> productIds, String kind) async {
+    // Seuls les visiteurs connectés comptent (anti-fraude côté base).
+    if (productIds.isEmpty || !_signedIn) return;
+    try {
+      await client.rpc('record_ad_events', params: {
+        'p_product_ids': productIds.take(20).toList(),
+        'p_kind': kind,
+      });
+    } catch (_) {}
+  }
+
+  Future<List<Map<String, dynamic>>> topProducts({
+    List<String>? categoryIds,
+    int limit = 50,
+  }) async {
+    final rows = await client
+        .rpc('top_products', params: {
+          'p_category_ids': categoryIds,
+          'p_limit': limit,
+        })
+        .select(_cardColumns);
+    return _maps(rows);
+  }
+
+  /// Ventes, avis, clients fidèles et rang dans la catégorie.
+  Future<Map<String, dynamic>> socialProof(String productId) async {
+    final data = await client.rpc(
+      'product_social_proof',
+      params: {'p_product_id': productId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  Future<void> logSearch(String query) async {
+    if (!_signedIn || query.trim().length < 2) return;
+    try {
+      await client.rpc('log_search', params: {'p_query': query});
+    } catch (_) {}
+  }
+
+  Future<List<String>> recentSearches() async {
+    if (!_signedIn) return const [];
+    final data = await client.rpc('my_recent_searches');
+    return data is List ? data.map((e) => e.toString()).toList() : const [];
+  }
+
+  /// Articles proches quand la recherche ne trouve rien exactement.
+  Future<List<Map<String, dynamic>>> similarProducts(String term, {int limit = 12}) async {
+    final rows = await client
+        .rpc('similar_products', params: {'p_query': term, 'p_limit': limit})
+        .select(
+          'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
+          'group_price,group_target,status,is_expirable,expiry_date,created_at,'
+          'shops(name,status),product_images(storage_path,sort_order,alt_text),'
+          'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)',
+        );
+    return _maps(rows);
+  }
+
+  /// Budget habituel du client (prix bas / médian / haut), d'après ses achats
+  /// et les produits qu'il a consultés. `count` = 0 si on ne sait pas encore.
+  Future<Map<String, dynamic>> myPricePreference() async {
+    final r = await client.rpc('my_price_preference');
+    return r is Map ? Map<String, dynamic>.from(r) : const {'count': 0};
+  }
+
+  Future<List<String>> popularSearches() async {
+    final data = await client.rpc('popular_searches', params: {'p_limit': 12});
+    return data is List ? data.map((e) => e.toString()).toList() : const [];
+  }
+
+  Future<void> clearSearches({String? query}) async {
+    await client.rpc('clear_my_searches', params: {'p_query': query});
+  }
+
+  Future<List<Map<String, dynamic>>> productQuestions(String productId) async {
+    final data = await client.rpc(
+      'product_questions',
+      params: {'p_product_id': productId, 'p_limit': 20},
+    );
+    return data is List ? _maps(data) : const [];
+  }
+
+  Future<void> askQuestion(String productId, String question) async {
+    await client.rpc('ask_product_question', params: {
+      'p_product_id': productId,
+      'p_question': question,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> sellerQuestions({bool onlyPending = true}) async {
+    final data = await client.rpc(
+      'seller_product_questions',
+      params: {'p_only_pending': onlyPending},
+    );
+    return data is List ? _maps(data) : const [];
+  }
+
+  Future<void> answerQuestion(String questionId, String answer) async {
+    await client.rpc('answer_product_question', params: {
+      'p_question_id': questionId,
+      'p_answer': answer,
+    });
   }
 
   List<Map<String, dynamic>> _maps(dynamic rows) {

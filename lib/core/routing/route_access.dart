@@ -15,10 +15,30 @@ bool isCourierRoute(String path) => path == '/courier';
 
 bool routeRequiresAuthentication(String path) {
   return _matchesRoute(path, '/cart') ||
+      _matchesRoute(path, '/agent') ||
+      _matchesRoute(path, '/caisse') ||
+      _matchesRoute(path, '/discussions') ||
+      _matchesRoute(path, '/litiges') ||
+      _matchesRoute(path, '/confidentialite') ||
+      _matchesRoute(path, '/partenaire') ||
+      _matchesRoute(path, '/identite') ||
+      _matchesRoute(path, '/avantages') ||
+      _matchesRoute(path, '/mes-echantillons') ||
+      _matchesRoute(path, '/revendeur') ||
+      _matchesRoute(path, '/mes-coupons') ||
+      _matchesRoute(path, '/parrainage') ||
+      _matchesRoute(path, '/vus-recemment') ||
+      _matchesRoute(path, '/assistante') ||
+      _matchesRoute(path, '/devis') ||
       _matchesRoute(path, '/checkout') ||
+      _matchesRoute(path, '/checkout-groupe') ||
       _matchesRoute(path, '/orders') ||
       _matchesRoute(path, '/delivery') ||
       _matchesRoute(path, '/follows') ||
+      _matchesRoute(path, '/portefeuille') ||
+      _matchesRoute(path, '/mes-adresses') ||
+      _matchesRoute(path, '/profil') ||
+      _matchesRoute(path, '/entreprise-livraison') ||
       _matchesRoute(path, '/group-buy') ||
       _matchesRoute(path, '/messages') ||
       _matchesRoute(path, '/notifications') ||
@@ -33,6 +53,15 @@ bool routeRequiresAuthentication(String path) {
 /// external redirect or a redirect loop back to the login/status pages.
 String? sanitizeInternalLocation(String? value) {
   if (value == null || value.isEmpty) return null;
+
+  // Uri.parse normalise « /a/../b » en « /b » : on refuse donc les segments
+  // « . » / « .. » (y compris encodés) sur la chaîne brute, avant l'analyse.
+  final rawPath = value.split(RegExp(r'[?#]')).first;
+  final hasDotSegment = rawPath.split('/').any((segment) {
+    final decoded = segment.toLowerCase().replaceAll('%2e', '.');
+    return decoded == '..' || decoded == '.';
+  });
+  if (hasDotSegment) return null;
 
   final uri = Uri.tryParse(value);
   if (uri == null ||

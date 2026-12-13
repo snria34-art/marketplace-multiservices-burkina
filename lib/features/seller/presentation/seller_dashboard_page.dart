@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/security/personal_code.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/seller_repository.dart';
@@ -45,7 +46,7 @@ class _SellerDashboardPageState
     _sellerId = await repo.sellerId();
     if (_sellerId == null) return 0;
 
-    return repo.balance(_sellerId!);
+    return repo.payoutAvailable(_sellerId!);
   }
 
   Future<void> _requestPayout() async {
@@ -74,6 +75,14 @@ class _SellerDashboardPageState
     final repo = ref.read(sellerRepositoryProvider);
     if (repo == null) return;
 
+    // Action sensible : code personnel exigé (vérifié aussi côté serveur).
+    final confirmed = await confirmWithPersonalCode(
+      context,
+      ref,
+      reason: 'Confirmez la demande de retrait avec votre code personnel.',
+    );
+    if (!confirmed || !mounted) return;
+
     try {
       final payoutId = await repo.requestPayout(
         sellerId: sellerId,
@@ -88,7 +97,7 @@ class _SellerDashboardPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Demande de paiement créée : ' + payoutId,
+            'Demande de paiement créée : $payoutId',
           ),
         ),
       );
@@ -98,7 +107,9 @@ class _SellerDashboardPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Demande impossible : ' + error.toString(),
+            error.toString().contains('cod_cash_not_remitted')
+                ? 'Une partie de ce solde vient de commandes à la livraison dont le cash n’est pas encore remis à la plateforme. Ce montant sera disponible après la remise.'
+                : 'Demande impossible : $error',
           ),
         ),
       );
@@ -130,6 +141,11 @@ class _SellerDashboardPageState
             onPressed: () => context.push('/seller/shop'),
             icon: const Icon(Icons.storefront_outlined),
           ),
+          IconButton(
+            tooltip: 'Mes agents et horaires',
+            onPressed: () => context.push('/seller/agents'),
+            icon: const Icon(Icons.badge_outlined),
+          ),
           const AccountSessionActionButton(),
         ],
       ),
@@ -148,7 +164,7 @@ class _SellerDashboardPageState
                   ),
                   title: const Text('Solde vendeur disponible'),
                   subtitle: Text(
-                    balance.toStringAsFixed(0) + ' XOF',
+                    '${balance.toStringAsFixed(0)} XOF',
                   ),
                   trailing: FilledButton.tonal(
                     onPressed: _requestPayout,
@@ -168,7 +184,7 @@ class _SellerDashboardPageState
 
               if (snapshot.hasError) {
                 return Text(
-                  'Erreur vendeur : ' + snapshot.error.toString(),
+                  'Erreur vendeur : ${snapshot.error}',
                 );
               }
 
@@ -214,9 +230,8 @@ class _SellerDashboardPageState
                               ),
                               _Metric(
                                 label: 'Ventes',
-                                value: (shop['gross_sales']?.toString() ??
-                                        '0') +
-                                    ' XOF',
+                                value: '${shop['gross_sales']?.toString() ??
+                                        '0'} XOF',
                               ),
                             ],
                           ),

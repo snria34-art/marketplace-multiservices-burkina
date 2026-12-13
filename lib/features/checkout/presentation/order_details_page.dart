@@ -1,7 +1,9 @@
+import '../../../core/orders/order_receipt_dialog.dart';
+import '../../disputes/presentation/dispute_pages.dart';
+import '../../../core/orders/order_refs.dart';
 import 'dart:async';
-import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/media/video_preview_controller_factory.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../relay/presentation/relay_picker.dart';
+import 'widgets_delivery_code.dart';
+import 'unpaid_countdown.dart';
+import 'cod_confirm_card.dart';
+import 'cancel_reason_banner.dart';
+import '../friend_payment_share.dart';
+import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
+import 'package:flutter/services.dart';
+import '../../cart/domain/cart_line.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -57,7 +68,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
 
     try {
       var channel = client
-          .channel('order-payment-' + widget.orderId)
+          .channel('order-payment-${widget.orderId}')
           .onPostgresChanges(
             event: PostgresChangeEvent.all,
             schema: 'public',
@@ -163,7 +174,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     final order = await client
         .from('orders')
         .select(
-          'id,status,subtotal,delivery_fee,discount_total,total,currency,delivery_address,created_at,review_deadline_at,completed_at',
+          'id,order_number,status,subtotal,delivery_fee,discount_total,total,currency,delivery_address,created_at,review_deadline_at,completed_at,requested_delivery_at',
         )
         .eq('id', widget.orderId)
         .eq('customer_id', user.id)
@@ -172,7 +183,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     final groups = await client
         .from('order_groups')
         .select(
-          'id,shop_id,status,subtotal,shops(name),order_items(id,product_id,product_name,quantity,unit_price,total_price)',
+          'id,shop_id,status,subtotal,shops(name),order_items(id,product_id,product_name,quantity,unit_price,total_price,restaurant_customizations,kitchen_note,product_image_path,product_description)',
         )
         .eq('order_id', widget.orderId)
         .order('created_at');
@@ -246,26 +257,29 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     );
   }
 
-  Future<void> _resumePayment(Map<String, dynamic>? payment) async {
+  Future<String?> _pickProvider(Map<String, dynamic>? payment) async {
     final provider = payment?['provider']?.toString();
-    final selected = provider == 'WAVE' || provider == 'CINETPAY'
-        ? provider
-        : await showDialog<String>(
-            context: context,
-            builder: (dialogContext) => SimpleDialog(
-              title: const Text('Choisir le paiement'),
-              children: [
-                SimpleDialogOption(
-                  onPressed: () => Navigator.pop(dialogContext, 'CINETPAY'),
-                  child: const Text('Orange Money / Moov Money'),
-                ),
-                SimpleDialogOption(
-                  onPressed: () => Navigator.pop(dialogContext, 'WAVE'),
-                  child: const Text('Wave'),
-                ),
-              ],
-            ),
-          );
+    if (provider == 'WAVE' || provider == 'CINETPAY') return provider;
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Choisir le paiement'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'CINETPAY'),
+            child: const Text('Orange Money / Moov Money'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'WAVE'),
+            child: const Text('Wave'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _resumePayment(Map<String, dynamic>? payment) async {
+    final selected = await _pickProvider(payment);
     if (!mounted || selected == null) return;
 
     try {
@@ -303,10 +317,62 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Paiement impossible : ' + error.toString())),
+        SnackBar(content: Text('Paiement impossible : $error')),
       );
     }
   }
+
+  /// Copie un message avec le lien de paiement de la commande, puis ouvre
+  /// WhatsApp : l'acheteur choisit lui-même l'ami, l'app ne voit aucun numéro.
+  Future<void> _shareForFriend(
+    Map<String, dynamic>? payment,
+    String orderRef,
+  ) async {
+    final selected = await _pickProvider(payment);
+    if (!mounted || selected == null) return;
+
+    try {
+      final repo = ref.read(checkoutRepositoryProvider);
+      if (repo == null) throw StateError('Service de paiement indisponible.');
+      final session = await repo.createPaymentSession(
+        orderId: widget.orderId,
+        provider: selected,
+      );
+      if (!mounted) return;
+
+      final paymentUri = safePaymentUri(session['checkout_url']?.toString());
+      if (paymentUri == null) {
+        throw StateError('Lien de paiement indisponible.');
+      }
+      final message = friendPaymentMessage(
+        orderRef: orderRef,
+        paymentUri: paymentUri,
+      );
+      await Clipboard.setData(ClipboardData(text: message));
+      if (!mounted) return;
+
+      final opened = await launchUrl(
+        whatsappShareUri(message),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            opened
+                ? 'Message prêt dans WhatsApp : choisissez votre ami.'
+                : 'Message copié : envoyez-le à votre ami pour qu’il paye.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Partage impossible : $error')),
+      );
+    }
+  }
+
   Future<void> _requestRefund(num maxAmount) async {
     final amountController = TextEditingController(text: maxAmount.toString());
     final reasonController = TextEditingController();
@@ -364,7 +430,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Remboursement refusé : ' + error.toString())),
+        SnackBar(content: Text('Remboursement refusé : $error')),
       );
     }
   }
@@ -415,13 +481,13 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Litige créé : ' + id.toString())),
+        SnackBar(content: Text('Litige créé : $id')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Litige refusé : ' + error.toString())));
+          .showSnackBar(SnackBar(content: Text('Litige refusé : $error')));
     }
   }
 
@@ -431,13 +497,25 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Demander un retour'),
-        content: TextField(
-          controller: controller,
-          maxLines: 5,
-          decoration: const InputDecoration(
-            labelText: 'Motif du retour',
-            border: OutlineInputBorder(),
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Retour possible dans les 7 jours suivant la livraison, si l’article est en bon état. '
+              'Un article en mauvais état n’est pas accepté. Les frais de retour sont à votre charge.',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                labelText: 'Motif du retour',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -471,13 +549,13 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Retour demandé : ' + id.toString())),
+        SnackBar(content: Text('Retour demandé : $id')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Retour refusé : ' + error.toString())));
+          .showSnackBar(SnackBar(content: Text(returnErrorLabel(error))));
     }
   }
 
@@ -570,8 +648,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         }
         final extension = extensionByMime[mime]!;
         uploadedPath =
-            user.id + '/reviews/' + createdReviewId.toString() + '_' +
-            DateTime.now().microsecondsSinceEpoch.toString() + '.' + extension;
+            '${user.id}/reviews/${createdReviewId}_${DateTime.now().microsecondsSinceEpoch}.$extension';
         await client.storage.from('order-feedback-media').uploadBinary(
           uploadedPath,
           mediaBytes,
@@ -589,8 +666,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Avis envoyé pour modération' +
-                (form.media == null ? '.' : ' avec média.'),
+            'Avis envoyé pour modération${form.media == null ? '.' : ' avec média.'}',
           ),
         ),
       );
@@ -603,7 +679,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       if (!mounted) return;
       final message = createdReviewId != null
           ? 'Avis enregistré, mais le média n’a pas pu être associé. Contactez le support si nécessaire.'
-          : 'Avis non envoyé : ' + error.toString();
+          : 'Avis non envoyé : $error';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
@@ -639,6 +715,50 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     }
   }
 
+  Future<void> _cancelUnpaid() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Annuler cette commande ?'),
+        content: const Text(
+          'Elle n’est pas encore payée. Les articles seront remis en stock.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Non')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Annuler la commande')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await client.rpc('cancel_unpaid_order', params: {'p_order_id': widget.orderId});
+      if (!mounted) return;
+      setState(() => _future = _load());
+      _showReviewMessage('Commande annulée.');
+    } catch (_) {
+      _showReviewMessage('Annulation impossible : un paiement est peut-être en cours.');
+    }
+  }
+
+  Future<void> _reorder() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      final r = await client.rpc('reorder', params: {'p_order_id': widget.orderId});
+      final added = r is Map ? (int.tryParse('${r['added']}') ?? 0) : 0;
+      final skipped = r is Map ? (int.tryParse('${r['skipped']}') ?? 0) : 0;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(reorderMessage(added, skipped)),
+        action: added > 0 ? SnackBarAction(label: 'Panier', onPressed: () => context.push('/cart')) : null,
+      ));
+    } catch (e) {
+      _showReviewMessage('Impossible de recommander : $e');
+    }
+  }
+
   void _showReviewMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -652,6 +772,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       appBar: AppBar(
         title: const Text('Détail de la commande'),
         actions: [
+          IconButton(
+            tooltip: 'Commander à nouveau',
+            onPressed: _reorder,
+            icon: const Icon(Icons.replay),
+          ),
+          IconButton(
+            tooltip: 'Reçu',
+            onPressed: () => showOrderReceipt(context, ref, widget.orderId),
+            icon: const Icon(Icons.receipt_long_outlined),
+          ),
           IconButton(
             onPressed: () => setState(() => _future = _load()),
             icon: const Icon(Icons.refresh),
@@ -668,7 +798,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(20),
-                child: Text('Erreur : ' + snapshot.error.toString()),
+                child: Text('Erreur : ${snapshot.error}'),
               ),
             );
           }
@@ -681,11 +811,25 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           final delivered = status == 'DELIVERED';
           final reviewDeadline = DateTime.tryParse(order['review_deadline_at']?.toString() ?? '');
           final reviewOpen = delivered && reviewDeadline != null && DateTime.now().isBefore(reviewDeadline);
-          final displayStatus = order['completed_at'] != null ? 'Commande terminée' : _statusLabel(status);
+          final cod = data.payment?['provider']?.toString() == 'CASH_ON_DELIVERY';
+          final displayStatus = order['completed_at'] != null
+              ? 'Commande terminée'
+              : cod && status == 'PAID'
+                  ? 'En attente de paiement · à payer à la livraison'
+                  : _statusLabel(status);
 
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              _StatusBanner(
+                status: order['completed_at'] != null ? 'COMPLETED' : status,
+                label: displayStatus,
+                address: order['delivery_address'] is Map
+                    ? (order['delivery_address'] as Map)['address_line']?.toString()
+                    : order['delivery_address']?.toString(),
+              ),
+              if (cod && status == 'PAID') CodConfirmCard(orderId: widget.orderId),
+              const SizedBox(height: 8),
               Card(
                 child: ListTile(
                   leading: const CircleAvatar(
@@ -693,38 +837,134 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                   title: Text(widget.orderId),
                   subtitle: Text(
-                    displayStatus + ' • ' + (order['created_at']?.toString() ?? ''),
+                    '$displayStatus • ${order['created_at']?.toString() ?? ''}',
                   ),
                   trailing: Text(
-                    (order['total']?.toString() ?? '0') +
-                        ' ' +
-                        (order['currency']?.toString() ?? 'XOF'),
+                    '${order['total']?.toString() ?? '0'} ${order['currency']?.toString() ?? 'XOF'}',
                   ),
                 ),
               ),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  child: Column(
+                    children: [
+                      if (order['order_number'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: [
+                              const Expanded(child: Text('Numéro')),
+                              SelectableText(formatOrderRef(order['order_number']),
+                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                              IconButton(
+                                tooltip: 'Copier le numéro',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.copy, size: 18),
+                                onPressed: () async {
+                                  await Clipboard.setData(ClipboardData(
+                                      text: formatOrderRef(order['order_number'])));
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Numéro copié.')));
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (order['requested_delivery_at'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.schedule, size: 18, color: Color(0xFF1A9A3C)),
+                              const SizedBox(width: 6),
+                              const Expanded(child: Text('Livraison souhaitée')),
+                              Text(
+                                formatRequestedDelivery(order['requested_delivery_at']),
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        ),
+                      for (final line in [
+                        ('Articles', order['subtotal']),
+                        ('Livraison', order['delivery_fee']),
+                        if ((num.tryParse('${order['discount_total']}') ?? 0) > 0)
+                          ('Remise coupon', '−${order['discount_total']}'),
+                        ('Total payé', order['total']),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(line.$1)),
+                              Text('${line.$2 ?? 0} FCFA',
+                                  style: TextStyle(
+                                    fontWeight: line.$1 == 'Total payé'
+                                        ? FontWeight.w700
+                                        : FontWeight.normal,
+                                  )),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              DeliveryCodeCard(orderId: widget.orderId),
               if (data.payment != null)
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.payment_outlined),
                     title: const Text('Paiement'),
-                    subtitle: Text(
-                      (data.payment!['provider']?.toString() ?? '-') +
-                          ' • ' +
-                          (data.payment!['status']?.toString() ?? '-'),
-                    ),
+                    subtitle: Text(paymentLabel(
+                      data.payment!['provider']?.toString(),
+                      data.payment!['status']?.toString(),
+                    )),
                     trailing: Text(
-                      (data.payment!['amount']?.toString() ?? '0') +
-                          ' ' +
-                          (data.payment!['currency']?.toString() ?? 'XOF'),
+                      '${data.payment!['amount']?.toString() ?? '0'} ${data.payment!['currency']?.toString() ?? 'XOF'}',
                     ),
                   ),
                 ),
+              if (status == 'CANCELLED') ...[
+                const SizedBox(height: 8),
+                CancelReasonBanner(orderId: widget.orderId),
+              ],
               if (status == 'PENDING_PAYMENT') ...[
+                if (DateTime.tryParse(order['created_at']?.toString() ?? '') != null) ...[
+                  const SizedBox(height: 8),
+                  UnpaidCountdown(
+                    createdAt:
+                        DateTime.parse(order['created_at'].toString()).toLocal(),
+                    onExpired: () {
+                      if (!mounted) return;
+                      Future<void>.delayed(const Duration(minutes: 6), () {
+                        if (mounted) setState(() => _future = _load());
+                      });
+                    },
+                  ),
+                ],
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: () => _resumePayment(data.payment),
                   icon: const Icon(Icons.payment_outlined),
                   label: const Text('Reprendre le paiement'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => _shareForFriend(
+                    data.payment,
+                    formatOrderRef(order['order_number']),
+                  ),
+                  icon: const Icon(Icons.group_add_outlined),
+                  label: const Text('Faire payer un ami'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _cancelUnpaid,
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('Annuler la commande'),
                 ),
               ],
               if ((order['delivery_address'] as dynamic) != null)
@@ -739,16 +979,47 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 const SizedBox(height: 8),
                 Card(
                   child: ExpansionTile(
-                    title: Text(
-                      group['shops'] is Map
-                          ? (group['shops']['name']?.toString() ?? 'Boutique')
-                          : 'Boutique',
+                    title: InkWell(
+                      onTap: (group['shop_id']?.toString() ?? '').isEmpty
+                          ? null
+                          : () => context.push('/boutique/${group['shop_id']}'),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.storefront_outlined, size: 18),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              group['shops'] is Map
+                                  ? (group['shops']['name']?.toString() ?? 'Boutique')
+                                  : 'Boutique',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, size: 18),
+                        ],
+                      ),
                     ),
                     subtitle: Text(
-                      _statusLabel(group['status']?.toString()) +
-                          ' • ' + (group['subtotal']?.toString() ?? '0') + ' XOF',
+                      '${_statusLabel(group['status']?.toString())} • ${group['subtotal']?.toString() ?? '0'} XOF',
                     ),
                     children: [
+                      if ((group['shop_id']?.toString() ?? '').isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.chat_bubble_outline),
+                            label: const Text('Contacter la boutique'),
+                            onPressed: () => contactShop(
+                              context,
+                              ref,
+                              shopId: group['shop_id'].toString(),
+                              shopName: group['shops'] is Map
+                                  ? (group['shops']['name']?.toString() ?? 'la boutique')
+                                  : 'la boutique',
+                            ),
+                          ),
+                        ),
                       ..._items(
                         group: group,
                         delivered: group['status']?.toString() == 'DELIVERED',
@@ -761,12 +1032,14 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 ),
               ],
               const SizedBox(height: 12),
+              if (status != 'CANCELLED' && status != 'REFUNDED' && !delivered)
+                RelayPickerCard(orderId: widget.orderId),
               if (status != 'CANCELLED' &&
                   status != 'REFUNDED' &&
                   status != 'PENDING_PAYMENT')
                 OutlinedButton.icon(
                   onPressed: () =>
-                      context.push('/delivery/' + widget.orderId),
+                      context.push('/delivery/${widget.orderId}'),
                   icon: const Icon(Icons.local_shipping_outlined),
                   label: const Text('Suivre la livraison'),
                 ),
@@ -780,6 +1053,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
               ],
+              if (delivered || order['completed_at'] != null)
+                _CourierRatingPrompt(orderId: widget.orderId),
               if (data.deliveryEvidence.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -803,7 +1078,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                 height: 180,
                                 width: double.infinity,
                                 fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
+                                errorBuilder: (_, _, _) =>
                                     const Text('Photo indisponible.'),
                               ),
                             )
@@ -856,14 +1131,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   (row) => ListTile(
                     leading: const Icon(Icons.currency_exchange_outlined),
                     title: Text(
-                      (row['amount']?.toString() ?? '0') +
-                          ' ' +
-                          (row['currency']?.toString() ?? 'XOF'),
+                      '${row['amount']?.toString() ?? '0'} ${row['currency']?.toString() ?? 'XOF'}',
                     ),
                     subtitle: Text(
-                      (row['status']?.toString() ?? '-') +
-                          ' • ' +
-                          (row['reason']?.toString() ?? ''),
+                      '${row['status']?.toString() ?? '-'} • ${row['reason']?.toString() ?? ''}',
                     ),
                   ),
                 ),
@@ -878,13 +1149,75 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   (row) => ListTile(
                     leading: const Icon(Icons.gavel_outlined),
                     title: Text(row['reason']?.toString() ?? '-'),
-                    subtitle: Text(row['status']?.toString() ?? '-'),
+                    subtitle: Text(
+                      (disputeStatusLabels[row['status']] ?? row['status']?.toString() ?? '-') +
+                          (row['resolution'] == null ? '' : '\nDécision : ${row['resolution']}'),
+                    ),
+                    trailing: const Icon(Icons.forum_outlined),
+                    onTap: () => context.push('/litiges/${row['id']}'),
                   ),
                 ),
               ],
             ],
           );
         },
+      ),
+    );
+  }
+
+  Future<String?> _imageFuture(String? path) {
+    if (path == null || path.isEmpty) return Future.value(null);
+    final catalog = ref.read(catalogRepositoryProvider);
+    return catalog == null ? Future.value(null) : catalog.productImageUrl(path);
+  }
+
+  /// Fiche de l'article telle qu'au moment de l'achat : preuve en cas de litige.
+  void _showSnapshot(Map<String, dynamic> item) {
+    final description = item['product_description']?.toString() ?? '';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Fiche de l’article à l’achat',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              const Text(
+                'Cette fiche est conservée telle qu’elle était au moment de votre achat. '
+                'Elle sert de preuve en cas de litige.',
+                style: TextStyle(color: Color(0xFF8C8C8C)),
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: _SnapshotImage(
+                  path: item['product_image_path']?.toString(),
+                  future: _imageFuture(item['product_image_path']?.toString()),
+                  size: 180,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(item['product_name']?.toString() ?? 'Article',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text('Prix payé : ${item['unit_price'] ?? 0} FCFA l’unité'),
+              Text('Quantité : ${item['quantity'] ?? 0}'),
+              Text('Total : ${item['total_price'] ?? 0} FCFA'),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(description),
+              ],
+              if (orderItemDetails(item).isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(orderItemDetails(item)),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -911,13 +1244,15 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       final productId = item['product_id']?.toString() ?? '';
 
       return ListTile(
+        onTap: () => _showSnapshot(item),
+        leading: _SnapshotImage(
+          path: item['product_image_path']?.toString(),
+          future: _imageFuture(item['product_image_path']?.toString()),
+        ),
         title: Text(item['product_name']?.toString() ?? 'Article'),
         subtitle: Text(
-          'Quantité : ' +
-              (item['quantity']?.toString() ?? '0') +
-              ' • ' +
-              (item['total_price']?.toString() ?? '0') +
-              ' XOF',
+          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${item['unit_price']?.toString() ?? '0'} FCFA l’unité • ${item['total_price']?.toString() ?? '0'} FCFA'
+          '${orderItemDetails(item).isEmpty ? '' : '\n${orderItemDetails(item)}'}',
         ),
         trailing: delivered
             ? Wrap(
@@ -1208,4 +1543,263 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       ],
     );
   }
+}
+
+/// Libellé lisible du paiement (moyen et état).
+String paymentLabel(String? provider, String? status) {
+  final p = switch (provider) {
+    'CASH_ON_DELIVERY' => 'Paiement à la livraison',
+    'CINETPAY' => 'Mobile Money (CinetPay)',
+    'WAVE' => 'Wave',
+    'ORANGE_MONEY' => 'Orange Money',
+    'MOOV_MONEY' => 'Moov Money',
+    _ => provider ?? '-',
+  };
+  final s = switch (status) {
+    'PENDING' => 'en attente',
+    'PROCESSING' => provider == 'CASH_ON_DELIVERY' ? 'à payer au livreur' : 'en cours',
+    'SUCCEEDED' => 'payé',
+    'FAILED' => 'échoué',
+    'CANCELLED' => 'annulé',
+    'REFUNDED' => 'remboursé',
+    'PARTIALLY_REFUNDED' => 'remboursé en partie',
+    _ => status ?? '-',
+  };
+  return '$p • $s';
+}
+
+
+/// Photo de l'article au moment de l'achat.
+class _SnapshotImage extends StatelessWidget {
+  const _SnapshotImage({required this.path, required this.future, this.size = 52});
+
+  final String? path;
+  final Future<String?> future;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget placeholder() => Container(
+          width: size,
+          height: size,
+          color: const Color(0xFFEFEFEF),
+          child: const Icon(Icons.image_outlined, color: Color(0xFF8C8C8C)),
+        );
+    if (path == null || path!.isEmpty) return placeholder();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: FutureBuilder<String?>(
+        future: future,
+        builder: (context, snapshot) {
+          final url = snapshot.data;
+          if (url == null) return placeholder();
+          return Image.network(url,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              cacheWidth: (size * 4).round(),
+              errorBuilder: (_, _, _) => placeholder());
+        },
+      ),
+    );
+  }
+}
+
+/// Bandeau d'état en haut de la commande (livrée, en route, annulée…).
+class _StatusBanner extends StatelessWidget {
+  const _StatusBanner({required this.status, required this.label, this.address});
+
+  final String status;
+  final String label;
+  final String? address;
+
+  static ({Color color, IconData icon}) style(String status) {
+    switch (status) {
+      case 'DELIVERED':
+      case 'COMPLETED':
+        return (color: const Color(0xFF1A9A3C), icon: Icons.check_circle);
+      case 'IN_TRANSIT':
+      case 'PARTIALLY_FULFILLED':
+        return (color: const Color(0xFF1F6FEB), icon: Icons.local_shipping);
+      case 'CANCELLED':
+      case 'REFUNDED':
+      case 'DISPUTED':
+        return (color: const Color(0xFFE5322D), icon: Icons.error);
+      default:
+        return (color: const Color(0xFFE08A00), icon: Icons.schedule);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final look = style(status);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: look.color,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(look.icon, color: Colors.white, size: 30),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700)),
+                if ((address ?? '').isNotEmpty)
+                  Text(address!,
+                      style: const TextStyle(color: Colors.white70),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Invite à noter le livreur une fois le colis livré.
+class _CourierRatingPrompt extends ConsumerStatefulWidget {
+  const _CourierRatingPrompt({required this.orderId});
+
+  final String orderId;
+
+  @override
+  ConsumerState<_CourierRatingPrompt> createState() =>
+      _CourierRatingPromptState();
+}
+
+class _CourierRatingPromptState extends ConsumerState<_CourierRatingPrompt> {
+  late Future<List<Map<String, dynamic>>> _future = _load();
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    try {
+      final rows = await ref
+          .read(supabaseProvider)
+          ?.rpc('order_rateable_packages', params: {'p_order_id': widget.orderId});
+      return [
+        if (rows is List)
+          for (final r in rows)
+            if (r is Map && r['rated'] != true) Map<String, dynamic>.from(r),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _rate(Map<String, dynamic> row) async {
+    var stars = 5;
+    final comment = TextEditingController();
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text('Noter ${row['courier_name'] ?? 'le livreur'}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 1; i <= 5; i++)
+                    IconButton(
+                      onPressed: () => setLocal(() => stars = i),
+                      icon: Icon(
+                        i <= stars ? Icons.star : Icons.star_border,
+                        color: const Color(0xFFF5A623),
+                        size: 32,
+                      ),
+                    ),
+                ],
+              ),
+              TextField(
+                controller: comment,
+                maxLength: 300,
+                minLines: 1,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Commentaire (facultatif)'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Plus tard'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Envoyer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final text = comment.text.trim();
+    comment.dispose();
+    if (send != true || !mounted) return;
+    try {
+      await ref.read(supabaseProvider)?.rpc('rate_courier', params: {
+        'p_package_id': row['package_id'],
+        'p_stars': stars,
+        'p_comment': text.isEmpty ? null : text,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Merci pour votre avis.')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Avis impossible pour le moment.')));
+    }
+    setState(() => _future = _load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final rows = snapshot.data ?? const [];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return Column(
+          children: [
+            for (final row in rows)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.delivery_dining),
+                  title: const Text('Comment s’est passée la livraison ?'),
+                  subtitle: Text('Noter ${row['courier_name'] ?? 'le livreur'}'),
+                  trailing: FilledButton(
+                    onPressed: () => _rate(row),
+                    child: const Text('Noter'),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+
+/// Message lisible pour une demande de retour refusée.
+String returnErrorLabel(Object error) {
+  final t = error.toString();
+  if (t.contains('standard_return_window_expired')) {
+    return 'Le délai de retour de 7 jours après la livraison est dépassé.';
+  }
+  if (t.contains('return_already_open')) return 'Une demande de retour est déjà en cours pour cet article.';
+  if (t.contains('delivered_item_not_found')) return 'Cet article n’a pas encore été livré.';
+  if (t.contains('reason_required')) return 'Indiquez le motif du retour.';
+  return 'Retour impossible pour le moment. Réessayez ou contactez l’assistance.';
 }

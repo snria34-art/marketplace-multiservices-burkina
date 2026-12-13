@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
 
 class AdminRefundsPage extends ConsumerStatefulWidget {
   const AdminRefundsPage({super.key});
@@ -155,6 +156,13 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
     String success,
   ) async {
     if (_working) return;
+    // Décision financière : code personnel exigé (contrôlé aussi côté serveur).
+    final confirmed = await confirmWithPersonalCode(
+      context,
+      ref,
+      reason: 'Confirmez cette décision de remboursement avec votre code.',
+    );
+    if (!confirmed || !mounted) return;
     setState(() => _working = true);
 
     try {
@@ -167,7 +175,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Opération refusée : ' + error.toString())),
+        SnackBar(content: Text('Opération refusée : $error')),
       );
     } finally {
       if (mounted) setState(() => _working = false);
@@ -193,7 +201,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Accès impossible : ' + snapshot.error.toString()));
+            return Center(child: Text('Accès impossible : ${snapshot.error}'));
           }
 
           final items = snapshot.data ?? const <Map<String, dynamic>>[];
@@ -204,7 +212,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
           return ListView.separated(
             padding: const EdgeInsets.all(12),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, index) {
               final row = items[index];
               final status = row['refund_status']?.toString() ?? '-';
@@ -224,19 +232,10 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                     ),
                   ),
                   title: Text(
-                    (row['customer_name']?.toString() ?? 'Client') +
-                        ' • ' +
-                        amount +
-                        ' ' +
-                        (row['currency']?.toString() ?? 'XOF'),
+                    '${row['customer_name']?.toString() ?? 'Client'} • $amount ${row['currency']?.toString() ?? 'XOF'}',
                   ),
                   subtitle: Text(
-                    'Statut : ' +
-                        status +
-                        ' • Fournisseur : ' +
-                        provider +
-                        '\n' +
-                        reason,
+                    'Statut : $status • Fournisseur : $provider\n$reason',
                   ),
                   trailing: PopupMenuButton<String>(
                     enabled: !_working && id.isNotEmpty,

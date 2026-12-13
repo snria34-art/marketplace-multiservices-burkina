@@ -1,0 +1,253 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/providers/repository_providers.dart';
+
+/// Téléphone burkinabè : 8 chiffres, avec ou sans +226. Vide = accepté.
+String? validateProfilePhone(String value) {
+  final digits = value.replaceAll(RegExp(r'[\s.\-]'), '');
+  if (digits.isEmpty) return null;
+  final local = digits.startsWith('+226')
+      ? digits.substring(4)
+      : digits.startsWith('00226')
+          ? digits.substring(5)
+          : digits;
+  if (!RegExp(r'^\d{8}$').hasMatch(local)) {
+    return 'Numéro invalide : 8 chiffres attendus (ex. 70 12 34 56).';
+  }
+  return null;
+}
+
+/// Contrôle du nouveau mot de passe ; null = valide.
+String? validateNewPassword(String password, String confirm) {
+  if (password.length < 8) return 'Au moins 8 caractères.';
+  if (!RegExp(r'[A-Za-z]').hasMatch(password) || !RegExp(r'\d').hasMatch(password)) {
+    return 'Mélangez des lettres et des chiffres.';
+  }
+  if (password != confirm) return 'Les deux mots de passe sont différents.';
+  return null;
+}
+
+/// Mon profil : nom, téléphone, photo et mot de passe.
+class ProfilePage extends ConsumerStatefulWidget {
+  const ProfilePage({super.key});
+
+  @override
+  ConsumerState<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends ConsumerState<ProfilePage> {
+  final _first = TextEditingController();
+  final _last = TextEditingController();
+  final _display = TextEditingController();
+  final _phone = TextEditingController();
+  final _pass = TextEditingController();
+  final _pass2 = TextEditingController();
+  String? _avatar;
+  bool _loading = true;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_first, _last, _display, _phone, _pass, _pass2]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _load() async {
+    final client = ref.read(supabaseProvider);
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) {
+      setState(() => _loading = false);
+      return;
+    }
+    try {
+      final row = await client
+          .from('profiles')
+          .select('first_name,last_name,display_name,phone,avatar_url')
+          .eq('id', user.id)
+          .maybeSingle();
+      _first.text = row?['first_name']?.toString() ?? '';
+      _last.text = row?['last_name']?.toString() ?? '';
+      _display.text = row?['display_name']?.toString() ?? '';
+      _phone.text = row?['phone']?.toString() ?? '';
+      _avatar = row?['avatar_url']?.toString();
+    } catch (_) {
+      _say('Chargement du profil impossible.');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _save() async {
+    final client = ref.read(supabaseProvider);
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    final phoneError = validateProfilePhone(_phone.text);
+    if (phoneError != null) {
+      _say(phoneError);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      String? clean(TextEditingController c) =>
+          c.text.trim().isEmpty ? null : c.text.trim();
+      await client.from('profiles').update({
+        'first_name': clean(_first),
+        'last_name': clean(_last),
+        'display_name': clean(_display),
+        'phone': clean(_phone),
+      }).eq('id', user.id);
+      _say('Profil enregistré.');
+    } catch (_) {
+      _say('Enregistrement impossible. Réessayez.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _pickAvatar() async {
+    final client = ref.read(supabaseProvider);
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 800,
+      imageQuality: 80,
+    );
+    if (file == null) return;
+    setState(() => _busy = true);
+    try {
+      final lower = file.name.toLowerCase();
+      final ext = lower.endsWith('.png') ? 'png' : 'jpg';
+      final path = '${user.id}/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await client.storage.from('avatars').uploadBinary(
+            path,
+            await file.readAsBytes(),
+            fileOptions: FileOptions(
+                contentType: ext == 'png' ? 'image/png' : 'image/jpeg'),
+          );
+      final url = client.storage.from('avatars').getPublicUrl(path);
+      await client.from('profiles').update({'avatar_url': url}).eq('id', user.id);
+      _avatar = url;
+      _say('Photo mise à jour.');
+    } catch (_) {
+      _say('Photo non enregistrée. Réessayez avec une image JPG ou PNG.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _changePassword() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final error = validateNewPassword(_pass.text, _pass2.text);
+    if (error != null) {
+      _say(error);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await client.auth.updateUser(UserAttributes(password: _pass.text));
+      _pass.clear();
+      _pass2.clear();
+      _say('Mot de passe modifié.');
+    } catch (_) {
+      _say('Changement impossible. Reconnectez-vous puis réessayez.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final email = ref.read(supabaseProvider)?.auth.currentUser?.email ?? '';
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mon profil')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Center(
+                  child: GestureDetector(
+                    onTap: _busy ? null : _pickAvatar,
+                    child: CircleAvatar(
+                      radius: 44,
+                      backgroundImage:
+                          _avatar != null ? NetworkImage(_avatar!) : null,
+                      child: _avatar == null
+                          ? const Icon(Icons.add_a_photo_outlined, size: 32)
+                          : null,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Center(child: Text('Touchez pour changer la photo')),
+                if (email.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Center(child: Text(email)),
+                  ),
+                const SizedBox(height: 16),
+                TextField(
+                    controller: _first,
+                    decoration: const InputDecoration(labelText: 'Prénom')),
+                const SizedBox(height: 8),
+                TextField(
+                    controller: _last,
+                    decoration: const InputDecoration(labelText: 'Nom')),
+                const SizedBox(height: 8),
+                TextField(
+                    controller: _display,
+                    decoration:
+                        const InputDecoration(labelText: 'Nom affiché (facultatif)')),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Téléphone',
+                    helperText: 'Jamais montré aux vendeurs.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: _busy ? null : _save,
+                  child: const Text('Enregistrer'),
+                ),
+                const Divider(height: 32),
+                const Text('Changer le mot de passe',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _pass,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Nouveau mot de passe'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _pass2,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Répéter le mot de passe'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: _busy ? null : _changePassword,
+                  child: const Text('Changer le mot de passe'),
+                ),
+              ],
+            ),
+    );
+  }
+}

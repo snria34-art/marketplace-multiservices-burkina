@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/restaurant_repository.dart';
@@ -43,7 +44,7 @@ class _RestaurantsPageState extends ConsumerState<RestaurantsPage> {
 
           if (snapshot.hasError) {
             return Center(
-              child: Text('Erreur : ' + snapshot.error.toString()),
+              child: Text('Erreur : ${snapshot.error}'),
             );
           }
 
@@ -57,7 +58,7 @@ class _RestaurantsPageState extends ConsumerState<RestaurantsPage> {
           return ListView.separated(
             padding: const EdgeInsets.all(12),
             itemCount: restaurants.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (_, index) {
               final restaurant = restaurants[index];
               final shop = restaurant['shops'] is Map
@@ -122,7 +123,12 @@ class _MenuSection extends StatelessWidget {
           ListTile(
             title: Text(item['name']?.toString() ?? 'Plat'),
             subtitle: Text(item['description']?.toString() ?? ''),
-            trailing: Text((item['price']?.toString() ?? '0') + ' XOF'),
+            trailing: Text('${item['price']?.toString() ?? '0'} XOF'),
+            // Fiche du plat : description, puis « Commander ce plat »
+            // (nombre de plats et ingrédients).
+            onTap: item['product_id'] == null
+                ? null
+                : () => context.push('/product/${item['product_id']}'),
           ),
       ],
     );

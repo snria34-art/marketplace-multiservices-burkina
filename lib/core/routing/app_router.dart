@@ -1,6 +1,15 @@
+import '../../features/admin/presentation/admin_delivery_incidents_page.dart';
+import '../../features/geo/villes_page.dart';
+import '../../features/account/presentation/addresses_page.dart';
+import '../../features/account/presentation/profile_page.dart';
+import '../../features/account/presentation/wallet_page.dart';
+import '../../features/admin/presentation/admin_agents_page.dart';
+import '../../features/admin/presentation/admin_delivery_companies_page.dart';
+import '../../features/delivery_company/delivery_company_page.dart';
+import '../../features/shop/presentation/shop_page.dart';
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,6 +17,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/navigation/app_navigation.dart';
 import '../../core/providers/repository_providers.dart';
 import '../../features/auth/presentation/access_status_page.dart';
+import '../../features/account/presentation/account_page.dart';
+import '../../features/seller/presentation/agent_page.dart';
+import '../../features/seller/presentation/seller_staff_page.dart';
+import '../../features/admin/presentation/admin_work_sessions_page.dart';
+import '../../features/account/presentation/settings_page.dart';
+import '../../features/catalog/presentation/product_page.dart';
 import 'route_access.dart';
 
 import '../../features/auth/presentation/sign_in_page.dart';
@@ -33,6 +48,19 @@ import '../../features/seller/presentation/seller_dashboard_page.dart';
 import '../../features/seller/presentation/seller_orders_page.dart';
 import '../../features/seller/presentation/seller_products_page.dart';
 import '../../features/seller/presentation/seller_tools_page.dart';
+import '../../features/admin/presentation/admin_category_images_page.dart';
+import '../../features/restaurants/presentation/seller_restaurant_page.dart';
+import '../../features/catalog/presentation/discovery_pages.dart';
+import '../../features/admin/presentation/admin_orders_categories_pages.dart';
+import '../../features/marketing/presentation/admin_marketing_pages.dart';
+import '../../features/seller/presentation/seller_vacation_page.dart';
+import '../../features/tax/presentation/tax_pages.dart';
+import '../../features/ai/presentation/ai_pages.dart';
+import '../../features/ai/presentation/shop_agents_page.dart';
+import '../../features/growth/presentation/growth_pages.dart';
+import '../../features/marketing/presentation/seller_marketing_pages.dart';
+import '../../features/modules/presentation/service_module_sliver.dart'
+    show ModulesPage;
 import '../../features/services/presentation/services_page.dart';
 import '../../features/transport/presentation/transport_page.dart';
 import '../../features/promotions/presentation/promotions_page.dart';
@@ -52,9 +80,37 @@ import '../../features/admin/presentation/admin_assistant_page.dart';
 import '../../features/admin/presentation/admin_return_policies_page.dart';
 import '../../features/admin/presentation/admin_catalog_moderation_page.dart';
 import '../../features/admin/presentation/admin_platform_health_page.dart';
+import '../../features/admin/presentation/admin_app_status_page.dart';
 import '../../features/admin/presentation/admin_review_moderation_page.dart';
 import '../../features/admin/presentation/admin_accounts_page.dart';
 import '../../features/admin/presentation/admin_refunds_page.dart';
+import '../../features/admin/presentation/admin_coupons_page.dart';
+import '../../features/admin/presentation/admin_stats_page.dart';
+import '../../features/admin/presentation/admin_disputes_page.dart';
+import '../../features/admin/presentation/owner_space_page.dart';
+import '../../features/admin/presentation/owner_terms_page.dart';
+import '../../features/admin/presentation/owner_delivery_page.dart';
+import '../../features/relay/presentation/relay_pages.dart';
+import '../../features/support/presentation/support_pages.dart';
+import '../../features/coupons/presentation/my_coupons_page.dart';
+import '../../features/shop_chat/presentation/shop_chat_pages.dart';
+import '../../features/legal/legal_texts.dart';
+import '../../features/legal/presentation/legal_pages.dart';
+import '../../features/disputes/presentation/dispute_pages.dart';
+import '../../features/counter/presentation/counter_page.dart';
+import '../../features/counter/presentation/staff_report_page.dart';
+import '../../features/referral/presentation/referral_page.dart';
+import '../../features/loyalty/presentation/rewards_hub_page.dart';
+import '../../features/seller/presentation/seller_plan_page.dart';
+import '../../features/samples/presentation/sample_pages.dart';
+import '../../features/resellers/presentation/reseller_pages.dart';
+import '../../features/marketing/presentation/seller_marketing_hub_page.dart';
+import '../../features/admin/presentation/admin_finance_page.dart';
+import '../../features/admin/presentation/admin_partners_page.dart';
+import '../../features/admin/presentation/admin_security_page.dart';
+import '../../features/account/presentation/partner_page.dart';
+import '../../features/admin/presentation/admin_dispatch_page.dart';
+import '../../features/account/presentation/kyc_page.dart';
 
 class _AuthRefreshListenable extends ChangeNotifier {
   _AuthRefreshListenable(SupabaseClient? client) {
@@ -79,10 +135,31 @@ String _loginLocation(GoRouterState state) {
   ).toString();
 }
 
+/// Liens profonds `marketplaceburkina://orders/<id>`, `://product/<id>?groupe=…`
+/// Selon la plateforme, l'hôte (orders, product…) peut arriver séparé du chemin :
+/// on reconstruit l'adresse interne `/orders/<id>`, `/product/<id>`…
+String? normalizeDeepLink(Uri uri) {
+  if (uri.scheme != 'marketplaceburkina' || uri.host.isEmpty) return null;
+  // Récupération de mot de passe : gérée par Supabase (jeton), ne pas toucher.
+  if (uri.host == 'auth') {
+    // Confirmation d'inscription : Supabase lit le jeton du lien, on affiche l'accueil.
+    if (uri.path.startsWith('/callback')) return '/';
+    return null;
+  }
+  const allowedHosts = {'orders', 'notifications', 'product', 'group-buy'};
+  if (!allowedHosts.contains(uri.host)) return '/';
+  final rest = uri.path == '/' ? '' : uri.path;
+  final query = uri.hasQuery ? '?${uri.query}' : '';
+  return sanitizeInternalLocation('/${uri.host}$rest$query') ?? '/';
+}
+
 Future<String?> _guardRoute(
   SupabaseClient? client,
   GoRouterState state,
 ) async {
+  final deepLink = normalizeDeepLink(state.uri);
+  if (deepLink != null) return deepLink;
+
   final path = state.matchedLocation;
 
   if (path == '/access-status') return null;
@@ -134,8 +211,8 @@ Future<String?> _guardRoute(
             .from('user_roles')
             .select('role')
             .eq('user_id', user.id);
-        final hasModeratorRole = rows is List &&
-            rows.any((row) => row is Map && row['role'] == 'MODERATOR');
+        final hasModeratorRole = 
+            rows.any((row) => row['role'] == 'MODERATOR');
 
         if (!hasModeratorRole) {
           return '/access-status?reason=moderator_required';
@@ -148,15 +225,18 @@ Future<String?> _guardRoute(
           .from('user_roles')
           .select('role')
           .eq('user_id', user.id);
-      final hasSellerRole = rows is List &&
-          rows.any((row) => row is Map && row['role'] == 'SELLER');
+      final hasSellerRole = 
+          rows.any((row) => row['role'] == 'SELLER');
       final sellerProfile = await client
           .from('sellers')
           .select('id')
           .eq('user_id', user.id)
           .maybeSingle();
 
-      if (!hasSellerRole || sellerProfile == null) {
+      // Un vendeur en attente de validation peut déjà préparer sa boutique ;
+      // le reste de l'espace vendeur s'ouvre après validation (rôle SELLER).
+      final pendingShopSetup = path == '/seller/shop' && sellerProfile != null;
+      if (!pendingShopSetup && (!hasSellerRole || sellerProfile == null)) {
         return '/access-status?reason=seller_required';
       }
     }
@@ -166,8 +246,8 @@ Future<String?> _guardRoute(
           .from('user_roles')
           .select('role')
           .eq('user_id', user.id);
-      final hasCourierRole = rows is List &&
-          rows.any((row) => row is Map && row['role'] == 'COURIER');
+      final hasCourierRole = 
+          rows.any((row) => row['role'] == 'COURIER');
 
       if (!hasCourierRole) return '/access-status?reason=courier_required';
     }
@@ -189,21 +269,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     navigatorKey: appNavigatorKey,
     initialLocation: '/',
     routes: [
-      GoRoute(path: '/', builder: (_, __) => const HomePage()),
-      GoRoute(path: '/auth', builder: (_, __) => const SignInPage()),
+      GoRoute(path: '/', builder: (_, _) => const HomePage()),
+      GoRoute(path: '/auth', builder: (_, _) => const SignInPage()),
       GoRoute(
         path: '/auth/forgot-password',
-        builder: (_, __) => const ForgotPasswordPage(),
+        builder: (_, _) => const ForgotPasswordPage(),
       ),
       GoRoute(
         path: '/auth/recovery',
-        builder: (_, __) => const AuthRecoveryPage(),
+        builder: (_, _) => const AuthRecoveryPage(),
       ),
       // Some platform deep-link handlers expose only the URI path (/recovery)
       // and omit the custom-scheme host (auth). Keep this equivalent route.
       GoRoute(
         path: '/recovery',
-        builder: (_, __) => const AuthRecoveryPage(),
+        builder: (_, _) => const AuthRecoveryPage(),
       ),
       GoRoute(
         path: '/access-status',
@@ -211,7 +291,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           reason: state.uri.queryParameters['reason'],
         ),
       ),
-      GoRoute(path: '/cart', builder: (_, __) => const CartPage()),
+      GoRoute(path: '/cart', builder: (_, _) => const CartPage()),
       GoRoute(
         path: '/checkout/:cartId',
         builder: (_, state) {
@@ -227,7 +307,123 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return CheckoutPage(cartId: cartId);
         },
       ),
-      GoRoute(path: '/orders', builder: (_, __) => const OrdersPage()),
+      GoRoute(
+        path: '/checkout-groupe/:productId',
+        builder: (_, state) => CheckoutPage.groupBuy(
+          productId: state.pathParameters['productId'] ?? '',
+          groupBuyId: state.uri.queryParameters['groupe'],
+        ),
+      ),
+      GoRoute(
+        path: '/orders',
+        builder: (_, state) => OrdersPage(
+          bucket: OrderBucket.byName(state.uri.queryParameters['etape']),
+        ),
+      ),
+      GoRoute(path: '/moi', builder: (_, _) => const AccountPage()),
+      GoRoute(path: '/agent', builder: (_, _) => const AgentPage()),
+      GoRoute(path: '/caisse', builder: (_, _) => const CounterPage()),
+      GoRoute(path: '/villes', builder: (_, _) => const VillesPage()),
+      GoRoute(path: '/portefeuille', builder: (_, _) => const WalletPage()),
+      GoRoute(path: '/mes-adresses', builder: (_, _) => const AddressesPage()),
+      GoRoute(path: '/profil', builder: (_, _) => const ProfilePage()),
+      GoRoute(
+        path: '/boutique/:id',
+        builder: (_, state) => ShopPage(shopId: state.pathParameters['id']!),
+      ),
+      GoRoute(path: '/discussions', builder: (_, _) => const ShopConversationsPage()),
+      GoRoute(
+        path: '/legal/cgu',
+        builder: (_, _) => const LegalTextPage(title: 'Conditions générales', text: kTermsText),
+      ),
+      GoRoute(
+        path: '/legal/confidentialite',
+        builder: (_, _) => const LegalTextPage(title: 'Confidentialité', text: kPrivacyText),
+      ),
+      GoRoute(path: '/confidentialite', builder: (_, _) => const PrivacySettingsPage()),
+      GoRoute(path: '/admin/suppressions', builder: (_, _) => const AdminAccountDeletionsPage()),
+      GoRoute(path: '/litiges', builder: (_, _) => const SellerDisputesPage()),
+      GoRoute(
+        path: '/litiges/:id',
+        builder: (_, state) => DisputeThreadPage(disputeId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/discussions/:id',
+        builder: (_, state) => ShopChatPage(conversationId: state.pathParameters['id']!),
+      ),
+      GoRoute(path: '/caisse/rapport', builder: (_, _) => const StaffReportPage()),
+      GoRoute(
+        path: '/seller/agents',
+        builder: (_, _) => const SellerStaffPage(),
+      ),
+      GoRoute(
+        path: '/admin/securite',
+        builder: (_, _) => const AdminSecurityPage(),
+      ),
+      GoRoute(
+        path: '/admin/partenaires',
+        builder: (_, _) => const AdminPartnersPage(),
+      ),
+      GoRoute(
+        path: '/partenaire',
+        builder: (_, _) => const PartnerPage(),
+      ),
+      GoRoute(
+        path: '/identite',
+        builder: (_, _) => const KycPage(),
+      ),
+      GoRoute(
+        path: '/admin/finance',
+        builder: (_, _) => const AdminFinancePage(),
+      ),
+      GoRoute(
+        path: '/admin/coupons',
+        builder: (_, _) => const AdminCouponsPage(),
+      ),
+      GoRoute(
+        path: '/admin/statistiques',
+        builder: (_, _) => const AdminStatsPage(),
+      ),
+      GoRoute(
+        path: '/admin/photos-categories',
+        builder: (_, _) => const AdminCategoryImagesPage(),
+      ),
+      GoRoute(
+        path: '/admin/litiges',
+        builder: (_, _) => const AdminDisputesPage(),
+      ),
+      GoRoute(
+        path: '/admin/litiges/:id',
+        builder: (_, state) => AdminDisputeDetailPage(disputeId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/admin/livraisons',
+        builder: (_, _) => const AdminDispatchPage(),
+      ),
+      GoRoute(
+        path: '/admin/agents',
+        builder: (_, _) => const AdminAgentsPage(),
+      ),
+      GoRoute(
+        path: '/admin/entreprises-livraison',
+        builder: (_, _) => const AdminDeliveryCompaniesPage(),
+      ),
+      GoRoute(
+        path: '/admin/livraisons-impossibles',
+        builder: (_, _) => const AdminDeliveryIncidentsPage(),
+      ),
+      GoRoute(
+        path: '/admin/connexions',
+        builder: (_, _) => const AdminWorkSessionsPage(),
+      ),
+      GoRoute(path: '/parametres', builder: (_, _) => const SettingsPage()),
+      GoRoute(
+        path: '/product/:productId',
+        builder: (_, state) => ProductPage(
+          productId: state.pathParameters['productId'] ?? '',
+          groupId: state.uri.queryParameters['groupe'],
+        ),
+      ),
       GoRoute(
         path: '/orders/:orderId',
         builder: (_, state) {
@@ -256,107 +452,188 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return DeliveryTrackingPage(orderId: orderId);
         },
       ),
-      GoRoute(path: '/courier', builder: (_, __) => const CourierPage()),
+      GoRoute(path: '/courier', builder: (_, _) => const CourierPage()),
+      GoRoute(
+        path: '/entreprise-livraison',
+        builder: (_, _) => const DeliveryCompanyPage(),
+      ),
       GoRoute(
         path: '/restaurants',
-        builder: (_, __) => const RestaurantsPage(),
+        builder: (_, _) => const RestaurantsPage(),
       ),
       GoRoute(
         path: '/transport',
-        builder: (_, __) => const TransportPage(),
+        builder: (_, _) => const TransportPage(),
       ),
       GoRoute(
         path: '/mechanics',
-        builder: (_, __) => const MechanicsPage(),
+        builder: (_, _) => const MechanicsPage(),
       ),
       GoRoute(
         path: '/expiry',
-        builder: (_, __) => const ExpiryPage(),
+        builder: (_, _) => const ExpiryPage(),
       ),
       GoRoute(
         path: '/follows',
-        builder: (_, __) => const FollowsPage(),
+        builder: (_, _) => const FollowsPage(),
       ),
       GoRoute(
         path: '/group-buy',
-        builder: (_, __) => const GroupBuyPage(),
+        builder: (_, state) => GroupBuyPage(
+          initialTab: state.uri.queryParameters['onglet'] == 'mes' ? 1 : 0,
+        ),
       ),
       GoRoute(
         path: '/services',
-        builder: (_, __) => const ServicesPage(),
+        builder: (_, _) => const ServicesPage(),
+      ),
+      GoRoute(
+        path: '/modules',
+        builder: (_, _) => const ModulesPage(),
+      ),
+      GoRoute(
+        path: '/recherche',
+        builder: (_, state) => SearchPage(
+          initial: state.extra is String
+              ? state.extra as String
+              : (state.uri.queryParameters['q'] ?? ''),
+        ),
+      ),
+      GoRoute(
+        path: '/top-ventes',
+        builder: (_, _) => const TopSalesPage(),
+      ),
+      GoRoute(
+        path: '/vus-recemment',
+        builder: (_, _) => const RecentlyViewedPage(),
+      ),
+      GoRoute(
+        path: '/seller/restaurant',
+        builder: (_, _) => const SellerRestaurantPage(),
+      ),
+      GoRoute(path: '/assistante', builder: (_, _) => const ShoppingAssistantPage()),
+      GoRoute(path: '/seller/assistante-ia', builder: (_, _) => const SellerAiPage()),
+      GoRoute(path: '/seller/agents-ia', builder: (_, _) => const ShopAgentsPage()),
+      GoRoute(path: '/devis', builder: (_, _) => const MyRfqsPage()),
+      GoRoute(path: '/seller/devis', builder: (_, _) => const SellerRfqsPage()),
+      GoRoute(path: '/seller/ventes-flash', builder: (_, _) => const SellerFlashSalesPage()),
+      GoRoute(path: '/admin/paiement-livraison', builder: (_, _) => const AdminCodPage()),
+      GoRoute(path: '/seller/fiscal', builder: (_, _) => const SellerTaxInfoPage()),
+      GoRoute(path: '/seller/rapport-mensuel', builder: (_, _) => const MonthlyReportPage(admin: false)),
+      GoRoute(path: '/admin/rapport-mensuel', builder: (_, _) => const MonthlyReportPage(admin: true)),
+      GoRoute(path: '/seller/vacances', builder: (_, _) => const SellerVacationPage()),
+      GoRoute(path: '/admin/commandes', builder: (_, _) => const AdminOrdersPage()),
+      GoRoute(path: '/admin/rayons', builder: (_, _) => const AdminCategoriesPage()),
+      GoRoute(path: '/seller/publicite', builder: (_, _) => const SellerAdsPage()),
+      GoRoute(path: '/seller/annonces', builder: (_, _) => const SellerCommunicationPage()),
+      GoRoute(path: '/admin/bannieres', builder: (_, _) => const AdminBannersPage()),
+      GoRoute(path: '/admin/annonces', builder: (_, _) => const AdminAnnouncementsPage()),
+      GoRoute(path: '/admin/publicites', builder: (_, _) => const AdminAdsPage()),
+      GoRoute(path: '/admin/communaute', builder: (_, _) => const AdminCommunityPage()),
+      GoRoute(
+        path: '/seller/questions',
+        builder: (_, _) => const SellerQuestionsPage(),
       ),
       GoRoute(
         path: '/messages',
-        builder: (_, __) => const MessagesPage(),
+        builder: (_, _) => const MessagesPage(),
       ),
       GoRoute(
         path: '/notifications',
-        builder: (_, __) => const NotificationsPage(),
+        builder: (_, state) =>
+            NotificationsPage(category: state.uri.queryParameters['fil']),
       ),
       GoRoute(
         path: '/notifications/preferences',
-        builder: (_, __) => const NotificationPreferencesPage(),
+        builder: (_, _) => const NotificationPreferencesPage(),
       ),
       GoRoute(
         path: '/admin',
-        builder: (_, __) => const AdminDashboardPage(),
+        builder: (_, _) => const AdminDashboardPage(),
       ),
       GoRoute(
         path: '/admin/catalog-moderation',
-        builder: (_, __) => const AdminCatalogModerationPage(),
+        builder: (_, _) => const AdminCatalogModerationPage(),
       ),
       GoRoute(
         path: '/admin/return-policies',
-        builder: (_, __) => const AdminReturnPoliciesPage(),
+        builder: (_, _) => const AdminReturnPoliciesPage(),
       ),
       GoRoute(
         path: '/admin/assistant',
-        builder: (_, __) => const AdminAssistantPage(),
+        builder: (_, _) => const AdminAssistantPage(),
+      ),
+      GoRoute(path: '/relais', builder: (_, _) => const RelayOperatorPage()),
+      GoRoute(path: '/admin/prix-livraison', builder: (_, _) => const OwnerDeliveryPage()),
+      GoRoute(path: '/admin/termes-interdits', builder: (_, _) => const OwnerTermsPage()),
+      GoRoute(path: '/aide', builder: (_, _) => const HelpPage()),
+      GoRoute(
+        path: '/aide/:id',
+        builder: (_, state) => SupportThreadPage(ticketId: state.pathParameters['id']!),
+      ),
+      GoRoute(path: '/admin/support', builder: (_, _) => const AdminSupportPage()),
+      GoRoute(path: '/admin/points-relais', builder: (_, _) => const OwnerRelaysPage()),
+      GoRoute(
+        path: '/admin/proprietaire',
+        builder: (_, _) => const OwnerSpacePage(),
+      ),
+      GoRoute(
+        path: '/admin/etat-app',
+        builder: (_, _) => const AdminAppStatusPage(),
       ),
       GoRoute(
         path: '/admin/platform-health',
-        builder: (_, __) => const AdminPlatformHealthPage(),
+        builder: (_, _) => const AdminPlatformHealthPage(),
       ),
       GoRoute(
         path: '/admin/reviews',
-        builder: (_, __) => const AdminReviewModerationPage(),
+        builder: (_, _) => const AdminReviewModerationPage(),
       ),
       GoRoute(
         path: '/admin/accounts',
-        builder: (_, __) => const AdminAccountsPage(),
+        builder: (_, _) => const AdminAccountsPage(),
       ),
       GoRoute(
         path: '/admin/refunds',
-        builder: (_, __) => const AdminRefundsPage(),
+        builder: (_, _) => const AdminRefundsPage(),
       ),
       GoRoute(
         path: '/seller',
-        builder: (_, __) => const SellerToolsPage(),
+        builder: (_, _) => const SellerToolsPage(),
       ),
       GoRoute(
         path: '/seller/moderation',
-        builder: (_, __) => const SellerModerationPage(),
+        builder: (_, _) => const SellerModerationPage(),
       ),
       GoRoute(
         path: '/seller/dashboard',
-        builder: (_, __) => const SellerDashboardPage(),
+        builder: (_, _) => const SellerDashboardPage(),
       ),
       GoRoute(
         path: '/seller/products',
-        builder: (_, __) => const SellerProductsPage(),
+        builder: (_, _) => const SellerProductsPage(),
       ),
       GoRoute(
         path: '/seller/orders',
-        builder: (_, __) => const SellerOrdersPage(),
+        builder: (_, _) => const SellerOrdersPage(),
       ),
-      GoRoute(path: '/promotions', builder: (_, __) => const PromotionsPage()),
-      GoRoute(path: '/seller/shop', builder: (_, __) => const SellerShopPage()),
-      GoRoute(path: '/seller/coupons', builder: (_, __) => const SellerCouponsPage()),
-      GoRoute(path: '/seller/promotions', builder: (_, __) => const SellerPromotionsPage()),
-      GoRoute(path: '/seller/clients', builder: (_, __) => const SellerClientsPage()),
-      GoRoute(path: '/seller/reviews', builder: (_, __) => const SellerReviewsPage()),
-      GoRoute(path: '/seller/stats', builder: (_, __) => const SellerStatsPage()),
-      GoRoute(path: '/seller/finance', builder: (_, __) => const SellerFinancePage()),
+      GoRoute(path: '/promotions', builder: (_, _) => const PromotionsPage()),
+      GoRoute(path: '/mes-coupons', builder: (_, _) => const MyCouponsPage()),
+      GoRoute(path: '/avantages', builder: (_, _) => const RewardsHubPage()),
+      GoRoute(path: '/parrainage', builder: (_, _) => const ReferralPage()),
+      GoRoute(path: '/seller/shop', builder: (_, _) => const SellerShopPage()),
+      GoRoute(path: '/seller/marketing', builder: (_, _) => const SellerMarketingHubPage()),
+      GoRoute(path: '/seller/echantillons', builder: (_, _) => const SellerSamplesPage()),
+      GoRoute(path: '/mes-echantillons', builder: (_, _) => const MySamplesPage()),
+      GoRoute(path: '/revendeur', builder: (_, _) => const ResellerPage()),
+      GoRoute(path: '/seller/forfait', builder: (_, _) => const SellerPlanPage()),
+      GoRoute(path: '/admin/forfaits', builder: (_, _) => const OwnerPlansPage()),
+      GoRoute(path: '/seller/coupons', builder: (_, _) => const SellerCouponsPage()),
+      GoRoute(path: '/seller/promotions', builder: (_, _) => const SellerPromotionsPage()),
+      GoRoute(path: '/seller/clients', builder: (_, _) => const SellerClientsPage()),
+      GoRoute(path: '/seller/reviews', builder: (_, _) => const SellerReviewsPage()),
+      GoRoute(path: '/seller/stats', builder: (_, _) => const SellerStatsPage()),
+      GoRoute(path: '/seller/finance', builder: (_, _) => const SellerFinancePage()),
       for (final item in const <({String path, VerticalModule module})>[
         (path: '/rides', module: VerticalModule.rides),
         (path: '/rentals', module: VerticalModule.rentals),
@@ -377,12 +654,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ])
         GoRoute(
           path: item.path,
-          builder: (_, __) => VerticalDiscoveryPage(module: item.module),
+          builder: (_, _) => VerticalDiscoveryPage(module: item.module),
         ),
-      GoRoute(path: '/seller/stock', builder: (_, __) => const SellerProductsPage()),
-      GoRoute(path: '/seller/payouts', builder: (_, __) => const SellerFinancePage()),
-      GoRoute(path: '/seller/commissions', builder: (_, __) => const SellerFinancePage()),
-      GoRoute(path: '/seller/settings', builder: (_, __) => const SellerSettingsPage()),
+      GoRoute(path: '/seller/stock', builder: (_, _) => const SellerProductsPage()),
+      GoRoute(path: '/seller/payouts', builder: (_, _) => const SellerFinancePage()),
+      GoRoute(path: '/seller/commissions', builder: (_, _) => const SellerFinancePage()),
+      GoRoute(path: '/seller/settings', builder: (_, _) => const SellerSettingsPage()),
     ],
   );
 

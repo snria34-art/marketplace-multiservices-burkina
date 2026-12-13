@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -73,7 +73,7 @@ class _FollowsPageState extends ConsumerState<FollowsPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Opération impossible : ' + error.toString(),
+          'Opération impossible : $error',
         ),
       ),
     );
@@ -131,7 +131,7 @@ class _FollowsPageState extends ConsumerState<FollowsPage> {
                 if (snapshot.hasError) {
                   return Center(
                     child: Text(
-                      'Erreur : ' + snapshot.error.toString(),
+                      'Erreur : ${snapshot.error}',
                     ),
                   );
                 }
@@ -157,7 +157,7 @@ class _FollowsPageState extends ConsumerState<FollowsPage> {
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
                     itemCount: items.length,
-                    separatorBuilder: (_, __) =>
+                    separatorBuilder: (_, _) =>
                         const SizedBox(height: 8),
                     itemBuilder: (_, index) {
                       final item = items[index];
@@ -172,9 +172,7 @@ class _FollowsPageState extends ConsumerState<FollowsPage> {
                               item['name']?.toString() ?? 'Produit',
                             ),
                             subtitle: Text(
-                              (item['price']?.toString() ?? '0') +
-                                  ' ' +
-                                  (item['currency']?.toString() ?? 'XOF'),
+                              '${item['price']?.toString() ?? '0'} ${item['currency']?.toString() ?? 'XOF'}',
                             ),
                             trailing: IconButton(
                               onPressed: () => _removeProduct(

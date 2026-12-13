@@ -1,11 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'inbox.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/security_messages.dart';
 import '../data/messaging_repository.dart';
 
 final messagingRepositoryProvider = Provider<MessagingRepository?>((ref) {
@@ -135,8 +137,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Impossible de contacter l’administration : ' +
-                error.toString(),
+            'Impossible de contacter l’administration : $error',
           ),
         ),
       );
@@ -199,9 +200,9 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
         ],
       ),
       body: _conversationId == null
-          ? _ConversationList(
-              future: _future,
-              onOpen: _openConversation,
+          ? InboxView(
+              supportFuture: _future,
+              onOpenSupport: _openConversation,
             )
           : _ConversationView(
               key: ValueKey(_conversationId),
@@ -209,63 +210,6 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
               refreshToken: _messageRefreshToken,
               onBack: _closeConversation,
             ),
-    );
-  }
-}
-
-class _ConversationList extends StatelessWidget {
-  const _ConversationList({
-    required this.future,
-    required this.onOpen,
-  });
-
-  final Future<List<Map<String, dynamic>>> future;
-  final ValueChanged<String> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        final items =
-            snapshot.data ?? const <Map<String, dynamic>>[];
-
-        if (items.isEmpty) {
-          return const Center(
-            child: Text('Aucune conversation.'),
-          );
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.all(12),
-          itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
-          itemBuilder: (_, index) {
-            final item = items[index];
-
-            return Card(
-              child: ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.chat_outlined),
-                ),
-                title: Text(
-                  item['type']?.toString() ?? 'Conversation',
-                ),
-                subtitle: Text(
-                  item['order_id'] == null
-                      ? 'Conversation générale'
-                      : 'Commande : ' + item['order_id'].toString(),
-                ),
-                onTap: () => onOpen(item['id'].toString()),
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }
@@ -337,7 +281,7 @@ class _ConversationViewState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Envoi impossible : ' + error.toString(),
+            securityErrorMessage(error) ?? 'Envoi impossible : $error',
           ),
         ),
       );

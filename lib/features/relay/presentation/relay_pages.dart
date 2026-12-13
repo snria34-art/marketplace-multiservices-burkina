@@ -1,0 +1,285 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/providers/repository_providers.dart';
+
+/// Message clair pour les erreurs des écrans de point relais.
+String relayErrorLabel(Object error) {
+  final t = error.toString();
+  const known = {
+    'not_relay_operator': 'Ce compte n’est pas responsable d’un point relais.',
+    'relay_hand_over_not_allowed': 'Ce colis n’est pas prêt à être remis ici.',
+    'delivery_code_invalid': 'Le code doit avoir 6 chiffres.',
+    'owner_only': 'Réservé au propriétaire.',
+    'name_required': 'Donnez un nom au point relais.',
+    'pickup_point_not_found': 'Point relais introuvable.',
+  };
+  for (final e in known.entries) {
+    if (t.contains(e.key)) return e.value;
+  }
+  return 'Action impossible. Réessayez.';
+}
+
+/// Où en est un colis du point de vue du relais : 'ready' (à remettre),
+/// 'incoming' (en route vers le relais) ou 'done' (remis).
+String relayPackageGroup(Map<String, dynamic> p) {
+  if (p['collected_at'] != null) return 'done';
+  if (p['received_at'] != null) return 'ready';
+  return 'incoming';
+}
+
+/// Écran du responsable d'un point relais : colis attendus et remise contre code.
+class RelayOperatorPage extends ConsumerStatefulWidget {
+  const RelayOperatorPage({super.key});
+
+  @override
+  ConsumerState<RelayOperatorPage> createState() => _RelayOperatorPageState();
+}
+
+class _RelayOperatorPageState extends ConsumerState<RelayOperatorPage> {
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic> _point = const {};
+  List<Map<String, dynamic>> _packages = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    setState(() => _loading = true);
+    try {
+      final r = await client.rpc('my_relay_packages');
+      final m = r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
+      if (!mounted) return;
+      setState(() {
+        _point = m['point'] is Map ? Map<String, dynamic>.from(m['point'] as Map) : const {};
+        _packages = [
+          for (final x in (m['packages'] is List ? m['packages'] as List : const []))
+            if (x is Map) Map<String, dynamic>.from(x),
+        ];
+        _error = null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = relayErrorLabel(e);
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _handOver(Map<String, dynamic> p) async {
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Remettre ${p['order_ref']}'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          decoration: const InputDecoration(
+            labelText: 'Code de livraison du client (6 chiffres)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Valider')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (code == null || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      final ok = await client.rpc('relay_hand_over', params: {
+        'p_package_id': p['id'],
+        'p_code': code,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ok == true ? 'Colis remis au client.' : 'Code incorrect.')),
+      );
+      if (ok == true) _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(relayErrorLabel(e))));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = [for (final p in _packages) if (relayPackageGroup(p) == 'ready') p];
+    final incoming = [for (final p in _packages) if (relayPackageGroup(p) == 'incoming') p];
+    final done = [for (final p in _packages) if (relayPackageGroup(p) == 'done') p];
+    Widget section(String title, List<Map<String, dynamic>> list, {bool action = false}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text('$title (${list.length})',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+            if (list.isEmpty) const ListTile(title: Text('Aucun colis.')),
+            for (final p in list)
+              ListTile(
+                leading: const Icon(Icons.inventory_2_outlined),
+                title: Text('${p['order_ref']}'),
+                subtitle: Text('${p['shop'] ?? ''}'),
+                trailing: action
+                    ? FilledButton(onPressed: () => _handOver(p), child: const Text('Remettre'))
+                    : null,
+              ),
+          ],
+        );
+    return Scaffold(
+      appBar: AppBar(title: Text(_point['name']?.toString() ?? 'Point relais')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)))
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    children: [
+                      section('À remettre aux clients', ready, action: true),
+                      section('En route vers le relais', incoming),
+                      section('Remis ces 7 derniers jours', done),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ),
+    );
+  }
+}
+
+/// Le propriétaire crée ou modifie un point relais et désigne son responsable.
+class OwnerRelaysPage extends ConsumerStatefulWidget {
+  const OwnerRelaysPage({super.key});
+
+  @override
+  ConsumerState<OwnerRelaysPage> createState() => _OwnerRelaysPageState();
+}
+
+class _OwnerRelaysPageState extends ConsumerState<OwnerRelaysPage> {
+  final _name = TextEditingController();
+  final _address = TextEditingController();
+  final _city = TextEditingController();
+  final _hours = TextEditingController();
+  final _operator = TextEditingController();
+  bool _saving = false;
+  late Future<List<Map<String, dynamic>>> _future = _load();
+
+  @override
+  void dispose() {
+    for (final c in [_name, _address, _city, _hours, _operator]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return const [];
+    final r = await client.from('pickup_points').select('id,name,address,city,opening_hours,active').order('name');
+    return [for (final x in r as List) Map<String, dynamic>.from(x as Map)];
+  }
+
+  Future<void> _save() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final operator = _operator.text.trim();
+    if (operator.isNotEmpty && !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(operator)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Identifiant du responsable invalide (36 caractères).')),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await client.rpc('owner_upsert_pickup_point', params: {
+        'p_id': null,
+        'p_name': _name.text,
+        'p_address': _address.text,
+        'p_city': _city.text,
+        'p_latitude': null,
+        'p_longitude': null,
+        'p_opening_hours': _hours.text,
+        'p_operator_user_id': operator.isEmpty ? null : operator,
+        'p_active': true,
+      });
+      for (final c in [_name, _address, _city, _hours, _operator]) {
+        c.clear();
+      }
+      if (!mounted) return;
+      setState(() => _future = _load());
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Point relais ajouté.')));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(relayErrorLabel(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget field(TextEditingController c, String label) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: TextField(
+            controller: c,
+            decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+          ),
+        );
+    return Scaffold(
+      appBar: AppBar(title: const Text('Points relais')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text('Ajouter un point relais', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          field(_name, 'Nom du commerce'),
+          field(_address, 'Adresse et repère'),
+          field(_city, 'Ville'),
+          field(_hours, 'Horaires'),
+          field(_operator, 'Identifiant du compte responsable'),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'Enregistrement…' : 'Ajouter'),
+          ),
+          const Divider(height: 32),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _future,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final list = snap.data ?? const [];
+              if (list.isEmpty) return const Text('Aucun point relais.');
+              return Column(
+                children: [
+                  for (final p in list)
+                    ListTile(
+                      leading: const Icon(Icons.storefront_outlined),
+                      title: Text('${p['name']}'),
+                      subtitle: Text('${p['city'] ?? ''} ${p['address'] ?? ''}'.trim()),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}

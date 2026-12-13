@@ -125,6 +125,9 @@ class PushNotificationService {
           break;
         case AuthChangeEvent.passwordRecovery:
           break;
+        // Valeur dépréciée mais encore présente dans l'énumération : le
+        // switch doit rester exhaustif.
+        // ignore: deprecated_member_use
         case AuthChangeEvent.userDeleted:
           // The account no longer exists; avoid an RPC with a deleted session.
           _currentToken = null;

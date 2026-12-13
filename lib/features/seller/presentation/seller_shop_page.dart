@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 
 class SellerShopPage extends ConsumerStatefulWidget {
@@ -12,6 +13,8 @@ class SellerShopPage extends ConsumerStatefulWidget {
 
 class _SellerShopPageState extends ConsumerState<SellerShopPage> {
   late Future<Map<String, dynamic>?> _future;
+  bool _locating = false;
+  Map<String, dynamic>? _location;
 
   @override
   void initState() {
@@ -40,14 +43,94 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
     final rows = await client
         .from('shops')
         .select(
-          'id,name,description,phone,address,logo_url,cover_url,status,verification_status,created_at,updated_at',
+          'id,name,description,phone,address,logo_url,cover_url,status,verification_status,handling_hours,created_at,updated_at',
         )
         .eq('seller_id', sellerId)
         .order('created_at')
         .limit(1);
 
     if ((rows as List).isEmpty) return null;
-    return Map<String, dynamic>.from(rows.first as Map);
+    final shop = Map<String, dynamic>.from(rows.first as Map);
+    try {
+      final loc = await client.rpc('seller_shop_location', params: {'p_shop_id': shop['id']});
+      _location = loc is Map ? Map<String, dynamic>.from(loc) : null;
+    } catch (_) {
+      _location = null;
+    }
+    return shop;
+  }
+
+  /// Enregistre la position GPS actuelle : le livreur la voit sur sa carte.
+  Future<void> _saveLocation(Map<String, dynamic> shop) async {
+    if (_locating) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _locating = true);
+    try {
+      final position = await DeviceLocationService.current();
+      await ref.read(supabaseProvider)!.rpc('seller_set_shop_location', params: {
+        'p_shop_id': shop['id'],
+        'p_latitude': position.latitude,
+        'p_longitude': position.longitude,
+      });
+      if (!mounted) return;
+      setState(() {
+        _location = {'latitude': position.latitude, 'longitude': position.longitude};
+      });
+      messenger.showSnackBar(const SnackBar(content: Text('Position de la boutique enregistrée.')));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Position non enregistrée : activez le GPS et autorisez la localisation.')),
+      );
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  Future<void> _editHandling(Map<String, dynamic> shop) async {
+    const choices = [6, 12, 24, 48, 72, 120];
+    final hours = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'En combien de temps expédiez-vous une commande payée ?',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            for (final h in choices)
+              ListTile(
+                title: Text(h < 24 ? 'Sous $h heures' : 'Sous ${h ~/ 24} jour${h >= 48 ? 's' : ''}'),
+                trailing: '${shop['handling_hours']}' == '$h'
+                    ? const Icon(Icons.check, color: Colors.green)
+                    : null,
+                onTap: () => Navigator.pop(context, h),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (hours == null || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      await client.rpc('seller_set_handling_hours',
+          params: {'p_shop_id': shop['id'], 'p_hours': hours});
+      if (!mounted) return;
+      setState(() => _future = _load());
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Délai d’expédition enregistré.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Enregistrement impossible : $error')),
+      );
+    }
   }
 
   Future<void> _edit(Map<String, dynamic>? current) async {
@@ -91,13 +174,13 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Boutique enregistrée : ' + result.toString())),
+        SnackBar(content: Text('Boutique enregistrée : $result')),
       );
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Enregistrement refusé : ' + error.toString())),
+        SnackBar(content: Text('Enregistrement refusé : $error')),
       );
     }
   }
@@ -125,7 +208,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Chargement impossible : ' + snapshot.error.toString(),
+                  'Chargement impossible : ${snapshot.error}',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -153,10 +236,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
                   ),
                   title: Text(shop['name']?.toString() ?? 'Boutique'),
                   subtitle: Text(
-                    'Statut : ' +
-                        (shop['status']?.toString() ?? '-') +
-                        '\nValidation : ' +
-                        (shop['verification_status']?.toString() ?? '-'),
+                    'Statut : ${shop['status']?.toString() ?? '-'}\nValidation : ${shop['verification_status']?.toString() ?? '-'}',
                   ),
                 ),
               ),
@@ -173,6 +253,32 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
               ListTile(
                 leading: const Icon(Icons.location_on_outlined),
                 title: Text(shop['address']?.toString() ?? 'Non renseignée'),
+              ),
+              ListTile(
+                leading: Icon(
+                  _location == null ? Icons.my_location : Icons.check_circle,
+                  color: _location == null ? null : Colors.green,
+                ),
+                title: Text(_location == null
+                    ? 'Position GPS de la boutique non enregistrée'
+                    : 'Position GPS de la boutique enregistrée'),
+                subtitle: const Text(
+                    'Placez-vous dans la boutique puis touchez ici : les livreurs '
+                    'verront votre point de retrait sur leur carte.'),
+                trailing: _locating
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.edit_location_alt_outlined),
+                onTap: () => _saveLocation(shop),
+              ),
+              ListTile(
+                leading: const Icon(Icons.local_shipping_outlined),
+                title: Text(
+                    'Délai d’expédition : ${shop['handling_hours'] ?? 48} h'),
+                subtitle: const Text(
+                    'Temps maximum pour préparer une commande payée. '
+                    'Affiché aux clients sur vos produits.'),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () => _editHandling(shop),
               ),
               const SizedBox(height: 12),
               FilledButton.icon(

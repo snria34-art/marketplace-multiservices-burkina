@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
@@ -113,7 +113,7 @@ class _SellerReviewsPageState extends ConsumerState<SellerReviewsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ' + snapshot.error.toString()));
+            return Center(child: Text('Erreur : ${snapshot.error}'));
           }
           final rows = snapshot.data ?? const <Map<String, dynamic>>[];
           if (rows.isEmpty) {
@@ -122,7 +122,7 @@ class _SellerReviewsPageState extends ConsumerState<SellerReviewsPage> {
           return ListView.separated(
             padding: const EdgeInsets.all(12),
             itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, index) {
               final row = rows[index];
               final product = row['products'] is Map
@@ -235,7 +235,7 @@ class _SellerReviewMediaState extends State<_SellerReviewMedia> {
             height: 160,
             width: double.infinity,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Text('Photo indisponible.'),
+            errorBuilder: (_, _, _) => const Text('Photo indisponible.'),
           ),
         ),
       );

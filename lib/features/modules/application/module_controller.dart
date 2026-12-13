@@ -12,7 +12,7 @@ final enabledModulesProvider =
       .from('marketplace_modules')
       .select('key,label,route,icon_name,enabled,sort_order,config')
       .eq('enabled', true)
-      .order('sort_order')
+      .order('sort_order', ascending: true)
       .limit(100);
 
   return (rows as List)

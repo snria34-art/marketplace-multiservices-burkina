@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/seller_repository.dart';
@@ -50,7 +50,7 @@ class _SellerStatsPageState extends ConsumerState<SellerStatsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ' + snapshot.error.toString()));
+            return Center(child: Text('Erreur : ${snapshot.error}'));
           }
 
           final shops = snapshot.data ?? const <Map<String, dynamic>>[];
@@ -77,7 +77,7 @@ class _SellerStatsPageState extends ConsumerState<SellerStatsPage> {
               _Metric(title: 'Produits actifs', value: products.toString()),
               _Metric(title: 'Commandes en cours', value: pending.toString()),
               _Metric(title: 'Commandes livrées', value: delivered.toString()),
-              _Metric(title: 'Ventes livrées', value: sales.toStringAsFixed(0) + ' XOF'),
+              _Metric(title: 'Ventes livrées', value: '${sales.toStringAsFixed(0)} XOF'),
             ],
           );
         },
