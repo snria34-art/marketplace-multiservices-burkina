@@ -451,6 +451,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     final shop = p['shops'] is Map
         ? Map<String, dynamic>.from(p['shops'] as Map)
         : const <String, dynamic>{};
+    final logo = shop['logo_url']?.toString() ?? '';
     final description = p['description']?.toString().trim() ?? '';
     final expiry = p['is_expirable'] == true ? p['expiry_date']?.toString() : null;
 
@@ -683,51 +684,109 @@ class _ProductPageState extends ConsumerState<ProductPage> {
           SliverToBoxAdapter(
             child: _QuestionsSection(productId: widget.productId),
           ),
-          // ---- Boutique
+          // ---- Boutique : carte cliquable (logo, badges, retour)
           SliverToBoxAdapter(
             child: Container(
               margin: const EdgeInsets.only(top: 8),
-              color: Colors.white,
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2F6FDB),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.storefront,
-                        color: Colors.white, size: 30),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
+              child: Material(
+                color: Colors.white,
+                child: InkWell(
+                  onTap: shop['id'] == null
+                      ? null
+                      : () => context.push('/boutique/${shop['id']}'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          shop['name']?.toString() ?? 'Boutique',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
+                        Row(
+                          children: [
+                            Container(
+                              width: 60,
+                              height: 60,
+                              clipBehavior: Clip.antiAlias,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2F6FDB),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: logo.startsWith('http')
+                                  ? Image.network(
+                                      logo,
+                                      width: 60,
+                                      height: 60,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => const Icon(
+                                          Icons.storefront,
+                                          color: Colors.white,
+                                          size: 30),
+                                    )
+                                  : const Icon(Icons.storefront,
+                                      color: Colors.white, size: 30),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    shop['name']?.toString() ?? 'Boutique',
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (shop['id'] != null)
+                                    ShopBadgesRow(shopId: '${shop['id']}'),
+                                  if (shopOnVacation(Map<String, dynamic>.from(shop)))
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        '🏖 Boutique en pause ${vacationLabel(Map<String, dynamic>.from(shop))}'
+                                        '${(shop['vacation_message'] ?? '').toString().isEmpty ? '' : ' · ${shop['vacation_message']}'}',
+                                        style: const TextStyle(
+                                            color: Colors.deepOrange,
+                                            fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            if (shop['id'] != null) ...[
+                              const SizedBox(width: 4),
+                              const Text('Voir la boutique',
+                                  style: TextStyle(color: _C.muted, fontSize: 13)),
+                              const Icon(Icons.chevron_right, color: _C.muted),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _C.page,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.assignment_return_outlined,
+                                  size: 18, color: _C.green),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Retour possible dans les 7 jours suivant la livraison, si l’article est en bon état.',
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        if (shop['id'] != null) ShopBadgesRow(shopId: '${shop['id']}'),
-                        if (shopOnVacation(Map<String, dynamic>.from(shop)))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              '🏖 Boutique en pause ${vacationLabel(Map<String, dynamic>.from(shop))}'
-                              '${(shop['vacation_message'] ?? '').toString().isEmpty ? '' : ' · ${shop['vacation_message']}'}',
-                              style: const TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.w600),
-                            ),
-                          ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
