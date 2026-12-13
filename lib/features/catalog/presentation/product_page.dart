@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'widgets/product_grid.dart';
 import 'widgets/variant_picker_sheet.dart';
@@ -323,6 +324,10 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         dish: dish,
       );
       if (!mounted || !added) return;
+      if (thenOpenCart) {
+        context.push('/cart');
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Plat ajouté au panier.'),
@@ -786,7 +791,11 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             price: price,
             groupPrice: offerGroupPrice,
             busy: _busy,
-            onShop: () => context.push('/follows'),
+            onShop: shop['id'] == null
+                ? null
+                : () => context.push('/boutique/${shop['id']}'),
+            favorite: _favorite == true,
+            onFavorite: _toggleFavorite,
             onCart: () => context.push('/cart'),
             onSupport: () => shop['id'] == null
                 ? context.push('/messages')
@@ -1420,7 +1429,7 @@ class _BuyOptionsBar extends StatelessWidget {
       if (variants.isNotEmpty) '${variants.length} conditionnement(s)',
       if (min > 1) 'Minimum $min',
       if (tiers.isNotEmpty)
-        'Jusqu’à −${(tiers.last as Map)['discount_percent']} % dès ${(tiers.last as Map)['min_qty']}',
+        'Jusqu’à −${percentText((tiers.last as Map)['discount_percent'])} % dès ${(tiers.last as Map)['min_qty']}',
     ];
     return Material(
       color: Colors.white,
@@ -1447,13 +1456,15 @@ class _BuyOptionsBar extends StatelessWidget {
   }
 }
 
-/// Barre d'achat : Boutique · Panier · Service client · Achat seul · Groupe.
+/// Barre d'achat : Boutique · Favori · Panier · Service client · Achat · Groupe.
 class _BuyBar extends StatelessWidget {
   const _BuyBar({
     required this.price,
     required this.groupPrice,
     required this.busy,
     required this.onShop,
+    required this.favorite,
+    required this.onFavorite,
     required this.onCart,
     required this.onSupport,
     required this.onBuyAlone,
@@ -1473,7 +1484,11 @@ class _BuyBar extends StatelessWidget {
   final Object? price;
   final Object? groupPrice;
   final bool busy;
-  final VoidCallback onShop;
+  /// Ouvre la boutique du produit ; null si la boutique est inconnue.
+  final VoidCallback? onShop;
+  /// Produit déjà en favoris : cœur plein, en rouge.
+  final bool favorite;
+  final VoidCallback onFavorite;
   final VoidCallback onCart;
   final VoidCallback onSupport;
   final VoidCallback onBuyAlone;
@@ -1485,14 +1500,16 @@ class _BuyBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget small(IconData icon, String label, VoidCallback onTap) => Expanded(
+    Widget small(IconData icon, String label, VoidCallback? onTap,
+            {Color? color}) =>
+        Expanded(
           flex: 2,
           child: InkWell(
             onTap: onTap,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 26, color: const Color(0xFF555555)),
+                Icon(icon, size: 26, color: color ?? const Color(0xFF555555)),
                 const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -1553,6 +1570,12 @@ class _BuyBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               small(Icons.storefront_outlined, 'Boutique', onShop),
+              small(
+                favorite ? Icons.favorite : Icons.favorite_border,
+                'Favori',
+                onFavorite,
+                color: favorite ? _C.red : null,
+              ),
               small(Icons.shopping_cart_outlined, 'Panier', onCart),
               small(Icons.support_agent, 'Service', onSupport),
               if (dishMode)

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
+import '../../../../core/format/fcfa_text.dart';
 
 const _red = Color(0xFFE5322D);
 const _orange = Color(0xFFFF6A00);
@@ -205,7 +206,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
         child: url == null
             ? const Icon(Icons.inventory_2_outlined, color: Color(0xFF8C8C8C))
             : Image.network(url, fit: BoxFit.cover,
-                cacheWidth: (size * 4).round(),
+                cacheWidth: size.isFinite ? (size * 4).round() : 360,
                 errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)),
       ),
     );
@@ -218,9 +219,11 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
       orElse: () => _variants.first,
     );
     final minUnit = _variants.map(_unit).reduce((a, b) => a < b ? a : b);
-    final bestPct = _tiers.isEmpty
+    final bestTier = _tiers.isEmpty ? null : _tiers.last;
+    final bestPct = bestTier == null
         ? 0
-        : (num.tryParse('${_tiers.last['discount_percent']}') ?? 0);
+        : (num.tryParse('${bestTier['discount_percent']}') ?? 0);
+    final bestMin = int.tryParse('${bestTier?['min_qty']}') ?? 1;
     return Column(
       children: [
         // En-tête : image, prix « à partir de », minimum
@@ -235,19 +238,27 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (bestPct > 0)
+                    // Avec paliers : prix en gros (plus gros palier), puis prix de base,
+                    // libellés comme sur la fiche produit (« 1 à 4 pièces », « ≥ 5 pièces »).
+                    if (bestPct > 0) ...[
                       Text(
-                        'Dès ${_fcfa((minUnit * (1 - bestPct / 100)).round())} en gros',
+                        _fcfa((minUnit * (1 - bestPct / 100)).round()),
                         style: const TextStyle(color: _red, fontSize: 20, fontWeight: FontWeight.w800),
                       ),
-                    Text(
-                      'À partir de ${_fcfa(minUnit)}',
-                      style: TextStyle(
-                        fontSize: bestPct > 0 ? 15 : 20,
-                        fontWeight: FontWeight.w700,
-                        color: bestPct > 0 ? Colors.black87 : _red,
+                      Text('≥ $bestMin pièces, en gros',
+                          style: const TextStyle(color: Color(0xFF8C8C8C), fontSize: 13)),
+                      if (bestMin > 1)
+                        Text(
+                          '1 à ${bestMin - 1} pièces : ${_fcfa(minUnit)}',
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black87),
+                        ),
+                    ] else
+                      Text(
+                        'À partir de ${_fcfa(minUnit)}',
+                        style: const TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w700, color: _red),
                       ),
-                    ),
                     Text('$_minOrder minimum',
                         style: const TextStyle(color: Color(0xFF8C8C8C))),
                   ],
@@ -277,7 +288,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                           : const Color(0xFFF4F4F4),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: Text('≥ ${t['min_qty']} : −${t['discount_percent']} %',
+                    child: Text('≥ ${t['min_qty']} : −${percentText(t['discount_percent'])} %',
                         style: const TextStyle(fontSize: 12, color: _red)),
                   ),
               ],
@@ -318,7 +329,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
         crossAxisCount: 3,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 0.72,
+        childAspectRatio: 0.66,
       ),
       itemCount: _variants.length,
       itemBuilder: (_, i) {
@@ -363,12 +374,22 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-                  child: Text(
-                    '${v['name']}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${v['name']}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      Text(
+                        _fcfa(_unit(v)),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -469,7 +490,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                   Text(_fcfa(_total),
                       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   Text(
-                    '$_totalQty choisi(s)${pct > 0 ? ' • remise −$pct %' : ''}'
+                    '$_totalQty choisi(s)${pct > 0 ? ' • remise −${percentText(pct)} %' : ''}'
                     '${_totalQty > 0 && _totalQty < _minOrder ? ' • minimum $_minOrder' : ''}',
                     style: const TextStyle(color: Color(0xFF8C8C8C), fontSize: 12),
                   ),

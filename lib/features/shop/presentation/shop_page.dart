@@ -461,7 +461,7 @@ class _ShopHeader extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 10)),
                       onPressed: onChat,
                       icon: const Icon(Icons.chat_bubble_outline, size: 15),
-                      label: const Text('Message'),
+                      label: const Text('Service client'),
                     ),
                   ),
                 ],

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -123,7 +124,7 @@ class _MenuSection extends StatelessWidget {
           ListTile(
             title: Text(item['name']?.toString() ?? 'Plat'),
             subtitle: Text(item['description']?.toString() ?? ''),
-            trailing: Text('${item['price']?.toString() ?? '0'} XOF'),
+            trailing: Text(fcfaText(item['price'])),
             // Fiche du plat : description, puis « Commander ce plat »
             // (nombre de plats et ingrédients).
             onTap: item['product_id'] == null

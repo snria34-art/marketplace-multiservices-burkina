@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -85,7 +86,7 @@ class _GroupBuyPageState extends ConsumerState<GroupBuyPage> {
     final groupId = group['group_buy_id']?.toString() ?? '';
     final link = 'marketplaceburkina://product/$productId?groupe=$groupId';
     final text = 'Rejoins mon achat groupé sur Marketplace Burkina : « $name » '
-        'à $price FCFA au lieu du prix normal. Le groupe dure 24 h et seuls '
+        'à ${fcfaText(price)} au lieu du prix normal. Le groupe dure 24 h et seuls '
         'ceux qui paient comptent. Ouvre ce lien sur ton téléphone : $link';
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
@@ -244,7 +245,7 @@ class _OpenGroupCard extends StatelessWidget {
         ),
         title: Text(group['title']?.toString() ?? 'Achat groupé'),
         subtitle: Text(
-          '${group['group_price'] ?? ''} FCFA • Achat groupé en cours\n'
+          '${group['group_price'] == null ? '' : fcfaText(group['group_price'])} • Achat groupé en cours\n'
           '${_remaining(group['ends_at'])}',
         ),
         isThreeLine: true,
@@ -328,7 +329,7 @@ class _MyGroupCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${group['group_price'] ?? ''} FCFA • ${_myLabels[mine] ?? mine}'
+              '${group['group_price'] == null ? '' : fcfaText(group['group_price'])} • ${_myLabels[mine] ?? mine}'
               '${open ? ' • ${_remaining(group['ends_at'])}' : ''}',
             ),
             if (group['started_by_me'] == true && open)

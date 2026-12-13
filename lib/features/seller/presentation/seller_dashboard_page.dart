@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -164,7 +165,7 @@ class _SellerDashboardPageState
                   ),
                   title: const Text('Solde vendeur disponible'),
                   subtitle: Text(
-                    '${balance.toStringAsFixed(0)} XOF',
+                    fcfaText(balance),
                   ),
                   trailing: FilledButton.tonal(
                     onPressed: _requestPayout,
@@ -230,8 +231,8 @@ class _SellerDashboardPageState
                               ),
                               _Metric(
                                 label: 'Ventes',
-                                value: '${shop['gross_sales']?.toString() ??
-                                        '0'} XOF',
+                                value: fcfaText(shop['gross_sales'] ??
+                                        0),
                               ),
                             ],
                           ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 
 class AdminDashboardPage extends ConsumerStatefulWidget {
@@ -177,7 +178,7 @@ class _AdminDashboardPageState
                       return DropdownMenuItem<String>(
                         value: row['id'].toString(),
                         child: Text(
-                          '${row['name']} • ${row['nominal_value']} XOF',
+                          '${row['name']} • ${fcfaText(row['nominal_value'])}',
                         ),
                       );
                     }).toList(),

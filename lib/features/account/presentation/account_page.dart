@@ -11,6 +11,8 @@ import '../../../core/widgets/main_bottom_bar.dart';
 import '../../../core/status/feature_flags.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../checkout/presentation/orders_page.dart';
+import '../../../core/format/display_name.dart';
+import 'profile_page.dart' show profileNameVersion;
 
 /// Page « Moi » : profil, commandes par étape, raccourcis du compte.
 class AccountPage extends ConsumerStatefulWidget {
@@ -26,6 +28,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   Future<Map<OrderBucket, int>>? _counts;
   late Future<bool> _isSeller;
   late Future<bool> _isAdmin;
+  // Nom du profil (prénom + nom) pour l'en-tête ; null tant qu'il est inconnu.
+  String? _profileName;
 
   @override
   void initState() {
@@ -33,6 +37,36 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     _counts = _loadCounts();
     _isSeller = _loadIsSeller();
     _isAdmin = _loadIsAdmin();
+    _loadProfileName();
+    profileNameVersion.addListener(_loadProfileName);
+  }
+
+  @override
+  void dispose() {
+    profileNameVersion.removeListener(_loadProfileName);
+    super.dispose();
+  }
+
+  /// Nom de l'en-tête : prénom + nom du profil, jamais l'adresse e-mail.
+  Future<void> _loadProfileName() async {
+    try {
+      final client = ref.read(supabaseProvider);
+      final user = client?.auth.currentUser;
+      if (client == null || user == null) return;
+      final row = await client
+          .from('profiles')
+          .select('first_name,last_name,display_name')
+          .eq('id', user.id)
+          .maybeSingle();
+      final name = nomPresentable(
+        firstName: row?['first_name']?.toString(),
+        lastName: row?['last_name']?.toString(),
+        displayName: row?['display_name']?.toString(),
+      );
+      if (mounted) setState(() => _profileName = name);
+    } catch (_) {
+      // Sans nom, l'en-tête affiche « Mon compte » : ce n'est pas bloquant.
+    }
   }
 
   /// Administrateur actif : affiche le raccourci « Administration ».
@@ -100,9 +134,9 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     final acctFlags =
         ref.watch(featureFlagsProvider).asData?.value ?? FeatureFlags.allOn;
     final user = ref.watch(supabaseProvider)?.auth.currentUser;
-    final meta = user?.userMetadata ?? const <String, dynamic>{};
-    final name = (meta['full_name'] ?? meta['name'] ?? user?.email ?? '')
-        .toString();
+    // En-tête : nom du profil, à défaut « Mon compte » ; jamais l'e-mail en titre.
+    final name = _profileName ?? 'Mon compte';
+    final initial = (_profileName ?? user?.email ?? '').trim();
     final contact = user?.phone?.isNotEmpty == true ? user!.phone! : user?.email;
 
     return Scaffold(
@@ -119,6 +153,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
               _isSeller = _loadIsSeller();
               _isAdmin = _loadIsAdmin();
             });
+            _loadProfileName();
             await next;
           },
           child: CustomScrollView(
@@ -135,7 +170,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       radius: 30,
                       backgroundColor: const Color(0xFF5B6CC9),
                       child: Text(
-                        name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+                        initial.isEmpty ? '?' : initial.characters.first.toUpperCase(),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 28,
@@ -247,6 +282,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
                       (Icons.card_giftcard, 'Parrainage', '/parrainage'),
                       (Icons.favorite_border, 'Favoris', '/follows'),
+                      (Icons.shopping_cart_outlined, 'Panier', '/cart'),
                       (Icons.history, 'Vus récemment', '/vus-recemment'),
                       (Icons.notifications_none, 'Notifications',
                           '/notifications'),

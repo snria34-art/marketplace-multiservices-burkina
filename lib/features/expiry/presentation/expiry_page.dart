@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -95,7 +96,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
                     product['name']?.toString() ?? 'Produit',
                   ),
                   subtitle: Text(
-                    'Expiration : ${product['expiry_date']?.toString() ?? '-'}\nPrix : ${product['price']?.toString() ?? '0'} XOF',
+                    'Expiration : ${product['expiry_date']?.toString() ?? '-'}\nPrix : ${fcfaText(product['price'])}',
                   ),
                 ),
               );

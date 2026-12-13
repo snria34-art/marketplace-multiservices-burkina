@@ -1,5 +1,6 @@
 import 'widgets/stock_adjust_sheet.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -863,7 +864,7 @@ class _GroupOfferDialogState extends State<_GroupOfferDialog> {
       return;
     }
     if (value >= normal) {
-      setState(() => _error = 'Le prix groupé doit être inférieur à $normal FCFA.');
+      setState(() => _error = 'Le prix groupé doit être inférieur à ${fcfaText(normal)}.');
       return;
     }
     Navigator.pop(context, _GroupOfferResult(value, _target));
@@ -879,7 +880,7 @@ class _GroupOfferDialogState extends State<_GroupOfferDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Prix normal : ${widget.product['price']} FCFA'),
+            Text('Prix normal : ${fcfaText(widget.product['price'])}'),
             const SizedBox(height: 8),
             TextField(
               controller: _price,

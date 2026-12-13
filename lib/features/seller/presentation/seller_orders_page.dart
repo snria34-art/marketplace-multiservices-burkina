@@ -1,6 +1,7 @@
 import '../../../core/orders/order_receipt_dialog.dart';
 import '../../../core/orders/order_refs.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -236,7 +237,7 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                               group['order_id']?.toString() ??
                               '-'}\nÉtat : ${_statusLabels[group['status']?.toString()] ??
                               group['status']?.toString() ??
-                              '-'} • Sous-total : ${group['subtotal']?.toString() ?? '0'} FCFA${_groupBuyLine(group) == null
+                              '-'} • Sous-total : ${fcfaText(group['subtotal'])}${_groupBuyLine(group) == null
                               ? ''
                               : '\n${_groupBuyLine(group)!}'}${sellerCodLine(group) == null
                               ? ''
@@ -266,11 +267,11 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                                     'Produit',
                               ),
                               subtitle: Text(
-                                'Qté : ${item['quantity']?.toString() ?? '0'} • ${item['unit_price']?.toString() ?? '0'} FCFA'
+                                'Qté : ${item['quantity']?.toString() ?? '0'} • ${fcfaText(item['unit_price'])}'
                                 '${orderItemDetails(item).isEmpty ? '' : '\n${orderItemDetails(item)}'}',
                               ),
                               trailing: Text(
-                                '${item['total_price']?.toString() ?? '0'} FCFA',
+                                fcfaText(item['total_price']),
                               ),
                             );
                           },

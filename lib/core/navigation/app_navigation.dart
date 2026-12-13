@@ -43,3 +43,38 @@ void openNotificationRoute(Map<String, dynamic> data) {
   final route = notificationRoute(data);
   GoRouter.of(context).go(route);
 }
+
+/// Retire les messages (« Ajouté à vos favoris… ») quand une autre page s'ouvre :
+/// sans cela, ils restent affichés par-dessus le nouvel écran. Feuilles et
+/// boîtes de dialogue ne déclenchent rien, pour qu'un message affiché juste
+/// après leur fermeture reste visible.
+class SnackBarResetObserver extends NavigatorObserver {
+  static bool _keepNext = false;
+
+  /// À appeler juste avant une navigation qui doit garder le message déjà
+  /// affiché (ex. « Vous êtes déconnecté. » puis retour à l'accueil).
+  static void keepSnackBarsOnNextPage() => _keepNext = true;
+
+  void _resetOnNewPage(Route<dynamic> route) {
+    if (route is PopupRoute<dynamic>) return;
+    if (_keepNext) {
+      _keepNext = false;
+      return;
+    }
+    // Après le rendu en cours : le Navigator notifie pendant sa construction.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = navigator?.context;
+      if (context == null || !context.mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+    });
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _resetOnNewPage(route);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (newRoute != null) _resetOnNewPage(newRoute);
+  }
+}

@@ -4,6 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/display_name.dart';
+
+/// Signal : le nom du profil a changé (l'en-tête « Moi » se recharge).
+final profileNameVersion = ValueNotifier<int>(0);
 
 /// Téléphone burkinabè : 8 chiffres, avec ou sans +226. Vide = accepté.
 String? validateProfilePhone(String value) {
@@ -83,7 +87,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           .maybeSingle();
       _first.text = row?['first_name']?.toString() ?? '';
       _last.text = row?['last_name']?.toString() ?? '';
-      _display.text = row?['display_name']?.toString() ?? '';
+      _display.text = champNomAffiche(row?['display_name']?.toString());
       _phone.text = row?['phone']?.toString() ?? '';
       _avatar = row?['avatar_url']?.toString();
     } catch (_) {
@@ -111,6 +115,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         'display_name': clean(_display),
         'phone': clean(_phone),
       }).eq('id', user.id);
+      profileNameVersion.value++;
       _say('Profil enregistré.');
     } catch (_) {
       _say('Enregistrement impossible. Réessayez.');

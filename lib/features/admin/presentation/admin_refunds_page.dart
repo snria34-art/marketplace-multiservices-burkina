@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -217,7 +218,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
               final row = items[index];
               final status = row['refund_status']?.toString() ?? '-';
               final provider = row['provider']?.toString() ?? '-';
-              final amount = row['amount']?.toString() ?? '0';
+              final amount = fcfaText(row['amount']);
               final reason = row['reason']?.toString() ?? '';
               final id = row['refund_id']?.toString() ?? '';
 
@@ -232,7 +233,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                     ),
                   ),
                   title: Text(
-                    '${row['customer_name']?.toString() ?? 'Client'} • $amount ${row['currency']?.toString() ?? 'XOF'}',
+                    '${row['customer_name']?.toString() ?? 'Client'} • $amount',
                   ),
                   subtitle: Text(
                     'Statut : $status • Fournisseur : $provider\n$reason',

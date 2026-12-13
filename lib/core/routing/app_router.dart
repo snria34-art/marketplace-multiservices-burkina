@@ -265,6 +265,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   final router = GoRouter(
     refreshListenable: authRefresh,
+    observers: [SnackBarResetObserver()],
     redirect: (context, state) => _guardRoute(client, state),
     navigatorKey: appNavigatorKey,
     initialLocation: '/',

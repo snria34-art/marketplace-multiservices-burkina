@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -799,7 +800,7 @@ class _VerticalDiscoveryPageState
                         contentPadding: EdgeInsets.zero,
                         title: Text(listing['name']?.toString() ?? 'Annonce'),
                         subtitle: Text(
-                          '${listing['price']?.toString() ?? '-'} XOF / ${listing['unit']?.toString() ?? '-'}\nStock libre : ${listing['available_quantity']?.toString() ?? '0'}\nRéservé : ${listing['reserved_quantity']?.toString() ?? '0'}\nStatut : ${listing['active'] == true ? 'Visible' : 'Masquée'}',
+                          '${listing['price'] == null ? '-' : fcfaText(listing['price'])} / ${listing['unit']?.toString() ?? '-'}\nStock libre : ${listing['available_quantity']?.toString() ?? '0'}\nRéservé : ${listing['reserved_quantity']?.toString() ?? '0'}\nStatut : ${listing['active'] == true ? 'Visible' : 'Masquée'}',
                         ),
                         trailing: IconButton(
                           tooltip: 'Modifier l’annonce',
@@ -876,7 +877,7 @@ class _VerticalDiscoveryPageState
                   contentPadding: EdgeInsets.zero,
                   title: Text(order['listing_name']?.toString() ?? 'Produit agricole'),
                   subtitle: Text(
-                    '${order['quantity']?.toString() ?? '-'} ${order['unit']?.toString() ?? ''} • ${order['total_amount']?.toString() ?? '-'} XOF\nVendeur : ${order['seller_name']?.toString() ?? 'Vendeur'}\nStatut : ${_agricultureStatus(status)}',
+                    '${order['quantity']?.toString() ?? '-'} ${order['unit']?.toString() ?? ''} • ${order['total_amount'] == null ? '-' : fcfaText(order['total_amount'])}\nVendeur : ${order['seller_name']?.toString() ?? 'Vendeur'}\nStatut : ${_agricultureStatus(status)}',
                   ),
                   trailing: ['REQUESTED', 'ACCEPTED'].contains(status)
                       ? IconButton(

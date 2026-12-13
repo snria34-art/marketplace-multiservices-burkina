@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/fcfa_text.dart';
 import '../data/follows_repository.dart';
 
 final followsRepositoryProvider = Provider<FollowsRepository?>((ref) {
@@ -172,7 +173,7 @@ class _FollowsPageState extends ConsumerState<FollowsPage> {
                               item['name']?.toString() ?? 'Produit',
                             ),
                             subtitle: Text(
-                              '${item['price']?.toString() ?? '0'} ${item['currency']?.toString() ?? 'XOF'}',
+                              fcfaText(item['price']),
                             ),
                             trailing: IconButton(
                               onPressed: () => _removeProduct(

@@ -5,8 +5,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../account/presentation/kyc_page.dart' show kycIdTypes, kycStatusLabel;
+import 'partner_directory.dart';
 
 /// Validation des vendeurs (et de leurs boutiques) et des livreurs.
+/// Chaque onglet donne les demandes, les partenaires validés, et ceux qui
+/// n'ont pas encore envoyé leurs documents.
 class AdminPartnersPage extends ConsumerStatefulWidget {
   const AdminPartnersPage({super.key});
 
@@ -17,6 +20,7 @@ class AdminPartnersPage extends ConsumerStatefulWidget {
 class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
   late Future<List<Map<String, dynamic>>> _sellers = _load('admin_pending_sellers');
   late Future<List<Map<String, dynamic>>> _couriers = _load('admin_pending_couriers');
+  late Future<List<Map<String, dynamic>>> _directory = _load('admin_partner_directory');
 
   Future<List<Map<String, dynamic>>> _load(String fn) async {
     final client = ref.read(supabaseProvider);
@@ -29,6 +33,7 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
   void _reload() => setState(() {
         _sellers = _load('admin_pending_sellers');
         _couriers = _load('admin_pending_couriers');
+        _directory = _load('admin_partner_directory');
       });
 
   Future<void> _decide({
@@ -64,6 +69,142 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
     }
   }
 
+  /// Carte d'une demande fournisseur : boutiques, pièces, validation ou refus.
+  Widget _sellerRequestCard(Map<String, dynamic> s) {
+    final shops = (s['shops'] as List? ?? const []).whereType<Map>().toList();
+    final docs = (s['documents'] as List? ?? const []).whereType<Map>().toList();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${s['business_name']}',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            Text('Tél. ${s['business_phone'] ?? '—'}'),
+            Text('Boutiques : ${shops.isEmpty ? 'aucune' : shops.map((e) => e['name']).join(', ')}'),
+            Text('Pièces : ${docs.isEmpty ? 'aucune' : docs.map((e) => e['type']).join(', ')}'),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: () => showPartnerIdentity(context, ref, '${s['user_id']}'),
+              icon: const Icon(Icons.badge_outlined),
+              label: const Text('Voir la fiche : téléphone, pièce, visage'),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                OutlinedButton(
+                  onPressed: () => _decide(
+                    fn: 'admin_review_seller',
+                    params: {'p_seller_id': s['seller_id']},
+                    approve: false,
+                    label: 'Refuser ce fournisseur',
+                  ),
+                  child: const Text('Refuser'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () => _decide(
+                    fn: 'admin_review_seller',
+                    params: {'p_seller_id': s['seller_id']},
+                    approve: true,
+                    label: 'Valider ce fournisseur',
+                  ),
+                  child: const Text('Valider'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Carte d'une boutique de l'annuaire : statut, boutiques, pièces manquantes.
+  Widget _sellerDirectoryCard(Map<String, dynamic> s) {
+    final shops = (s['shops'] as List? ?? const []).whereType<Map>().toList();
+    final shopsText = shops.isEmpty
+        ? 'aucune'
+        : shops.map((e) => '${e['name']} (${shopStatusLabel(e['status'])})').join(', ');
+    final missing = missingLabels(s);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${s['name']}',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            Text('Tél. ${s['phone'] ?? '—'} · ${verificationLabel(s['status'])}'),
+            Text('Boutiques : $shopsText'),
+            if (missing.isNotEmpty)
+              Text('Manque : ${missing.join(', ')}',
+                  style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: () => showPartnerIdentity(context, ref, '${s['user_id']}'),
+              icon: const Icon(Icons.badge_outlined),
+              label: const Text('Voir la fiche : téléphone, pièce, visage'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Carte d'une demande livreur : validation ou refus.
+  Widget _courierRequestCard(Map<String, dynamic> c) {
+    return Card(
+      child: ListTile(
+        onTap: () => showPartnerIdentity(context, ref, '${c['user_id']}'),
+        title: Text('${c['display_name']}'),
+        subtitle: Text('${c['vehicle_type']} • ${c['zone']} • ${c['phone']}'),
+        trailing: Wrap(
+          spacing: 4,
+          children: [
+            IconButton(
+              tooltip: 'Refuser',
+              icon: const Icon(Icons.close),
+              onPressed: () => _decide(
+                fn: 'admin_review_courier',
+                params: {'p_user_id': c['user_id']},
+                approve: false,
+                label: 'Refuser ce livreur',
+              ),
+            ),
+            IconButton(
+              tooltip: 'Valider',
+              icon: const Icon(Icons.check, color: Color(0xFF1FA83C)),
+              onPressed: () => _decide(
+                fn: 'admin_review_courier',
+                params: {'p_user_id': c['user_id']},
+                approve: true,
+                label: 'Valider ce livreur',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Ligne d'un livreur de l'annuaire : coordonnées, statut, pièces manquantes.
+  Widget _courierDirectoryCard(Map<String, dynamic> c) {
+    final missing = missingLabels(c);
+    return Card(
+      child: ListTile(
+        onTap: () => showPartnerIdentity(context, ref, '${c['user_id']}'),
+        title: Text('${c['name']}'),
+        subtitle: Text([
+          'Tél. ${c['phone'] ?? '—'} · ${verificationLabel(c['status'])}',
+          if (missing.isNotEmpty) 'Manque : ${missing.join(', ')}',
+        ].join('\n')),
+        trailing: const Icon(Icons.chevron_right),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
@@ -76,96 +217,56 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
         ),
         body: TabBarView(
           children: [
-            _List(
-              future: _sellers,
-              empty: 'Aucune demande fournisseur.',
-              builder: (s) {
-                final shops = (s['shops'] as List? ?? const []).whereType<Map>().toList();
-                final docs = (s['documents'] as List? ?? const []).whereType<Map>().toList();
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${s['business_name']}',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                        Text('Tél. ${s['business_phone'] ?? '—'}'),
-                        Text('Boutiques : ${shops.isEmpty ? 'aucune' : shops.map((e) => e['name']).join(', ')}'),
-                        Text('Pièces : ${docs.isEmpty ? 'aucune' : docs.map((e) => e['type']).join(', ')}'),
-                        const SizedBox(height: 6),
-                        OutlinedButton.icon(
-                          onPressed: () => showPartnerIdentity(context, ref, '${s['user_id']}'),
-                          icon: const Icon(Icons.badge_outlined),
-                          label: const Text('Voir la fiche : téléphone, pièce, visage'),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            OutlinedButton(
-                              onPressed: () => _decide(
-                                fn: 'admin_review_seller',
-                                params: {'p_seller_id': s['seller_id']},
-                                approve: false,
-                                label: 'Refuser ce fournisseur',
-                              ),
-                              child: const Text('Refuser'),
-                            ),
-                            const SizedBox(width: 8),
-                            FilledButton(
-                              onPressed: () => _decide(
-                                fn: 'admin_review_seller',
-                                params: {'p_seller_id': s['seller_id']},
-                                approve: true,
-                                label: 'Valider ce fournisseur',
-                              ),
-                              child: const Text('Valider'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-            _List(
-              future: _couriers,
-              empty: 'Aucune demande livreur.',
-              builder: (c) => Card(
-                child: ListTile(
-                  onTap: () => showPartnerIdentity(context, ref, '${c['user_id']}'),
-                  title: Text('${c['display_name']}'),
-                  subtitle: Text('${c['vehicle_type']} • ${c['zone']} • ${c['phone']}'),
-                  trailing: Wrap(
-                    spacing: 4,
-                    children: [
-                      IconButton(
-                        tooltip: 'Refuser',
-                        icon: const Icon(Icons.close),
-                        onPressed: () => _decide(
-                          fn: 'admin_review_courier',
-                          params: {'p_user_id': c['user_id']},
-                          approve: false,
-                          label: 'Refuser ce livreur',
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Valider',
-                        icon: const Icon(Icons.check, color: Color(0xFF1FA83C)),
-                        onPressed: () => _decide(
-                          fn: 'admin_review_courier',
-                          params: {'p_user_id': c['user_id']},
-                          approve: true,
-                          label: 'Valider ce livreur',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            _Segments(segments: [
+              ('Demandes', _List(
+                future: _sellers,
+                empty: 'Aucune demande fournisseur.',
+                builder: _sellerRequestCard,
+              )),
+              ('Approuvées', _List(
+                future: _directory,
+                keep: isApprovedSeller,
+                empty: 'Aucune boutique approuvée.',
+                builder: _sellerDirectoryCard,
+              )),
+              ('Sans documents', _List(
+                future: _directory,
+                keep: isSellerMissingDocs,
+                empty: 'Aucune boutique en manque de documents.',
+                builder: _sellerDirectoryCard,
+              )),
+              ('Refusées', _List(
+                future: _directory,
+                keep: isRejectedSeller,
+                empty: 'Aucune boutique refusée.',
+                builder: _sellerDirectoryCard,
+              )),
+            ]),
+            _Segments(segments: [
+              ('Demandes', _List(
+                future: _couriers,
+                empty: 'Aucune demande livreur.',
+                builder: _courierRequestCard,
+              )),
+              ('Approuvés', _List(
+                future: _directory,
+                keep: isApprovedCourier,
+                empty: 'Aucun livreur approuvé.',
+                builder: _courierDirectoryCard,
+              )),
+              ('Sans documents', _List(
+                future: _directory,
+                keep: isCourierMissingDocs,
+                empty: 'Aucun livreur en manque de documents.',
+                builder: _courierDirectoryCard,
+              )),
+              ('Refusés', _List(
+                future: _directory,
+                keep: isRejectedCourier,
+                empty: 'Aucun livreur refusé.',
+                builder: _courierDirectoryCard,
+              )),
+            ]),
           ],
         ),
       ),
@@ -173,12 +274,55 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
   }
 }
 
+/// Une liste à la fois, choisie par boutons (sans changer d'onglet).
+class _Segments extends StatefulWidget {
+  const _Segments({required this.segments});
+
+  final List<(String, Widget)> segments;
+
+  @override
+  State<_Segments> createState() => _SegmentsState();
+}
+
+class _SegmentsState extends State<_Segments> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: Wrap(
+            spacing: 8,
+            children: [
+              for (final entry in widget.segments.indexed)
+                ChoiceChip(
+                  label: Text(entry.$2.$1),
+                  selected: _index == entry.$1,
+                  onSelected: (_) => setState(() => _index = entry.$1),
+                ),
+            ],
+          ),
+        ),
+        Expanded(child: widget.segments[_index].$2),
+      ],
+    );
+  }
+}
+
 class _List extends StatelessWidget {
-  const _List({required this.future, required this.empty, required this.builder});
+  const _List({
+    required this.future,
+    required this.empty,
+    required this.builder,
+    this.keep,
+  });
 
   final Future<List<Map<String, dynamic>>> future;
   final String empty;
   final Widget Function(Map<String, dynamic>) builder;
+  final bool Function(Map<String, dynamic>)? keep;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +335,8 @@ class _List extends StatelessWidget {
         if (snapshot.hasError) {
           return Center(child: Text('Chargement impossible : ${snapshot.error}'));
         }
-        final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+        final all = snapshot.data ?? const <Map<String, dynamic>>[];
+        final rows = keep == null ? all : all.where(keep!).toList();
         if (rows.isEmpty) return Center(child: Text(empty));
         return ListView.separated(
           padding: const EdgeInsets.all(12),
