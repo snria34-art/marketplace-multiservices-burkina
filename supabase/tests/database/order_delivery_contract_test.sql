@@ -100,7 +100,7 @@ select ok(
   has_function_privilege('service_role', 'public.complete_refund(uuid,text)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'public.complete_refund(uuid,text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.complete_refund(uuid,text)', 'EXECUTE')
-  and position('if v_refund.status=''COMPLETED'' then' in pg_get_functiondef('public.complete_refund(uuid,text)'::regprocedure)) > 0
+  and position('if v_refund.status = ''COMPLETED'' then' in pg_get_functiondef('public.complete_refund(uuid,text)'::regprocedure)) > 0
   and position('for update' in pg_get_functiondef('public.complete_refund(uuid,text)'::regprocedure)) > 0,
   'refund completion remains service-role-only, idempotent and row-locked'
 );
