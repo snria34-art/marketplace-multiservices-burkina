@@ -2,6 +2,7 @@
 /// Les lignes viennent de la fonction admin_partner_directory : une ligne par
 /// boutique (kind = SELLER) ou par livreur (kind = COURIER), avec la liste des
 /// pièces manquantes (champ « missing »).
+library;
 
 bool isApprovedSeller(Map<String, dynamic> row) =>
     row['kind'] == 'SELLER' && row['status'] == 'VERIFIED';
