@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import 'widgets/seller_documents_section.dart';
 
 class SellerSettingsPage extends ConsumerStatefulWidget {
   const SellerSettingsPage({super.key});
@@ -168,6 +169,7 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
               const Text(
                 'Le statut de vérification reste contrôlé par l’administration. Le vendeur ne peut pas le modifier depuis l’application.',
               ),
+              SellerDossierSection(sellerId: seller['id'].toString()),
             ],
           );
         },
