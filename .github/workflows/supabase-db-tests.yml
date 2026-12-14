@@ -37,7 +37,9 @@ jobs:
         run: supabase db reset
 
       - name: Run database and RLS tests
-        run: supabase test db
+        # Seuls les tests pgTAP de supabase/tests/database sont automatiques ; les
+        # scénarios de supabase/tests/manual se lancent à la main.
+        run: supabase test db supabase/tests/database
 
       - name: Stop local Supabase
         if: always()
