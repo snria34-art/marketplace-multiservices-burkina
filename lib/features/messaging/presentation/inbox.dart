@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
+import '../../shop/presentation/shop_logo.dart';
 
 /// Fils officiels de la boîte « Messages » (comme Pinduoduo).
 class InboxCategory {
@@ -385,11 +386,9 @@ class _ShopAvatar extends StatelessWidget {
           : Text(initial, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF2F6FDB))),
     );
     final url = logoUrl;
-    if (url == null || !url.startsWith('http')) return fallback;
+    if (url == null || url.trim().isEmpty) return fallback;
     return ClipOval(
-      child: Image.network(url, width: 54, height: 54, fit: BoxFit.cover,
-          cacheWidth: 216,
-          errorBuilder: (_, _, _) => fallback),
+      child: ShopLogoImage(raw: url, width: 54, height: 54, fallback: fallback),
     );
   }
 }

@@ -1,8 +1,14 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../shop/presentation/shop_logo.dart';
+import '../domain/seller_documents.dart';
 
 class SellerShopPage extends ConsumerStatefulWidget {
   const SellerShopPage({super.key});
@@ -133,10 +139,44 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
     }
   }
 
+  /// Envoie la photo du logo dans « shop-media » (boutique existante seulement) et
+  /// renvoie son chemin ; le chemin est enregistré avec la boutique.
+  Future<({String path, Uint8List bytes})?> _pickShopLogo(String shopId) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return null;
+    final photo = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 512,
+      maxHeight: 512,
+      imageQuality: 85,
+    );
+    if (photo == null) return null;
+    final bytes = await photo.readAsBytes();
+    final extension = imageExtension(photo.path);
+    final path = shopLogoPath(
+      shopId: shopId,
+      stamp: DateTime.now().millisecondsSinceEpoch,
+      extension: extension,
+    );
+    await client.storage.from('shop-media').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: imageMimeType(extension),
+            upsert: false,
+          ),
+        );
+    return (path: path, bytes: bytes);
+  }
+
   Future<void> _edit(Map<String, dynamic>? current) async {
+    final shopId = current?['id']?.toString();
     final form = await showDialog<_ShopForm>(
       context: context,
-      builder: (_) => _ShopDialog(current: current),
+      builder: (_) => _ShopDialog(
+        current: current,
+        onPickLogo: shopId == null ? null : () => _pickShopLogo(shopId),
+      ),
     );
     if (!mounted || form == null) return;
 
@@ -317,9 +357,12 @@ class _ShopForm {
 }
 
 class _ShopDialog extends StatefulWidget {
-  const _ShopDialog({this.current});
+  const _ShopDialog({this.current, this.onPickLogo});
 
   final Map<String, dynamic>? current;
+
+  /// Envoie une photo de logo ; absent pour une boutique pas encore créée.
+  final Future<({String path, Uint8List bytes})?> Function()? onPickLogo;
 
   @override
   State<_ShopDialog> createState() => _ShopDialogState();
@@ -332,6 +375,8 @@ class _ShopDialogState extends State<_ShopDialog> {
   late final TextEditingController _address;
   late final TextEditingController _logo;
   late final TextEditingController _cover;
+  Uint8List? _logoBytes;
+  bool _pickingLogo = false;
 
   @override
   void initState() {
@@ -355,6 +400,28 @@ class _ShopDialogState extends State<_ShopDialog> {
     _logo.dispose();
     _cover.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickLogo() async {
+    final pick = widget.onPickLogo;
+    if (pick == null || _pickingLogo) return;
+    setState(() => _pickingLogo = true);
+    try {
+      final picked = await pick();
+      if (picked != null && mounted) {
+        setState(() {
+          _logo.text = picked.path;
+          _logoBytes = picked.bytes;
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Logo refusé : $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _pickingLogo = false);
+    }
   }
 
   @override
@@ -391,9 +458,41 @@ class _ShopDialogState extends State<_ShopDialog> {
               decoration: const InputDecoration(labelText: 'Adresse'),
             ),
             const SizedBox(height: 8),
-            TextField(
-              controller: _logo,
-              decoration: const InputDecoration(labelText: 'URL du logo'),
+            Row(
+              children: [
+                SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: _logoBytes != null
+                        ? Image.memory(_logoBytes!, fit: BoxFit.cover)
+                        : ShopLogoImage(
+                            raw: _logo.text,
+                            fallback: const ColoredBox(
+                              color: Color(0xFFF1F1F1),
+                              child: Icon(Icons.storefront_outlined),
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: widget.onPickLogo == null || _pickingLogo
+                        ? null
+                        : _pickLogo,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: Text(
+                      widget.onPickLogo == null
+                          ? 'Logo : après l’enregistrement'
+                          : _pickingLogo
+                              ? 'Envoi du logo…'
+                              : 'Choisir le logo',
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             TextField(

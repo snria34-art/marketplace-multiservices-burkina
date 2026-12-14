@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/repository_providers.dart';
+import '../../../../core/format/fcfa_text.dart';
 import '../../../restaurants/presentation/restaurants_page.dart'
     show restaurantRepositoryProvider;
 
@@ -257,7 +258,7 @@ class _DishRow extends StatelessWidget {
               ),
             ),
             Text(
-              '${dish['price'] ?? 0} XOF',
+              fcfaText(dish['price']),
               style: const TextStyle(
                 color: Color(0xFFE5322D),
                 fontWeight: FontWeight.w600,
@@ -376,7 +377,7 @@ class _HomeDealsStripState extends ConsumerState<HomeDealsStrip> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${deal['price']} F',
+                          fcfaText(deal['price']),
                           style: const TextStyle(
                             color: Color(0xFFE5322D),
                             fontWeight: FontWeight.w800,

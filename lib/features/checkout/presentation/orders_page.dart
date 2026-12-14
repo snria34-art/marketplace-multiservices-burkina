@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import 'unpaid_countdown.dart';
@@ -198,7 +199,9 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                       ],
                     ),
                     trailing: Text(
-                      '${order['total']?.toString() ?? '0'} ${order['currency']?.toString() ?? 'XOF'}',
+                      order['currency'] == null || order['currency'] == 'XOF'
+                          ? fcfaText(order['total'])
+                          : '${order['total']?.toString() ?? '0'} ${order['currency']}',
                     ),
                     onTap: orderId.isNotEmpty
                         ? () => context.push('/orders/$orderId')

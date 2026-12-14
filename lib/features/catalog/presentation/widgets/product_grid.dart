@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/navigation/app_navigation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -69,10 +70,12 @@ Future<void> addProductToCart(
   } catch (error) {
     final text = error.toString();
     if (text.contains('variant_required')) {
-      // Taille, couleur… à choisir sur la fiche produit.
+      // Taille, couleur… à choisir sur la fiche produit : le message reste
+      // affiché à l'arrivée sur la fiche.
       messenger.showSnackBar(
         const SnackBar(content: Text('Choisissez d’abord la taille ou le modèle.')),
       );
+      SnackBarResetObserver.keepSnackBarsOnNextPage();
       if (context.mounted) context.push('/product/${product['id']}');
       return;
     }

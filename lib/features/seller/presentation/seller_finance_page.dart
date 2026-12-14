@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -128,7 +129,7 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
                     child: ListTile(
                       leading: const Icon(Icons.payments_outlined),
                       title: Text(
-                        '${row['amount']?.toString() ?? '0'} ${row['currency']?.toString() ?? 'XOF'}',
+                        fcfaText(row['amount']),
                       ),
                       subtitle: Text(
                         '${row['provider']?.toString() ?? '-'} • ${_payoutLabels[row['status']] ??
@@ -152,7 +153,7 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
                       '-'),
                   subtitle: Text(_date(row['created_at'])),
                   trailing: Text(
-                    '${row['amount']?.toString() ?? '0'} FCFA',
+                    fcfaText(row['amount']),
                   ),
                 ),
               ),
@@ -211,7 +212,7 @@ class _BalanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = breakdown;
-    String f(Object? v) => '${v ?? 0} FCFA';
+    String f(Object? v) => fcfaText(v);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),

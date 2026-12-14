@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
 
 /// Libellé français d'un statut de remboursement.
@@ -99,7 +100,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                     Expanded(
                       child: _Tile(
                         label: 'Remboursé',
-                        value: '${totals.received.round()} FCFA',
+                        value: fcfaText(totals.received),
                         color: const Color(0xFF1A9A3C),
                       ),
                     ),
@@ -107,7 +108,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                     Expanded(
                       child: _Tile(
                         label: 'En cours',
-                        value: '${totals.pending.round()} FCFA',
+                        value: fcfaText(totals.pending),
                         color: const Color(0xFFE08A00),
                       ),
                     ),
@@ -123,7 +124,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.currency_exchange),
-                      title: Text('${num.tryParse('${row['amount']}')?.round() ?? 0} FCFA'),
+                      title: Text(fcfaText(row['amount'])),
                       subtitle: Text(
                         '${refundStatusLabel(row['status']?.toString())} · ${_date(row['created_at'])}'
                         '${(row['reason']?.toString() ?? '').isEmpty ? '' : '\n${row['reason']}'}',

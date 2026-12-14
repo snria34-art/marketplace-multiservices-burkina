@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
@@ -232,7 +233,7 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
                                       'Prestataire') +
                                   (price == null
                                       ? ''
-                                      : ' • $price XOF'),
+                                      : ' • ${fcfaText(price)}'),
                             ),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => _requestService(service),

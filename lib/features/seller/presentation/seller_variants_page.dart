@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'seller_products_page.dart' show sellerProductsRepositoryProvider;
 
 /// Vendeur : conditionnements (variantes avec photo, prix, stock),
@@ -277,7 +278,7 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
                           subtitle: Text(tiers.isEmpty
                               ? 'Aucun prix de gros'
                               : tiers
-                                  .map((t) => 'dès ${t['min_qty']} : −${t['discount_percent']} %')
+                                  .map((t) => 'dès ${t['min_qty']} : −${percentText(t['discount_percent'])} %')
                                   .join('\n')),
                           trailing: const Icon(Icons.edit_outlined),
                           onTap: _busy ? null : _editRules,

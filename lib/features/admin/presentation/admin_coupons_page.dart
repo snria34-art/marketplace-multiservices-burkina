@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
+import '../../../core/format/fcfa_text.dart';
 
 /// Coupons plateforme : la remise est payée par la plateforme (charge),
 /// utilisable dans toutes les boutiques.
@@ -330,7 +331,7 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
                     ),
                     subtitle: Text(
                       'Filleuls ${_referral?['referrals'] ?? 0} • récompensés '
-                      '${_referral?['rewarded'] ?? 0} • coût ${_referral?['cost'] ?? 0} FCFA',
+                      '${_referral?['rewarded'] ?? 0} • coût ${fcfaText(_referral?['cost'] ?? 0)}',
                     ),
                     trailing: const Icon(Icons.edit_outlined),
                     onTap: _editReferral,
@@ -351,10 +352,10 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
                       onChanged: (v) => _toggle(c, v),
                       title: Text('${c['code']}'),
                       subtitle: Text(
-                        '${c['discount_type'] == 'PERCENT' ? '−${c['discount_value']} %' : '−${c['discount_value']} FCFA'}'
-                        ' • min ${c['min_order_amount']} FCFA'
+                        '${c['discount_type'] == 'PERCENT' ? '−${percentText(c['discount_value'])} %' : '−${fcfaText(c['discount_value'])}'}'
+                        ' • min ${fcfaText(c['min_order_amount'])}'
                         '\nUtilisé ${c['used_count']}/${c['max_uses'] ?? '∞'}'
-                        ' • Coût ${c['cost']} FCFA'
+                        ' • Coût ${fcfaText(c['cost'])}'
                         '\nFin : ${(c['ends_at'] ?? '').toString().split('T').first}',
                       ),
                       isThreeLine: true,

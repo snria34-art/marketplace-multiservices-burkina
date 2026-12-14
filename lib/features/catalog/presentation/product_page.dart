@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'widgets/product_grid.dart';
 import 'widgets/variant_picker_sheet.dart';
@@ -17,6 +18,7 @@ import '../../growth/presentation/growth_pages.dart' show ShopBadgesRow;
 import '../../seller/presentation/seller_vacation_page.dart' show shopOnVacation, vacationLabel;
 import '../../marketing/presentation/marketing_widgets.dart';
 import 'widgets/product_illustration.dart';
+import '../../shop/presentation/shop_logo.dart';
 import '../../samples/presentation/sample_pages.dart' show SampleRequestCard;
 import '../../resellers/presentation/reseller_pages.dart' show ResellerPickCard;
 
@@ -323,6 +325,10 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         dish: dish,
       );
       if (!mounted || !added) return;
+      if (thenOpenCart) {
+        context.push('/cart');
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Plat ajouté au panier.'),
@@ -446,6 +452,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     final shop = p['shops'] is Map
         ? Map<String, dynamic>.from(p['shops'] as Map)
         : const <String, dynamic>{};
+    final logo = shop['logo_url']?.toString() ?? '';
     final description = p['description']?.toString().trim() ?? '';
     final expiry = p['is_expirable'] == true ? p['expiry_date']?.toString() : null;
 
@@ -678,51 +685,103 @@ class _ProductPageState extends ConsumerState<ProductPage> {
           SliverToBoxAdapter(
             child: _QuestionsSection(productId: widget.productId),
           ),
-          // ---- Boutique
+          // ---- Boutique : carte cliquable (logo, badges, retour)
           SliverToBoxAdapter(
             child: Container(
               margin: const EdgeInsets.only(top: 8),
-              color: Colors.white,
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2F6FDB),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.storefront,
-                        color: Colors.white, size: 30),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
+              child: Material(
+                color: Colors.white,
+                child: InkWell(
+                  onTap: shop['id'] == null
+                      ? null
+                      : () => context.push('/boutique/${shop['id']}'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          shop['name']?.toString() ?? 'Boutique',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
+                        Row(
+                          children: [
+                            Container(
+                              width: 60,
+                              height: 60,
+                              clipBehavior: Clip.antiAlias,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2F6FDB),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: ShopLogoImage(
+                                raw: logo,
+                                width: 60,
+                                height: 60,
+                                fallback: const Icon(Icons.storefront,
+                                    color: Colors.white, size: 30),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    shop['name']?.toString() ?? 'Boutique',
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (shop['id'] != null)
+                                    ShopBadgesRow(shopId: '${shop['id']}'),
+                                  if (shopOnVacation(Map<String, dynamic>.from(shop)))
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        '🏖 Boutique en pause ${vacationLabel(Map<String, dynamic>.from(shop))}'
+                                        '${(shop['vacation_message'] ?? '').toString().isEmpty ? '' : ' · ${shop['vacation_message']}'}',
+                                        style: const TextStyle(
+                                            color: Colors.deepOrange,
+                                            fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            if (shop['id'] != null) ...[
+                              const SizedBox(width: 4),
+                              const Text('Voir la boutique',
+                                  style: TextStyle(color: _C.muted, fontSize: 13)),
+                              const Icon(Icons.chevron_right, color: _C.muted),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _C.page,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.assignment_return_outlined,
+                                  size: 18, color: _C.green),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Retour possible dans les 7 jours suivant la livraison, si l’article est en bon état.',
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        if (shop['id'] != null) ShopBadgesRow(shopId: '${shop['id']}'),
-                        if (shopOnVacation(Map<String, dynamic>.from(shop)))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              '🏖 Boutique en pause ${vacationLabel(Map<String, dynamic>.from(shop))}'
-                              '${(shop['vacation_message'] ?? '').toString().isEmpty ? '' : ' · ${shop['vacation_message']}'}',
-                              style: const TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.w600),
-                            ),
-                          ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -786,7 +845,11 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             price: price,
             groupPrice: offerGroupPrice,
             busy: _busy,
-            onShop: () => context.push('/follows'),
+            onShop: shop['id'] == null
+                ? null
+                : () => context.push('/boutique/${shop['id']}'),
+            favorite: _favorite == true,
+            onFavorite: _toggleFavorite,
             onCart: () => context.push('/cart'),
             onSupport: () => shop['id'] == null
                 ? context.push('/messages')
@@ -1351,11 +1414,11 @@ class _CouponStrip extends StatelessWidget {
     final value = num.tryParse('${c['discount_value']}') ?? 0;
     final min = num.tryParse('${c['min_order_amount']}') ?? 0;
     final off = c['discount_type'] == 'PERCENT'
-        ? '−${value.round()} %'
-        : '−${_xof(value)} F';
+        ? '−${percentText(value)} %'
+        : '−${fcfaText(value)}';
     final scope = c['scope'] == 'PLATFORM' ? 'Plateforme' : 'Boutique';
     final first = c['first_order_only'] == true ? ' (1re commande)' : '';
-    return (min > 0 ? '$scope $off dès ${_xof(min)} F' : '$scope $off sans minimum') + first;
+    return (min > 0 ? '$scope $off dès ${fcfaText(min)}' : '$scope $off sans minimum') + first;
   }
 
   @override
@@ -1420,7 +1483,7 @@ class _BuyOptionsBar extends StatelessWidget {
       if (variants.isNotEmpty) '${variants.length} conditionnement(s)',
       if (min > 1) 'Minimum $min',
       if (tiers.isNotEmpty)
-        'Jusqu’à −${(tiers.last as Map)['discount_percent']} % dès ${(tiers.last as Map)['min_qty']}',
+        'Jusqu’à −${percentText((tiers.last as Map)['discount_percent'])} % dès ${(tiers.last as Map)['min_qty']}',
     ];
     return Material(
       color: Colors.white,
@@ -1447,13 +1510,15 @@ class _BuyOptionsBar extends StatelessWidget {
   }
 }
 
-/// Barre d'achat : Boutique · Panier · Service client · Achat seul · Groupe.
+/// Barre d'achat : Boutique · Favori · Panier · Service client · Achat · Groupe.
 class _BuyBar extends StatelessWidget {
   const _BuyBar({
     required this.price,
     required this.groupPrice,
     required this.busy,
     required this.onShop,
+    required this.favorite,
+    required this.onFavorite,
     required this.onCart,
     required this.onSupport,
     required this.onBuyAlone,
@@ -1473,7 +1538,11 @@ class _BuyBar extends StatelessWidget {
   final Object? price;
   final Object? groupPrice;
   final bool busy;
-  final VoidCallback onShop;
+  /// Ouvre la boutique du produit ; null si la boutique est inconnue.
+  final VoidCallback? onShop;
+  /// Produit déjà en favoris : cœur plein, en rouge.
+  final bool favorite;
+  final VoidCallback onFavorite;
   final VoidCallback onCart;
   final VoidCallback onSupport;
   final VoidCallback onBuyAlone;
@@ -1485,14 +1554,16 @@ class _BuyBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget small(IconData icon, String label, VoidCallback onTap) => Expanded(
+    Widget small(IconData icon, String label, VoidCallback? onTap,
+            {Color? color}) =>
+        Expanded(
           flex: 2,
           child: InkWell(
             onTap: onTap,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 26, color: const Color(0xFF555555)),
+                Icon(icon, size: 26, color: color ?? const Color(0xFF555555)),
                 const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -1553,6 +1624,12 @@ class _BuyBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               small(Icons.storefront_outlined, 'Boutique', onShop),
+              small(
+                favorite ? Icons.favorite : Icons.favorite_border,
+                'Favori',
+                onFavorite,
+                color: favorite ? _C.red : null,
+              ),
               small(Icons.shopping_cart_outlined, 'Panier', onCart),
               small(Icons.support_agent, 'Service', onSupport),
               if (dishMode)

@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
@@ -812,7 +813,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            '💵 À encaisser : ${_cashToCollect['${item['package_id']}']!.round()} FCFA '
+                            '💵 À encaisser : ${fcfaText(_cashToCollect['${item['package_id']}'])} '
                             '(espèces ou Mobile Money) avant de remettre le colis.',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),

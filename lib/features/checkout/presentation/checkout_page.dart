@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
+import '../../../core/format/fcfa_text.dart';
+import '../../../core/navigation/app_navigation.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
@@ -375,6 +377,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             content: Text('Commande confirmée : vous payerez à la livraison.'),
           ),
         );
+        SnackBarResetObserver.keepSnackBarsOnNextPage();
         context.go('/orders/$orderId');
         return;
       }
@@ -416,6 +419,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           ),
         ),
       );
+      SnackBarResetObserver.keepSnackBarsOnNextPage();
       context.go('/orders/$orderId');
     } catch (error) {
       if (!mounted) return;
@@ -675,7 +679,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               Card(
                 child: ListTile(
                   title: Text(
-                    fee == null ? 'Devis non calculé' : '$fee XOF',
+                    fee == null ? 'Devis non calculé' : fcfaText(fee),
                   ),
                   subtitle: Text(
                     distance == null
@@ -751,8 +755,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       Expanded(
                         child: Text(
                           'Remise ${_couponPreview!['scope'] == 'PLATFORM' ? 'plateforme' : 'boutique'} : '
-                          '−${_couponPreview!['discount']} FCFA'
-                          '${_quote?['customer_fee'] == null ? '' : '\nÀ payer : ${(num.tryParse('${_couponPreview!['subtotal']}') ?? 0) + (num.tryParse('${_quote!['customer_fee']}') ?? 0) - (num.tryParse('${_couponPreview!['discount']}') ?? 0)} FCFA (livraison comprise)'}',
+                          '−${fcfaText(_couponPreview!['discount'])}'
+                          '${_quote?['customer_fee'] == null ? '' : '\nÀ payer : ${fcfaText((num.tryParse('${_couponPreview!['subtotal']}') ?? 0) + (num.tryParse('${_quote!['customer_fee']}') ?? 0) - (num.tryParse('${_couponPreview!['discount']}') ?? 0))} (livraison comprise)'}',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -791,7 +795,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         title: const Text('Payer à la livraison'),
                         subtitle: Text(
                           'En espèces ou Mobile Money au livreur. Commandes d’une seule '
-                          'boutique jusqu’à ${_cod['max_amount'] ?? 50000} FCFA.',
+                          'boutique jusqu’à ${fcfaText(_cod['max_amount'] ?? 50000)}.',
                         ),
                       ),
                   ],
@@ -851,8 +855,8 @@ class _GroupBuyNotice extends StatelessWidget {
                   ),
             ),
             const SizedBox(height: 6),
-            if (price != null) Text('Prix groupé : $price'),
-            if (total != null) Text('Total avec livraison : $total FCFA'),
+            if (price != null) Text('Prix groupé : ${fcfaText(price)}'),
+            if (total != null) Text('Total avec livraison : ${fcfaText(total)}'),
             const SizedBox(height: 6),
             Text(
               joining

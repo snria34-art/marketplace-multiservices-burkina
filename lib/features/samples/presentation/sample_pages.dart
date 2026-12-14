@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../seller/presentation/seller_products_page.dart' show sellerProductsRepositoryProvider;
 
@@ -96,7 +97,7 @@ class _SampleRequestCardState extends ConsumerState<SampleRequestCard> {
       child: ListTile(
         leading: const Icon(Icons.inventory_2_outlined),
         title: const Text('Échantillon disponible'),
-        subtitle: Text('Prix de l’échantillon : ${price.round()} FCFA, fixé par le vendeur.'),
+        subtitle: Text('Prix de l’échantillon : ${fcfaText(price)}, fixé par le vendeur.'),
         trailing: OutlinedButton(onPressed: _ask, child: const Text('Demander')),
       ),
     );

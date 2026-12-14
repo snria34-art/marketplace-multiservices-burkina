@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/format/fcfa_text.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -799,7 +800,7 @@ class _VerticalDiscoveryPageState
                         contentPadding: EdgeInsets.zero,
                         title: Text(listing['name']?.toString() ?? 'Annonce'),
                         subtitle: Text(
-                          '${listing['price']?.toString() ?? '-'} XOF / ${listing['unit']?.toString() ?? '-'}\nStock libre : ${listing['available_quantity']?.toString() ?? '0'}\nRéservé : ${listing['reserved_quantity']?.toString() ?? '0'}\nStatut : ${listing['active'] == true ? 'Visible' : 'Masquée'}',
+                          '${listing['price'] == null ? '-' : fcfaText(listing['price'])} / ${listing['unit']?.toString() ?? '-'}\nStock libre : ${listing['available_quantity']?.toString() ?? '0'}\nRéservé : ${listing['reserved_quantity']?.toString() ?? '0'}\nStatut : ${listing['active'] == true ? 'Visible' : 'Masquée'}',
                         ),
                         trailing: IconButton(
                           tooltip: 'Modifier l’annonce',
@@ -876,7 +877,7 @@ class _VerticalDiscoveryPageState
                   contentPadding: EdgeInsets.zero,
                   title: Text(order['listing_name']?.toString() ?? 'Produit agricole'),
                   subtitle: Text(
-                    '${order['quantity']?.toString() ?? '-'} ${order['unit']?.toString() ?? ''} • ${order['total_amount']?.toString() ?? '-'} XOF\nVendeur : ${order['seller_name']?.toString() ?? 'Vendeur'}\nStatut : ${_agricultureStatus(status)}',
+                    '${order['quantity']?.toString() ?? '-'} ${order['unit']?.toString() ?? ''} • ${order['total_amount'] == null ? '-' : fcfaText(order['total_amount'])}\nVendeur : ${order['seller_name']?.toString() ?? 'Vendeur'}\nStatut : ${_agricultureStatus(status)}',
                   ),
                   trailing: ['REQUESTED', 'ACCEPTED'].contains(status)
                       ? IconButton(
@@ -936,7 +937,7 @@ class _VerticalDiscoveryPageState
                   contentPadding: EdgeInsets.zero,
                   title: Text(order['listing_name']?.toString() ?? 'Produit agricole'),
                   subtitle: Text(
-                    '${order['quantity']?.toString() ?? '-'} ${order['unit']?.toString() ?? ''} • ${order['total_amount']?.toString() ?? '-'} XOF\nÉtat : ${_agricultureStatus(status)}',
+                    '${order['quantity']?.toString() ?? '-'} ${order['unit']?.toString() ?? ''} • ${fcfaOrDash(order['total_amount'])}\nÉtat : ${_agricultureStatus(status)}',
                   ),
                   trailing: status == 'REQUESTED'
                       ? Wrap(
@@ -1260,7 +1261,7 @@ class _VerticalDiscoveryPageState
                     order['product_name']?.toString() ?? 'Produit de santé',
                   ),
                   subtitle: Text(
-                    '${order['provider_name']?.toString() ?? 'Pharmacie'}\nQuantité : ${order['quantity']?.toString() ?? '-'}\nTotal : ${order['total_amount']?.toString() ?? '-'} XOF\nStatut : ${_healthOrderStatus(status)}${order['review_note'] == null ||
+                    '${order['provider_name']?.toString() ?? 'Pharmacie'}\nQuantité : ${order['quantity']?.toString() ?? '-'}\nTotal : ${fcfaOrDash(order['total_amount'])}\nStatut : ${_healthOrderStatus(status)}${order['review_note'] == null ||
                             order['review_note'].toString().isEmpty
                         ? ''
                         : '\nNote pharmacie : ${order['review_note']}'}',
@@ -1458,7 +1459,7 @@ class _VerticalDiscoveryPageState
                       contentPadding: EdgeInsets.zero,
                       title: Text(order['product_name']?.toString() ?? 'Produit de santé'),
                       subtitle: Text(
-                        '${order['quantity']?.toString() ?? '-'} unité(s) • ${order['total_amount']?.toString() ?? '-'} XOF\nStatut : ${_healthOrderStatus(status)}${requiresPrescription
+                        '${order['quantity']?.toString() ?? '-'} unité(s) • ${fcfaOrDash(order['total_amount'])}\nStatut : ${_healthOrderStatus(status)}${requiresPrescription
                             ? '\nOrdonnance obligatoire'
                             : '\nSans ordonnance'}',
                       ),
@@ -1734,7 +1735,7 @@ class _VerticalDiscoveryPageState
                         contentPadding: EdgeInsets.zero,
                         title: Text(product['name']?.toString() ?? 'Produit'),
                         subtitle: Text(
-                          '${product['price']?.toString() ?? '-'} XOF\nStock libre : ${product['available_quantity']?.toString() ?? '0'}\nRéservé : ${product['reserved_quantity']?.toString() ?? '0'}\nPrescription : ${product['requires_prescription'] == true ? 'Oui' : 'Non'}\nStatut : ${product['active'] == true ? 'Visible' : 'Masqué'}',
+                          '${fcfaOrDash(product['price'])}\nStock libre : ${product['available_quantity']?.toString() ?? '0'}\nRéservé : ${product['reserved_quantity']?.toString() ?? '0'}\nPrescription : ${product['requires_prescription'] == true ? 'Oui' : 'Non'}\nStatut : ${product['active'] == true ? 'Visible' : 'Masqué'}',
                         ),
                         trailing: IconButton(
                           tooltip: 'Modifier le produit',
@@ -1842,7 +1843,7 @@ class _VerticalDiscoveryPageState
                           return Card(
                             margin: const EdgeInsets.only(left: 8, bottom: 8),
                             child: ListTile(
-                              title: Text('Devis : ${quote['amount']?.toString() ?? '-'} ${quote['currency']?.toString() ?? 'XOF'}'),
+                              title: Text('Devis : ${fcfaOrDash(quote['amount'])}'),
                               subtitle: Text(
                                 _professionalStatus(quote['status']?.toString() ?? '-') +
                                 (quote['message'] == null ? '' : '\n${quote['message']}'),
@@ -1947,7 +1948,7 @@ class _VerticalDiscoveryPageState
                   contentPadding: EdgeInsets.zero,
                   title: Text(request['profession']?.toString() ?? 'Prestation'),
                   subtitle: Text(
-                    'Statut : ${_professionalStatus(status)}${request['scheduled_at'] == null ? '' : '\nDate souhaitée : ${request['scheduled_at']}'}\nBesoin : ${request['description']?.toString() ?? '-'}${quoteStatus == null ? '' : '\nVotre devis : ${request['quote_amount']?.toString() ?? '-'} ${request['quote_currency']?.toString() ?? 'XOF'} (${_professionalStatus(quoteStatus)})'}',
+                    'Statut : ${_professionalStatus(status)}${request['scheduled_at'] == null ? '' : '\nDate souhaitée : ${request['scheduled_at']}'}\nBesoin : ${request['description']?.toString() ?? '-'}${quoteStatus == null ? '' : '\nVotre devis : ${fcfaOrDash(request['quote_amount'])} (${_professionalStatus(quoteStatus)})'}',
                   ),
                   isThreeLine: true,
                   trailing: status == 'REQUESTED'
@@ -2039,7 +2040,7 @@ class _VerticalDiscoveryPageState
                   subtitle: Text(
                     'Statut : $status'
                     '${scheduledAt == null ? '' : '\nPrévu : $scheduledAt'}'
-                    '${booking['agreed_amount'] == null ? '' : '\nMontant : ${booking['agreed_amount']} XOF'}',
+                    '${booking['agreed_amount'] == null ? '' : '\nMontant : ${fcfaText(booking['agreed_amount'])}'}',
                   ),
                   trailing: status == 'REQUESTED'
                       ? IconButton(
@@ -2112,7 +2113,7 @@ class _VerticalDiscoveryPageState
                   subtitle: Text(
                     'Statut : $status'
                     '${scheduledAt == null ? '' : '\nDate demandée : $scheduledAt'}'
-                    '${booking['agreed_amount'] == null ? '' : '\nMontant convenu : ${booking['agreed_amount']} XOF'}',
+                    '${booking['agreed_amount'] == null ? '' : '\nMontant convenu : ${fcfaText(booking['agreed_amount'])}'}',
                   ),
                   isThreeLine: true,
                   trailing: status == 'REQUESTED'
@@ -2816,7 +2817,7 @@ class _VerticalDiscoveryPageState
             child: ListTile(
               title: Text(unit['name']?.toString() ?? 'Unité'),
               subtitle: Text(
-                '${unit['price_per_night']?.toString() ?? '0'} XOF / nuit • capacité ${unit['capacity']?.toString() ?? '0'}',
+                '${fcfaText(unit['price_per_night'])} / nuit • capacité ${unit['capacity']?.toString() ?? '0'}',
               ),
             ),
           );
@@ -2952,7 +2953,7 @@ class _VerticalDiscoveryPageState
         'Stock disponible : ${item['available_quantity']}',
       if (widget.module == VerticalModule.health && item['requires_prescription'] == true)
         'Ordonnance requise',
-      if (price != null) '$price XOF',
+      if (price != null) fcfaText(price),
     ];
 
     if (widget.module == VerticalModule.agriculture &&

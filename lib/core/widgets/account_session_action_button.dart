@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../notifications/push_notification_service.dart';
+import '../navigation/app_navigation.dart';
 import '../providers/repository_providers.dart';
 
 /// Provides one consistent account action on the main role dashboards.
@@ -66,6 +67,7 @@ class _AccountSessionActionButtonState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Vous êtes déconnecté.')),
       );
+      SnackBarResetObserver.keepSnackBarsOnNextPage();
       context.go('/');
     } catch (_) {
       _showMessage(
