@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
 
 /// Mes coupons : coupons reçus (privés) et coupons de la plateforme.
@@ -28,7 +29,7 @@ class _MyCouponsPageState extends ConsumerState<MyCouponsPage> {
 
   String _amount(Map<String, dynamic> c) {
     final v = num.tryParse('${c['discount_value']}') ?? 0;
-    return c['discount_type'] == 'PERCENT' ? '−${v.round()} %' : '−${v.round()} F';
+    return c['discount_type'] == 'PERCENT' ? '−${percentText(v)} %' : '−${fcfaText(v)}';
   }
 
   String _state(Map<String, dynamic> c) {
@@ -119,7 +120,7 @@ class _MyCouponsPageState extends ConsumerState<MyCouponsPage> {
                                         : 'Coupon ${c['shop_name'] ?? 'boutique'}',
                                     style: const TextStyle(fontWeight: FontWeight.w700),
                                   ),
-                                  Text(min > 0 ? 'Dès ${min.round()} FCFA d’achat' : 'Sans minimum'),
+                                  Text(min > 0 ? 'Dès ${fcfaText(min)} d’achat' : 'Sans minimum'),
                                   if (c['first_order_only'] == true)
                                     const Text('Première commande'),
                                   Text(

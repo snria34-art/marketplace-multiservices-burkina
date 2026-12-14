@@ -18,6 +18,7 @@ import '../../growth/presentation/growth_pages.dart' show ShopBadgesRow;
 import '../../seller/presentation/seller_vacation_page.dart' show shopOnVacation, vacationLabel;
 import '../../marketing/presentation/marketing_widgets.dart';
 import 'widgets/product_illustration.dart';
+import '../../shop/presentation/shop_logo.dart';
 import '../../samples/presentation/sample_pages.dart' show SampleRequestCard;
 import '../../resellers/presentation/reseller_pages.dart' show ResellerPickCard;
 
@@ -710,19 +711,13 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                                 color: const Color(0xFF2F6FDB),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: logo.startsWith('http')
-                                  ? Image.network(
-                                      logo,
-                                      width: 60,
-                                      height: 60,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => const Icon(
-                                          Icons.storefront,
-                                          color: Colors.white,
-                                          size: 30),
-                                    )
-                                  : const Icon(Icons.storefront,
-                                      color: Colors.white, size: 30),
+                              child: ShopLogoImage(
+                                raw: logo,
+                                width: 60,
+                                height: 60,
+                                fallback: const Icon(Icons.storefront,
+                                    color: Colors.white, size: 30),
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -1419,11 +1414,11 @@ class _CouponStrip extends StatelessWidget {
     final value = num.tryParse('${c['discount_value']}') ?? 0;
     final min = num.tryParse('${c['min_order_amount']}') ?? 0;
     final off = c['discount_type'] == 'PERCENT'
-        ? '−${value.round()} %'
-        : '−${_xof(value)} F';
+        ? '−${percentText(value)} %'
+        : '−${fcfaText(value)}';
     final scope = c['scope'] == 'PLATFORM' ? 'Plateforme' : 'Boutique';
     final first = c['first_order_only'] == true ? ' (1re commande)' : '';
-    return (min > 0 ? '$scope $off dès ${_xof(min)} F' : '$scope $off sans minimum') + first;
+    return (min > 0 ? '$scope $off dès ${fcfaText(min)}' : '$scope $off sans minimum') + first;
   }
 
   @override

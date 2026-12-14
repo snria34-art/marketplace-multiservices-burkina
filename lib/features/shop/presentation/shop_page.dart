@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../follows/presentation/follows_page.dart'
     show followsRepositoryProvider;
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
+import 'shop_logo.dart';
 
 /// Page publique d'une boutique : présentation, produits, suivre, écrire.
 /// Aucun numéro de téléphone n'est affiché : on écrit à la boutique par la
@@ -92,7 +94,7 @@ List<String> shopTrustLabels(Map<String, dynamic>? trust) {
   if (trust == null) return const [];
   final out = <String>[];
   final repeat = num.tryParse('${trust['repeat_rate']}');
-  if (repeat != null) out.add('Clients qui reviennent : ${repeat.round()} %');
+  if (repeat != null) out.add('Clients qui reviennent : ${percentText(repeat)} %');
   final reply = num.tryParse('${trust['reply_hours']}');
   if (reply != null) {
     out.add(reply < 1
@@ -100,7 +102,7 @@ List<String> shopTrustLabels(Map<String, dynamic>? trust) {
         : 'Répond en ${reply.round()} h environ');
   }
   final dispute = num.tryParse('${trust['dispute_rate']}');
-  if (dispute != null) out.add('Litiges : ${dispute.round()} %');
+  if (dispute != null) out.add('Litiges : ${percentText(dispute)} %');
   return out;
 }
 
@@ -399,10 +401,12 @@ class _ShopHeader extends StatelessWidget {
                   width: 64,
                   height: 64,
                   color: const Color(0xFFF1F1F1),
-                  child: logo.startsWith('http')
-                      ? Image.network(logo, fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(Icons.storefront_outlined, size: 30))
-                      : const Icon(Icons.storefront_outlined, size: 30),
+                  child: ShopLogoImage(
+                    raw: logo,
+                    width: 64,
+                    height: 64,
+                    fallback: const Icon(Icons.storefront_outlined, size: 30),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -616,7 +620,7 @@ class _ShopOffers extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 13)),
-                            Text('${offer['price']} FCFA',
+                            Text(fcfaText(offer['price']),
                                 style: const TextStyle(
                                     color: red, fontWeight: FontWeight.w800, fontSize: 14)),
                           ],

@@ -22,3 +22,10 @@ String percentText(Object? value) {
   if (v == v.roundToDouble()) return v.round().toString();
   return v.toStringAsFixed(1).replaceAll('.', ',');
 }
+
+/// Comme [fcfaText], mais « - » quand la valeur est absente : on n’affiche
+/// jamais un faux « 0 FCFA ».
+String fcfaOrDash(Object? value) {
+  if (value == null || '$value'.trim().isEmpty) return '-';
+  return fcfaText(value);
+}

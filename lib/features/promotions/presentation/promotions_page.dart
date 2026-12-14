@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
@@ -34,8 +35,8 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
   static String _amount(Map<String, dynamic> p) {
     final v = num.tryParse(p['value']?.toString() ?? '') ?? 0;
     return switch (p['promotion_type']) {
-      'PERCENT' || 'FLASH' => '−${v.round()} %',
-      'FIXED' => '−${v.round()} F',
+      'PERCENT' || 'FLASH' => '−${percentText(v)} %',
+      'FIXED' => '−${fcfaText(v)}',
       _ => 'Lot',
     };
   }
