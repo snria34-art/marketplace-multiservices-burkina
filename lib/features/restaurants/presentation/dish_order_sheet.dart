@@ -219,7 +219,7 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
                     Container(
                       margin: const EdgeInsets.only(top: 6),
                       padding: const EdgeInsets.all(8),
-                      color: const Color(0xFFFFF1F0),
+                      color: const Color(0xFFF3F4F6),
                       child: Text(restaurantHoursLabel(widget.dish)),
                     )
                   else if (_portionsLeft != null)

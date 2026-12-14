@@ -7,6 +7,12 @@ import '../../../core/providers/repository_providers.dart';
 import '../data/restaurant_repository.dart';
 import 'meal_plans_section.dart';
 
+// Couleurs neutres des cartes restaurant. Le thème vert (colorSchemeSeed) teintait
+// les fonds et les titres déployés, ce qui donnait un rendu acide.
+const _ink = Color(0xFF1F2328);
+const _muted = Color(0xFF6B7280);
+const _soft = Color(0xFFF3F4F6);
+
 final restaurantRepositoryProvider = Provider<RestaurantRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
   return client == null ? null : RestaurantRepository(client);
@@ -86,8 +92,16 @@ class _RestaurantsPageState extends ConsumerState<RestaurantsPage> {
                   : const <Map<String, dynamic>>[];
 
               return Card(
+                color: Colors.white,
+                surfaceTintColor: Colors.transparent,
                 child: ExpansionTile(
+                  textColor: _ink,
+                  collapsedTextColor: _ink,
+                  iconColor: _muted,
+                  collapsedIconColor: _muted,
                   leading: const CircleAvatar(
+                    backgroundColor: _soft,
+                    foregroundColor: _muted,
                     child: Icon(Icons.restaurant_outlined),
                   ),
                   title: Text(
@@ -97,6 +111,7 @@ class _RestaurantsPageState extends ConsumerState<RestaurantsPage> {
                     cuisines is List && cuisines.isNotEmpty
                         ? cuisines.join(', ')
                         : 'Cuisine non renseignée',
+                    style: const TextStyle(color: _muted),
                   ),
                   children: [
                     MealPlansSection(
@@ -133,8 +148,17 @@ class _MenuSection extends StatelessWidget {
         : const <Map<String, dynamic>>[];
 
     return ExpansionTile(
+      textColor: _ink,
+      collapsedTextColor: _ink,
+      iconColor: _muted,
+      collapsedIconColor: _muted,
+      backgroundColor: _soft,
+      collapsedBackgroundColor: Colors.white,
       title: Text(menu['name']?.toString() ?? 'Menu'),
-      subtitle: Text(menu['description']?.toString() ?? ''),
+      subtitle: Text(
+        menu['description']?.toString() ?? '',
+        style: const TextStyle(color: _muted),
+      ),
       children: [
         for (final item in items)
           ListTile(
