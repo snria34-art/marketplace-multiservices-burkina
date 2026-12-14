@@ -218,31 +218,36 @@ select ok(
 
 select ok(
   not has_function_privilege('anon','public.transition_order_group_status(uuid,public.order_status,text)','EXECUTE')
-  and not has_function_privilege('authenticated','public.transition_order_group_status(uuid,public.order_status,text)','EXECUTE')
-  and has_function_privilege('service_role','public.transition_order_group_status(uuid,public.order_status,text)','EXECUTE'),
-  'seller group transition remains restricted to its trusted server-side caller'
+  and has_function_privilege('authenticated','public.transition_order_group_status(uuid,public.order_status,text)','EXECUTE')
+  and has_function_privilege('service_role','public.transition_order_group_status(uuid,public.order_status,text)','EXECUTE')
+  and position('v_shop_owner=v_user' in pg_get_functiondef('public.transition_order_group_status(uuid,public.order_status,text)'::regprocedure)) > 0,
+  'seller group transition is signed-in only and checks shop ownership or agent authority internally'
 );
 
 select ok(
-  position('r.status in (''REQUESTED'',''APPROVED'',''FAILED'')' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0
-  and position('''PROCESSING''' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) = 0
-  and position('private.is_admin()' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0,
-  'refund processing cannot be started twice and remains restricted to active admins'
+  position('where r.id = p_refund_id and r.status = ''APPROVED''' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0
+  and position('set status = ''PROCESSING''' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0
+  and position('private.is_owner()' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0,
+  'refund processing moves only from APPROVED to PROCESSING and remains restricted to the owner'
 );
 
 select ok(
-  position('if v_order.status = ''CANCELLED'' then' in pg_get_functiondef('public.process_payment_event(uuid,text,public.payment_status,text,numeric,jsonb)'::regprocedure)) > 0
-  and position('insert into public.refunds' in pg_get_functiondef('public.process_payment_event(uuid,text,public.payment_status,text,numeric,jsonb)'::regprocedure)) > 0
-  and position('Payment succeeded after order cancellation; refund required' in pg_get_functiondef('public.process_payment_event(uuid,text,public.payment_status,text,numeric,jsonb)'::regprocedure)) > 0
-  and position('v_refund_inflight' in pg_get_functiondef('public.process_payment_event(uuid,text,public.payment_status,text,numeric,jsonb)'::regprocedure)) > 0
-  and not has_function_privilege('authenticated','public.process_payment_event(uuid,text,public.payment_status,text,numeric,jsonb)','EXECUTE'),
+  position('if v_order.status = ''CANCELLED'' then' in pg_get_functiondef('public.process_payment_event(uuid,text,public.payment_status,text,numeric,text,jsonb)'::regprocedure)) > 0
+  and position('insert into public.refunds' in pg_get_functiondef('public.process_payment_event(uuid,text,public.payment_status,text,numeric,text,jsonb)'::regprocedure)) > 0
+  and position('Payment succeeded after order cancellation; refund required' in pg_get_functiondef('public.process_payment_event(uuid,text,public.payment_status,text,numeric,text,jsonb)'::regprocedure)) > 0
+  and position('v_refund_inflight' in pg_get_functiondef('public.process_payment_event(uuid,text,public.payment_status,text,numeric,text,jsonb)'::regprocedure)) > 0
+  and not has_function_privilege('authenticated','public.process_payment_event(uuid,text,public.payment_status,text,numeric,text,jsonb)','EXECUTE')
+  and not has_function_privilege('anon','public.process_payment_event(uuid,text,public.payment_status,text,numeric,text,jsonb)','EXECUTE')
+  and has_function_privilege('service_role','public.process_payment_event(uuid,text,public.payment_status,text,numeric,text,jsonb)','EXECUTE'),
   'late successful payment after cancellation queues one outstanding refund and stays server-only'
 );
 
 select ok(
   position('refund_provider_data_invalid' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0
   and position('nullif(trim(p.provider_reference),'''') is not null' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0
-  and position('r.status in (''REQUESTED'',''APPROVED'',''FAILED'')' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0,
+  and position('r.status = ''APPROVED''' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)) > 0
+  and position('nullif(trim(p.provider_reference),'''') is not null' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure))
+    < position('set status = ''PROCESSING''' in pg_get_functiondef('public.admin_begin_refund(uuid)'::regprocedure)),
   'provider data is validated before refund processing starts'
 );
 
@@ -319,11 +324,11 @@ select ok(
 select ok(
   has_function_privilege('authenticated','public.admin_reconcile_wave_refund(uuid,text,text)','EXECUTE')
   and not has_function_privilege('anon','public.admin_reconcile_wave_refund(uuid,text,text)','EXECUTE')
-  and position('private.is_admin()' in pg_get_functiondef('public.admin_reconcile_wave_refund(uuid,text,text)'::regprocedure)) > 0
+  and position('private.is_owner()' in pg_get_functiondef('public.admin_reconcile_wave_refund(uuid,text,text)'::regprocedure)) > 0
   and position('v_refund.status<>''PROCESSING''' in pg_get_functiondef('public.admin_reconcile_wave_refund(uuid,text,text)'::regprocedure)) > 0
   and position('v_payment.provider<>''WAVE''' in pg_get_functiondef('public.admin_reconcile_wave_refund(uuid,text,text)'::regprocedure)) > 0
   and position('RECONCILE_WAVE_REFUND' in pg_get_functiondef('public.admin_reconcile_wave_refund(uuid,text,text)'::regprocedure)) > 0,
-  'Wave refund recovery requires admin confirmation and writes an audit record'
+  'Wave refund recovery requires owner confirmation and writes an audit record'
 );
 
 select ok(
@@ -331,7 +336,7 @@ select ok(
   and not has_function_privilege('anon','public.get_courier_assignments()','EXECUTE')
   and position('private.require_active_account()' in pg_get_functiondef('public.get_courier_assignments()'::regprocedure)) > 0
   and position('private.has_role(''COURIER''::public.user_role)' in pg_get_functiondef('public.get_courier_assignments()'::regprocedure)) > 0
-  and position('da.courier_id=v_user' in pg_get_functiondef('public.get_courier_assignments()'::regprocedure)) > 0
+  and position('da.courier_id = v_user' in pg_get_functiondef('public.get_courier_assignments()'::regprocedure)) > 0
   and position('when da.status in (''ACCEPTED'',''PICKED_UP'',''IN_TRANSIT'') then o.delivery_address->>''phone''' in pg_get_functiondef('public.get_courier_assignments()'::regprocedure)) > 0,
   'courier assignment details expose contact only after acceptance and only to the assigned courier'
 );
@@ -352,7 +357,7 @@ select ok(
   and position('unpaid_order_inventory_already_consumed' in pg_get_functiondef('public.cancel_unpaid_order(uuid)'::regprocedure)) > 0
   and position('CANCELLED_BY_ORDER' in pg_get_functiondef('public.cancel_unpaid_order(uuid)'::regprocedure)) > 0
   and position('released_coupon_usage' in pg_get_functiondef('public.cancel_unpaid_order(uuid)'::regprocedure)) > 0
-  and position('customer_cancelled_before_payment' in pg_get_functiondef('public.cancel_unpaid_order(uuid)'::regprocedure)) > 0,
+  and position('cancelled_before_payment' in pg_get_functiondef('public.cancel_unpaid_order(uuid)'::regprocedure)) > 0,
   'unpaid cancellation protects paid/dispatched/consumed orders, cancels pre-dispatch assignments, releases coupon usage, and logs the event'
 );
 
@@ -513,7 +518,7 @@ select ok(
     and pg_get_userbyid(p.proowner) = 'postgres'
     and exists (
       select 1 from unnest(coalesce(p.proconfig, array[]::text[])) cfg
-      where cfg = 'search_path="pg_catalog, public, private, pg_temp"'
+      where cfg = 'search_path=pg_catalog, public, private, pg_temp'
     )
     and not has_function_privilege('anon', p.oid, 'EXECUTE')
   ),
@@ -526,7 +531,7 @@ select ok(
   and exists (
     select 1 from pg_proc p, unnest(coalesce(p.proconfig,array[]::text[])) cfg
     where p.oid='public.handle_new_user()'::regprocedure
-      and cfg='search_path="pg_catalog, public, pg_temp"'
+      and cfg='search_path=pg_catalog, public, pg_temp'
   )
   and not has_function_privilege('anon','public.handle_new_user()','EXECUTE')
   and not has_function_privilege('authenticated','public.handle_new_user()','EXECUTE')
@@ -544,7 +549,7 @@ select ok(
     select 1
     from pg_proc p, unnest(coalesce(p.proconfig,array[]::text[])) cfg
     where p.oid='public.process_payment_provider_event(uuid,text,text,jsonb)'::regprocedure
-      and cfg='search_path="pg_catalog, public, pg_temp"'
+      and cfg='search_path=pg_catalog, public, pg_temp'
   )
   and not has_function_privilege('anon','public.process_payment_provider_event(uuid,text,text,jsonb)','EXECUTE')
   and not has_function_privilege('authenticated','public.process_payment_provider_event(uuid,text,text,jsonb)','EXECUTE')
