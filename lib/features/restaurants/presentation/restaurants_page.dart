@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/restaurant_repository.dart';
+import 'meal_plans_section.dart';
 
 final restaurantRepositoryProvider = Provider<RestaurantRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -35,7 +36,16 @@ class _RestaurantsPageState extends ConsumerState<RestaurantsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Restaurants')),
+      appBar: AppBar(
+        title: const Text('Restaurants'),
+        actions: [
+          IconButton(
+            tooltip: 'Mes forfaits',
+            icon: const Icon(Icons.event_repeat_outlined),
+            onPressed: () => context.push('/restaurants/abonnements'),
+          ),
+        ],
+      ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {
@@ -89,6 +99,12 @@ class _RestaurantsPageState extends ConsumerState<RestaurantsPage> {
                         : 'Cuisine non renseignée',
                   ),
                   children: [
+                    MealPlansSection(
+                      restaurantId: restaurant['id'].toString(),
+                      restaurantName: shop['name']?.toString() ?? 'Restaurant',
+                      deliveryAvailable:
+                          restaurant['delivery_available'] != false,
+                    ),
                     for (final menu in menus) _MenuSection(menu: menu),
                   ],
                 ),

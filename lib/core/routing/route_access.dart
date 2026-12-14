@@ -42,6 +42,7 @@ bool routeRequiresAuthentication(String path) {
       _matchesRoute(path, '/group-buy') ||
       _matchesRoute(path, '/messages') ||
       _matchesRoute(path, '/notifications') ||
+      _matchesRoute(path, '/restaurants/abonnements') ||
       isAdminRoute(path) ||
       isSellerRoute(path) ||
       isCourierRoute(path);

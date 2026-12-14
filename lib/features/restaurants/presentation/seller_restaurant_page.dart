@@ -416,6 +416,13 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
               label: const Text('Mes produits (photo, prix du plat)'),
               onPressed: () => context.push('/seller/products'),
             ),
+            ActionChip(
+              avatar: const Icon(Icons.event_repeat, size: 18),
+              label: const Text('Forfaits mensuels'),
+              onPressed: () => context.push(
+                '/seller/restaurant/forfaits?restaurant=${restaurant['id']}',
+              ),
+            ),
           ]),
         ),
       ]),

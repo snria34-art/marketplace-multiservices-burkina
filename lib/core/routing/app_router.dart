@@ -50,6 +50,8 @@ import '../../features/seller/presentation/seller_products_page.dart';
 import '../../features/seller/presentation/seller_tools_page.dart';
 import '../../features/admin/presentation/admin_category_images_page.dart';
 import '../../features/restaurants/presentation/seller_restaurant_page.dart';
+import '../../features/restaurants/presentation/my_meal_subscriptions_page.dart';
+import '../../features/restaurants/presentation/seller_meal_plans_page.dart';
 import '../../features/catalog/presentation/discovery_pages.dart';
 import '../../features/admin/presentation/admin_orders_categories_pages.dart';
 import '../../features/marketing/presentation/admin_marketing_pages.dart';
@@ -511,6 +513,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/seller/restaurant',
         builder: (_, _) => const SellerRestaurantPage(),
+      ),
+      GoRoute(
+        path: '/seller/restaurant/forfaits',
+        builder: (_, state) => SellerMealPlansPage(
+          restaurantId: state.uri.queryParameters['restaurant'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/restaurants/abonnements',
+        builder: (_, _) => const MyMealSubscriptionsPage(),
       ),
       GoRoute(path: '/assistante', builder: (_, _) => const ShoppingAssistantPage()),
       GoRoute(path: '/seller/assistante-ia', builder: (_, _) => const SellerAiPage()),
