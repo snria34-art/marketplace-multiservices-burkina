@@ -32,7 +32,11 @@ begin
   end if;
 
   -- ---------------------------------------------------- Restaurant de démonstration
-  if not exists (select 1 from public.shops where id = v_shop) then
+  -- Le restaurant a besoin du vendeur de démonstration, créé par le jeu de données de
+  -- démonstration et non par les migrations : sur une base vide, cette partie est
+  -- ignorée au lieu d'échouer. Sur la production, le restaurant existe déjà.
+  if not exists (select 1 from public.shops where id = v_shop)
+     and exists (select 1 from public.sellers where id = 'de300000-0000-4000-8000-000000000002') then
     insert into public.shops(id, seller_id, name, normalized_name, description, phone, address,
                              status, verification_status, handling_hours)
     values (v_shop, 'de300000-0000-4000-8000-000000000002', 'Maquis Démo Ouaga', 'maquis démo ouaga',
