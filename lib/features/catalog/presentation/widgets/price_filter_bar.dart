@@ -59,7 +59,7 @@ class PriceFilterBar extends StatelessWidget {
       type: MaterialType.transparency,
       child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Row(
         children: [
           for (final s in const [PriceSort.recent, PriceSort.popular, PriceSort.cheapest, PriceSort.priciest])
@@ -67,6 +67,7 @@ class PriceFilterBar extends StatelessWidget {
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
                 label: Text(priceSortLabel(s)),
+                visualDensity: VisualDensity.compact,
                 selected: filter.sort == s,
                 onSelected: (_) => onChanged(filter.copyWith(sort: s)),
               ),
@@ -76,6 +77,7 @@ class PriceFilterBar extends StatelessWidget {
             child: ActionChip(
               avatar: const Icon(Icons.tune, size: 16),
               label: Text(filter.hasBudget ? _budgetLabel() : 'Budget'),
+              visualDensity: VisualDensity.compact,
               onPressed: () => _pickBudget(context),
             ),
           ),

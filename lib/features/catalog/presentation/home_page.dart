@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../../marketing/presentation/marketing_widgets.dart';
 import '../../marketing/presentation/sponsored_feed.dart';
-import '../../growth/presentation/growth_pages.dart' show DishOfDayStrip, FlashSaleStrip;
+import '../../growth/presentation/growth_pages.dart' show FlashSaleStrip;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -403,8 +403,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                     const SliverToBoxAdapter(child: _RankingStrip()),
                   if (_tab.isRecommended && _search.isEmpty)
                     const SliverToBoxAdapter(child: FlashSaleStrip()),
-                  if (_tab.isRecommended && _search.isEmpty)
-                    const SliverToBoxAdapter(child: DishOfDayStrip()),
                   if (_tab.isRecommended &&
                       _search.isEmpty &&
                       _flags.isOn('sponsored_ads'))
@@ -613,7 +611,7 @@ class _SearchAndTabsHeader extends SliverPersistentHeaderDelegate {
   final ValueChanged<_HomeTab> onTabSelected;
   final ValueChanged<String> onSearch;
 
-  static const _height = 108.0;
+  static const _height = 92.0;
 
   @override
   double get minExtent => _height;
@@ -634,11 +632,11 @@ class _SearchAndTabsHeader extends SliverPersistentHeaderDelegate {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
             child: _SearchField(initial: search, onSubmitted: onSearch),
           ),
           SizedBox(
-            height: 48,
+            height: 36,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -663,13 +661,13 @@ class _SearchAndTabsHeader extends SliverPersistentHeaderDelegate {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (tab.icon != null) ...[
-                              Icon(tab.icon, size: 17, color: color),
+                              Icon(tab.icon, size: 14, color: color),
                               const SizedBox(width: 2),
                             ],
                             Text(
                               tab.label,
                               style: TextStyle(
-                                fontSize: 17,
+                                fontSize: 14,
                                 color: color,
                                 fontWeight: active || tab.highlighted
                                     ? FontWeight.w800
@@ -678,10 +676,10 @@ class _SearchAndTabsHeader extends SliverPersistentHeaderDelegate {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 3),
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
-                          height: 3,
+                          height: 2,
                           width: active ? 28 : 0,
                           decoration: BoxDecoration(
                             color: _Palette.red,
@@ -762,7 +760,7 @@ class _SearchFieldState extends State<_SearchField> {
           filled: true,
           fillColor: _Palette.searchBg,
           hintText: 'Riz 25 kg en gros, pagne, téléphone…',
-          hintStyle: const TextStyle(color: _Palette.textMuted, fontSize: 16),
+          hintStyle: const TextStyle(color: _Palette.textMuted, fontSize: 14),
           prefixIcon: const Icon(Icons.search, color: _Palette.textMuted),
           suffixIcon: Row(
             mainAxisSize: MainAxisSize.min,
@@ -974,22 +972,22 @@ class _ShortcutRow extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(10),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 38,
+                    height: 38,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-                    child: Text(emoji, style: const TextStyle(fontSize: 24)),
+                    child: Text(emoji, style: const TextStyle(fontSize: 18)),
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 3),
                   Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF333333)),
+                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF333333)),
                   ),
                 ],
               ),
@@ -999,7 +997,7 @@ class _ShortcutRow extends StatelessWidget {
 
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: Row(
         children: [
           if (flags.isOn('flash_sales'))

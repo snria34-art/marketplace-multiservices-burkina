@@ -82,9 +82,9 @@ class _HomeBannerCarouselState extends ConsumerState<HomeBannerCarousel> {
   Widget build(BuildContext context) {
     if (_banners.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
       child: AspectRatio(
-        aspectRatio: 3.2,
+        aspectRatio: 5.5,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Stack(
@@ -118,12 +118,12 @@ class _HomeBannerCarouselState extends ConsumerState<HomeBannerCarousel> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                        color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                                        color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
                                 if ((b['subtitle'] ?? '').toString().isNotEmpty)
                                   Text('${b['subtitle']}',
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(color: Colors.white, fontSize: 14)),
+                                      style: const TextStyle(color: Colors.white, fontSize: 12)),
                               ],
                             ),
                           ),
