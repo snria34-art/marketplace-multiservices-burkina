@@ -90,6 +90,7 @@ import '../../features/admin/presentation/admin_coupons_page.dart';
 import '../../features/admin/presentation/admin_stats_page.dart';
 import '../../features/admin/presentation/admin_disputes_page.dart';
 import '../../features/admin/presentation/owner_space_page.dart';
+import '../../features/admin/presentation/owner_sanctions_page.dart';
 import '../../features/admin/presentation/owner_terms_page.dart';
 import '../../features/admin/presentation/owner_delivery_page.dart';
 import '../../features/relay/presentation/relay_pages.dart';
@@ -589,6 +590,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/proprietaire',
         builder: (_, _) => const OwnerSpacePage(),
+      ),
+      GoRoute(
+        path: '/admin/sanctions',
+        builder: (_, _) => const OwnerSanctionsPage(),
       ),
       GoRoute(
         path: '/admin/etat-app',

@@ -17,6 +17,7 @@ class _AdminFinancePageState extends ConsumerState<AdminFinancePage> {
   late Future<List<Map<String, dynamic>>> _balances = _loadBalances();
   Map<String, dynamic>? _lastRun;
   bool _running = false;
+  late Future<List<Map<String, dynamic>>> _payouts = _loadPayouts();
 
   Future<List<Map<String, dynamic>>> _loadBalances() async {
     final client = ref.read(supabaseProvider);
@@ -24,6 +25,85 @@ class _AdminFinancePageState extends ConsumerState<AdminFinancePage> {
     final rows = await client.rpc('admin_ledger_balances');
     if (rows is! List) return const [];
     return rows.map((r) => Map<String, dynamic>.from(r as Map)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadPayouts() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return const [];
+    final rows = await client
+        .from('seller_payouts')
+        .select('id, amount, currency, provider, requested_at, status')
+        .eq('status', 'PENDING')
+        .order('requested_at', ascending: true);
+    return [for (final r in rows) Map<String, dynamic>.from(r)];
+  }
+
+  Future<void> _runPayoutAction(Future<void> Function() action, String done) async {
+    try {
+      await action();
+      if (!mounted) return;
+      setState(() => _payouts = _loadPayouts());
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Action impossible : $error')));
+    }
+  }
+
+  Future<void> _markPayoutPaid(Map<String, dynamic> row) async {
+    final reference = await showDialog<String>(
+      context: context,
+      builder: (_) => const _TextAskDialog(
+        title: 'Versement payé',
+        label: 'Référence de l’opérateur',
+        message: 'Saisissez la référence donnée par Mobile Money ou Wave.',
+      ),
+    );
+    if (!mounted || reference == null) return;
+    final ok = await confirmWithPersonalCode(
+      context,
+      ref,
+      reason: 'Marquer ce versement comme payé',
+    );
+    if (!mounted || !ok) return;
+    await _runPayoutAction(() async {
+      await ref.read(supabaseProvider)!.rpc('admin_mark_seller_payout_paid', params: {
+        'p_payout_id': row['id'],
+        'p_provider_reference': reference,
+      });
+    }, 'Versement marqué payé.');
+  }
+
+  Future<void> _markPayoutFailed(Map<String, dynamic> row) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const _TextAskDialog(
+        title: 'Versement échoué',
+        label: 'Motif',
+        message: 'Le montant est recrédité au solde du vendeur.',
+      ),
+    );
+    if (!mounted || reason == null) return;
+    final ok = await confirmWithPersonalCode(
+      context,
+      ref,
+      reason: 'Marquer ce versement comme échoué',
+    );
+    if (!mounted || !ok) return;
+    await _runPayoutAction(() async {
+      await ref.read(supabaseProvider)!.rpc('admin_mark_seller_payout_failed', params: {
+        'p_payout_id': row['id'],
+        'p_reason': reason,
+      });
+    }, 'Versement marqué échoué, montant recrédité.');
+  }
+
+  static String _shortDate(Object? value) {
+    final date = DateTime.tryParse('$value')?.toLocal();
+    if (date == null) return '-';
+    return '${date.day.toString().padLeft(2, '0')}/'
+        '${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 
   Future<void> _reconcile() async {
@@ -175,6 +255,52 @@ class _AdminFinancePageState extends ConsumerState<AdminFinancePage> {
                 );
               },
             ),
+            const SizedBox(height: 16),
+            Text('Versements vendeurs à régler', style: Theme.of(context).textTheme.titleLarge),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _payouts,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return Text('Chargement impossible : ${snapshot.error}');
+                }
+                final payouts = snapshot.data ?? const <Map<String, dynamic>>[];
+                if (payouts.isEmpty) {
+                  return const Text('Aucun versement en attente.');
+                }
+                return Column(
+                  children: [
+                    for (final p in payouts)
+                      ListTile(
+                        dense: true,
+                        title: Text(fcfaText(p['amount'])),
+                        subtitle: Text(
+                          '${p['provider'] ?? 'Mode non précisé'} · '
+                          'demandé le ${_shortDate(p['requested_at'])}',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () => _markPayoutPaid(p),
+                              child: const Text('Payé'),
+                            ),
+                            TextButton(
+                              onPressed: () => _markPayoutFailed(p),
+                              child: const Text('Échoué'),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
             const SizedBox(height: 8),
             const Text(
               'Les écritures sont créées automatiquement (paiements, ventes, '
@@ -251,6 +377,68 @@ class _RateDialogState extends State<_RateDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
         FilledButton(onPressed: _save, child: const Text('Enregistrer')),
+      ],
+    );
+  }
+}
+
+/// Saisie d’un texte court (référence de paiement, motif) avant confirmation.
+class _TextAskDialog extends StatefulWidget {
+  const _TextAskDialog({
+    required this.title,
+    required this.label,
+    required this.message,
+  });
+
+  final String title;
+  final String label;
+  final String message;
+
+  @override
+  State<_TextAskDialog> createState() => _TextAskDialogState();
+}
+
+class _TextAskDialogState extends State<_TextAskDialog> {
+  final _text = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final value = _text.text.trim();
+    if (value.length < 3) {
+      setState(() => _error = 'Au moins 3 caractères.');
+      return;
+    }
+    Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.message, style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _text,
+            decoration: InputDecoration(labelText: widget.label, errorText: _error),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Valider')),
       ],
     );
   }

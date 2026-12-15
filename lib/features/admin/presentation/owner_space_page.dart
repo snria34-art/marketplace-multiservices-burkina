@@ -187,6 +187,13 @@ class _OwnerSpacePageState extends ConsumerState<OwnerSpacePage> {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('/admin/prix-livraison'),
                       ),
+                      ListTile(
+                        leading: const Icon(Icons.gavel_outlined),
+                        title: const Text('Sanctions vendeurs'),
+                        subtitle: const Text('Avertissement, suspension ou fermeture d’une boutique.'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/admin/sanctions'),
+                      ),
                       const SizedBox(height: 24),
                     ],
                   ),
