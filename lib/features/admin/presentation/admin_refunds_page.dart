@@ -5,6 +5,66 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 
+/// Saisie de la référence Wave et de la justification (propriétaire uniquement).
+class _WaveReconcileDialog extends StatefulWidget {
+  const _WaveReconcileDialog();
+
+  @override
+  State<_WaveReconcileDialog> createState() => _WaveReconcileDialogState();
+}
+
+class _WaveReconcileDialogState extends State<_WaveReconcileDialog> {
+  final _reference = TextEditingController();
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _reference.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Confirmer le remboursement Wave'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _reference,
+            decoration: const InputDecoration(
+              labelText: 'Référence Wave',
+              hintText: 'Référence donnée par Wave',
+            ),
+          ),
+          TextField(
+            controller: _note,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Justification',
+              hintText: 'Au moins 10 caractères',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(
+            context,
+            (_reference.text.trim(), _note.text.trim()),
+          ),
+          child: const Text('Confirmer'),
+        ),
+      ],
+    );
+  }
+}
+
 class AdminRefundsPage extends ConsumerStatefulWidget {
   const AdminRefundsPage({super.key});
 
@@ -139,6 +199,44 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
       'Remboursement fournisseur confirmé.',
     );
   }
+  Future<void> _reconcileWave(String refundId) async {
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => const _WaveReconcileDialog(),
+    );
+    if (!mounted || result == null) return;
+    final reference = result.$1;
+    final note = result.$2;
+    if (reference.isEmpty || reference.length > 200) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Référence Wave requise (200 caractères maximum).')),
+      );
+      return;
+    }
+    if (note.length < 10 || note.length > 500) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Le motif doit compter entre 10 et 500 caractères.')),
+      );
+      return;
+    }
+
+    await _runAction(
+      () async {
+        final client = ref.read(supabaseProvider);
+        if (client == null) throw StateError('Connexion Supabase indisponible.');
+        return await client.rpc(
+          'admin_reconcile_wave_refund',
+          params: {
+            'p_refund_id': refundId,
+            'p_provider_refund_reference': reference,
+            'p_confirmation_note': note,
+          },
+        );
+      },
+      'Remboursement Wave confirmé.',
+    );
+  }
+
   Future<void> _execute(String refundId) async {
     final client = ref.read(supabaseProvider);
     if (client == null) return;
@@ -245,6 +343,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                       if (value == 'reject') _reject(id);
                       if (value == 'execute') _execute(id);
                       if (value == 'manual_complete') _completeManual(id);
+                      if (value == 'wave_reconcile') _reconcileWave(id);
                     },
                     itemBuilder: (_) => [
                       if (status == 'REQUESTED')
@@ -269,6 +368,11 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                         const PopupMenuItem(
                           value: 'manual_complete',
                           child: Text('Confirmer remboursement manuel'),
+                        ),
+                      if (provider == 'WAVE' && status == 'PROCESSING')
+                        const PopupMenuItem(
+                          value: 'wave_reconcile',
+                          child: Text('Confirmer remboursement Wave'),
                         ),
                     ],
                   ),

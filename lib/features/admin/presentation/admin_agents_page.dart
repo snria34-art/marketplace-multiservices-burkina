@@ -60,6 +60,67 @@ class _AdminAgentsPageState extends ConsumerState<AdminAgentsPage> {
     }
   }
 
+  Future<void> _showHistory(String code, String name) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    var runs = <Map<String, dynamic>>[];
+    String? error;
+    try {
+      final rows = await client.rpc('admin_agent_runs', params: {'p_code': code});
+      if (rows is List) {
+        runs = [
+          for (final r in rows)
+            if (r is Map) Map<String, dynamic>.from(r),
+        ];
+      }
+    } catch (e) {
+      error = '$e';
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Historique : $name'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: error != null
+              ? Text('Chargement impossible : $error')
+              : runs.isEmpty
+                  ? const Text('Aucun rapport pour le moment.')
+                  : ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final run in runs)
+                          ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              '${_runDateLabel(run['created_at'])} · '
+                              '${agentStatusLabel(run['status']?.toString())}',
+                            ),
+                            subtitle: Text(run['summary']?.toString() ?? ''),
+                          ),
+                      ],
+                    ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _runDateLabel(Object? value) {
+    final date = DateTime.tryParse('$value')?.toLocal();
+    if (date == null) return '-';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year} '
+        '${two(date.hour)}:${two(date.minute)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -156,6 +217,15 @@ class _AdminAgentsPageState extends ConsumerState<AdminAgentsPage> {
                   label: Text(code == 'ORCHESTRATEUR'
                       ? 'Rapport du jour'
                       : 'Lancer le contrôle'),
+                ),
+              ),
+            if (!locked)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => _showHistory(code, '${a['name']}'),
+                  icon: const Icon(Icons.history),
+                  label: const Text('Historique'),
                 ),
               ),
           ],

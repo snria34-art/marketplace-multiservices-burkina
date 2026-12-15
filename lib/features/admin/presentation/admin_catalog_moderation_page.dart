@@ -130,6 +130,38 @@ class _AdminCatalogModerationPageState
     }
   }
 
+  Future<void> _setProductStatus(Map<String, dynamic> product) async {
+    final productId = product['id']?.toString();
+    if (productId == null || productId.isEmpty) return;
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => _ProductStatusDialog(
+        productName: product['name']?.toString() ?? 'Annonce',
+        currentStatus: product['status']?.toString() ?? '-',
+      ),
+    );
+    if (!mounted || result == null) return;
+    try {
+      final client = ref.read(supabaseProvider);
+      if (client == null) throw StateError('Service indisponible.');
+      await client.rpc('admin_set_product_status', params: {
+        'p_product_id': productId,
+        'p_status': result.$1,
+        'p_reason': result.$2,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Statut du produit enregistré.')),
+      );
+      setState(() => _future = _load());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Changement refusé : $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -274,6 +306,11 @@ class _AdminCatalogModerationPageState
                             onPressed: () => _decide(row, 'REJECT'),
                             child: const Text('Refuser / retirer'),
                           ),
+                          OutlinedButton.icon(
+                            onPressed: () => _setProductStatus(product),
+                            icon: const Icon(Icons.swap_horiz),
+                            label: const Text('Statut du produit'),
+                          ),
                         ],
                       ),
                     ],
@@ -288,6 +325,83 @@ class _AdminCatalogModerationPageState
   }
 }
 
+
+/// Choix du statut d'une annonce et motif obligatoire (tracé dans le journal d'audit).
+class _ProductStatusDialog extends StatefulWidget {
+  const _ProductStatusDialog({required this.productName, required this.currentStatus});
+
+  final String productName;
+  final String currentStatus;
+
+  @override
+  State<_ProductStatusDialog> createState() => _ProductStatusDialogState();
+}
+
+class _ProductStatusDialogState extends State<_ProductStatusDialog> {
+  static const _statuses = <String, String>{
+    'ACTIVE': 'Publié',
+    'INACTIVE': 'Suspendu',
+    'REJECTED': 'Refusé',
+    'ARCHIVED': 'Archivé',
+  };
+
+  String _status = 'INACTIVE';
+  final _reason = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_reason.text.trim().length < 5) {
+      setState(() => _error = 'Indiquez le motif (5 caractères minimum).');
+      return;
+    }
+    Navigator.pop(context, (_status, _reason.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.productName),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Statut actuel : ${widget.currentStatus}', style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final entry in _statuses.entries)
+                ChoiceChip(
+                  label: Text(entry.value),
+                  selected: _status == entry.key,
+                  onSelected: (_) => setState(() => _status = entry.key),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _reason,
+            decoration: InputDecoration(labelText: 'Motif', errorText: _error),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Enregistrer')),
+      ],
+    );
+  }
+}
 
 class _ModerationMediaPreview extends StatefulWidget {
   const _ModerationMediaPreview({required this.url, required this.isVideo});

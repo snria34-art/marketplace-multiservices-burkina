@@ -194,6 +194,13 @@ class _OwnerSpacePageState extends ConsumerState<OwnerSpacePage> {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('/admin/sanctions'),
                       ),
+                      ListTile(
+                        leading: const Icon(Icons.timer_outlined),
+                        title: const Text('Délais des litiges'),
+                        subtitle: const Text('Litiges en retard : vendeur sans réponse ou arbitrage.'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/admin/retards-litiges'),
+                      ),
                       const SizedBox(height: 24),
                     ],
                   ),
