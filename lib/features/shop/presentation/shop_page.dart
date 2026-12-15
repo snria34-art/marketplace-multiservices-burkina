@@ -83,6 +83,27 @@ List<Map<String, dynamic>> shopTabProducts(List<Map<String, dynamic>> all, int t
   }
 }
 
+/// Tris de la liste produits (onglets « Tous les produits » et « Promotions »).
+const shopSortLabels = ['Par défaut', 'Ventes', 'Note', 'Prix ↑', 'Prix ↓'];
+
+/// Trie une copie de la liste : 0 ordre d’origine, 1 ventes, 2 note moyenne,
+/// 3 prix croissant, 4 prix décroissant. Seules les données de la base sont utilisées.
+List<Map<String, dynamic>> shopSortProducts(List<Map<String, dynamic>> products, int sort) {
+  final sorted = List<Map<String, dynamic>>.of(products);
+  if (sort == 1) {
+    sorted.sort((a, b) =>
+        _n(_stats(b)['sold_total']).compareTo(_n(_stats(a)['sold_total'])));
+  } else if (sort == 2) {
+    sorted.sort((a, b) =>
+        _n(_stats(b)['rating_avg']).compareTo(_n(_stats(a)['rating_avg'])));
+  } else if (sort == 3) {
+    sorted.sort((a, b) => _n(a['price']).compareTo(_n(b['price'])));
+  } else if (sort == 4) {
+    sorted.sort((a, b) => _n(b['price']).compareTo(_n(a['price'])));
+  }
+  return sorted;
+}
+
 /// La boutique est-elle en vacances à cette date ?
 bool shopOnVacation(Object? until, DateTime now) {
   final date = DateTime.tryParse(until?.toString() ?? '');
@@ -117,6 +138,7 @@ class _ShopData {
 class _ShopPageState extends ConsumerState<ShopPage> {
   late Future<_ShopData> _future;
   int _tab = 0;
+  int _sort = 0;
   Future<List<Map<String, dynamic>>>? _reviews;
 
   @override
@@ -303,6 +325,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                     },
                   ),
                 ),
+                const SliverToBoxAdapter(child: _ShopGuarantees()),
                 SliverToBoxAdapter(
                   child: _ShopTabs(
                     selected: _tab,
@@ -331,6 +354,13 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                     child: _ShopReviews(future: _reviews ?? _loadReviews()),
                   )
                 else ...[
+                  if (_tab == 1 || _tab == 3)
+                    SliverToBoxAdapter(
+                      child: _ShopSortBar(
+                        selected: _sort,
+                        onSelected: (i) => setState(() => _sort = i),
+                      ),
+                    ),
                   if (_visibleProducts(data.products).isEmpty)
                     SliverFillRemaining(
                       hasScrollBody: false,
@@ -341,7 +371,12 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                       ),
                     )
                   else
-                    _productGrid(_visibleProducts(data.products), catalog),
+                    _productGrid(
+                      _tab == 1 || _tab == 3
+                          ? shopSortProducts(_visibleProducts(data.products), _sort)
+                          : _visibleProducts(data.products),
+                      catalog,
+                    ),
                 ],
               ],
             ),
@@ -637,6 +672,77 @@ class _ShopOffers extends StatelessWidget {
             child: Text('Tous les produits',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barre de tri (chips défilantes) au-dessus de la liste produits.
+class _ShopSortBar extends StatelessWidget {
+  const _ShopSortBar({required this.selected, required this.onSelected});
+
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: Row(
+        children: [
+          for (var i = 0; i < shopSortLabels.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                label: Text(shopSortLabels[i]),
+                selected: selected == i,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => onSelected(i),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Garanties de la plateforme, affichées sur chaque boutique (services réels seulement).
+class _ShopGuarantees extends StatelessWidget {
+  const _ShopGuarantees({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (Icons.account_balance_wallet_outlined, 'Paiement Mobile Money'),
+      (Icons.local_shipping_outlined, 'Suivi de livraison'),
+      (Icons.forum_outlined, 'Messagerie avec la boutique'),
+    ];
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      color: Colors.white,
+      child: Row(
+        children: [
+          for (final item in items)
+            Expanded(
+              child: Column(
+                children: [
+                  Icon(item.$1, size: 20, color: const Color(0xFF1FA83C)),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.$2,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF444444),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

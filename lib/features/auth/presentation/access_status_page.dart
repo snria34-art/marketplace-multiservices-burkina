@@ -21,9 +21,9 @@ class AccessStatusPage extends ConsumerWidget {
       case 'moderator_required':
         return 'Cette page est réservée aux modérateurs autorisés du catalogue et des avis.';
       case 'seller_required':
-        return 'Cette page est réservée aux vendeurs validés. Faites votre demande dans « Devenir vendeur ou livreur » ; l’espace s’ouvre après validation.';
+        return 'Cette page est réservée aux vendeurs validés. Faites votre demande sur la page « Devenir partenaire » (menu Moi) ; l’espace s’ouvre après validation.';
       case 'courier_required':
-        return 'Cette page est réservée aux livreurs validés. Faites votre demande dans « Devenir vendeur ou livreur ».';
+        return 'Cette page est réservée aux livreurs validés. Faites votre demande sur la page « Devenir partenaire » (menu Moi).';
       default:
         return 'Nous ne pouvons pas vérifier vos autorisations pour le moment. Réessayez plus tard.';
     }
@@ -53,7 +53,7 @@ class AccessStatusPage extends ConsumerWidget {
                 if (reason == 'seller_required' || reason == 'courier_required') ...[
                   FilledButton(
                     onPressed: () => context.go('/partenaire'),
-                    child: const Text('Devenir vendeur ou livreur'),
+                    child: const Text('Devenir partenaire'),
                   ),
                   const SizedBox(height: 8),
                 ],

@@ -87,7 +87,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     }
   }
 
-  /// Vendeur : « Espace vendeur » ; sinon « Devenir vendeur » (jamais les deux).
+  /// Vendeur validé seulement : « Espace vendeur ». Une demande en attente ou
+  /// refusée affiche « Devenir fournisseur » (page Devenir partenaire).
   Future<bool> _loadIsSeller() async {
     try {
       final client = ref.read(supabaseProvider);
@@ -97,6 +98,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
           .from('sellers')
           .select('id')
           .eq('user_id', user.id)
+          .eq('verification_status', 'VERIFIED')
           .limit(1);
       return (rows as List).isNotEmpty;
     } catch (_) {
@@ -281,7 +283,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       (Icons.request_quote_outlined, 'Devis en gros', '/devis'),
                       (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
                       (Icons.card_giftcard, 'Parrainage', '/parrainage'),
-                      (Icons.favorite_border, 'Favoris', '/follows'),
+                      (Icons.storefront_outlined, 'Boutiques suivies', '/follows'),
                       (Icons.shopping_cart_outlined, 'Panier', '/cart'),
                       (Icons.history, 'Vus récemment', '/vus-recemment'),
                       (Icons.notifications_none, 'Notifications',

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
-import '../../../core/format/fcfa_text.dart';
 import '../data/follows_repository.dart';
 
 final followsRepositoryProvider = Provider<FollowsRepository?>((ref) {
@@ -10,6 +10,8 @@ final followsRepositoryProvider = Provider<FollowsRepository?>((ref) {
   return client == null ? null : FollowsRepository(client);
 });
 
+/// Mes suivis : les boutiques suivies. Les favoris produits restent accessibles
+/// depuis chaque fiche produit ; cette page ne liste que les boutiques.
 class FollowsPage extends ConsumerStatefulWidget {
   const FollowsPage({super.key});
 
@@ -18,7 +20,6 @@ class FollowsPage extends ConsumerStatefulWidget {
 }
 
 class _FollowsPageState extends ConsumerState<FollowsPage> {
-  int _tab = 0;
   late Future<List<Map<String, dynamic>>> _future;
 
   @override
@@ -32,52 +33,27 @@ class _FollowsPageState extends ConsumerState<FollowsPage> {
 
     if (repo == null) return Future.value(const []);
 
-    return _tab == 0
-        ? repo.favoriteProducts()
-        : repo.followedShops();
+    return repo.followedShops();
   }
 
-  void _changeTab(int tab) {
-    setState(() {
-      _tab = tab;
-      _future = _load();
-    });
-  }
-
-  Future<void> _removeProduct(String id) async {
+  Future<void> _unfollow(String shopId) async {
     final repo = ref.read(followsRepositoryProvider);
     if (repo == null) return;
 
     try {
-      await repo.toggleProductFavorite(id);
+      await repo.toggleShopFollow(shopId);
       if (!mounted) return;
       setState(() => _future = _load());
     } catch (error) {
-      _showError(error);
-    }
-  }
-
-  Future<void> _removeShop(String id) async {
-    final repo = ref.read(followsRepositoryProvider);
-    if (repo == null) return;
-
-    try {
-      await repo.toggleShopFollow(id);
       if (!mounted) return;
-      setState(() => _future = _load());
-    } catch (error) {
-      _showError(error);
-    }
-  }
-
-  void _showError(Object error) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Opération impossible : $error',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Opération impossible : $error',
+          ),
         ),
-      ),
-    );
+      );
+    }
   }
 
   @override
@@ -87,7 +63,7 @@ class _FollowsPageState extends ConsumerState<FollowsPage> {
     if (!signedIn) {
       return const Scaffold(
         body: Center(
-          child: Text('Connectez-vous pour voir vos favoris et suivis.'),
+          child: Text('Connectez-vous pour voir vos boutiques suivies.'),
         ),
       );
     }
@@ -96,122 +72,83 @@ class _FollowsPageState extends ConsumerState<FollowsPage> {
       appBar: AppBar(
         title: const Text('Mes suivis'),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(
-                  value: 0,
-                  icon: Icon(Icons.favorite_outline),
-                  label: Text('Favoris'),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Text(
+                'Erreur : ${snapshot.error}',
+              ),
+            );
+          }
+
+          final shops = snapshot.data ?? const <Map<String, dynamic>>[];
+
+          if (shops.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Vous ne suivez encore aucune boutique.\n'
+                  'Ouvrez une boutique puis appuyez sur « + Suivre » pour la retrouver ici.',
+                  textAlign: TextAlign.center,
                 ),
-                ButtonSegment(
-                  value: 1,
-                  icon: Icon(Icons.storefront_outlined),
-                  label: Text('Boutiques'),
-                ),
-              ],
-              selected: {_tab},
-              onSelectionChanged: (value) {
-                if (value.isNotEmpty) _changeTab(value.first);
-              },
-            ),
-          ),
-          Expanded(
-            child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
-                }
+              ),
+            );
+          }
 
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Text(
-                      'Erreur : ${snapshot.error}',
+          return RefreshIndicator(
+            onRefresh: () async {
+              setState(() => _future = _load());
+              await _future;
+            },
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+              itemCount: shops.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (_, index) {
+                final shop = shops[index];
+                final shopId = shop['shop_id']?.toString() ?? '';
+                final description = shop['description']?.toString() ?? '';
+
+                return Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.storefront_outlined),
                     ),
-                  );
-                }
-
-                final items =
-                    snapshot.data ?? const <Map<String, dynamic>>[];
-
-                if (items.isEmpty) {
-                  return Center(
-                    child: Text(
-                      _tab == 0
-                          ? 'Aucun produit favori.'
-                          : 'Aucune boutique suivie.',
+                    title: Text(
+                      shop['name']?.toString() ?? 'Boutique',
                     ),
-                  );
-                }
-
-                return RefreshIndicator(
-                  onRefresh: () async {
-                    setState(() => _future = _load());
-                    await _future;
-                  },
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: 8),
-                    itemBuilder: (_, index) {
-                      final item = items[index];
-
-                      if (_tab == 0) {
-                        return Card(
-                          child: ListTile(
-                            leading: const CircleAvatar(
-                              child: Icon(Icons.favorite),
-                            ),
-                            title: Text(
-                              item['name']?.toString() ?? 'Produit',
-                            ),
-                            subtitle: Text(
-                              fcfaText(item['price']),
-                            ),
-                            trailing: IconButton(
-                              onPressed: () => _removeProduct(
-                                item['product_id'].toString(),
-                              ),
-                              icon: const Icon(Icons.favorite),
-                            ),
+                    subtitle: description.isEmpty
+                        ? null
+                        : Text(
+                            description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        );
-                      }
-
-                      return Card(
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.storefront_outlined),
-                          ),
-                          title: Text(
-                            item['name']?.toString() ?? 'Boutique',
-                          ),
-                          subtitle: Text(
-                            item['description']?.toString() ?? '',
-                          ),
-                          trailing: IconButton(
-                            onPressed: () => _removeShop(
-                              item['shop_id'].toString(),
-                            ),
-                            icon: const Icon(Icons.favorite),
-                          ),
-                        ),
-                      );
-                    },
+                    onTap: shopId.isEmpty
+                        ? null
+                        : () => context.push('/boutique/$shopId'),
+                    trailing: TextButton(
+                      onPressed:
+                          shopId.isEmpty ? null : () => _unfollow(shopId),
+                      child: const Text('Ne plus suivre'),
+                    ),
                   ),
                 );
               },
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 }
+</content>
