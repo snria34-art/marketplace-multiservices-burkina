@@ -710,7 +710,7 @@ class _ShopSortBar extends StatelessWidget {
 
 /// Garanties de la plateforme, affichées sur chaque boutique (services réels seulement).
 class _ShopGuarantees extends StatelessWidget {
-  const _ShopGuarantees({super.key});
+  const _ShopGuarantees();
 
   @override
   Widget build(BuildContext context) {
