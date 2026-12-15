@@ -27,9 +27,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   if (!openAiKey) {
-    // Aide au réglage : noms (jamais les valeurs) des secrets qui ressemblent à OPENAI.
-    const similar = Object.keys(Deno.env.toObject()).filter((name) => name.toUpperCase().includes("OPENAI"));
-    return json(503, { error: "image_search_not_configured", expected: "OPENAI_API_KEY", similar_names: similar });
+    return json(503, { error: "image_search_not_configured" });
   }
 
   const authorization = req.headers.get("Authorization") ?? "";

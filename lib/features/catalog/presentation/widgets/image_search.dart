@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
+import '../../../../core/status/feature_flags.dart';
 
 /// Recherche par photo : choisit une photo (appareil ou galerie), la réduit,
 /// demande les mots-clés à la fonction `search-by-image` et les renvoie.
@@ -137,3 +138,11 @@ final imageSearchAvailableProvider = FutureProvider<bool>((ref) async {
     return true;
   }
 });
+
+/// Vrai si le bouton « Chercher avec une photo » doit être caché : le propriétaire
+/// l'a coupé (drapeau image_search), ou le serveur n'est pas configuré.
+bool imageSearchHidden(WidgetRef ref) {
+  final flags = ref.watch(featureFlagsProvider).asData?.value ?? FeatureFlags.allOn;
+  if (!flags.isOn('image_search')) return true;
+  return ref.watch(imageSearchAvailableProvider).asData?.value == false;
+}

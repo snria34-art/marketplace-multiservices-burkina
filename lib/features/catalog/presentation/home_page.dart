@@ -768,11 +768,7 @@ class _SearchFieldState extends State<_SearchField> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Consumer(
-                builder: (context, ref, _) => ref
-                            .watch(imageSearchAvailableProvider)
-                            .asData
-                            ?.value ==
-                        false
+                builder: (context, ref, _) => imageSearchHidden(ref)
                     ? const SizedBox.shrink()
                     : IconButton(
                   tooltip: 'Chercher avec une photo',

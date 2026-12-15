@@ -110,7 +110,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             fillColor: const Color(0xFFF1F1F1),
             hintText: 'Que cherchez-vous ?',
             prefixIcon: const Icon(Icons.search, color: _muted),
-            suffixIcon: ref.watch(imageSearchAvailableProvider).asData?.value == false
+            suffixIcon: imageSearchHidden(ref)
                 ? null
                 : IconButton(
                     tooltip: 'Chercher avec une photo',
