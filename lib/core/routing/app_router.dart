@@ -92,6 +92,8 @@ import '../../features/admin/presentation/admin_disputes_page.dart';
 import '../../features/admin/presentation/owner_space_page.dart';
 import '../../features/admin/presentation/owner_sanctions_page.dart';
 import '../../features/admin/presentation/owner_dispute_deadlines_page.dart';
+import '../../features/admin/presentation/admin_product_questions_page.dart';
+import '../../features/admin/presentation/admin_seller_access_page.dart';
 import '../../features/admin/presentation/owner_terms_page.dart';
 import '../../features/admin/presentation/owner_delivery_page.dart';
 import '../../features/relay/presentation/relay_pages.dart';
@@ -599,6 +601,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/retards-litiges',
         builder: (_, _) => const OwnerDisputeDeadlinesPage(),
+      ),
+      GoRoute(
+        path: '/admin/questions-produits',
+        builder: (_, _) => const AdminProductQuestionsPage(),
+      ),
+      GoRoute(
+        path: '/admin/acces-vendeurs',
+        builder: (_, _) => const AdminSellerAccessPage(),
       ),
       GoRoute(
         path: '/admin/etat-app',

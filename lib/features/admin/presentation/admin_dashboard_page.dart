@@ -427,6 +427,18 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/questions-produits'),
+                icon: const Icon(Icons.question_answer_outlined),
+                label: const Text('Questions des clients sur les produits'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () => context.push('/admin/acces-vendeurs'),
+                icon: const Icon(Icons.vpn_key_outlined),
+                label: const Text('Demandes d’accès vendeur'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/connexions'),
                 icon: const Icon(Icons.badge_outlined),
                 label: const Text('Connexions des professionnels'),
