@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/security/platform_owner.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 
 class AdminDashboardPage extends ConsumerStatefulWidget {
@@ -47,9 +48,12 @@ class _AdminDashboardPageState
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
 
+    final isOwner = await isPlatformOwner(client);
+
     return _AdminSnapshot(
       metrics: map,
       modules: modules,
+      isOwner: isOwner,
     );
   }
 
@@ -450,24 +454,28 @@ class _AdminDashboardPageState
                 label: const Text('Gérer les comptes utilisateurs'),
               ),
               const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: () => context.push('/admin/refunds'),
-                icon: const Icon(Icons.currency_exchange_outlined),
-                label: const Text('Gérer les remboursements'),
-              ),
-              const SizedBox(height: 8),
+              if (data.isOwner) ...[
+                FilledButton.icon(
+                  onPressed: () => context.push('/admin/refunds'),
+                  icon: const Icon(Icons.currency_exchange_outlined),
+                  label: const Text('Gérer les remboursements'),
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton.icon(
                 onPressed: () => context.push('/admin/support'),
                 icon: const Icon(Icons.support_agent),
                 label: const Text('Demandes d’aide'),
               ),
               const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: () => context.push('/admin/proprietaire'),
-                icon: const Icon(Icons.verified_user_outlined),
-                label: const Text('Espace propriétaire (vérifications, fonctions)'),
-              ),
-              const SizedBox(height: 8),
+              if (data.isOwner) ...[
+                FilledButton.icon(
+                  onPressed: () => context.push('/admin/proprietaire'),
+                  icon: const Icon(Icons.verified_user_outlined),
+                  label: const Text('Espace propriétaire (vérifications, fonctions)'),
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton.icon(
                 onPressed: () => context.push('/admin/etat-app'),
                 icon: const Icon(Icons.health_and_safety_outlined),
@@ -564,12 +572,14 @@ class _AdminDashboardPageState
                 label: const Text('Statistiques'),
               ),
               const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: () => context.push('/admin/finance'),
-                icon: const Icon(Icons.account_balance_outlined),
-                label: const Text('Finances et commissions'),
-              ),
-              const SizedBox(height: 8),
+              if (data.isOwner) ...[
+                FilledButton.icon(
+                  onPressed: () => context.push('/admin/finance'),
+                  icon: const Icon(Icons.account_balance_outlined),
+                  label: const Text('Finances et commissions'),
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton.icon(
                 onPressed: () => context.push('/admin/coupons'),
                 icon: const Icon(Icons.local_offer_outlined),
@@ -603,10 +613,12 @@ class _AdminSnapshot {
   const _AdminSnapshot({
     required this.metrics,
     required this.modules,
+    required this.isOwner,
   });
 
   final Map<String, dynamic> metrics;
   final List<Map<String, dynamic>> modules;
+  final bool isOwner;
 }
 
 class _Metric extends StatelessWidget {

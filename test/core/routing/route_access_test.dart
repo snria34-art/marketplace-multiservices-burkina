@@ -72,6 +72,26 @@ void main() {
     });
   });
 
+  group('owner-only route classification', () {
+    test('limits finance, refunds and owner space to the owner', () {
+      for (final path in [
+        '/admin/finance',
+        '/admin/refunds',
+        '/admin/proprietaire',
+        '/admin/sanctions',
+        '/admin/forfaits',
+      ]) {
+        expect(isOwnerOnlyRoute(path), isTrue, reason: path);
+      }
+    });
+
+    test('leaves the other admin pages to administrators', () {
+      expect(isOwnerOnlyRoute('/admin'), isFalse);
+      expect(isOwnerOnlyRoute('/admin/accounts'), isFalse);
+      expect(isOwnerOnlyRoute('/admin/financement'), isFalse);
+    });
+  });
+
   group('sanitizeInternalLocation', () {
     test('preserves valid internal route and query string', () {
       expect(

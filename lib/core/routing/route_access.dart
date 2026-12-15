@@ -9,6 +9,19 @@ bool isModerationRoute(String path) {
       path == '/admin/reviews';
 }
 
+/// Finance, remboursements et espace propriétaire : réservés au propriétaire.
+bool isOwnerOnlyRoute(String path) {
+  return _matchesRoute(path, '/admin/finance') ||
+      _matchesRoute(path, '/admin/refunds') ||
+      _matchesRoute(path, '/admin/proprietaire') ||
+      _matchesRoute(path, '/admin/sanctions') ||
+      _matchesRoute(path, '/admin/retards-litiges') ||
+      _matchesRoute(path, '/admin/prix-livraison') ||
+      _matchesRoute(path, '/admin/termes-interdits') ||
+      _matchesRoute(path, '/admin/points-relais') ||
+      _matchesRoute(path, '/admin/forfaits');
+}
+
 bool isSellerRoute(String path) => _matchesRoute(path, '/seller');
 
 bool isCourierRoute(String path) => path == '/courier';

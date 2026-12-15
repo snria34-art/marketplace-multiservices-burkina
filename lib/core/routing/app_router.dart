@@ -24,6 +24,7 @@ import '../../features/admin/presentation/admin_work_sessions_page.dart';
 import '../../features/account/presentation/settings_page.dart';
 import '../../features/catalog/presentation/product_page.dart';
 import 'route_access.dart';
+import '../security/platform_owner.dart';
 
 import '../../features/auth/presentation/sign_in_page.dart';
 import '../../features/auth/presentation/forgot_password_page.dart';
@@ -224,6 +225,11 @@ Future<String?> _guardRoute(
           return '/access-status?reason=moderator_required';
         }
       }
+    }
+
+    if (isOwnerOnlyRoute(path)) {
+      final isOwner = await isPlatformOwner(client);
+      if (!isOwner) return '/access-status?reason=owner_required';
     }
 
     if (isSellerRoute(path)) {
