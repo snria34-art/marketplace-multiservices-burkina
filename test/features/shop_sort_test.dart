@@ -42,4 +42,14 @@ void main() {
     shopSortProducts(products, 1);
     expect(ids(products), ['a', 'b', 'c']);
   });
+
+  test('à valeur égale, l’ordre d’origine est conservé', () {
+    final ties = <Map<String, dynamic>>[
+      {'id': 'x', 'price': 1000, 'product_sales_stats': {'sold_total': 0}},
+      {'id': 'y', 'price': 1000, 'product_sales_stats': {'sold_total': 0}},
+      {'id': 'z', 'price': 1000, 'product_sales_stats': {'sold_total': 0}},
+    ];
+    expect(ids(shopSortProducts(ties, 1)), ['x', 'y', 'z']);
+    expect(ids(shopSortProducts(ties, 3)), ['x', 'y', 'z']);
+  });
 }

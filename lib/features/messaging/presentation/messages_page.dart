@@ -28,10 +28,13 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   RealtimeChannel? _channel;
   Timer? _poll;
   int _messageRefreshToken = 0;
+  // Client mémorisé : ref ne doit plus être lu pendant la fermeture de l’écran.
+  SupabaseClient? _client;
 
   @override
   void initState() {
     super.initState();
+    _client = ref.read(supabaseProvider);
     _future = _loadConversations();
   }
 
@@ -159,7 +162,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   void dispose() {
     _poll?.cancel();
 
-    final client = ref.read(supabaseProvider);
+    final client = _client;
     final channel = _channel;
     _channel = null;
     if (client != null && channel != null) {

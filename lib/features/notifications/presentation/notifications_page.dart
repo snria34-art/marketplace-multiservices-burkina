@@ -23,16 +23,19 @@ class _NotificationsPageState
     extends ConsumerState<NotificationsPage> {
   late Future<List<Map<String, dynamic>>> _future;
   RealtimeChannel? _notificationsChannel;
+  // Client mémorisé à l’ouverture : ref ne doit plus être lu après la fermeture de l’écran.
+  SupabaseClient? _client;
 
   @override
   void initState() {
     super.initState();
+    _client = ref.read(supabaseProvider);
     _future = _load();
     _startRealtime();
   }
 
   void _startRealtime() {
-    final client = ref.read(supabaseProvider);
+    final client = _client;
     final user = client?.auth.currentUser;
     if (client == null || user == null) return;
 
@@ -74,7 +77,7 @@ class _NotificationsPageState
 
   @override
   void dispose() {
-    final client = ref.read(supabaseProvider);
+    final client = _client;
     final channel = _notificationsChannel;
     _notificationsChannel = null;
     if (client != null && channel != null) {
@@ -85,7 +88,7 @@ class _NotificationsPageState
 
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final client = ref.read(supabaseProvider);
+    final client = _client;
     final user = client?.auth.currentUser;
 
     if (client == null || user == null) return const [];

@@ -229,11 +229,13 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       await client.rpc('toggle_product_favorite',
           params: {'p_product_id': widget.productId});
       if (!mounted) return;
+      // Routeur capturé ici : le bouton « Voir » peut être touché après la fermeture de la fiche.
+      final router = GoRouter.of(context);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(before ? 'Retiré de vos favoris.' : 'Ajouté à vos favoris.'),
         action: before
             ? null
-            : SnackBarAction(label: 'Voir', onPressed: () => context.push('/follows')),
+            : SnackBarAction(label: 'Voir', onPressed: () => router.push('/follows')),
       ));
     } catch (_) {
       if (!mounted) return;
@@ -329,12 +331,13 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         context.push('/cart');
         return;
       }
+      final router = GoRouter.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Plat ajouté au panier.'),
           action: SnackBarAction(
             label: 'Commander',
-            onPressed: () => context.push('/cart'),
+            onPressed: () => router.push('/cart'),
           ),
         ),
       );
@@ -353,10 +356,11 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       if (thenOpenCart) {
         context.push('/cart');
       } else {
+        final router = GoRouter.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Ajouté au panier.'),
-            action: SnackBarAction(label: 'Voir', onPressed: () => context.push('/cart')),
+            action: SnackBarAction(label: 'Voir', onPressed: () => router.push('/cart')),
           ),
         );
       }
@@ -371,12 +375,13 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       if (thenOpenCart) {
         context.push('/cart');
       } else {
+        final router = GoRouter.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Produit ajouté au panier.'),
             action: SnackBarAction(
               label: 'Voir',
-              onPressed: () => context.push('/cart'),
+              onPressed: () => router.push('/cart'),
             ),
           ),
         );

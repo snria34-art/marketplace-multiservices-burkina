@@ -89,19 +89,21 @@ const shopSortLabels = ['Par défaut', 'Ventes', 'Note', 'Prix ↑', 'Prix ↓']
 /// Trie une copie de la liste : 0 ordre d’origine, 1 ventes, 2 note moyenne,
 /// 3 prix croissant, 4 prix décroissant. Seules les données de la base sont utilisées.
 List<Map<String, dynamic>> shopSortProducts(List<Map<String, dynamic>> products, int sort) {
-  final sorted = List<Map<String, dynamic>>.of(products);
-  if (sort == 1) {
-    sorted.sort((a, b) =>
-        _n(_stats(b)['sold_total']).compareTo(_n(_stats(a)['sold_total'])));
-  } else if (sort == 2) {
-    sorted.sort((a, b) =>
-        _n(_stats(b)['rating_avg']).compareTo(_n(_stats(a)['rating_avg'])));
-  } else if (sort == 3) {
-    sorted.sort((a, b) => _n(a['price']).compareTo(_n(b['price'])));
-  } else if (sort == 4) {
-    sorted.sort((a, b) => _n(b['price']).compareTo(_n(a['price'])));
-  }
-  return sorted;
+  // Clé croissante : les tris « décroissants » prennent l’opposé. À valeur égale,
+  // l’ordre d’origine est conservé (List.sort n’est pas stable).
+  num key(Map<String, dynamic> p) => switch (sort) {
+        1 => -_n(_stats(p)['sold_total']),
+        2 => -_n(_stats(p)['rating_avg']),
+        3 => _n(p['price']),
+        4 => -_n(p['price']),
+        _ => 0,
+      };
+  final indexed = [for (var i = 0; i < products.length; i++) (i, products[i])];
+  indexed.sort((a, b) {
+    final byKey = key(a.$2).compareTo(key(b.$2));
+    return byKey != 0 ? byKey : a.$1.compareTo(b.$1);
+  });
+  return [for (final entry in indexed) entry.$2];
 }
 
 /// La boutique est-elle en vacances à cette date ?
