@@ -75,6 +75,28 @@ const _statusLabels = {
   'DISPUTED': 'Litige en cours',
 };
 
+/// Commandes du client, avec le drapeau « à payer à la livraison » posé.
+///
+/// La liste des commandes et le compteur de « Moi » passent tous deux par ici :
+/// une commande est ainsi rangée dans la même étape aux deux endroits.
+Future<List<Map<String, dynamic>>> loadCustomerOrders(WidgetRef ref) async {
+  final repo = ref.read(checkoutRepositoryProvider);
+  final client = ref.read(supabaseProvider);
+  if (repo == null) return const [];
+  final rows = await repo.orders(limit: 50);
+  try {
+    final r = await client?.rpc('my_cod_pending_orders');
+    final ids = r is List ? r.map((e) => e.toString()).toSet() : <String>{};
+    if (ids.isEmpty) return rows;
+    return [
+      for (final o in rows)
+        ids.contains(o['order_id']?.toString()) ? {...o, 'awaiting_cash': true} : o,
+    ];
+  } catch (_) {
+    return rows;
+  }
+}
+
 class OrdersPage extends ConsumerStatefulWidget {
   const OrdersPage({super.key, this.bucket});
 
@@ -94,22 +116,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     _future = _load();
   }
 
-  Future<List<Map<String, dynamic>>> _load() async {
-    final repo = ref.read(checkoutRepositoryProvider);
-    if (repo == null) return const [];
-    final rows = await repo.orders(limit: 50);
-    try {
-      final r = await ref.read(supabaseProvider)?.rpc('my_cod_pending_orders');
-      final ids = r is List ? r.map((e) => e.toString()).toSet() : <String>{};
-      if (ids.isEmpty) return rows;
-      return [
-        for (final o in rows)
-          ids.contains(o['order_id']?.toString()) ? {...o, 'awaiting_cash': true} : o,
-      ];
-    } catch (_) {
-      return rows;
-    }
-  }
+  Future<List<Map<String, dynamic>>> _load() => loadCustomerOrders(ref);
 
   @override
   Widget build(BuildContext context) {

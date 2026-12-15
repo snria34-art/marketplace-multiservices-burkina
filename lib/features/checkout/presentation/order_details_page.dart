@@ -22,6 +22,7 @@ import '../friend_payment_share.dart';
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
 import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
+import '../models/delivery_address_format.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -973,7 +974,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   child: ListTile(
                     leading: const Icon(Icons.location_on_outlined),
                     title: const Text('Adresse de livraison'),
-                    subtitle: Text(order['delivery_address'].toString()),
+                    subtitle: Text(deliveryAddressText(order['delivery_address'])),
                   ),
                 ),
               for (final group in data.groups) ...[

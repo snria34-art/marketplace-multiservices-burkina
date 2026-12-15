@@ -30,6 +30,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   late Future<bool> _isAdmin;
   // Nom du profil (prénom + nom) pour l'en-tête ; null tant qu'il est inconnu.
   String? _profileName;
+  // Photo de profil affichée dans l'en-tête ; null tant qu'il n'y en a pas.
+  String? _avatarUrl;
 
   @override
   void initState() {
@@ -55,7 +57,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
       if (client == null || user == null) return;
       final row = await client
           .from('profiles')
-          .select('first_name,last_name,display_name')
+          .select('first_name,last_name,display_name,avatar_url')
           .eq('id', user.id)
           .maybeSingle();
       final name = nomPresentable(
@@ -63,7 +65,18 @@ class _AccountPageState extends ConsumerState<AccountPage> {
         lastName: row?['last_name']?.toString(),
         displayName: row?['display_name']?.toString(),
       );
-      if (mounted) setState(() => _profileName = name);
+      final avatar = row?['avatar_url']?.toString().trim() ?? '';
+      final avatarUrl = avatar.isEmpty
+          ? null
+          : avatar.startsWith('http')
+              ? avatar
+              : client.storage.from('avatars').getPublicUrl(avatar);
+      if (mounted) {
+        setState(() {
+          _profileName = name;
+          _avatarUrl = avatarUrl;
+        });
+      }
     } catch (_) {
       // Sans nom, l'en-tête affiche « Mon compte » : ce n'est pas bloquant.
     }
@@ -110,7 +123,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     final repo = ref.read(checkoutRepositoryProvider);
     final client = ref.read(supabaseProvider);
     if (repo == null || client?.auth.currentUser == null) return const {};
-    final orders = await repo.orders(limit: 50);
+    final orders = await loadCustomerOrders(ref);
     final counts = <OrderBucket, int>{};
     for (final order in orders) {
       final bucket = OrderBucket.of(order);
@@ -171,6 +184,9 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                     CircleAvatar(
                       radius: 30,
                       backgroundColor: const Color(0xFF5B6CC9),
+                      foregroundImage:
+                          _avatarUrl == null ? null : NetworkImage(_avatarUrl!),
+                      onForegroundImageError: (_, _) {},
                       child: Text(
                         initial.isEmpty ? '?' : initial.characters.first.toUpperCase(),
                         style: const TextStyle(
@@ -284,18 +300,12 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
                       (Icons.card_giftcard, 'Parrainage', '/parrainage'),
                       (Icons.storefront_outlined, 'Boutiques suivies', '/follows'),
-                      (Icons.shopping_cart_outlined, 'Panier', '/cart'),
-                      (Icons.history, 'Vus récemment', '/vus-recemment'),
-                      (Icons.notifications_none, 'Notifications',
-                          '/notifications'),
                       (Icons.account_balance_wallet_outlined, 'Portefeuille',
                           '/portefeuille'),
                       (Icons.currency_exchange, 'Remboursements',
                           '/orders?etape=refund'),
                       (Icons.person_outline, 'Mon profil', '/profil'),
                       (Icons.place_outlined, 'Mes adresses', '/mes-adresses'),
-                      (Icons.location_city_outlined, 'Villes et secteurs',
-                          '/villes'),
                       (Icons.local_shipping_outlined, 'Chef des livreurs',
                           '/entreprise-livraison'),
                       (Icons.apps, 'Tous les modules', '/modules'),
@@ -304,7 +314,6 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                         (Icons.inventory_2_outlined, 'Mes échantillons', '/mes-echantillons'),
                       if (acctFlags.isOn('resellers'))
                         (Icons.sell_outlined, 'Ma sélection de revendeur', '/revendeur'),
-                      (Icons.help_outline, 'Aide et support', '/aide'),
                       (Icons.support_agent, 'Service client', '/messages'),
                       if (isSeller)
                         (Icons.storefront_outlined, 'Espace vendeur', '/seller')
