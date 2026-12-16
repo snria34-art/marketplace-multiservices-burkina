@@ -46,6 +46,7 @@ import '../../features/messaging/presentation/messages_page.dart';
 import '../../features/notifications/presentation/notification_preferences_page.dart';
 import '../../features/notifications/presentation/notifications_page.dart';
 import '../../features/restaurants/presentation/restaurants_page.dart';
+import '../../features/restaurants/presentation/seller_restaurant_page.dart';
 import '../../features/seller/presentation/seller_dashboard_page.dart';
 import '../../features/seller/presentation/seller_orders_page.dart';
 import '../../features/seller/presentation/seller_products_page.dart';
@@ -648,6 +649,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/seller/moderation',
         builder: (_, _) => const SellerModerationPage(),
+      ),
+      GoRoute(
+        path: '/seller/restaurant',
+        builder: (_, __) => const SellerRestaurantPage(),
       ),
       GoRoute(
         path: '/seller/dashboard',
