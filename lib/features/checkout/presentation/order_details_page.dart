@@ -36,10 +36,13 @@ class OrderDetailsPage extends ConsumerStatefulWidget {
 class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   late Future<_OrderDetails> _future;
   RealtimeChannel? _orderChannel;
+  // Client mémorisé à l'ouverture : dispose() ne doit pas relire `ref`.
+  SupabaseClient? _client;
 
   @override
   void initState() {
     super.initState();
+    _client = ref.read(supabaseProvider);
     _future = _load();
     _startRealtime();
   }
@@ -157,7 +160,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
 
   @override
   void dispose() {
-    final client = ref.read(supabaseProvider);
+    final client = _client;
     final channel = _orderChannel;
     _orderChannel = null;
     if (client != null && channel != null) {
