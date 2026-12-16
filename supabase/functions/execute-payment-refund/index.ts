@@ -8,6 +8,9 @@ const json = (body: unknown, status = 200) =>
     headers: { "content-type": "application/json" },
   });
 
+// Tolérance d'arrondi pour comparer deux montants en XOF (numeric 14,2).
+const AMOUNT_TOLERANCE = 0.005;
+
 function publishableKey(): string {
   const raw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
   if (raw) {
@@ -84,17 +87,29 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // La RPC ne renvoie pas le motif : on le relit pour ne jamais l'écraser.
+  const { data: currentRefund } = await adminClient
+    .from("refunds")
+    .select("reason")
+    .eq("id", refundId)
+    .maybeSingle();
+  const previousReason = String(currentRefund?.reason ?? "").trim();
+  const withNote = (note: string): string => {
+    const separator = previousReason ? " | " : "";
+    const room = 1000 - note.length - separator.length;
+    return (previousReason.slice(0, Math.max(0, room)) + separator + note)
+      .slice(0, 1000);
+  };
+
   if (provider !== "WAVE") {
     await adminClient
       .from("refunds")
       .update({
         status: "APPROVED",
-        reason: (
-          String(refund.reason ?? "") +
-          " | Exécution automatique non disponible pour " +
-          provider +
-          "; traitement fournisseur manuel requis."
-        ).slice(0, 1000),
+        reason: withNote(
+          "Exécution automatique non disponible pour " + provider +
+            " ; traitement fournisseur manuel requis.",
+        ),
       })
       .eq("id", refundId);
 
@@ -104,6 +119,50 @@ Deno.serve(async (req: Request) => {
       provider,
       refund_id: refundId,
       message: "Remboursement fournisseur manuel requis.",
+    }, 409);
+  }
+
+  // Wave rembourse toute la session de paiement et n'accepte aucun montant.
+  // L'appel Wave n'est donc fait que si ce remboursement couvre la totalité du
+  // paiement et qu'aucun autre remboursement n'est déjà terminé. Sinon :
+  // échec fermé, traitement manuel.
+  const paymentId = String(refund.payment_id ?? "").trim();
+  let coversWholePayment = false;
+  if (paymentId) {
+    const { data: payment, error: paymentError } = await adminClient
+      .from("payments")
+      .select("amount")
+      .eq("id", paymentId)
+      .maybeSingle();
+    const { count: otherCompleted, error: countError } = await adminClient
+      .from("refunds")
+      .select("id", { count: "exact", head: true })
+      .eq("payment_id", paymentId)
+      .eq("status", "COMPLETED")
+      .neq("id", refundId);
+    coversWholePayment = !paymentError && !countError && Boolean(payment) &&
+      Math.abs(Number(payment.amount) - amount) < AMOUNT_TOLERANCE &&
+      (otherCompleted ?? 0) === 0;
+  }
+
+  if (!coversWholePayment) {
+    await adminClient
+      .from("refunds")
+      .update({
+        status: "APPROVED",
+        reason: withNote(
+          "Remboursement non automatisé : Wave rembourse toute la session, traitement manuel requis et à confirmer avec Wave.",
+        ),
+      })
+      .eq("id", refundId);
+
+    return json({
+      ok: false,
+      manual_required: true,
+      provider,
+      refund_id: refundId,
+      reason: "wave_whole_payment_only",
+      message: "Remboursement Wave non automatisé : traitement manuel requis.",
     }, 409);
   }
 
@@ -132,13 +191,10 @@ Deno.serve(async (req: Request) => {
       .from("refunds")
       .update({
         status: "FAILED",
-        reason: (
-          String(refund.reason ?? "") +
-          " | Wave refund error " +
-          waveResponse.status +
-          ": " +
-          responseText.slice(0, 500)
-        ).slice(0, 1000),
+        reason: withNote(
+          "Erreur Wave " + waveResponse.status + " : " +
+            responseText.slice(0, 500),
+        ),
       })
       .eq("id", refundId);
 
