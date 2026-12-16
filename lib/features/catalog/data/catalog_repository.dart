@@ -23,7 +23,8 @@ class CatalogRepository {
         .order('sort_order', ascending: true)
         .limit(50);
 
-    return _maps(rows);
+    final liveTypes = _maps(rows);
+    return liveTypes.isEmpty ? DemoCatalog.categoryTypes : liveTypes;
   }
 
   Future<List<Map<String, dynamic>>> categories() async {
@@ -37,7 +38,8 @@ class CatalogRepository {
         .order('sort_order', ascending: true)
         .limit(1000);
 
-    return _maps(rows);
+    final liveCategories = _maps(rows);
+    return liveCategories.isEmpty ? DemoCatalog.categories : liveCategories;
   }
 
   Future<List<Map<String, dynamic>>> products({

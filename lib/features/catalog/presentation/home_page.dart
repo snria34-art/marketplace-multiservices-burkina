@@ -285,6 +285,14 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Future<void> _addToCart(Map<String, dynamic> product) async {
+    if (product['is_demo'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Article fictif de démonstration : achat désactivé.'),
+        ),
+      );
+      return;
+    }
     final cart = ref.read(cartRepositoryProvider);
     final client = ref.read(supabaseProvider);
 
