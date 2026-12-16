@@ -1,6 +1,6 @@
 name: APK Android de test
 
-# Construit un APK installable (mode « profile » : rapide, signé avec la clé de
+# Construit un APK installable (mode « release » : sans débogage, signé avec la clé de
 # test) à chaque envoi sur une branche claude/** ou à la demande, puis le publie
 # dans une pré-version GitHub pour le télécharger depuis un téléphone.
 # Pour le Play Store, utiliser native-build.yml avec la vraie clé de signature.
@@ -73,13 +73,13 @@ jobs:
             echo "::error::Secret SUPABASE_PUBLISHABLE_KEY manquant"
             exit 1
           fi
-          flutter build apk --profile \
+          flutter build apk --release \
             --build-number=${{ github.run_number }} \
             --target-platform android-arm,android-arm64 \
             --dart-define=SUPABASE_URL=https://piojnvhpqbyvaijzhatm.supabase.co \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
-          cp build/app/outputs/flutter-apk/app-profile.apk marketplace-burkina.apk
+          cp build/app/outputs/flutter-apk/app-release.apk marketplace-burkina.apk
       - uses: actions/upload-artifact@v4
         with:
           name: marketplace-burkina-apk
