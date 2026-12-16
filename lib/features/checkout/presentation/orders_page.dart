@@ -221,32 +221,3 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     );
   }
 }
-
-String _statusLabel(String status) {
-  switch (status) {
-    case 'PENDING_PAYMENT':
-      return 'Paiement en attente';
-    case 'PAID':
-      return 'Paiement confirmé';
-    case 'CONFIRMED':
-      return 'Confirmée';
-    case 'PREPARING':
-      return 'En préparation';
-    case 'READY_FOR_PICKUP':
-      return 'Prête à être remise';
-    case 'PARTIALLY_FULFILLED':
-      return 'Traitement partiel';
-    case 'IN_TRANSIT':
-      return 'En livraison';
-    case 'DELIVERED':
-      return 'Livrée';
-    case 'CANCELLED':
-      return 'Annulée';
-    case 'REFUNDED':
-      return 'Remboursée';
-    case 'DISPUTED':
-      return 'En litige';
-    default:
-      return status.isEmpty ? 'Statut inconnu' : status.replaceAll('_', ' ');
-  }
-}
