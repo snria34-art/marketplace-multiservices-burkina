@@ -610,6 +610,37 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     }
   }
 
+  Future<void> _confirmReceipt() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) {
+      _showReviewMessage('Service indisponible. Réessayez plus tard.');
+      return;
+    }
+
+    try {
+      await client.rpc(
+        'confirm_customer_order_received',
+        params: {'p_order_id': widget.orderId},
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Réception confirmée. Vous pouvez maintenant évaluer vos articles.',
+          ),
+        ),
+      );
+      setState(() => _future = _load());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Impossible de confirmer la réception : $error'),
+        ),
+      );
+    }
+  }
+
   Future<void> _review(String productId, String shopId) async {
     final form = await showDialog<_ReviewForm>(
       context: context,
