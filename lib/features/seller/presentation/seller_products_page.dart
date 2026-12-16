@@ -589,6 +589,12 @@ class _SellerProductsPageState
                             icon: const Icon(Icons.add_a_photo_outlined),
                             tooltip: 'Ajouter des photos et soumettre',
                           ),
+                        if (product['status']?.toString() == 'ACTIVE')
+                          IconButton(
+                            onPressed: () => _configureGroupBuy(product),
+                            icon: const Icon(Icons.groups_outlined),
+                            tooltip: 'Configurer le prix groupé',
+                          ),
                         IconButton(
                           onPressed: () => _editStock(product),
                           icon: const Icon(Icons.edit_outlined),
