@@ -5,10 +5,11 @@ class GroupBuyRepository {
 
   final SupabaseClient client;
 
-  Future<List<Map<String, dynamic>>> active() async {
+  /// Achats groupés ouverts, filtrés sur [productId] si il est fourni.
+  Future<List<Map<String, dynamic>>> active({String? productId}) async {
     final now = DateTime.now().toUtc().toIso8601String();
 
-    final rows = await client
+    var query = client
         .from('group_buys')
         .select(
           'id,product_id,seller_id,title,target_quantity,current_quantity,'
@@ -16,7 +17,12 @@ class GroupBuyRepository {
         )
         .eq('status', 'OPEN')
         .lte('starts_at', now)
-        .gt('ends_at', now)
+        .gt('ends_at', now);
+    if (productId != null) {
+      query = query.eq('product_id', productId);
+    }
+
+    final rows = await query
         .order('ends_at', ascending: true)
         .limit(100);
 

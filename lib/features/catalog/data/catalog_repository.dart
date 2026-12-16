@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'demo_catalog.dart';
 import 'price_filter.dart';
 
 class _CachedSignedUrl {

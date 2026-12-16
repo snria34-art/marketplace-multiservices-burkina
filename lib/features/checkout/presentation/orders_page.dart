@@ -97,28 +97,6 @@ Future<List<Map<String, dynamic>>> loadCustomerOrders(WidgetRef ref) async {
   }
 }
 
-enum _OrderFilter {
-  all,
-  payment,
-  preparing,
-  shipping,
-  receive,
-  review,
-  disputes,
-  completed,
-}
-
-const _orderFilters = <_OrderFilter>[
-  _OrderFilter.all,
-  _OrderFilter.payment,
-  _OrderFilter.preparing,
-  _OrderFilter.shipping,
-  _OrderFilter.receive,
-  _OrderFilter.review,
-  _OrderFilter.disputes,
-  _OrderFilter.completed,
-];
-
 class OrdersPage extends ConsumerStatefulWidget {
   const OrdersPage({super.key, this.bucket});
 
@@ -130,7 +108,7 @@ class OrdersPage extends ConsumerStatefulWidget {
 }
 
 class _OrdersPageState extends ConsumerState<OrdersPage> {
-  late Future<_OrdersPayload> _future;
+  late Future<List<Map<String, dynamic>>> _future;
 
   @override
   void initState() {
@@ -178,14 +156,6 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
           final orders = bucket == null
               ? all
               : all.where((o) => OrderBucket.of(o) == bucket).toList();
-
-            return _OrderCard(
-              order: order,
-              groups: groups,
-              filter: filter,
-              onConfirmReceived: onConfirmReceived,
-            );
-          }
 
           return RefreshIndicator(
             onRefresh: () async {
@@ -252,130 +222,6 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
   }
 }
 
-class _RecommendedProductsSection extends ConsumerStatefulWidget {
-  const _RecommendedProductsSection();
-
-  @override
-  ConsumerState<_RecommendedProductsSection> createState() =>
-      _RecommendedProductsSectionState();
-}
-
-class _RecommendedProductsSectionState
-    extends ConsumerState<_RecommendedProductsSection> {
-  late Future<List<Map<String, dynamic>>> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = _load();
-  }
-
-  Future<List<Map<String, dynamic>>> _load() async {
-    final catalog = ref.read(catalogRepositoryProvider);
-    if (catalog == null) return const [];
-    return catalog.products(limit: 8);
-  }
-
-  Future<void> _addToCart(Map<String, dynamic> product) async {
-    final productId = product['id']?.toString() ?? '';
-    if (productId.isEmpty) return;
-
-    final client = ref.read(supabaseProvider);
-    if (client?.auth.currentUser == null) {
-      if (mounted) context.push('/auth');
-      return;
-    }
-
-    final cart = ref.read(cartRepositoryProvider);
-    if (cart == null) return;
-
-    try {
-      await cart.addToCart(productId: productId);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Produit ajouté au panier.')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Impossible d’ajouter ce produit : $error'),
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-
-        final products = snapshot.data ?? const <Map<String, dynamic>>[];
-        if (snapshot.hasError || products.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        final catalog = ref.read(catalogRepositoryProvider);
-        if (catalog == null) return const SizedBox.shrink();
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Divider(height: 28),
-            Text(
-              'À découvrir',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'D’autres articles disponibles sur Marketplace Burkina',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cardWidth = (constraints.maxWidth - 12) / 2;
-                return Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: products.map((product) {
-                    final rawImages = product['product_images'];
-                    final firstImage = rawImages is List &&
-                            rawImages.isNotEmpty &&
-                            rawImages.first is Map
-                        ? Map<String, dynamic>.from(rawImages.first as Map)
-                        : const <String, dynamic>{};
-                    final storagePath =
-                        firstImage['storage_path']?.toString();
-
-                    return SizedBox(
-                      width: cardWidth,
-                      child: _RecommendedProductCard(
-                        product: product,
-                        imageUrl: storagePath == null
-                            ? Future.value(null)
-                            : catalog.productImageUrl(storagePath),
-                        onAdd: () => _addToCart(product),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
 class _RecommendedProductCard extends StatelessWidget {
   const _RecommendedProductCard({
     required this.product,
@@ -413,7 +259,7 @@ class _RecommendedProductCard extends StatelessWidget {
                 return Image.network(
                   url,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Center(
+                  errorBuilder: (_, _, _) => const Center(
                     child: Icon(Icons.image_not_supported_outlined, size: 42),
                   ),
                 );
@@ -458,149 +304,6 @@ class _RecommendedProductCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _OrderCard extends StatelessWidget {
-  const _OrderCard({
-    required this.order,
-    required this.groups,
-    required this.filter,
-    required this.onConfirmReceived,
-  });
-
-  final Map<String, dynamic> order;
-  final List<Map<String, dynamic>> groups;
-  final _OrderFilter filter;
-  final Future<void> Function(String orderId) onConfirmReceived;
-
-  @override
-  Widget build(BuildContext context) {
-    final orderId = order['order_id']?.toString() ?? '';
-    final status = order['status']?.toString().toUpperCase() ?? '';
-    final receiptConfirmed = order['completed_at'] != null;
-    final reviewDeadline = DateTime.tryParse(
-      order['review_deadline_at']?.toString() ?? '',
-    );
-    final reviewWindowOpen =
-        reviewDeadline != null && reviewDeadline.isAfter(DateTime.now());
-    final canConfirmReceipt = status == 'DELIVERED' &&
-        !receiptConfirmed &&
-        reviewWindowOpen;
-    final cardStatus = status == 'CANCELLED' || status == 'REFUNDED'
-        ? _statusLabel(status)
-        : status == 'DELIVERED' && receiptConfirmed && reviewWindowOpen
-            ? 'Réception confirmée'
-            : status == 'DELIVERED' && !reviewWindowOpen
-                ? 'Terminée'
-                : _statusLabel(status);
-    final canTrack = !const {'PENDING_PAYMENT', 'CANCELLED', 'REFUNDED'}
-        .contains(status);
-    final amount = order['total']?.toString() ?? '0';
-    final currency = order['currency']?.toString().trim() ?? 'XOF';
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.receipt_long_outlined, size: 22),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Commande #${_shortId(orderId)}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _formatDate(order['created_at']?.toString()),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(
-                      cardStatus,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (groups.isNotEmpty) ...[
-              const Divider(height: 22),
-              ...groups.map((group) => _OrderGroupSummary(group: group)),
-            ],
-            const Divider(height: 22),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Total payé / à payer',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-                Text(
-                  '$amount $currency',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: orderId.isEmpty
-                      ? null
-                      : () => context.push('/orders/$orderId'),
-                  icon: Icon(
-                    filter == _OrderFilter.review
-                        ? Icons.star_outline
-                        : Icons.receipt_long_outlined,
-                  ),
-                  label: Text(
-                    filter == _OrderFilter.review ? 'Évaluer' : 'Détails',
-                  ),
-                ),
-                if (canConfirmReceipt)
-                  FilledButton.icon(
-                    onPressed: orderId.isEmpty
-                        ? null
-                        : () => onConfirmReceived(orderId),
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: const Text('Confirmer la réception'),
-                  ),
-                if (canTrack)
-                  FilledButton.tonalIcon(
-                    onPressed: orderId.isEmpty
-                        ? null
-                        : () => context.push('/delivery/$orderId'),
-                    icon: const Icon(Icons.local_shipping_outlined),
-                    label: const Text('Suivre la livraison'),
-                  ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -665,62 +368,6 @@ class _OrderGroupSummary extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-class _OrdersPayload {
-  const _OrdersPayload({
-    required this.orders,
-    required this.groupsByOrder,
-  });
-
-  const _OrdersPayload.empty()
-      : orders = const [],
-        groupsByOrder = const {};
-
-  final List<Map<String, dynamic>> orders;
-  final Map<String, List<Map<String, dynamic>>> groupsByOrder;
-}
-
-String _filterLabel(_OrderFilter filter) {
-  switch (filter) {
-    case _OrderFilter.all:
-      return 'Toutes';
-    case _OrderFilter.payment:
-      return 'À payer';
-    case _OrderFilter.preparing:
-      return 'À préparer';
-    case _OrderFilter.shipping:
-      return 'En livraison';
-    case _OrderFilter.receive:
-      return 'À recevoir';
-    case _OrderFilter.review:
-      return 'À évaluer';
-    case _OrderFilter.disputes:
-      return 'Litiges';
-    case _OrderFilter.completed:
-      return 'Terminées';
-  }
-}
-
-String _emptyMessage(_OrderFilter filter) {
-  switch (filter) {
-    case _OrderFilter.all:
-      return 'Aucune commande pour le moment.';
-    case _OrderFilter.payment:
-      return 'Aucune commande en attente de paiement.';
-    case _OrderFilter.preparing:
-      return 'Aucune commande en préparation.';
-    case _OrderFilter.shipping:
-      return 'Aucune commande en cours de livraison.';
-    case _OrderFilter.receive:
-      return 'Aucune commande en attente de réception.';
-    case _OrderFilter.review:
-      return 'Aucune commande à évaluer pour le moment.';
-    case _OrderFilter.disputes:
-      return 'Aucune commande en litige.';
-    case _OrderFilter.completed:
-      return 'Aucune commande terminée.';
   }
 }
 

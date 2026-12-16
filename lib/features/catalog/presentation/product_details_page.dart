@@ -86,7 +86,7 @@ class _ProductDetailsPageState extends ConsumerState<ProductDetailsPage> {
       throw StateError('Catalogue indisponible.');
     }
 
-    final product = await catalog.productById(widget.productId);
+    final product = await catalog.product(widget.productId);
     if (product == null) throw StateError('Cet article n’est plus disponible.');
 
     final images = <String>[];
@@ -364,7 +364,7 @@ class _ProductDetailsPageState extends ConsumerState<ProductDetailsPage> {
                     final data = await _future;
                     await _shareProduct(data.product);
                   } catch (_) {
-                    if (!mounted) return;
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Lien de partage indisponible.'),
@@ -427,7 +427,7 @@ class _ProductDetailsPageState extends ConsumerState<ProductDetailsPage> {
                             itemBuilder: (_, index) => Image.network(
                               data.images[index],
                               fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) =>
+                              errorBuilder: (_, _, _) =>
                                   const Center(child: Icon(Icons.broken_image_outlined)),
                             ),
                           ),

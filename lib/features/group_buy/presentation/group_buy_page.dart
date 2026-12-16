@@ -100,32 +100,6 @@ class _GroupBuyPageState extends ConsumerState<GroupBuyPage> {
   }
 
   @override
-  void dispose() {
-    final client = ref.read(supabaseProvider);
-    final channel = _channel;
-    _channel = null;
-    if (client != null && channel != null) {
-      unawaited(_removeChannelSafely(client, channel));
-    }
-    super.dispose();
-  }
-
-  Future<List<Map<String, dynamic>>> _load() {
-    return ref.read(groupBuyRepositoryProvider)?.active() ??
-        Future.value(const []);
-  }
-
-  String _deadlineLabel(Map<String, dynamic> group) {
-    final value = DateTime.tryParse(
-      group['group_deadline_at']?.toString() ?? '',
-    );
-    if (value == null) return '48 h à partir du premier achat confirmé';
-    final remaining = value.difference(DateTime.now());
-    if (remaining.isNegative) return 'Délai arrivé à échéance';
-    return 'Fin dans ${remaining.inHours} h ${remaining.inMinutes.remainder(60)} min';
-  }
-
-  @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 2,

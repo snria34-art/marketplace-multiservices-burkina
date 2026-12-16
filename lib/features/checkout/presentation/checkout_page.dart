@@ -15,8 +15,8 @@ class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
     super.key,
     required this.cartId,
-  }) : groupProductId = null,
-       groupBuyId = null;
+    this.groupBuyId,
+  }) : groupProductId = null;
 
   /// Paiement d'un achat groupé : rejoindre [groupBuyId] ou lancer un groupe.
   const CheckoutPage.groupBuy({

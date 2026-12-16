@@ -284,7 +284,7 @@ class _AdminPlatformSettingsPageState
                     decoration: _input('Message'),
                   ),
                   DropdownButtonFormField<String>(
-                    value: _announcementSeverity,
+                    initialValue: _announcementSeverity,
                     decoration: _input('Type de message'),
                     items: const [
                       DropdownMenuItem(value: 'info', child: Text('Information')),

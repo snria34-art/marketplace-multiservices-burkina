@@ -286,70 +286,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     _loadProducts(reset: true);
   }
 
-  void _openAccountMenu() {
-    final client = ref.read(supabaseProvider);
-    final signedIn = client?.auth.currentUser != null;
-
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(
-              leading: CircleAvatar(child: Icon(Icons.person_outline)),
-              title: Text('Votre espace'),
-              subtitle: Text('Commandes, favoris et services'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.receipt_long_outlined),
-              title: const Text('Mes commandes'),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                context.push('/orders');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.favorite_border),
-              title: const Text('Favoris et boutiques suivies'),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                context.push('/follows');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.chat_bubble_outline),
-              title: const Text('Messagerie'),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                context.push('/messages');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.storefront_outlined),
-              title: const Text('Espace vendeur'),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                context.push('/seller');
-              },
-            ),
-            if (!signedIn)
-              ListTile(
-                leading: const Icon(Icons.login),
-                title: const Text('Se connecter ou créer un compte'),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  context.push('/auth');
-                },
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _addToCart(Map<String, dynamic> product) async {
     if (product['is_demo'] == true) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -408,16 +344,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final discountedProducts = _products.where((product) {
-      if (product['is_demo'] == true) return false;
-      final price = num.tryParse(product['price']?.toString() ?? '');
-      final compareAt = num.tryParse(
-        product['compare_at_price']?.toString() ?? '',
-      );
-      return price != null && compareAt != null && compareAt > price;
-    }).take(6).toList(growable: false);
-
-    final catalog = ref.read(catalogRepositoryProvider);
 
     return Scaffold(
       backgroundColor: _Palette.pageBg,
@@ -782,89 +708,6 @@ class _SearchAndTabsHeader extends SliverPersistentHeaderDelegate {
         ],
       ),
     );
-  }
-
-  IconData _iconForCategory(String? slug) {
-    switch (slug) {
-      case 'nouveautes':
-        return Icons.new_releases_outlined;
-      case 'bonnes-affaires':
-      case 'promotions':
-        return Icons.local_offer_outlined;
-      case 'ventes-flash':
-        return Icons.bolt_outlined;
-      case 'achats-groupes':
-        return Icons.groups_2_outlined;
-      case 'vetements':
-        return Icons.checkroom_outlined;
-      case 'chaussures':
-      case 'sacs-accessoires':
-        return Icons.shopping_bag_outlined;
-      case 'bijoux-montres':
-        return Icons.diamond_outlined;
-      case 'telephones':
-        return Icons.phone_android_outlined;
-      case 'informatique':
-        return Icons.computer_outlined;
-      case 'television-audio':
-        return Icons.headphones_outlined;
-      case 'accessoires-electroniques':
-        return Icons.devices_other_outlined;
-      case 'meubles':
-        return Icons.chair_outlined;
-      case 'cuisine':
-        return Icons.kitchen_outlined;
-      case 'decoration':
-        return Icons.palette_outlined;
-      case 'electromenager':
-        return Icons.blender_outlined;
-      case 'epicerie':
-        return Icons.shopping_basket_outlined;
-      case 'fruits-legumes':
-        return Icons.eco_outlined;
-      case 'boissons':
-        return Icons.local_cafe_outlined;
-      case 'produits-frais':
-        return Icons.set_meal_outlined;
-      case 'cosmetiques':
-      case 'soins-corps':
-        return Icons.spa_outlined;
-      case 'parfums':
-        return Icons.air_outlined;
-      case 'coiffure':
-        return Icons.content_cut_outlined;
-      case 'cereales':
-        return Icons.grain_outlined;
-      case 'semences':
-        return Icons.grass_outlined;
-      case 'elevage':
-        return Icons.pets_outlined;
-      case 'materiel-agricole':
-        return Icons.agriculture_outlined;
-      case 'pieces-auto':
-      case 'pieces-moto':
-        return Icons.settings_outlined;
-      case 'pneus':
-        return Icons.tire_repair_outlined;
-      case 'accessoires-auto-moto':
-        return Icons.two_wheeler_outlined;
-      case 'fitness':
-      case 'sports':
-        return Icons.fitness_center_outlined;
-      case 'jouets':
-        return Icons.toys_outlined;
-      case 'loisirs':
-        return Icons.sports_esports_outlined;
-      case 'livres':
-        return Icons.menu_book_outlined;
-      case 'fournitures-scolaires':
-      case 'papeterie':
-        return Icons.edit_note_outlined;
-      case 'materiel-bureau':
-        return Icons.business_center_outlined;
-      default:
-        return Icons.category_outlined;
-    }
   }
 
   @override

@@ -143,157 +143,108 @@ class _RestaurantsPageState extends ConsumerState<RestaurantsPage> {
                   ? Map<String, dynamic>.from(restaurant['shops'] as Map)
                   : const <String, dynamic>{};
               final cuisines = restaurant['cuisine_types'];
+              final acceptingOrders =
+                  restaurant['accepting_orders'] != false;
+              final deliveryAvailable =
+                  restaurant['delivery_available'] == true;
+              final canPlaceOrder = acceptingOrders && deliveryAvailable;
+              final minimumOrder = num.tryParse(
+                    restaurant['minimum_order_amount']?.toString() ?? '',
+                  ) ??
+                  0;
+              final rawReviews = shop['reviews'];
+              final reviews = rawReviews is List
+                  ? rawReviews.whereType<Map>().toList()
+                  : const <Map>[];
+              final ratings = reviews
+                  .map((review) =>
+                      num.tryParse(review['rating']?.toString() ?? ''))
+                  .whereType<num>()
+                  .toList();
+              final averageRating = ratings.isEmpty
+                  ? null
+                  : ratings.reduce((a, b) => a + b) / ratings.length;
+              final menus = (restaurant['restaurant_menus'] is List
+                      ? restaurant['restaurant_menus'] as List
+                      : const [])
+                  .whereType<Map>()
+                  .map((row) => Map<String, dynamic>.from(row))
+                  .where((menu) => menu['active'] != false)
+                  .toList();
 
-              final rawMenus = restaurant['restaurant_menus'];
-              final menus = rawMenus is List
-                  ? rawMenus
-                      .whereType<Map>()
-                      .map((row) => Map<String, dynamic>.from(row))
-                      .toList()
-                  : const <Map<String, dynamic>>[];
+              final details = <String>[
+                if (cuisines is List && cuisines.isNotEmpty)
+                  cuisines.join(', '),
+                if (restaurant['preparation_time_min'] != null)
+                  'Préparation : ${restaurant['preparation_time_min']} min',
+                deliveryAvailable
+                    ? 'Livraison disponible'
+                    : 'Livraison non proposée',
+                if (minimumOrder > 0)
+                  'Minimum : ${minimumOrder.toStringAsFixed(0)} XOF',
+                if (averageRating != null)
+                  'Note : ${averageRating.toStringAsFixed(1)}/5 (${ratings.length} avis)',
+                if ((restaurant['opening_hours']?.toString() ?? '').trim().isNotEmpty)
+                  'Horaires : ${restaurant['opening_hours']}',
+              ];
 
               return Card(
-                color: Colors.white,
-                surfaceTintColor: Colors.transparent,
-                child: ExpansionTile(
-                  textColor: _ink,
-                  collapsedTextColor: _ink,
-                  iconColor: _muted,
-                  collapsedIconColor: _muted,
-                  leading: const CircleAvatar(
-                    backgroundColor: _soft,
-                    foregroundColor: _muted,
-                    child: Icon(Icons.restaurant_outlined),
-                  ),
-                  title: Text(
-                    shop['name']?.toString() ?? 'Restaurant',
-                  ),
-                  subtitle: Text(
-                    cuisines is List && cuisines.isNotEmpty
-                        ? cuisines.join(', ')
-                        : 'Cuisine non renseignée',
-                    style: const TextStyle(color: _muted),
-                  ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    ListTile(
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.restaurant_outlined),
+                      ),
+                      title: Text(
+                        shop['name']?.toString() ?? 'Restaurant',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      subtitle: Text(
+                        details.isEmpty
+                            ? 'Cuisine non renseignée'
+                            : details.join(' • '),
+                      ),
+                      trailing: Icon(
+                        canPlaceOrder
+                            ? Icons.check_circle_outline
+                            : Icons.pause_circle_outline,
+                        color: canPlaceOrder
+                            ? Colors.green
+                            : Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    if (!acceptingOrders || !deliveryAvailable)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Text(
+                          !acceptingOrders
+                              ? 'Ce restaurant ne prend pas de commandes actuellement.'
+                              : 'La livraison est momentanément indisponible pour ce restaurant.',
+                        ),
+                      ),
                     MealPlansSection(
                       restaurantId: restaurant['id'].toString(),
                       restaurantName: shop['name']?.toString() ?? 'Restaurant',
-                      deliveryAvailable:
-                          restaurant['delivery_available'] != false,
+                      deliveryAvailable: restaurant['delivery_available'] != false,
                     ),
-                    for (final menu in menus) _MenuSection(menu: menu),
+                    if (menus.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text('Aucun menu publié pour le moment.'),
+                      )
+                    else
+                      for (final menu in menus)
+                        _MenuSection(
+                          menu: menu,
+                          acceptingOrders: canPlaceOrder,
+                          onAddToCart: _addToCart,
+                        ),
                   ],
                 ),
               );
             },
-            child: ListView.separated(
-              padding: const EdgeInsets.all(12),
-              itemCount: restaurants.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (_, index) {
-                final restaurant = restaurants[index];
-                final shop = restaurant['shops'] is Map
-                    ? Map<String, dynamic>.from(restaurant['shops'] as Map)
-                    : const <String, dynamic>{};
-                final cuisines = restaurant['cuisine_types'];
-                final acceptingOrders =
-                    restaurant['accepting_orders'] != false;
-                final deliveryAvailable =
-                    restaurant['delivery_available'] == true;
-                final canPlaceOrder = acceptingOrders && deliveryAvailable;
-                final minimumOrder = num.tryParse(
-                      restaurant['minimum_order_amount']?.toString() ?? '',
-                    ) ??
-                    0;
-                final rawReviews = shop['reviews'];
-                final reviews = rawReviews is List
-                    ? rawReviews.whereType<Map>().toList()
-                    : const <Map>[];
-                final ratings = reviews
-                    .map((review) =>
-                        num.tryParse(review['rating']?.toString() ?? ''))
-                    .whereType<num>()
-                    .toList();
-                final averageRating = ratings.isEmpty
-                    ? null
-                    : ratings.reduce((a, b) => a + b) / ratings.length;
-                final menus = (restaurant['restaurant_menus'] is List
-                        ? restaurant['restaurant_menus'] as List
-                        : const [])
-                    .whereType<Map>()
-                    .map((row) => Map<String, dynamic>.from(row))
-                    .where((menu) => menu['active'] != false)
-                    .toList();
-
-                final details = <String>[
-                  if (cuisines is List && cuisines.isNotEmpty)
-                    cuisines.join(', '),
-                  if (restaurant['preparation_time_min'] != null)
-                    'Préparation : ${restaurant['preparation_time_min']} min',
-                  deliveryAvailable
-                      ? 'Livraison disponible'
-                      : 'Livraison non proposée',
-                  if (minimumOrder > 0)
-                    'Minimum : ${minimumOrder.toStringAsFixed(0)} XOF',
-                  if (averageRating != null)
-                    'Note : ${averageRating.toStringAsFixed(1)}/5 (${ratings.length} avis)',
-                  if ((restaurant['opening_hours']?.toString() ?? '').trim().isNotEmpty)
-                    'Horaires : ${restaurant['opening_hours']}',
-                ];
-
-                return Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ListTile(
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.restaurant_outlined),
-                        ),
-                        title: Text(
-                          shop['name']?.toString() ?? 'Restaurant',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        subtitle: Text(
-                          details.isEmpty
-                              ? 'Cuisine non renseignée'
-                              : details.join(' • '),
-                        ),
-                        trailing: Icon(
-                          canPlaceOrder
-                              ? Icons.check_circle_outline
-                              : Icons.pause_circle_outline,
-                          color: canPlaceOrder
-                              ? Colors.green
-                              : Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      if (!acceptingOrders || !deliveryAvailable)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          child: Text(
-                            !acceptingOrders
-                                ? 'Ce restaurant ne prend pas de commandes actuellement.'
-                                : 'La livraison est momentanément indisponible pour ce restaurant.',
-                          ),
-                        ),
-                      if (menus.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text('Aucun menu publié pour le moment.'),
-                        )
-                      else
-                        for (final menu in menus)
-                          _MenuSection(
-                            menu: menu,
-                            acceptingOrders: canPlaceOrder,
-                            onAddToCart: _addToCart,
-                          ),
-                    ],
-                  ),
-                );
-              },
-            ),
           );
         },
       ),

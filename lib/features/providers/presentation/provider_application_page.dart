@@ -123,7 +123,7 @@ class _ProviderApplicationPageState
                 ),
                 const SizedBox(height: 20),
                 DropdownButtonFormField<String>(
-                  value: _type,
+                  initialValue: _type,
                   decoration: const InputDecoration(
                     labelText: 'Type de prestataire',
                     border: OutlineInputBorder(),

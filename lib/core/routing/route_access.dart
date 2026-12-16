@@ -106,7 +106,6 @@ String? sanitizeInternalLocation(String? value) {
   });
   if (hasDotSegment) return null;
 
-  final rawPath = value.split('?').first.split('#').first;
   final hasParentTraversal = rawPath.split('/').any((segment) {
     try {
       return Uri.decodeComponent(segment) == '..';

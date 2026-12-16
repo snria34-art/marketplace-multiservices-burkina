@@ -23,6 +23,7 @@ import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
 import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
 import '../models/delivery_address_format.dart';
+import '../models/item_refund_selection.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -689,8 +690,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     }
   }
 
-  Future<void> _requestRefund(num maxAmount) async {
-    final amountController = TextEditingController(text: maxAmount.toString());
+  Future<void> _requestRefund(List<Map<String, dynamic>> groups) async {
+    final selection = ItemRefundSelection(RefundableItem.fromGroups(groups));
+    if (selection.items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Aucun article remboursable sur cette commande.'),
+        ),
+      );
+      return;
+    }
     final reasonController = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1204,6 +1213,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           final delivered = status == 'DELIVERED';
           final reviewDeadline = DateTime.tryParse(order['review_deadline_at']?.toString() ?? '');
           final reviewOpen = delivered && reviewDeadline != null && DateTime.now().isBefore(reviewDeadline);
+          final canConfirmReceipt = reviewOpen && order['completed_at'] == null;
           final cod = data.payment?['provider']?.toString() == 'CASH_ON_DELIVERY';
           final displayStatus = order['completed_at'] != null
               ? 'Commande terminée'
@@ -1237,6 +1247,48 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
               ),
+              if (canConfirmReceipt) ...[
+                const SizedBox(height: 10),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Votre colis est indiqué comme livré.',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Confirmez sa réception pour accéder à l’évaluation de vos articles.',
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: _confirmReceipt,
+                            icon: const Icon(Icons.check_circle_outline),
+                            label: const Text('Confirmer la réception'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (data.groupBuy != null) _groupBuyCard(data.groupBuy!),
+              if (data.canCancel) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _cancelOrder,
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('Annuler ma commande'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ],
               Card(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),

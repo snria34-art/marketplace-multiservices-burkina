@@ -53,7 +53,6 @@ import '../../features/seller/presentation/seller_orders_page.dart';
 import '../../features/seller/presentation/seller_products_page.dart';
 import '../../features/seller/presentation/seller_tools_page.dart';
 import '../../features/admin/presentation/admin_category_images_page.dart';
-import '../../features/restaurants/presentation/seller_restaurant_page.dart';
 import '../../features/restaurants/presentation/my_meal_subscriptions_page.dart';
 import '../../features/restaurants/presentation/seller_meal_plans_page.dart';
 import '../../features/catalog/presentation/discovery_pages.dart';
@@ -292,7 +291,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/auth', builder: (_, _) => const SignInPage()),
       GoRoute(
         path: '/auth/phone',
-        builder: (_, __) => const PhoneSignInPage(),
+        builder: (_, _) => const PhoneSignInPage(),
       ),
       GoRoute(
         path: '/auth/forgot-password',
@@ -585,7 +584,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/provider/apply',
-        builder: (_, __) => const ProviderApplicationPage(),
+        builder: (_, _) => const ProviderApplicationPage(),
       ),
       GoRoute(
         path: '/messages',
@@ -606,11 +605,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/admin/settings',
-        builder: (_, __) => const AdminPlatformSettingsPage(),
+        builder: (_, _) => const AdminPlatformSettingsPage(),
       ),
       GoRoute(
         path: '/admin/providers',
-        builder: (_, __) => const AdminProviderApplicationsPage(),
+        builder: (_, _) => const AdminProviderApplicationsPage(),
       ),
       GoRoute(
         path: '/admin/catalog-moderation',
@@ -684,7 +683,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/seller/restaurant',
-        builder: (_, __) => const SellerRestaurantPage(),
+        builder: (_, _) => const SellerRestaurantPage(),
       ),
       GoRoute(
         path: '/seller/dashboard',
