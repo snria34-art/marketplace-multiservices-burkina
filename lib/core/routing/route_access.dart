@@ -58,7 +58,8 @@ bool routeRequiresAuthentication(String path) {
       _matchesRoute(path, '/restaurants/abonnements') ||
       isAdminRoute(path) ||
       isSellerRoute(path) ||
-      isCourierRoute(path);
+      isCourierRoute(path) ||
+      _matchesRoute(path, '/provider');
 }
 
 /// Only accepts an internal application location.
