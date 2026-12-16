@@ -1,0 +1,379 @@
+Computing fixes in marketplace-multiservices-burkina...
+Applying fixes...
+
+lib/app.dart
+  deprecated_member_use - 1 fix
+
+lib/core/location/device_location_service.dart
+  unnecessary_import - 2 fixes
+
+lib/core/navigation/app_navigation.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 2 fixes
+
+lib/core/orders/order_receipt_dialog.dart
+  deprecated_member_use - 1 fix
+
+lib/core/routing/app_router.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 75 fixes
+
+lib/core/security/personal_code.dart
+  deprecated_member_use - 1 fix
+
+lib/core/widgets/account_session_action_button.dart
+  deprecated_member_use - 1 fix
+
+lib/core/widgets/app_error_view.dart
+  deprecated_member_use - 1 fix
+
+lib/core/widgets/main_bottom_bar.dart
+  deprecated_member_use - 1 fix
+
+lib/core/widgets/startup_error_app.dart
+  deprecated_member_use - 1 fix
+
+lib/features/account/presentation/account_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/account/presentation/partner_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/account/presentation/settings_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/admin/presentation/admin_accounts_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 3 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/admin/presentation/admin_assistant_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/admin/presentation/admin_catalog_moderation_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 5 fixes
+
+lib/features/admin/presentation/admin_category_images_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/admin/presentation/admin_coupons_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/admin/presentation/admin_dashboard_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 7 fixes
+
+lib/features/admin/presentation/admin_dispatch_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 1 fix
+
+lib/features/admin/presentation/admin_disputes_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/admin/presentation/admin_finance_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/admin/presentation/admin_partners_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 1 fix
+
+lib/features/admin/presentation/admin_platform_health_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/admin/presentation/admin_refunds_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 4 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/admin/presentation/admin_return_policies_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/admin/presentation/admin_review_moderation_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 3 fixes
+
+lib/features/admin/presentation/admin_stats_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/admin/presentation/admin_work_sessions_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 1 fix
+
+lib/features/auth/presentation/access_status_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/auth/presentation/auth_recovery_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/auth/presentation/forgot_password_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/auth/presentation/sign_in_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/cart/presentation/cart_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 5 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/catalog/presentation/discovery_pages.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 2 fixes
+
+lib/features/catalog/presentation/home_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 2 fixes
+
+lib/features/catalog/presentation/product_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 2 fixes
+  unnecessary_underscores - 6 fixes
+
+lib/features/catalog/presentation/widgets/image_search.dart
+  deprecated_member_use - 1 fix
+
+lib/features/catalog/presentation/widgets/product_grid.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 2 fixes
+
+lib/features/catalog/presentation/widgets/variant_picker_sheet.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 3 fixes
+
+lib/features/checkout/presentation/checkout_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 12 fixes
+  unnecessary_brace_in_string_interps - 2 fixes
+
+lib/features/checkout/presentation/order_details_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 20 fixes
+  unnecessary_underscores - 2 fixes
+
+lib/features/checkout/presentation/orders_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 4 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/checkout/presentation/widgets_delivery_code.dart
+  deprecated_member_use - 1 fix
+
+lib/features/common/presentation/module_placeholder_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/counter/presentation/counter_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/counter/presentation/staff_report_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/coupons/presentation/my_coupons_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 1 fix
+
+lib/features/courier/presentation/available_missions_sheet.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 1 fix
+
+lib/features/courier/presentation/courier_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 9 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/delivery/presentation/delivery_tracking_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/disputes/presentation/dispute_pages.dart
+  deprecated_member_use - 1 fix
+
+lib/features/expiry/presentation/expiry_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 2 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/follows/presentation/follows_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 3 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/group_buy/presentation/group_buy_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 3 fixes
+  unnecessary_brace_in_string_interps - 1 fix
+  unnecessary_underscores - 1 fix
+
+lib/features/legal/presentation/legal_pages.dart
+  deprecated_member_use - 1 fix
+
+lib/features/marketing/data/whatsapp_links.dart
+  dangling_library_doc_comments - 1 fix
+
+lib/features/marketing/presentation/admin_marketing_pages.dart
+  deprecated_member_use - 1 fix
+
+lib/features/marketing/presentation/marketing_widgets.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 3 fixes
+
+lib/features/marketing/presentation/seller_marketing_pages.dart
+  deprecated_member_use - 1 fix
+
+lib/features/mechanics/presentation/mechanics_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 6 fixes
+
+lib/features/messaging/presentation/inbox.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 2 fixes
+
+lib/features/messaging/presentation/messages_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 2 fixes
+
+lib/features/modules/presentation/service_module_sliver.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 2 fixes
+
+lib/features/notifications/presentation/notification_preferences_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 1 fix
+
+lib/features/notifications/presentation/notifications_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 3 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/promotions/presentation/promotions_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 1 fix
+
+lib/features/referral/presentation/referral_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/restaurants/presentation/dish_order_sheet.dart
+  deprecated_member_use - 1 fix
+
+lib/features/restaurants/presentation/restaurants_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 2 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/restaurants/presentation/seller_restaurant_page.dart
+  deprecated_member_use - 3 fixes
+  prefer_interpolation_to_compose_strings - 1 fix
+
+lib/features/seller/presentation/agent_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 2 fixes
+
+lib/features/seller/presentation/seller_clients_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 1 fix
+
+lib/features/seller/presentation/seller_coupons_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 5 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/seller/presentation/seller_dashboard_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 5 fixes
+
+lib/features/seller/presentation/seller_finance_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 3 fixes
+
+lib/features/seller/presentation/seller_moderation_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 1 fix
+
+lib/features/seller/presentation/seller_orders_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 5 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/seller/presentation/seller_products_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 2 fixes
+  unnecessary_underscores - 2 fixes
+
+lib/features/seller/presentation/seller_promotions_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 6 fixes
+  unnecessary_underscores - 1 fix
+
+lib/features/seller/presentation/seller_reviews_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 1 fix
+  unnecessary_underscores - 3 fixes
+
+lib/features/seller/presentation/seller_settings_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 3 fixes
+
+lib/features/seller/presentation/seller_shop_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 4 fixes
+
+lib/features/seller/presentation/seller_staff_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/seller/presentation/seller_stats_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 2 fixes
+
+lib/features/seller/presentation/seller_tools_page.dart
+  deprecated_member_use - 1 fix
+
+lib/features/seller/presentation/seller_variants_page.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 2 fixes
+
+lib/features/seller/presentation/widgets/order_group_actions.dart
+  deprecated_member_use - 1 fix
+
+lib/features/seller/presentation/widgets/ready_packages_card.dart
+  deprecated_member_use - 1 fix
+
+lib/features/seller/presentation/widgets/stock_adjust_sheet.dart
+  deprecated_member_use - 2 fixes
+
+lib/features/services/presentation/services_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 5 fixes
+  unnecessary_underscores - 2 fixes
+
+lib/features/shop_chat/presentation/shop_chat_pages.dart
+  deprecated_member_use - 1 fix
+  unnecessary_underscores - 1 fix
+
+lib/features/transport/presentation/transport_page.dart
+  deprecated_member_use - 1 fix
+  prefer_interpolation_to_compose_strings - 5 fixes
+
+lib/features/verticals/data/vertical_repository.dart
+  prefer_interpolation_to_compose_strings - 1 fix
+
+lib/features/verticals/presentation/vertical_discovery_page.dart
+  deprecated_member_use - 2 fixes
+  prefer_interpolation_to_compose_strings - 74 fixes
+  unnecessary_underscores - 12 fixes
+
+lib/main.dart
+  deprecated_member_use - 1 fix
+  unnecessary_import - 1 fix
+
+test/core/widgets/account_session_action_button_test.dart
+  deprecated_member_use - 1 fix
+
+test/features/courier/courier_location_tracking_test.dart
+  deprecated_member_use - 1 fix
+
+test/push_notification_test.dart
+  avoid_relative_lib_imports - 1 fix
+
+test/smoke_test.dart
+  deprecated_member_use - 1 fix
+
+472 fixes made in 100 files.
