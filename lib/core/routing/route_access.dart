@@ -91,3 +91,18 @@ String? sanitizeInternalLocation(String? value) {
 
   return uri.toString();
 }
+
+/// Destination interne d'une notification (`data.route`), ou `null`.
+///
+/// Les routes d'authentification sont refusées en plus des règles de
+/// [sanitizeInternalLocation].
+String? notificationTargetLocation(dynamic data) {
+  if (data is! Map) return null;
+  final location = sanitizeInternalLocation(data['route']?.toString());
+  if (location == null) return null;
+  final path = Uri.parse(location).path;
+  if (path == '/auth' || path.startsWith('/auth/') || path == '/recovery') {
+    return null;
+  }
+  return location;
+}

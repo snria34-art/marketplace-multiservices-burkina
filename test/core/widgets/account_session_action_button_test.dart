@@ -17,7 +17,7 @@ void main() {
           child: MaterialApp(
             home: Scaffold(
               appBar: AppBar(
-                actions: [
+                actions: const [
                   AccountSessionActionButton(),
                 ],
               ),
