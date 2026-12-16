@@ -5,6 +5,18 @@ class RestaurantRepository {
 
   final SupabaseClient client;
 
+  static const _profileSelect = '''
+    id,shop_id,cuisine_types,preparation_time_min,delivery_available,
+    accepting_orders,pickup_available,minimum_order_amount,opening_hours,
+    restaurant_menus(
+      id,name,description,active,sort_order,
+      restaurant_menu_items(
+        id,product_id,name,description,price,active,sort_order,
+        products(id,name,price,product_variants(id,name,price,attributes))
+      )
+    )
+  ''';
+
   Future<List<Map<String, dynamic>>> restaurants() async {
     final rows = await client
         .from('restaurant_profiles')
