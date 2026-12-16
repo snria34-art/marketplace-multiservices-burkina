@@ -28,6 +28,7 @@ import '../security/platform_owner.dart';
 
 import '../../features/auth/presentation/sign_in_page.dart';
 import '../../features/auth/presentation/forgot_password_page.dart';
+import '../../features/auth/presentation/phone_sign_in_page.dart';
 import '../../features/auth/presentation/auth_recovery_page.dart';
 import '../../features/cart/presentation/cart_page.dart';
 import '../../features/catalog/presentation/home_page.dart';
@@ -284,6 +285,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', builder: (_, _) => const HomePage()),
       GoRoute(path: '/auth', builder: (_, _) => const SignInPage()),
+      GoRoute(
+        path: '/auth/phone',
+        builder: (_, __) => const PhoneSignInPage(),
+      ),
       GoRoute(
         path: '/auth/forgot-password',
         builder: (_, _) => const ForgotPasswordPage(),
