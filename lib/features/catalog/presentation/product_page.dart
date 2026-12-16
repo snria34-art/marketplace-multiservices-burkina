@@ -1754,7 +1754,9 @@ class _QuestionsSectionState extends ConsumerState<_QuestionsSection> {
       return;
     }
     try {
-      await ref.read(catalogRepositoryProvider)!.askQuestion(
+      final catalogRepo = ref.read(catalogRepositoryProvider);
+      if (catalogRepo == null) throw StateError('catalogue indisponible');
+      await catalogRepo.askQuestion(
             widget.productId,
             question,
           );

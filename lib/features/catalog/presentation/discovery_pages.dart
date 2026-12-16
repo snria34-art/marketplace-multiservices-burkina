@@ -401,7 +401,9 @@ class _SellerQuestionsPageState extends ConsumerState<SellerQuestionsPage> {
     if (answer == null || answer.length < 2 || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(catalogRepositoryProvider)!.answerQuestion(
+      final catalogRepo = ref.read(catalogRepositoryProvider);
+      if (catalogRepo == null) throw StateError('catalogue indisponible');
+      await catalogRepo.answerQuestion(
             item['id'].toString(),
             answer,
           );

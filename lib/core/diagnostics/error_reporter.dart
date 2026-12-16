@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data_scrubber.dart';
+
 const _appVersion = String.fromEnvironment('APP_VERSION', defaultValue: 'dev');
 
 /// Limite l'envoi : jamais la même erreur deux fois en 60 s, 10 par minute.
@@ -36,7 +38,9 @@ bool isNetworkNoise(Object error) {
 
 /// Texte court et sans données personnelles longues.
 String errorSummary(Object error) {
-  final text = error.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  final text = scrubSensitiveText(
+    error.toString().replaceAll(RegExp(r'\s+'), ' ').trim(),
+  );
   return text.length > 300 ? text.substring(0, 300) : text;
 }
 
@@ -51,8 +55,8 @@ Future<void> reportClientError(Object error, StackTrace? stack,
     if (!_throttle.allow(message, DateTime.now())) return;
     await Supabase.instance.client.rpc('log_client_error', params: {
       'p_message': message,
-      'p_stack': stack?.toString(),
-      'p_route': route,
+      'p_stack': stack == null ? null : scrubSensitiveText(stack.toString()),
+      'p_route': route == null ? null : scrubSensitiveText(route),
       'p_app_version': _appVersion,
       'p_platform': defaultTargetPlatform.name,
     });

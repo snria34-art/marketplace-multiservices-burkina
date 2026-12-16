@@ -8,6 +8,8 @@ const _red = Color(0xFFE5322D);
 const _orange = Color(0xFFFF6A00);
 
 String _fcfa(num v) {
+  // NaN ou infini : affichage de remplacement, jamais d'arrondi.
+  if (!v.isFinite) return '- FCFA';
   final s = v.round().toString();
   final b = StringBuffer();
   for (var i = 0; i < s.length; i++) {
@@ -132,7 +134,8 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
     for (final v in _variants) {
       final q = _qty[v['id'].toString()] ?? 0;
       if (q == 0) continue;
-      sum += (_unit(v) * (1 - _discountPercent / 100)).round() * q;
+      final unit = _unit(v) * (1 - _discountPercent / 100);
+      if (unit.isFinite) sum += unit.round() * q;
     }
     return sum;
   }
@@ -242,7 +245,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                     // libellés comme sur la fiche produit (« 1 à 4 pièces », « ≥ 5 pièces »).
                     if (bestPct > 0) ...[
                       Text(
-                        _fcfa((minUnit * (1 - bestPct / 100)).round()),
+                        _fcfa(minUnit * (1 - bestPct / 100)),
                         style: const TextStyle(color: _red, fontSize: 20, fontWeight: FontWeight.w800),
                       ),
                       Text('≥ $bestMin pièces, en gros',

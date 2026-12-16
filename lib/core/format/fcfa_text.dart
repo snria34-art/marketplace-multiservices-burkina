@@ -6,7 +6,9 @@
 /// « 9 000 FCFA ». Accepte un nombre ou une chaîne ; valeur absente ou
 /// invalide : « 0 FCFA ».
 String fcfaText(Object? value) {
-  final amount = (num.tryParse('$value') ?? 0).round();
+  final parsed = num.tryParse('$value') ?? 0;
+  // NaN ou infini : jamais d'arrondi, sinon l'écran plante.
+  final amount = parsed.isFinite ? parsed.round() : 0;
   final digits = amount.abs().toString();
   final buffer = StringBuffer(amount < 0 ? '−' : '');
   for (var i = 0; i < digits.length; i++) {
@@ -19,6 +21,7 @@ String fcfaText(Object? value) {
 /// « 3 » ou « 3,5 » : pas de « .0 », virgule pour les décimales.
 String percentText(Object? value) {
   final v = num.tryParse('$value') ?? 0;
+  if (!v.isFinite) return '0';
   if (v == v.roundToDouble()) return v.round().toString();
   return v.toStringAsFixed(1).replaceAll('.', ',');
 }
