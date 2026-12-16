@@ -24,16 +24,18 @@ class _ProductDetailsPageState extends ConsumerState<ProductDetailsPage> {
   int _imageIndex = 0;
   bool _working = false;
   RealtimeChannel? _groupChannel;
+  SupabaseClient? _client;
 
   @override
   void initState() {
     super.initState();
+    _client = ref.read(supabaseProvider);
     _future = _load();
     _startGroupBuyRealtime();
   }
 
   void _startGroupBuyRealtime() {
-    final client = ref.read(supabaseProvider);
+    final client = _client;
     if (client == null) return;
     try {
       _groupChannel = client
@@ -70,7 +72,7 @@ class _ProductDetailsPageState extends ConsumerState<ProductDetailsPage> {
 
   @override
   void dispose() {
-    final client = ref.read(supabaseProvider);
+    final client = _client;
     final channel = _groupChannel;
     _groupChannel = null;
     if (client != null && channel != null) {
