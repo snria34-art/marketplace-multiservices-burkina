@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../checkout/presentation/delivery_qr_scanner_page.dart';
 
 /// Message clair pour les erreurs des écrans de point relais.
 String relayErrorLabel(Object error) {
@@ -75,27 +76,11 @@ class _RelayOperatorPageState extends ConsumerState<RelayOperatorPage> {
   }
 
   Future<void> _handOver(Map<String, dynamic> p) async {
-    final controller = TextEditingController();
-    final code = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Remettre ${p['order_ref']}'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          decoration: const InputDecoration(
-            labelText: 'Code de livraison du client (6 chiffres)',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Valider')),
-        ],
+    final code = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => DeliveryQrScannerPage(title: 'Remettre ${p['order_ref']}'),
       ),
     );
-    controller.dispose();
     if (code == null || !mounted) return;
     final client = ref.read(supabaseProvider);
     if (client == null) return;

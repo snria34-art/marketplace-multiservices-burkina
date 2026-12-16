@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../models/delivery_qr.dart';
 
-/// Code de livraison du client : à donner au livreur uniquement à la remise du colis.
-class DeliveryCodeCard extends ConsumerWidget {
-  const DeliveryCodeCard({super.key, required this.orderId});
+/// QR de livraison du client : à présenter au livreur ou au point relais
+/// seulement à la remise du colis. Le code n’est jamais affiché en chiffres.
+class DeliveryQrCard extends ConsumerWidget {
+  const DeliveryQrCard({super.key, required this.orderId});
 
   final String orderId;
 
@@ -24,19 +27,29 @@ class DeliveryCodeCard extends ConsumerWidget {
         }
         return Card(
           color: const Color(0xFFEAF7EE),
-          child: ListTile(
-            leading: const Icon(Icons.lock_outline, color: Color(0xFF1FA83C)),
-            title: const Text('Code de livraison'),
-            subtitle: const Text(
-              'Donnez-le au livreur seulement quand vous recevez le colis.',
-            ),
-            trailing: Text(
-              code,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 3,
-              ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.qr_code_scanner_outlined, color: Color(0xFF1FA83C)),
+                  title: Text('QR de livraison'),
+                  subtitle: Text(
+                    'Présentez-le au livreur ou au point relais seulement quand vous recevez le colis.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  color: const Color(0xFFFFFFFF),
+                  padding: const EdgeInsets.all(12),
+                  child: QrImageView(
+                    data: deliveryQrPayload(code),
+                    size: 220,
+                    backgroundColor: const Color(0xFFFFFFFF),
+                  ),
+                ),
+              ],
             ),
           ),
         );

@@ -12,6 +12,7 @@ import '../../../core/format/fcfa_text.dart';
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
+import '../../checkout/presentation/delivery_qr_scanner_page.dart';
 import '../data/courier_repository.dart';
 import 'available_missions_sheet.dart';
 import 'address_photos_button.dart';
@@ -424,7 +425,9 @@ class _CourierPageState extends ConsumerState<CourierPage> {
         } else {
         var confirmed = false;
         while (!confirmed) {
-          final code = await _askCode('Code de livraison (donné par le client)', 6);
+          final code = await Navigator.of(context).push<String>(
+            MaterialPageRoute(builder: (_) => const DeliveryQrScannerPage()),
+          );
           if (!mounted || code == null) return;
           confirmed = await repo.confirmDelivery(packageId: packageId, deliveryCode: code);
           if (!mounted) return;

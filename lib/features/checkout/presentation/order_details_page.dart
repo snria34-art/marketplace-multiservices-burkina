@@ -917,7 +917,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
               ),
-              DeliveryCodeCard(orderId: widget.orderId),
+              DeliveryQrCard(orderId: widget.orderId),
               if (data.payment != null)
                 Card(
                   child: ListTile(

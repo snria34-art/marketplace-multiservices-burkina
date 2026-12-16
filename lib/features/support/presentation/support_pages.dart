@@ -27,8 +27,8 @@ const supportFaq = <(String, String)>[
     'Ouvrez « Mes commandes », choisissez la commande puis « Suivre la livraison ».',
   ),
   (
-    'À quoi sert mon code de livraison ?',
-    'Vous le donnez au livreur seulement quand vous avez le colis en main. Ne le communiquez jamais avant.',
+    'À quoi sert mon QR de livraison ?',
+    'Présentez-le au livreur ou au point relais seulement quand vous avez le colis en main. Ne le montrez jamais avant la remise.',
   ),
   (
     'Puis-je contacter une boutique ?',
