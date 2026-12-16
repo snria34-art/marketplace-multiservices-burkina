@@ -27,6 +27,11 @@ if [[ ! -x "${SDK_ROOT}/bin/flutter" ]]; then
   mv "${TMP_DIR}/unpack/flutter" "${SDK_ROOT}"
 fi
 
+# Vercel Git ownership fix: trust only the downloaded Flutter SDK checkout.
+if ! git config --global --get-all safe.directory 2>/dev/null | grep -Fxq -- "${SDK_ROOT}"; then
+  git config --global --add safe.directory "${SDK_ROOT}"
+fi
+
 export PATH="${SDK_ROOT}/bin:${PATH}"
 export CI=true
 flutter config --enable-web

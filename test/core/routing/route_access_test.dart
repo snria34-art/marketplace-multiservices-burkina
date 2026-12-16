@@ -25,6 +25,7 @@ void main() {
       expect(routeRequiresAuthentication('/admin/refunds'), isTrue);
       expect(routeRequiresAuthentication('/seller'), isTrue);
       expect(routeRequiresAuthentication('/seller/products'), isTrue);
+      expect(routeRequiresAuthentication('/seller/restaurant'), isTrue);
       expect(routeRequiresAuthentication('/courier'), isTrue);
     });
 
@@ -32,6 +33,7 @@ void main() {
       for (final path in [
         '/',
         '/auth/forgot-password',
+        '/auth/phone',
         '/auth/recovery',
         '/recovery',
         '/restaurants',
@@ -115,6 +117,26 @@ void main() {
       expect(sanitizeInternalLocation('/auth'), isNull);
       expect(sanitizeInternalLocation('/access-status'), isNull);
       expect(sanitizeInternalLocation('/orders/../admin'), isNull);
+      expect(sanitizeInternalLocation('/orders/%2e%2e/admin'), isNull);
+      expect(sanitizeInternalLocation('/orders/%252e%252e/admin'), isNull);
+      expect(sanitizeInternalLocation('/orders/%2f..%2fadmin'), isNull);
+    });
+  });
+
+  group('notificationTargetLocation', () {
+    test('opens internal vertical routes', () {
+      expect(notificationTargetLocation({'route': '/creative'}), '/creative');
+      expect(notificationTargetLocation({'route': '/orders/abc'}), '/orders/abc');
+    });
+
+    test('rejects external, auth and malformed targets', () {
+      expect(notificationTargetLocation(null), isNull);
+      expect(notificationTargetLocation('route'), isNull);
+      expect(notificationTargetLocation({'route': 'https://evil.example'}), isNull);
+      expect(notificationTargetLocation({'route': '//evil.example'}), isNull);
+      expect(notificationTargetLocation({'route': '/auth/phone'}), isNull);
+      expect(notificationTargetLocation({'route': '/auth'}), isNull);
+      expect(notificationTargetLocation({}), isNull);
     });
   });
 }

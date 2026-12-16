@@ -28,9 +28,11 @@ import '../security/platform_owner.dart';
 
 import '../../features/auth/presentation/sign_in_page.dart';
 import '../../features/auth/presentation/forgot_password_page.dart';
+import '../../features/auth/presentation/phone_sign_in_page.dart';
 import '../../features/auth/presentation/auth_recovery_page.dart';
 import '../../features/cart/presentation/cart_page.dart';
 import '../../features/catalog/presentation/home_page.dart';
+import '../../features/catalog/presentation/product_details_page.dart';
 import '../../features/checkout/presentation/checkout_page.dart';
 import '../../features/checkout/presentation/orders_page.dart';
 import '../../features/checkout/presentation/order_details_page.dart';
@@ -45,6 +47,7 @@ import '../../features/messaging/presentation/messages_page.dart';
 import '../../features/notifications/presentation/notification_preferences_page.dart';
 import '../../features/notifications/presentation/notifications_page.dart';
 import '../../features/restaurants/presentation/restaurants_page.dart';
+import '../../features/restaurants/presentation/seller_restaurant_page.dart';
 import '../../features/seller/presentation/seller_dashboard_page.dart';
 import '../../features/seller/presentation/seller_orders_page.dart';
 import '../../features/seller/presentation/seller_products_page.dart';
@@ -79,6 +82,9 @@ import '../../features/seller/presentation/seller_moderation_page.dart';
 import '../../features/verticals/data/vertical_repository.dart';
 import '../../features/verticals/presentation/vertical_discovery_page.dart';
 import '../../features/admin/presentation/admin_dashboard_page.dart';
+import '../../features/admin/presentation/admin_platform_settings_page.dart';
+import '../../features/admin/presentation/admin_provider_applications_page.dart';
+import '../../features/providers/presentation/provider_application_page.dart';
 import '../../features/admin/presentation/admin_assistant_page.dart';
 import '../../features/admin/presentation/admin_return_policies_page.dart';
 import '../../features/admin/presentation/admin_catalog_moderation_page.dart';
@@ -285,6 +291,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/', builder: (_, _) => const HomePage()),
       GoRoute(path: '/auth', builder: (_, _) => const SignInPage()),
       GoRoute(
+        path: '/auth/phone',
+        builder: (_, __) => const PhoneSignInPage(),
+      ),
+      GoRoute(
         path: '/auth/forgot-password',
         builder: (_, _) => const ForgotPasswordPage(),
       ),
@@ -306,6 +316,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/cart', builder: (_, _) => const CartPage()),
       GoRoute(
+        path: '/products/:productId',
+        builder: (_, state) {
+          final productId = state.pathParameters['productId'];
+          if (productId == null || productId.isEmpty) {
+            return const ModulePlaceholderPage(
+              title: 'Produit introuvable',
+              icon: Icons.inventory_2_outlined,
+            );
+          }
+          return ProductDetailsPage(productId: productId);
+        },
+      ),
+      GoRoute(
         path: '/checkout/:cartId',
         builder: (_, state) {
           final cartId = state.pathParameters['cartId'];
@@ -317,7 +340,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             );
           }
 
-          return CheckoutPage(cartId: cartId);
+          return CheckoutPage(
+            cartId: cartId,
+            groupBuyId: state.uri.queryParameters['groupBuyId'],
+          );
         },
       ),
       GoRoute(
@@ -558,6 +584,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const SellerQuestionsPage(),
       ),
       GoRoute(
+        path: '/provider/apply',
+        builder: (_, __) => const ProviderApplicationPage(),
+      ),
+      GoRoute(
         path: '/messages',
         builder: (_, _) => const MessagesPage(),
       ),
@@ -573,6 +603,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin',
         builder: (_, _) => const AdminDashboardPage(),
+      ),
+      GoRoute(
+        path: '/admin/settings',
+        builder: (_, __) => const AdminPlatformSettingsPage(),
+      ),
+      GoRoute(
+        path: '/admin/providers',
+        builder: (_, __) => const AdminProviderApplicationsPage(),
       ),
       GoRoute(
         path: '/admin/catalog-moderation',
@@ -643,6 +681,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/seller/moderation',
         builder: (_, _) => const SellerModerationPage(),
+      ),
+      GoRoute(
+        path: '/seller/restaurant',
+        builder: (_, __) => const SellerRestaurantPage(),
       ),
       GoRoute(
         path: '/seller/dashboard',

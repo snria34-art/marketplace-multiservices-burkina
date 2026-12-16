@@ -736,3 +736,106 @@ class _TrackingMapState extends State<_TrackingMap> {
     );
   }
 }
+
+
+class _DeliveryEventRow extends StatelessWidget {
+  const _DeliveryEventRow({
+    required this.status,
+    required this.createdAt,
+    required this.isLatest,
+  });
+
+  final String status;
+  final String? createdAt;
+  final bool isLatest;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = DateTime.tryParse(createdAt ?? '');
+    final local = date?.toLocal();
+    final day = local == null
+        ? null
+        : local.day.toString().padLeft(2, '0');
+    final month = local == null
+        ? null
+        : local.month.toString().padLeft(2, '0');
+    final hour = local == null
+        ? null
+        : local.hour.toString().padLeft(2, '0');
+    final minute = local == null
+        ? null
+        : local.minute.toString().padLeft(2, '0');
+    final timestamp = local == null
+        ? 'Date non disponible'
+        : '$day/$month/${local.year} à $hour:$minute';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            isLatest ? Icons.check_circle : Icons.circle_outlined,
+            size: 20,
+            color: isLatest
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.outline,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _deliveryStatusLabel(status),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: isLatest ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  timestamp,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          if (isLatest)
+            const Text(
+              'Dernière étape',
+              style: TextStyle(fontSize: 11),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static String _deliveryStatusLabel(String status) {
+    switch (status) {
+      case 'CREATED':
+        return 'Commande de livraison créée';
+      case 'READY_FOR_PICKUP':
+        return 'Colis prêt à être récupéré';
+      case 'ASSIGNED':
+        return 'Un livreur a été affecté';
+      case 'ACCEPTED':
+        return 'Le livreur a accepté la course';
+      case 'PICKED_UP':
+        return 'Le colis a été récupéré';
+      case 'IN_TRANSIT':
+        return 'Le colis est en route';
+      case 'DELIVERED':
+        return 'Colis livré';
+      case 'RETURNED':
+        return 'Colis retourné';
+      case 'DAMAGED':
+        return 'Incident : colis endommagé';
+      case 'LOST':
+        return 'Incident : colis introuvable';
+      case 'CANCELLED':
+        return 'Livraison annulée';
+      default:
+        return status.isEmpty ? 'Étape de livraison' : status.replaceAll('_', ' ');
+    }
+  }
+}

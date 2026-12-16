@@ -58,15 +58,44 @@ bool routeRequiresAuthentication(String path) {
       _matchesRoute(path, '/restaurants/abonnements') ||
       isAdminRoute(path) ||
       isSellerRoute(path) ||
-      isCourierRoute(path);
+      isCourierRoute(path) ||
+      _matchesRoute(path, '/provider');
 }
 
 /// Only accepts an internal application location.
 ///
 /// This value comes from a URL query parameter and must never become an
 /// external redirect or a redirect loop back to the login/status pages.
+bool _hasUnsafePathSegment(String value) {
+  final rawPath = value.split(RegExp(r'[?#]')).first;
+  for (final rawSegment in rawPath.split('/')) {
+    var decoded = rawSegment;
+    try {
+      // Decode repeatedly so double-encoded dot segments and separators are
+      // rejected before Uri normalizes away the original traversal.
+      for (var attempt = 0; attempt < 3; attempt++) {
+        final next = Uri.decodeComponent(decoded);
+        if (next == decoded) break;
+        decoded = next;
+      }
+    } on FormatException {
+      return true;
+    }
+
+    if (decoded == '.' ||
+        decoded == '..' ||
+        decoded.contains('/') ||
+        decoded.contains('\\')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 String? sanitizeInternalLocation(String? value) {
-  if (value == null || value.isEmpty) return null;
+  if (value == null || value.isEmpty || _hasUnsafePathSegment(value)) {
+    return null;
+  }
 
   // Uri.parse normalise « /a/../b » en « /b » : on refuse donc les segments
   // « . » / « .. » (y compris encodés) sur la chaîne brute, avant l'analyse.
@@ -77,8 +106,18 @@ String? sanitizeInternalLocation(String? value) {
   });
   if (hasDotSegment) return null;
 
+  final rawPath = value.split('?').first.split('#').first;
+  final hasParentTraversal = rawPath.split('/').any((segment) {
+    try {
+      return Uri.decodeComponent(segment) == '..';
+    } on FormatException {
+      return true;
+    }
+  });
+
   final uri = Uri.tryParse(value);
   if (uri == null ||
+      hasParentTraversal ||
       uri.hasScheme ||
       uri.hasAuthority ||
       !uri.path.startsWith('/') ||
@@ -90,4 +129,19 @@ String? sanitizeInternalLocation(String? value) {
   }
 
   return uri.toString();
+}
+
+/// Destination interne d'une notification (`data.route`), ou `null`.
+///
+/// Les routes d'authentification sont refusées en plus des règles de
+/// [sanitizeInternalLocation].
+String? notificationTargetLocation(dynamic data) {
+  if (data is! Map) return null;
+  final location = sanitizeInternalLocation(data['route']?.toString());
+  if (location == null) return null;
+  final path = Uri.parse(location).path;
+  if (path == '/auth' || path.startsWith('/auth/') || path == '/recovery') {
+    return null;
+  }
+  return location;
 }
