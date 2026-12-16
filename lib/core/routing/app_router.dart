@@ -32,6 +32,7 @@ import '../../features/auth/presentation/phone_sign_in_page.dart';
 import '../../features/auth/presentation/auth_recovery_page.dart';
 import '../../features/cart/presentation/cart_page.dart';
 import '../../features/catalog/presentation/home_page.dart';
+import '../../features/catalog/presentation/product_details_page.dart';
 import '../../features/checkout/presentation/checkout_page.dart';
 import '../../features/checkout/presentation/orders_page.dart';
 import '../../features/checkout/presentation/order_details_page.dart';
@@ -315,6 +316,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/cart', builder: (_, _) => const CartPage()),
       GoRoute(
+        path: '/products/:productId',
+        builder: (_, state) {
+          final productId = state.pathParameters['productId'];
+          if (productId == null || productId.isEmpty) {
+            return const ModulePlaceholderPage(
+              title: 'Produit introuvable',
+              icon: Icons.inventory_2_outlined,
+            );
+          }
+          return ProductDetailsPage(productId: productId);
+        },
+      ),
+      GoRoute(
         path: '/checkout/:cartId',
         builder: (_, state) {
           final cartId = state.pathParameters['cartId'];
@@ -326,7 +340,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             );
           }
 
-          return CheckoutPage(cartId: cartId);
+          return CheckoutPage(
+            cartId: cartId,
+            groupBuyId: state.uri.queryParameters['groupBuyId'],
+          );
         },
       ),
       GoRoute(
