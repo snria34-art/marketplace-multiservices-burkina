@@ -168,6 +168,10 @@
     {
       "source": "/parcels",
       "destination": "/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ],
   "headers": [

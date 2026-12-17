@@ -298,9 +298,7 @@ Deno.serve(async (req: Request) => {
       image_count: imageParts.length,
     });
   } catch (error) {
-    return json(500, {
-      error: "analysis_failed",
-      message: error instanceof Error ? error.message : "unexpected_error",
-    });
+    console.error("analyze_product_failed", error instanceof Error ? error.name : "unknown");
+    return json(500, { error: "analysis_failed" });
   }
 });

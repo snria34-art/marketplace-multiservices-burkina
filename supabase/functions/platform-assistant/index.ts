@@ -120,9 +120,7 @@ Deno.serve(async (req: Request) => {
     if (typeof answer !== "string" || !answer.trim()) return reply(502, { error: "assistant_response_missing" });
     return reply(200, { ok: true, answer: answer.trim(), model, read_only: true });
   } catch (error) {
-    return reply(500, {
-      error: "assistant_request_failed",
-      message: error instanceof Error ? error.message : "unexpected_error",
-    });
+    console.error("platform_assistant_failed", error instanceof Error ? error.name : "unknown");
+    return reply(500, { error: "assistant_request_failed" });
   }
 });
