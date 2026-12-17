@@ -260,8 +260,8 @@ Deno.serve(async (req: Request) => {
     });
 
     if (!aiResponse.ok) {
-      const errorText = await aiResponse.text();
-      return json(502, { error: "ai_provider_request_failed", detail: errorText.slice(0, 500) });
+      console.error("analyze_product_ai_error", aiResponse.status);
+      return json(502, { error: "ai_provider_request_failed" });
     }
 
     const aiData = await aiResponse.json();
@@ -284,8 +284,8 @@ Deno.serve(async (req: Request) => {
       }),
     });
     if (!recordResponse.ok) {
-      const errorText = await recordResponse.text();
-      return json(502, { error: "ai_result_record_failed", detail: errorText.slice(0, 500) });
+      console.error("analyze_product_record_error", recordResponse.status);
+      return json(502, { error: "ai_result_record_failed" });
     }
 
     return json(200, {

@@ -23,6 +23,23 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
+// Appel RPC avec la session de l'utilisateur (droits et quota vérifiés en base).
+async function rpc(authorization: string, name: string, body: Record<string, unknown> = {}) {
+  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { apikey: anonKey, Authorization: authorization, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const text = await response.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch (_) {
+    data = text;
+  }
+  return { ok: response.ok, status: response.status, data };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
@@ -46,6 +63,15 @@ Deno.serve(async (req: Request) => {
   }
   if (!image || image.length > MAX_BASE64 || !/^[A-Za-z0-9+/=]+$/.test(image)) {
     return json(400, { error: "invalid_image" });
+  }
+
+  // Droits + quota du jour (même compteur que l'assistant IA), vérifiés avant
+  // tout appel payant à OpenAI. Une photo invalide ne consomme pas le quota.
+  const quota = await rpc(authorization, "ai_consume_quota", { p_mode: "image_search" });
+  if (!quota.ok) {
+    const message = JSON.stringify(quota.data ?? "");
+    if (message.includes("ai_quota_exceeded")) return json(429, { error: "ai_quota_exceeded" });
+    return json(403, { error: "access_denied" });
   }
 
   // API « Responses » (/v1/responses) : autorisée par une clé « Restricted »
@@ -89,7 +115,9 @@ Deno.serve(async (req: Request) => {
     }),
   });
   if (!aiResponse.ok) {
-    console.error("openai_error", aiResponse.status, (await aiResponse.text()).slice(0, 300));
+    // Seul le code de statut est journalisé : le corps d'erreur du fournisseur
+    // peut contenir des fragments de configuration.
+    console.error("openai_error", aiResponse.status);
     return json(502, { error: "vision_failed", upstream_status: aiResponse.status });
   }
   try {

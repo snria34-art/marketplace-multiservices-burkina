@@ -107,7 +107,8 @@ async function askOpenAi(mode: Mode, instructions: string, input: unknown[], max
     }),
   });
   if (!response.ok) {
-    console.error("openai_error", response.status, (await response.text()).slice(0, 300));
+    // Seul le code de statut est journalisé (pas le corps d'erreur du fournisseur).
+    console.error("openai_error", response.status);
     throw new Error("ai_failed");
   }
   const data = await response.json();

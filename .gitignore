@@ -28,3 +28,26 @@ android/key.properties
 android/app/upload-keystore.jks
 config/prod.json
 android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+
+# Clés de signature et fichiers de secrets (jamais dans le dépôt)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+*.pem
+*.p8
+*.mobileprovision
+secrets.txt
+keystore-base64.txt
+cle-play-store/
+
+# Symboles de débogage (à conserver hors dépôt)
+build/symbols/
+*.symbols
+
+# Supabase local
+.supabase/
+supabase/.temp/
+supabase/.branches/
