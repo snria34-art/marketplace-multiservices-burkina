@@ -32,6 +32,10 @@ const _errors = {
   'ifu_taken': 'Cet IFU est déjà utilisé par un autre vendeur.',
   'invalid_regime': 'Régime fiscal invalide.',
   'seller_required': 'Réservé au propriétaire de la boutique.',
+  'invalid_company_email': 'E-mail de contact invalide.',
+  'invalid_dpo_email': 'E-mail du délégué aux données invalide.',
+  'invalid_company_phone': 'Téléphone de contact invalide.',
+  'invalid_vat_rate': 'Taux de TVA invalide (entre 0 et 50 %).',
 };
 
 String _error(Object e) {
@@ -314,20 +318,32 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
     final info = current is Map ? Map<String, dynamic>.from(current) : <String, dynamic>{};
     final fields = {
       'name': TextEditingController(text: info['name']?.toString() ?? ''),
+      'legal_form': TextEditingController(text: info['legal_form']?.toString() ?? ''),
+      'capital': TextEditingController(text: info['capital']?.toString() ?? ''),
       'ifu': TextEditingController(text: info['ifu']?.toString() ?? ''),
       'rccm': TextEditingController(text: info['rccm']?.toString() ?? ''),
       'regime': TextEditingController(text: info['regime']?.toString() ?? ''),
       'tax_office': TextEditingController(text: info['tax_office']?.toString() ?? ''),
       'address': TextEditingController(text: info['address']?.toString() ?? ''),
+      'email': TextEditingController(text: info['email']?.toString() ?? ''),
+      'phone': TextEditingController(text: info['phone']?.toString() ?? ''),
+      'dpo_name': TextEditingController(text: info['dpo_name']?.toString() ?? ''),
+      'dpo_email': TextEditingController(text: info['dpo_email']?.toString() ?? ''),
       'vat_rate': TextEditingController(text: '${info['vat_rate'] ?? 18}'),
     };
     const labels = {
       'name': 'Raison sociale',
+      'legal_form': 'Forme juridique (SARL, SA, SAS…)',
+      'capital': 'Capital (FCFA)',
       'ifu': 'IFU de la société',
       'rccm': 'RCCM',
       'regime': 'Régime (RNI, RSI…)',
       'tax_office': 'Service des impôts (DGE, DME…)',
-      'address': 'Adresse exacte',
+      'address': 'Adresse exacte du siège',
+      'email': 'E-mail de contact (affiché dans les CGU)',
+      'phone': 'Téléphone de contact (affiché dans les CGU)',
+      'dpo_name': 'Délégué à la protection des données',
+      'dpo_email': 'E-mail du délégué aux données',
       'vat_rate': 'Taux de TVA (%)',
     };
     if (!mounted) return;
@@ -342,7 +358,12 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
               for (final e in fields.entries)
                 TextField(
                   controller: e.value,
-                  keyboardType: e.key == 'vat_rate' ? TextInputType.number : TextInputType.text,
+                  keyboardType: switch (e.key) {
+                    'vat_rate' || 'capital' => TextInputType.number,
+                    'email' || 'dpo_email' => TextInputType.emailAddress,
+                    'phone' => TextInputType.phone,
+                    _ => TextInputType.text,
+                  },
                   decoration: InputDecoration(labelText: labels[e.key]),
                 ),
             ],

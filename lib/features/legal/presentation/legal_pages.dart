@@ -4,20 +4,37 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
+import '../legal_texts.dart';
 
-class LegalTextPage extends StatelessWidget {
+/// Mentions publiques de l'exploitant (raison sociale, RCCM, IFU, siège…).
+final companyLegalNoticeProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  final client = ref.watch(supabaseProvider);
+  if (client == null) return const {};
+  try {
+    final result = await client.rpc('company_legal_notice');
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  } catch (_) {
+    return const {};
+  }
+});
+
+class LegalTextPage extends ConsumerWidget {
   const LegalTextPage({super.key, required this.title, required this.text});
 
   final String title;
   final String text;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final info = ref.watch(companyLegalNoticeProvider).asData?.value ?? const <String, dynamic>{};
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        child: SelectableText(text.trim(), style: const TextStyle(height: 1.4)),
+        child: SelectableText(
+          fillCompanyInfo(text, info).trim(),
+          style: const TextStyle(height: 1.4),
+        ),
       ),
     );
   }

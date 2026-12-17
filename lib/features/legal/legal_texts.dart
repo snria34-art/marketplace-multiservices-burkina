@@ -100,3 +100,47 @@ Le service n’est pas destiné aux mineurs sans l’accord de leur représentan
 9. Modification
 Toute modification importante est signalée dans l’App.
 ''';
+
+/// Remplace les crochets des textes légaux par les mentions de l'exploitant
+/// saisies par l'administration. Une mention absente est omise : aucun
+/// crochet n'est montré aux utilisateurs.
+String fillCompanyInfo(String text, Map<String, dynamic> info) {
+  String? v(String key) {
+    final value = info[key]?.toString().trim() ?? '';
+    return value.isEmpty ? null : value;
+  }
+
+  String join(List<String?> parts, String sep) =>
+      parts.whereType<String>().join(sep);
+
+  final name = v('name');
+  final capital = num.tryParse(v('capital') ?? '');
+  final capitalText = capital == null
+      ? null
+      : 'au capital de ${capital.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} FCFA';
+  final lines = <String>[
+    name == null
+        ? 'Exploitant : Marketplace Multiservices Burkina (mentions légales en cours de publication)'
+        : 'Exploitant : ${join([name, v('legal_form'), capitalText], ', ').replaceFirst(', au capital', ' au capital')}',
+    if (v('rccm') != null || v('ifu') != null)
+      join([
+        if (v('rccm') != null) 'RCCM : ${v('rccm')}',
+        if (v('ifu') != null) 'IFU : ${v('ifu')}',
+      ], ' — '),
+    if (v('address') != null) 'Siège : ${v('address')}, Burkina Faso',
+    if (v('email') != null || v('phone') != null)
+      'Contact : ${join([v('email'), v('phone')], ' — ')}',
+  ];
+  final email = v('email');
+  final dpo = join([v('dpo_name'), v('dpo_email')], ' — ');
+  var result = text.replaceAll(kCompanyPlaceholders, lines.join('\n'));
+  result = result.replaceAll(
+    'Délégué à la protection des données : [nom] — [e-mail]',
+    dpo.isEmpty ? '' : 'Délégué à la protection des données : $dpo',
+  );
+  result = result.replaceAll(
+    'par e-mail à [e-mail]',
+    email == null ? 'en écrivant au service client' : 'par e-mail à $email',
+  );
+  return result.replaceAll(RegExp(r'\n{3,}'), '\n\n');
+}
