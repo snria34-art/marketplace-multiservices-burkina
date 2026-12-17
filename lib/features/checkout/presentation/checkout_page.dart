@@ -136,7 +136,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         'checkout-${DateTime.now().toUtc().microsecondsSinceEpoch}';
 
     _addressesFuture = _loadAddresses();
-    if (!widget.isGroupBuy) _loadCod();
+    _loadCod();
   }
 
   Future<void> _loadCod() async {
@@ -146,7 +146,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     } catch (_) {}
   }
 
-  bool get _codAvailable => !widget.isGroupBuy && _cod['enabled'] == true;
+  bool get _codAvailable => _cod['enabled'] == true;
 
   Future<List<Map<String, dynamic>>> _loadAddresses() async {
     final repo = ref.read(checkoutRepositoryProvider);
@@ -794,8 +794,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         secondary: const Icon(Icons.payments_outlined),
                         title: const Text('Payer à la livraison'),
                         subtitle: Text(
-                          'En espèces ou Mobile Money au livreur. Commandes d’une seule '
-                          'boutique jusqu’à ${fcfaText(_cod['max_amount'] ?? 50000)}.',
+                          widget.isGroupBuy
+                              ? 'En espèces ou Mobile Money au livreur. Votre commande '
+                                  'compte dans l’objectif dès sa confirmation ; sans objectif '
+                                  'atteint, elle est annulée sans frais. Montant maximum : '
+                                  '${fcfaText(_cod['max_amount'] ?? 50000)}.'
+                              : 'En espèces ou Mobile Money au livreur. Commandes d’une seule '
+                                  'boutique jusqu’à ${fcfaText(_cod['max_amount'] ?? 50000)}.',
                         ),
                       ),
                   ],
@@ -811,10 +816,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 label: Text(
                   _loading
                       ? 'Traitement…'
-                      : widget.isGroupBuy
-                          ? 'Payer et participer'
-                          : _cashOnDelivery
-                              ? 'Commander · payer à la livraison'
+                      : _cashOnDelivery
+                          ? widget.isGroupBuy
+                              ? 'Participer · payer à la livraison'
+                              : 'Commander · payer à la livraison'
+                          : widget.isGroupBuy
+                              ? 'Payer et participer'
                               : 'Créer la commande et le paiement',
                 ),
               ),
@@ -860,14 +867,15 @@ class _GroupBuyNotice extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               joining
-                  ? 'Vous comptez dans le groupe dès que votre paiement est confirmé.'
+                  ? 'Vous comptez dans le groupe dès que votre commande est confirmée.'
                   : 'S’il n’y a pas de groupe ouvert, vous en lancez un : '
-                      'partagez-le après le paiement. Seuls les acheteurs '
-                      'qui ont payé comptent.',
+                      'partagez-le après la confirmation de votre commande. '
+                      'Seules les commandes confirmées comptent.',
             ),
             const Text(
-              'Le groupe dure 24 heures. S’il n’est pas complet, vous êtes '
-              'remboursé intégralement.',
+              'Le groupe dure 24 heures. S’il n’est pas complet, les paiements '
+              'en ligne sont remboursés intégralement et les commandes à payer '
+              'à la livraison sont annulées sans frais.',
             ),
           ],
         ),
