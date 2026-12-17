@@ -137,8 +137,8 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
         title: const Text('Services'),
         actions: [
           IconButton(
-            tooltip: 'Devenir prestataire',
-            onPressed: () => context.push('/provider/apply'),
+            tooltip: 'Espace prestataire',
+            onPressed: () => context.push('/provider'),
             icon: const Icon(Icons.storefront_outlined),
           ),
           IconButton(

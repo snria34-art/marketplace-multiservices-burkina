@@ -395,6 +395,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/annonces-prestataires'),
+                icon: const Icon(Icons.fact_check_outlined),
+                label: const Text('Annonces de prestataires à vérifier'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: _addAssociate,
                 icon: const Icon(Icons.person_add_alt_1_outlined),
                 label: const Text('Ajouter un associé après paiement'),

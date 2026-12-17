@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
 import '../../../core/widgets/account_session_action_button.dart';
+import '../../providers/data/provider_modules.dart';
+import 'admin_partners_page.dart' show showPartnerIdentity;
 
 class AdminProviderApplicationsPage extends ConsumerStatefulWidget {
   const AdminProviderApplicationsPage({super.key});
@@ -86,6 +89,14 @@ class _AdminProviderApplicationsPageState
       note = await _rejectionNote();
       if (note == null || !mounted) return;
     }
+    final confirmed = await confirmWithPersonalCode(
+      context,
+      ref,
+      reason: decision == 'APPROVE'
+          ? 'Confirmez la validation de ce prestataire.'
+          : 'Confirmez le refus de cette demande.',
+    );
+    if (!confirmed || !mounted) return;
 
     setState(() => _processing.add(id));
     try {
@@ -112,25 +123,21 @@ class _AdminProviderApplicationsPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Décision non enregistrée : $error')),
+        SnackBar(content: Text('Décision non enregistrée : ${providerErrorMessage(error)}')),
       );
     } finally {
       if (mounted) setState(() => _processing.remove(id));
     }
   }
 
-  String _typeLabel(String? type) {
-    switch (type) {
-      case 'TAXI': return 'Taxi';
-      case 'MOTO_TAXI': return 'Moto-taxi';
-      case 'VTC': return 'VTC / Chauffeur privé';
-      case 'VEHICLE_RENTAL': return 'Location de véhicules';
-      case 'TRANSPORT_COMPANY': return 'Compagnie de transport / Bus';
-      case 'FREIGHT': return 'Fret / Marchandises';
-      case 'COURIER': return 'Coursier / Livraison';
-      default: return type ?? 'Prestataire';
-    }
-  }
+  String _typeLabel(String? type) => providerTypeLabels[type] ?? type ?? 'Prestataire';
+
+  static String _kycLabel(String? status) => switch (status) {
+        'APPROVED' => 'Pièce d’identité déjà validée',
+        'PENDING' => 'Pièce d’identité envoyée, à vérifier avant de valider',
+        'REJECTED' => 'Pièce d’identité refusée : le prestataire doit la renvoyer',
+        _ => 'Pièce d’identité pas encore envoyée',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -202,18 +209,28 @@ class _AdminProviderApplicationsPageState
                           ),
                         ],
                         const SizedBox(height: 12),
-                        const Text(
-                          'Approbation désactivée : le dépôt privé et la vérification '
-                          'des justificatifs KYC ne sont pas encore disponibles. '
-                          'Une demande peut être refusée avec un motif.',
-                        ),
+                        Text(_kycLabel(item['kyc_status']?.toString())),
+                        if (item['kyc_status'] != null && item['user_id'] != null)
+                          TextButton.icon(
+                            onPressed: () => showPartnerIdentity(
+                              context,
+                              ref,
+                              item['user_id'].toString(),
+                            ),
+                            icon: const Icon(Icons.badge_outlined),
+                            label: const Text('Voir la pièce et la photo'),
+                          ),
                         const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
                             FilledButton.icon(
-                              onPressed: null,
+                              onPressed: busy ||
+                                      !const {'PENDING', 'APPROVED'}
+                                          .contains(item['kyc_status'])
+                                  ? null
+                                  : () => _review(item, 'APPROVE'),
                               icon: busy
                                   ? const SizedBox(
                                       width: 16,

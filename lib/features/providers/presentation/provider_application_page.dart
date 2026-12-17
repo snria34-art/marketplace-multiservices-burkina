@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
+import '../data/provider_modules.dart';
+import '../data/provider_repository.dart';
 
 class ProviderApplicationPage extends ConsumerStatefulWidget {
   const ProviderApplicationPage({super.key});
@@ -14,19 +16,31 @@ class ProviderApplicationPage extends ConsumerStatefulWidget {
 
 class _ProviderApplicationPageState
     extends ConsumerState<ProviderApplicationPage> {
-  static const _types = <({String value, String label, IconData icon})>[
-    (value: 'TAXI', label: 'Taxi', icon: Icons.local_taxi_outlined),
-    (value: 'MOTO_TAXI', label: 'Moto-taxi', icon: Icons.two_wheeler),
-    (value: 'VTC', label: 'VTC / Chauffeur privé', icon: Icons.directions_car_outlined),
-    (value: 'VEHICLE_RENTAL', label: 'Location de véhicules', icon: Icons.car_rental),
-    (value: 'TRANSPORT_COMPANY', label: 'Compagnie de transport / Bus', icon: Icons.directions_bus_outlined),
-    (value: 'FREIGHT', label: 'Fret / Transport de marchandises', icon: Icons.local_shipping_outlined),
-    (value: 'COURIER', label: 'Coursier / Livraison', icon: Icons.delivery_dining),
-  ];
+  static IconData _icon(String type) => switch (type) {
+        'TAXI' => Icons.local_taxi_outlined,
+        'MOTO_TAXI' => Icons.two_wheeler,
+        'VTC' => Icons.directions_car_outlined,
+        'VEHICLE_RENTAL' => Icons.car_rental,
+        'TRANSPORT_COMPANY' => Icons.directions_bus_outlined,
+        'FREIGHT' => Icons.local_shipping_outlined,
+        'COURIER' => Icons.delivery_dining,
+        'MECHANIC' => Icons.build_outlined,
+        'ACCOMMODATION' => Icons.hotel_outlined,
+        'REAL_ESTATE' => Icons.home_work_outlined,
+        'EVENTS' => Icons.event_outlined,
+        'EMPLOYER' => Icons.work_outline,
+        'PROFESSIONAL' => Icons.gavel_outlined,
+        'TRAINING' => Icons.school_outlined,
+        'BEAUTY' => Icons.spa_outlined,
+        'HOME_SERVICES' => Icons.plumbing_outlined,
+        'DIGITAL' => Icons.computer_outlined,
+        'CREATIVE' => Icons.camera_alt_outlined,
+        _ => Icons.storefront_outlined,
+      };
 
   final _name = TextEditingController();
   final _description = TextEditingController();
-  String _type = 'TAXI';
+  String _type = 'BEAUTY';
   bool _submitting = false;
   String? _submittedId;
 
@@ -46,25 +60,22 @@ class _ProviderApplicationPageState
       return;
     }
 
-    final client = ref.read(supabaseProvider);
-    if (client?.auth.currentUser == null || _submitting) return;
+    final repo = ref.read(providerRepositoryProvider);
+    if (repo == null || _submitting) return;
 
     setState(() => _submitting = true);
     try {
-      final result = await client!.rpc(
-        'submit_service_provider_application',
-        params: {
-          'p_provider_type': _type,
-          'p_display_name': name,
-          'p_description': _description.text.trim(),
-        },
+      final result = await repo.apply(
+        type: _type,
+        name: name,
+        description: _description.text.trim(),
       );
       if (!mounted) return;
-      setState(() => _submittedId = result.toString());
+      setState(() => _submittedId = result);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Demande non envoyée : $error')),
+        SnackBar(content: Text('Demande non envoyée : ${providerErrorMessage(error)}')),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -73,7 +84,6 @@ class _ProviderApplicationPageState
 
   @override
   Widget build(BuildContext context) {
-    final selected = _types.firstWhere((item) => item.value == _type);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Devenir prestataire'),
@@ -95,14 +105,20 @@ class _ProviderApplicationPageState
                     const SizedBox(height: 8),
                     const Text(
                       'Votre dossier est en attente de vérification. '
-                      'Votre profil ne sera pas visible comme prestataire '
-                      'avant validation par notre équipe.',
+                      'Pour que l’équipe puisse le valider, envoyez aussi '
+                      'votre pièce d’identité et une photo de votre visage.',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      'Référence : $_submittedId',
-                      style: Theme.of(context).textTheme.bodySmall,
+                    FilledButton.icon(
+                      onPressed: () => context.push('/identite'),
+                      icon: const Icon(Icons.badge_outlined),
+                      label: const Text('Envoyer ma pièce d’identité'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => context.go('/provider'),
+                      child: const Text('Voir mon espace prestataire'),
                     ),
                   ],
                 ),
@@ -128,15 +144,21 @@ class _ProviderApplicationPageState
                     labelText: 'Type de prestataire',
                     border: OutlineInputBorder(),
                   ),
-                  items: _types
+                  isExpanded: true,
+                  items: providerTypeLabels.entries
                       .map(
                         (item) => DropdownMenuItem(
-                          value: item.value,
+                          value: item.key,
                           child: Row(
                             children: [
-                              Icon(item.icon, size: 20),
+                              Icon(_icon(item.key), size: 20),
                               const SizedBox(width: 10),
-                              Flexible(child: Text(item.label)),
+                              Flexible(
+                                child: Text(
+                                  item.value,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -172,10 +194,10 @@ class _ProviderApplicationPageState
                 const SizedBox(height: 12),
                 Card(
                   child: ListTile(
-                    leading: Icon(selected.icon),
-                    title: Text(selected.label),
+                    leading: Icon(_icon(_type)),
+                    title: Text(providerTypeLabels[_type] ?? _type),
                     subtitle: const Text(
-                      'Activation après vérification administrative.',
+                      'Activation après vérification de votre identité par l’équipe.',
                     ),
                   ),
                 ),

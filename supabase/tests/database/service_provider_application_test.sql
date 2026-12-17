@@ -1,7 +1,7 @@
 -- Parcours prestataire : candidature, validation (identité requise),
 -- publication, pause, validation des annonces sensibles et côté chauffeur.
 begin;
-select plan(23);
+select plan(25);
 
 -- Comptes de test -----------------------------------------------------------
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
@@ -84,6 +84,20 @@ select throws_ok(
   $$ select public.admin_review_provider_application(
        (select provider_id from public.admin_list_pending_provider_applications() limit 1),
        'APPROVE', null) $$,
+  'P0001', 'personal_code_required',
+  'a decision needs the admin personal code'
+);
+
+reset role;
+insert into private.code_elevations (user_id, expires_at)
+values ('a0000000-0000-4000-8000-000000000002', now() + interval '1 hour');
+select pg_temp.act_as('a0000000-0000-4000-8000-000000000002');
+set local role authenticated;
+
+select throws_ok(
+  $$ select public.admin_review_provider_application(
+       (select provider_id from public.admin_list_pending_provider_applications() limit 1),
+       'APPROVE', null) $$,
   '42501', 'provider_kyc_documents_required',
   'approval needs a verified identity'
 );
@@ -92,7 +106,7 @@ reset role;
 insert into public.kyc_submissions (user_id, full_name, id_type, id_number,
   id_front_path, id_back_path, selfie_path, status)
 values ('a0000000-0000-4000-8000-000000000001', 'Awa Ouedraogo', 'CNIB', 'B12345678',
-        'test/recto.jpg', 'test/verso.jpg', 'test/selfie.jpg', 'APPROVED');
+        'test/recto.jpg', 'test/verso.jpg', 'test/selfie.jpg', 'PENDING');
 select pg_temp.act_as('a0000000-0000-4000-8000-000000000002');
 set local role authenticated;
 
@@ -100,8 +114,17 @@ select ok(
   public.admin_review_provider_application(
     (select provider_id from public.admin_list_pending_provider_applications() limit 1),
     'APPROVE', null),
-  'the admin approves once the identity is verified'
+  'the admin approves once the identity document is sent'
 );
+
+reset role;
+select is(
+  (select status from public.kyc_submissions
+   where user_id = 'a0000000-0000-4000-8000-000000000001'),
+  'APPROVED', 'approving the application also validates the identity document'
+);
+select pg_temp.act_as('a0000000-0000-4000-8000-000000000002');
+set local role authenticated;
 
 -- Publication ----------------------------------------------------------------
 reset role;

@@ -83,7 +83,11 @@ import '../../features/verticals/presentation/vertical_discovery_page.dart';
 import '../../features/admin/presentation/admin_dashboard_page.dart';
 import '../../features/admin/presentation/admin_platform_settings_page.dart';
 import '../../features/admin/presentation/admin_provider_applications_page.dart';
+import '../../features/admin/presentation/admin_provider_listings_page.dart';
 import '../../features/providers/presentation/provider_application_page.dart';
+import '../../features/providers/presentation/provider_listings_page.dart';
+import '../../features/providers/presentation/provider_rides_page.dart';
+import '../../features/providers/presentation/provider_space_page.dart';
 import '../../features/admin/presentation/admin_assistant_page.dart';
 import '../../features/admin/presentation/admin_return_policies_page.dart';
 import '../../features/admin/presentation/admin_catalog_moderation_page.dart';
@@ -583,8 +587,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const SellerQuestionsPage(),
       ),
       GoRoute(
+        path: '/provider',
+        builder: (_, _) => const ProviderSpacePage(),
+      ),
+      GoRoute(
         path: '/provider/apply',
         builder: (_, _) => const ProviderApplicationPage(),
+      ),
+      GoRoute(
+        path: '/provider/courses',
+        builder: (_, _) => const ProviderRidesPage(),
+      ),
+      GoRoute(
+        path: '/provider/annonces/:module',
+        builder: (_, state) => ProviderListingsPage(
+          moduleCode: state.pathParameters['module'] ?? '',
+        ),
       ),
       GoRoute(
         path: '/messages',
@@ -610,6 +628,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/providers',
         builder: (_, _) => const AdminProviderApplicationsPage(),
+      ),
+      GoRoute(
+        path: '/admin/annonces-prestataires',
+        builder: (_, _) => const AdminProviderListingsPage(),
       ),
       GoRoute(
         path: '/admin/catalog-moderation',

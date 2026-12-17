@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
       .eq("payment_id", paymentId)
       .eq("status", "COMPLETED")
       .neq("id", refundId);
-    coversWholePayment = !paymentError && !countError && Boolean(payment) &&
+    coversWholePayment = !paymentError && !countError && payment != null &&
       Math.abs(Number(payment.amount) - amount) < AMOUNT_TOLERANCE &&
       (otherCompleted ?? 0) === 0;
   }

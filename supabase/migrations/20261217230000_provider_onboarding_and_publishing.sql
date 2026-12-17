@@ -400,11 +400,9 @@ begin
 
   return query
   select sp.id, sp.user_id, sp.provider_type, sp.display_name,
-         sp.description, sp.created_at,
-         (select k.status from public.kyc_submissions k
-          where k.user_id = sp.user_id
-          order by k.submitted_at desc limit 1)
+         sp.description, sp.created_at, k.status
   from public.service_providers sp
+  left join public.kyc_submissions k on k.user_id = sp.user_id
   where sp.verification_status = 'PENDING'::public.verification_status
   order by sp.created_at asc
   limit 200;
@@ -430,6 +428,8 @@ begin
   if not coalesce(private.is_admin(), false) then
     raise exception 'admin_access_required' using errcode = '42501';
   end if;
+  -- Même confirmation par code personnel que les autres décisions d'administration.
+  perform private.require_recent_code();
   if p_provider_id is null or v_decision not in ('APPROVE', 'REJECT') then
     raise exception 'invalid_provider_review' using errcode = '22023';
   end if;
@@ -454,13 +454,19 @@ begin
   end if;
 
   if v_decision = 'APPROVE' then
-    -- Une déclaration seule ne suffit pas : l'identité doit être validée.
+    -- Une déclaration seule ne suffit pas : la pièce d'identité doit avoir
+    -- été envoyée. L'administrateur la regarde et la valide en même temps
+    -- que la demande, comme pour les vendeurs.
     if not exists (
       select 1 from public.kyc_submissions k
-      where k.user_id = v_provider.user_id and k.status = 'APPROVED'
+      where k.user_id = v_provider.user_id and k.status in ('PENDING', 'APPROVED')
     ) then
       raise exception 'provider_kyc_documents_required' using errcode = '42501';
     end if;
+    update public.kyc_submissions
+    set status = 'APPROVED', reject_reason = null,
+        reviewed_by = v_uid, reviewed_at = now()
+    where user_id = v_provider.user_id and status = 'PENDING';
 
     update public.service_providers
     set verification_status = 'VERIFIED'::public.verification_status,
@@ -1185,6 +1191,13 @@ begin
                from public.accommodation_units u where u.accommodation_id = x.id), '[]'::jsonb))
              order by x.created_at desc)
       into v_rows from public.accommodations x where x.provider_id = v_owner;
+    when 'ACCOMMODATION_UNIT' then
+      select jsonb_agg(to_jsonb(u) || jsonb_build_object('accommodation_name', a.name)
+             order by a.name, u.name)
+      into v_rows
+      from public.accommodation_units u
+      join public.accommodations a on a.id = u.accommodation_id
+      where a.provider_id = v_owner;
     when 'EVENT' then select jsonb_agg(to_jsonb(x) order by x.starts_at desc) into v_rows from public.events x where x.organizer_id = v_owner;
     when 'JOB' then select jsonb_agg(to_jsonb(x) order by x.created_at desc) into v_rows from public.jobs x where x.provider_id = v_owner;
     when 'PROFESSIONAL' then select jsonb_agg(to_jsonb(x)) into v_rows from public.professional_profiles x where x.provider_id = v_owner;
@@ -1306,6 +1319,8 @@ begin
   if not coalesce(private.is_admin(), false) then
     raise exception 'admin_access_required' using errcode = '42501';
   end if;
+  -- Même confirmation par code personnel que les autres décisions d'administration.
+  perform private.require_recent_code();
   if v_decision not in ('APPROVE', 'REJECT') then
     raise exception 'invalid_listing_review' using errcode = '22023';
   end if;

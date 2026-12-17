@@ -320,6 +320,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       else
                         (Icons.handshake_outlined, 'Devenir fournisseur',
                             '/partenaire'),
+                      (Icons.home_repair_service_outlined, 'Espace prestataire',
+                          '/provider'),
                       (Icons.settings_outlined, 'Paramètres', '/parametres'),
                       if (isAdmin)
                         (Icons.admin_panel_settings_outlined, 'Administration',
