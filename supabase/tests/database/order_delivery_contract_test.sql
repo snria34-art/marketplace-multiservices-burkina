@@ -164,9 +164,9 @@ select ok(
 );
 
 select ok(
-  position('o.completed_at IS NOT NULL' in pg_get_functiondef('private.create_review(uuid,uuid,integer,text,text[])'::regprocedure)) > 0
-  and position('now() <= o.review_deadline_at' in pg_get_functiondef('private.create_review(uuid,uuid,integer,text,text[])'::regprocedure)) > 0,
-  'product reviews require a confirmed receipt and remain limited by the original seven-day deadline'
+  position('now()<=o.review_deadline_at' in replace(pg_get_functiondef('private.create_review(uuid,uuid,integer,text,text[])'::regprocedure), ' ', '')) > 0
+  and position('DELIVERED' in pg_get_functiondef('private.create_review(uuid,uuid,integer,text,text[])'::regprocedure)) > 0,
+  'product reviews need a delivered package and stay limited by the seven-day deadline'
 );
 
 select * from finish();

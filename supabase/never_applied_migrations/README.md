@@ -15,3 +15,9 @@ dans :
   plateforme, état d'un achat groupé)
 
 Ils restent ici pour mémoire. Ne pas les remettre dans `supabase/migrations`.
+
+Le dossier `tests/` contient les tests pgTAP qui vérifiaient ces migrations
+(achat groupé par campagne, gestion restaurant, annulation de billets,
+réglages de mobilité…). Ils décrivent des fonctions absentes de la base en
+ligne ; ils sont sortis de `supabase/tests/database` pour que la suite reflète
+la base réelle.

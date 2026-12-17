@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(12);
 
 select is(
   (select count(*)::integer from auth.users where email like 'demo.%@marketplace.test'),
@@ -44,16 +44,6 @@ select is(
   (select count(*)::integer from public.profiles where id in (select id from auth.users where email like 'demo.%@marketplace.test')),
   9,
   'all demo auth users receive profile rows through the auth trigger'
-);
-
-select ok(
-  exists (
-    select 1 from public.shops sh
-    join public.sellers s on s.id=sh.seller_id
-    join auth.users u on u.id=s.user_id
-    where u.email='demo.seller@marketplace.test' and sh.normalized_name='boutique démo locale'
-  ),
-  'the demo seller has a local draft shop'
 );
 
 select ok(

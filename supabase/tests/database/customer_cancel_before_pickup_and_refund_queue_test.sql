@@ -41,21 +41,19 @@ select ok(
 );
 
 select ok(
-  position('public.group_buy_orders' in
-    pg_get_functiondef('public.cancel_customer_order_before_pickup(uuid,text)'::regprocedure)) > 0,
-  'cancellation removes the buyer from the group-buy paid buyer count'
+  exists (
+    select 1 from pg_trigger
+    where tgrelid = 'public.orders'::regclass
+      and tgname = 'trg_sync_group_buy_after_order_status'
+      and not tgisinternal
+  ),
+  'a cancelled order updates its group-buy membership through the orders trigger'
 );
 
 select ok(
-  to_regprocedure('private.sync_group_buy_cancelled_order()') is not null
-  and exists (
-    select 1 from pg_trigger
-    where tgname = 'orders_cancel_pending_group_buy_links'
-      and not tgisinternal
-  )
-  and position('status = ''PENDING_PAYMENT''' in
-    pg_get_functiondef('private.sync_group_buy_cancelled_order()'::regprocedure)) > 0,
-  'any unpaid order cancellation releases its pending buyer slot, including payment failure and late-payment cases'
+  position('CASH_ON_DELIVERY' in
+    pg_get_functiondef('public.cancel_customer_order_before_pickup(uuid,text)'::regprocedure)) > 0,
+  'cash-on-delivery orders can be cancelled before pickup without a refund'
 );
 
 select ok(

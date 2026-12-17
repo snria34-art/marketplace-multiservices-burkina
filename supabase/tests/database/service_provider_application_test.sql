@@ -77,12 +77,14 @@ select pg_temp.act_as('a0000000-0000-4000-8000-000000000002');
 set local role authenticated;
 
 select is(
-  (select count(*)::int from public.admin_list_pending_provider_applications()),
+  (select count(*)::int from public.admin_list_pending_provider_applications()
+   where user_id = 'a0000000-0000-4000-8000-000000000001'),
   1, 'the admin sees the pending application'
 );
 select throws_ok(
   $$ select public.admin_review_provider_application(
-       (select provider_id from public.admin_list_pending_provider_applications() limit 1),
+       (select provider_id from public.admin_list_pending_provider_applications()
+        where user_id = 'a0000000-0000-4000-8000-000000000001'),
        'APPROVE', null) $$,
   'P0001', 'personal_code_required',
   'a decision needs the admin personal code'
@@ -96,7 +98,8 @@ set local role authenticated;
 
 select throws_ok(
   $$ select public.admin_review_provider_application(
-       (select provider_id from public.admin_list_pending_provider_applications() limit 1),
+       (select provider_id from public.admin_list_pending_provider_applications()
+        where user_id = 'a0000000-0000-4000-8000-000000000001'),
        'APPROVE', null) $$,
   '42501', 'provider_kyc_documents_required',
   'approval needs a verified identity'
@@ -112,7 +115,8 @@ set local role authenticated;
 
 select ok(
   public.admin_review_provider_application(
-    (select provider_id from public.admin_list_pending_provider_applications() limit 1),
+    (select provider_id from public.admin_list_pending_provider_applications()
+        where user_id = 'a0000000-0000-4000-8000-000000000001'),
     'APPROVE', null),
   'the admin approves once the identity document is sent'
 );

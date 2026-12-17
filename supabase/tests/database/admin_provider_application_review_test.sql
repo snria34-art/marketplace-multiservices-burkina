@@ -27,7 +27,8 @@ select ok(
 
 select ok(
   position('verification_status' in pg_get_functiondef('public.admin_review_provider_application(uuid,text,text)'::regprocedure)) > 0
-  and position('active = (v_decision = ''APPROVE'')' in pg_get_functiondef('public.admin_review_provider_application(uuid,text,text)'::regprocedure)) > 0,
+  and position('active = true' in pg_get_functiondef('public.admin_review_provider_application(uuid,text,text)'::regprocedure)) > 0
+  and position('active = false' in pg_get_functiondef('public.admin_review_provider_application(uuid,text,text)'::regprocedure)) > 0,
   'approval verifies and activates while rejection deactivates'
 );
 
