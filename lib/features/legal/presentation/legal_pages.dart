@@ -99,7 +99,7 @@ class _PrivacySettingsPageState extends ConsumerState<PrivacySettingsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Confidentialité et conditions')),
+      appBar: AppBar(title: const Text('Conditions, règlement et confidentialité')),
       body: ListView(
         children: [
           ListTile(
@@ -113,6 +113,13 @@ class _PrivacySettingsPageState extends ConsumerState<PrivacySettingsPage> {
             title: const Text('Politique de confidentialité'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/legal/confidentialite'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.gavel_outlined),
+            title: const Text('Règlement de la marketplace'),
+            subtitle: const Text('Règles pour clients, boutiques, prestataires et livreurs'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/legal/reglement'),
           ),
           const Divider(),
           FutureBuilder<Map<String, dynamic>?>(

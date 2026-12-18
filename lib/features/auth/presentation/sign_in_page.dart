@@ -71,6 +71,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               : 'marketplaceburkina://auth/callback',
           data: {
             'terms_version': kTermsVersion,
+            'rules_version': kRulesVersion,
             'terms_accepted_at': DateTime.now().toUtc().toIso8601String(),
           },
         );
@@ -124,6 +125,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         phone: phone,
         data: {
           'terms_version': kTermsVersion,
+          'rules_version': kRulesVersion,
           'terms_accepted_at': DateTime.now().toUtc().toIso8601String(),
         },
       );
@@ -180,11 +182,20 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             controlAffinity: ListTileControlAffinity.leading,
             value: _acceptTerms,
             onChanged: (v) => setState(() => _acceptTerms = v ?? false),
-            title: const Text('J’accepte les conditions générales et la politique de confidentialité'),
+            title: const Text('J’accepte les conditions générales, le règlement et la politique de confidentialité'),
           ),
-          TextButton(
-            onPressed: () => context.push('/legal/cgu'),
-            child: const Text('Lire les conditions'),
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => context.push('/legal/cgu'),
+                child: const Text('Lire les conditions'),
+              ),
+              TextButton(
+                onPressed: () => context.push('/legal/reglement'),
+                child: const Text('Lire le règlement'),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           FilledButton(
@@ -272,7 +283,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               controlAffinity: ListTileControlAffinity.leading,
               value: _acceptTerms,
               onChanged: (v) => setState(() => _acceptTerms = v ?? false),
-              title: const Text('J’accepte les conditions générales et la politique de confidentialité'),
+              title: const Text('J’accepte les conditions générales, le règlement et la politique de confidentialité'),
             ),
             Wrap(
               spacing: 8,
@@ -284,6 +295,10 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                 TextButton(
                   onPressed: () => context.push('/legal/confidentialite'),
                   child: const Text('Lire la politique'),
+                ),
+                TextButton(
+                  onPressed: () => context.push('/legal/reglement'),
+                  child: const Text('Lire le règlement'),
                 ),
               ],
             ),

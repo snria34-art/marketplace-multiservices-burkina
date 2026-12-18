@@ -1,5 +1,5 @@
 CONDITIONS GÉNÉRALES D’UTILISATION ET DE VENTE
-Version du 3 décembre 2026
+Version du 18 décembre 2026
 
 
 Exploitant : [Raison sociale], [forme juridique] au capital de [montant] FCFA
@@ -26,7 +26,7 @@ Les paiements sont traités par des prestataires agréés ; la Plateforme ne con
 Le délai de préparation indiqué par la Boutique et le délai de livraison sont donnés à titre indicatif. La remise du colis est confirmée par un code de livraison communiqué à l’acheteur : ne le donnez au livreur qu’à réception du colis.
 
 7. Annulation, retours, remboursements
-Une Boutique peut refuser une commande en indiquant le motif : l’acheteur est alors remboursé. L’acheteur peut demander un retour ou un remboursement depuis le détail de sa commande, dans le délai indiqué. Les remboursements sont versés sur le moyen de paiement d’origine après validation.
+Une Boutique peut refuser une commande en indiquant le motif. L’acheteur peut demander le retour d’un article dans les 7 jours suivant la livraison, à condition que l’article soit en bon état. Un article retourné en mauvais état n’est pas accepté. Les frais de retour sont à la charge de l’acheteur, sauf si l’article est défectueux, non conforme ou erroné : ils sont alors à la charge de la Boutique. Les détails figurent dans le Règlement de la marketplace. Les modalités de remboursement sont confirmées par la Plateforme après examen de la demande. En cas de problème, contactez l’assistance depuis l’application.
 
 8. Litiges
 En cas de désaccord, l’acheteur ouvre un litige depuis sa commande. L’administration examine les échanges et les preuves, peut associer la Boutique, puis décide d’un remboursement total, partiel ou d’un rejet motivé. Cette procédure ne prive pas les parties de leurs recours légaux.
@@ -41,7 +41,7 @@ Les échanges doivent rester courtois. Les avis doivent refléter une expérienc
 La Plateforme fait ses meilleurs efforts pour assurer la disponibilité du service, sans garantie d’absence d’interruption. Sa responsabilité est limitée aux dommages directs résultant d’un manquement prouvé à ses obligations.
 
 12. Données personnelles
-Le traitement des données est décrit dans la Politique de confidentialité, qui fait partie des présentes conditions.
+Le traitement des données est décrit dans la Politique de confidentialité, qui fait partie des présentes conditions. Le Règlement de la marketplace en fait également partie.
 
 13. Modification
 Les présentes conditions peuvent évoluer ; la nouvelle version est présentée dans l’App et doit être acceptée pour continuer à commander.
