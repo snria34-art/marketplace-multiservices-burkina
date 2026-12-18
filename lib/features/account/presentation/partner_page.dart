@@ -238,6 +238,13 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                   ),
                 ),
               ),
+              ListTile(
+                leading: const Icon(Icons.gavel_outlined),
+                title: const Text('Règlement des partenaires'),
+                subtitle: const Text('Ce que la Plateforme attend des boutiques, prestataires et livreurs'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/legal/reglement'),
+              ),
             ],
           );
         },
