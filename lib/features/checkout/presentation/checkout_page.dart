@@ -10,6 +10,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../legal/presentation/terms_gate.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
@@ -382,6 +383,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       );
       return;
     }
+
+    // Comptes qui n'ont pas encore accepté la version en cours des
+    // conditions générales et du règlement : acceptation avant la commande.
+    final termsOk = await ensureCurrentTermsAccepted(
+      context,
+      ref.read(supabaseProvider),
+    );
+    if (!termsOk || !mounted) return;
 
     setState(() => _loading = true);
 

@@ -187,3 +187,12 @@ Selon la gravité et la répétition, la Plateforme peut : adresser un avertisse
 10. Modification
 Ce règlement peut évoluer. La nouvelle version est présentée dans l’App avec sa date ; la poursuite de l’utilisation vaut acceptation.
 ''';
+
+/// Vrai quand le compte n’a pas encore accepté la version en cours des
+/// conditions générales ou du règlement (compte créé avant, ou connexion
+/// qui n’enregistre pas l’acceptation).
+bool needsTermsReacceptance(Map<String, dynamic>? userMetadata) {
+  final meta = userMetadata ?? const <String, dynamic>{};
+  return meta['terms_version']?.toString() != kTermsVersion ||
+      meta['rules_version']?.toString() != kRulesVersion;
+}
