@@ -43,6 +43,17 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
 
+  bool _isDetail(Map<String, dynamic> img) =>
+      '${img['role'] ?? ''}'.toUpperCase() == 'DETAIL';
+
+  /// Photos du carrousel (tout sauf les images de description).
+  List<Map<String, dynamic>> get _photos =>
+      _list('images').where((i) => !_isDetail(i)).toList();
+
+  /// Images longues du bas de la fiche, dans l'ordre d'affichage.
+  List<Map<String, dynamic>> get _detailImages =>
+      _list('images').where(_isDetail).toList();
+
   Future<void> _reload() async {
     final repo = ref.read(sellerProductsRepositoryProvider);
     if (repo == null) return;
@@ -94,6 +105,16 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
     if (t.contains('image_not_of_product')) return 'Cette photo n’appartient pas au produit.';
     if (t.contains('tiers_invalid')) return 'Paliers invalides.';
     if (t.contains('min_order')) return 'Minimum de commande invalide (1 à 10 000).';
+    if (t.contains('too_many_detail_images')) {
+      return 'Maximum 20 images de description par article.';
+    }
+    if (t.contains('last_product_photo')) {
+      return 'Gardez au moins une photo : l’article est déjà publié ou en vérification.';
+    }
+    if (t.contains('invalid_image_role') || t.contains('seller_set_image_caption') ||
+        t.contains('seller_move_product_image') || t.contains('seller_delete_product_image')) {
+      return 'Cette fonction n’est pas encore activée sur le serveur.';
+    }
     return 'Erreur : $t';
   }
 
@@ -128,6 +149,137 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
     );
   }
 
+  Future<String?> _askCaption({String initial = '', required String title}) async {
+    final ctrl = TextEditingController(text: initial);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLength: 300,
+          maxLines: 4,
+          minLines: 2,
+          decoration: const InputDecoration(
+            hintText: 'Ex. : Manche en bois, ne chauffe pas pendant la cuisson',
+            helperText: 'Facultatif. Affiché sous l’image sur la fiche.',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+              child: const Text('Valider')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    return result;
+  }
+
+  Future<void> _addDetailImage() async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    if (_detailImages.length >= 20) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Maximum 20 images de description par article.')));
+      return;
+    }
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (file == null || !mounted) return;
+    final caption = await _askCaption(title: 'Texte sous l’image');
+    if (caption == null) return;
+    await _run(
+      () => repo.uploadProductImage(
+          productId: widget.productId,
+          file: file,
+          imageRole: 'DETAIL',
+          caption: caption),
+      'Image de description ajoutée.',
+    );
+  }
+
+  Future<void> _imageActions(Map<String, dynamic> img, {required bool detail}) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    final id = img['id'].toString();
+    final group = detail ? _detailImages : _photos;
+    final index = group.indexWhere((i) => i['id'].toString() == id);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (detail)
+              ListTile(
+                leading: const Icon(Icons.edit_note),
+                title: const Text('Modifier le texte'),
+                onTap: () => Navigator.pop(ctx, 'caption'),
+              ),
+            if (index > 0)
+              ListTile(
+                leading: Icon(detail ? Icons.arrow_upward : Icons.arrow_back),
+                title: Text(detail ? 'Monter' : 'Déplacer à gauche'),
+                onTap: () => Navigator.pop(ctx, 'up'),
+              ),
+            if (index >= 0 && index < group.length - 1)
+              ListTile(
+                leading: Icon(detail ? Icons.arrow_downward : Icons.arrow_forward),
+                title: Text(detail ? 'Descendre' : 'Déplacer à droite'),
+                onTap: () => Navigator.pop(ctx, 'down'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: const Text('Supprimer', style: TextStyle(color: Colors.red)),
+              onTap: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'caption':
+        final text = await _askCaption(
+            initial: '${img['caption'] ?? ''}', title: 'Texte sous l’image');
+        if (text == null) return;
+        await _run(() => repo.setImageCaption(id, text), 'Texte enregistré.');
+      case 'up':
+        await _run(() => repo.moveProductImage(id, -1), 'Ordre modifié.');
+      case 'down':
+        await _run(() => repo.moveProductImage(id, 1), 'Ordre modifié.');
+      case 'delete':
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Supprimer cette image ?'),
+            content: Text(detail
+                ? 'Elle disparaîtra du bas de la fiche article.'
+                : 'Elle disparaîtra de la fiche et des conditionnements qui l’utilisent.'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Annuler')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Supprimer')),
+            ],
+          ),
+        );
+        if (ok != true) return;
+        await _run(() => repo.deleteProductImage(id), 'Image supprimée.');
+        _imageUrls.remove(id);
+    }
+  }
+
   Future<void> _editVariant([Map<String, dynamic>? v]) async {
     final repo = ref.read(sellerProductsRepositoryProvider);
     if (repo == null) return;
@@ -137,7 +289,7 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
       showDragHandle: true,
       builder: (_) => _VariantEditor(
         variant: v,
-        images: _list('images'),
+        images: _photos,
         imageUrls: _imageUrls,
         basePrice: widget.basePrice,
         nextOrder: _list('variants').length,
@@ -300,7 +452,7 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text('Photos du produit (${_list('images').length})',
+                            child: Text('Photos du produit (${_photos.length})',
                                 style: const TextStyle(fontWeight: FontWeight.w700)),
                           ),
                           TextButton.icon(
@@ -315,14 +467,60 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
                         child: ListView(
                           scrollDirection: Axis.horizontal,
                           children: [
-                            for (final img in _list('images'))
+                            for (final img in _photos)
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
-                                child: _thumb(_imageUrls[img['id'].toString()], 72),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: _busy
+                                      ? null
+                                      : () => _imageActions(img, detail: false),
+                                  child: _thumb(_imageUrls[img['id'].toString()], 72),
+                                ),
                               ),
                           ],
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                                'Images de description (${_detailImages.length})',
+                                style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                          TextButton.icon(
+                            onPressed: _busy ? null : _addDetailImage,
+                            icon: const Icon(Icons.add_photo_alternate_outlined),
+                            label: const Text('Ajouter'),
+                          ),
+                        ],
+                      ),
+                      const Text(
+                        'Grandes images affichées en bas de la fiche, l’une sous '
+                        'l’autre, chacune avec un petit texte : détails, matière, '
+                        'mode d’emploi, dimensions…',
+                        style: TextStyle(color: Colors.black54, fontSize: 12.5),
+                      ),
+                      const SizedBox(height: 6),
+                      for (final img in _detailImages)
+                        Card(
+                          child: ListTile(
+                            leading: _thumb(_imageUrls[img['id'].toString()], 52),
+                            title: Text(
+                              '${img['caption'] ?? ''}'.trim().isEmpty
+                                  ? 'Sans texte'
+                                  : '${img['caption']}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: '${img['caption'] ?? ''}'.trim().isEmpty
+                                  ? const TextStyle(color: Colors.black45)
+                                  : null,
+                            ),
+                            trailing: const Icon(Icons.more_vert),
+                            onTap: _busy ? null : () => _imageActions(img, detail: true),
+                          ),
+                        ),
                       const SizedBox(height: 12),
                       Text('Conditionnements (${variants.length})',
                           style: const TextStyle(fontWeight: FontWeight.w700)),

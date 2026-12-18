@@ -143,6 +143,7 @@ class SellerProductsRepository {
     required String productId,
     required XFile file,
     required String imageRole,
+    String? caption,
   }) async {
     final user = client.auth.currentUser;
     if (user == null) throw StateError('Authentification requise.');
@@ -192,11 +193,13 @@ class SellerProductsRepository {
         'p_product_id': productId,
         'p_storage_path': path,
         'p_image_role': imageRole,
-        'p_alt_text': imageRole == 'PACKAGING'
-            ? 'Photo de l’emballage'
-            : imageRole == 'LABEL'
-                ? 'Photo de l’étiquette'
-                : 'Photo du produit',
+        'p_alt_text': imageRole == 'DETAIL'
+            ? ((caption ?? '').trim().isEmpty ? null : caption!.trim())
+            : imageRole == 'PACKAGING'
+                ? 'Photo de l’emballage'
+                : imageRole == 'LABEL'
+                    ? 'Photo de l’étiquette'
+                    : 'Photo du produit',
       });
     } catch (_) {
       // Avoid leaving an unreferenced object when metadata registration fails.
@@ -206,6 +209,31 @@ class SellerProductsRepository {
         // Storage cleanup is best-effort; the original error remains primary.
       }
       rethrow;
+    }
+  }
+
+  /// Texte affiché sous une image de description (vide = pas de texte).
+  Future<void> setImageCaption(String imageId, String caption) async {
+    await client.rpc('seller_set_image_caption',
+        params: {'p_image_id': imageId, 'p_caption': caption.trim()});
+  }
+
+  /// Monte (-1) ou descend (+1) une image parmi celles du même type.
+  Future<void> moveProductImage(String imageId, int direction) async {
+    await client.rpc('seller_move_product_image',
+        params: {'p_image_id': imageId, 'p_direction': direction});
+  }
+
+  /// Retire une image du produit, puis son fichier (au mieux).
+  Future<void> deleteProductImage(String imageId) async {
+    final path = await client.rpc('seller_delete_product_image',
+        params: {'p_image_id': imageId});
+    if (path is String && path.isNotEmpty) {
+      try {
+        await client.storage.from('product-media').remove([path]);
+      } catch (_) {
+        // La ligne est déjà retirée ; le fichier orphelin reste privé.
+      }
     }
   }
 

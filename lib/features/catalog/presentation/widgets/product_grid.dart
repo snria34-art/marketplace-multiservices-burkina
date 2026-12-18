@@ -38,13 +38,17 @@ String formatSoldCount(int value) {
   return '$value';
 }
 
-/// Image principale d'un produit (la plus petite valeur de sort_order).
+/// Image principale d'un produit (la plus petite valeur de sort_order,
+/// hors images de description).
 String? firstProductImagePath(Map<String, dynamic> product) {
   final raw = product['product_images'];
   if (raw is! List || raw.isEmpty) return null;
-  final images = raw.whereType<Map>().toList()
+  final all = raw.whereType<Map>().toList()
     ..sort((a, b) => ((a['sort_order'] as num?) ?? 0)
         .compareTo((b['sort_order'] as num?) ?? 0));
+  // Les images de description (rôle DETAIL) ne servent pas de vignette.
+  final photos = all.where((i) => i['image_role']?.toString() != 'DETAIL').toList();
+  final images = photos.isEmpty ? all : photos;
   return images.isEmpty ? null : images.first['storage_path']?.toString();
 }
 
