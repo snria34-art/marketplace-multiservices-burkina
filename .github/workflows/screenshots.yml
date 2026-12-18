@@ -54,7 +54,7 @@ jobs:
                   for name, path in PAGES:
                       await page.goto("http://localhost:8080" + path)
                       await page.wait_for_timeout(15000)
-                      if name.endswith("-bas"):
+                      if name.endswith("-bas") or name == "produit-images":
                           await page.mouse.move(196, 500)
                           for _ in range(24 if name == "produit-images" else 9 if name.startswith("produit") else 6):
                               await page.mouse.wheel(0, 300)
