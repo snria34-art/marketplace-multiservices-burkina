@@ -578,14 +578,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     ];
   }
 
-  static String? _firstImagePath(Map<String, dynamic> product) {
-    final raw = product['product_images'];
-    if (raw is! List || raw.isEmpty) return null;
-    final images = raw.whereType<Map>().toList()
-      ..sort((a, b) => ((a['sort_order'] as num?) ?? 0)
-          .compareTo((b['sort_order'] as num?) ?? 0));
-    return images.isEmpty ? null : images.first['storage_path']?.toString();
-  }
+  static String? _firstImagePath(Map<String, dynamic> product) =>
+      firstProductImagePath(product);
+
 }
 
 class _CatalogMetadata {
