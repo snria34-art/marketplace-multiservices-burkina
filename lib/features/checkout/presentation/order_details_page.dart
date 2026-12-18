@@ -24,6 +24,7 @@ import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
 import '../models/delivery_address_format.dart';
 import '../models/item_refund_selection.dart';
+import '../../catalog/data/review_tags.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -1014,6 +1015,17 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         },
       );
 
+      if (form.praiseTags.isNotEmpty && createdReviewId != null) {
+        try {
+          await client.rpc('set_review_praise_tags', params: {
+            'p_review_id': createdReviewId.toString(),
+            'p_tags': form.praiseTags,
+          });
+        } catch (_) {
+          // Les points forts sont un plus : l'avis reste envoyé sans eux.
+        }
+      }
+
       if (form.media != null && mediaBytes != null) {
         final sourceExtension = form.media!.name.contains('.')
             ? form.media!.name.split('.').last.toLowerCase()
@@ -1762,9 +1774,11 @@ class _ReviewForm {
     this.mediaType,
     this.durationSeconds,
     required this.issueCodes,
+    this.praiseTags = const [],
   });
 
   final int rating;
+  final List<String> praiseTags;
   final String body;
   final List<String> issueCodes;
   final XFile? media;
@@ -1786,6 +1800,19 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   String? mediaType;
   num? durationSeconds;
   final Set<String> issueCodes = {};
+  final Set<String> praiseTags = {};
+
+  void _togglePraise(String code, bool selected) {
+    if (selected && praiseTags.length >= maxPraiseTags) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choisissez au maximum 4 points forts.')),
+      );
+      return;
+    }
+    setState(() {
+      selected ? praiseTags.add(code) : praiseTags.remove(code);
+    });
+  }
 
   void _toggleIssue(String code, bool selected) {
     if (selected && issueCodes.length >= 5) {
@@ -1868,105 +1895,127 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Votre avis'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DropdownButtonFormField<int>(
-            initialValue: rating,
-            items: const [
-              DropdownMenuItem(value: 5, child: Text('5 étoiles')),
-              DropdownMenuItem(value: 4, child: Text('4 étoiles')),
-              DropdownMenuItem(value: 3, child: Text('3 étoiles')),
-              DropdownMenuItem(value: 2, child: Text('2 étoiles')),
-              DropdownMenuItem(value: 1, child: Text('1 étoile')),
-            ],
-            onChanged: (value) {
-              if (value != null) setState(() => rating = value);
-            },
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Les avis honnêtes, même négatifs, sont autorisés. Les insultes, menaces et données personnelles ne le sont pas.',
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Signaler un problème (facultatif)',
-              style: Theme.of(context).textTheme.titleSmall,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<int>(
+              initialValue: rating,
+              items: const [
+                DropdownMenuItem(value: 5, child: Text('5 étoiles')),
+                DropdownMenuItem(value: 4, child: Text('4 étoiles')),
+                DropdownMenuItem(value: 3, child: Text('3 étoiles')),
+                DropdownMenuItem(value: 2, child: Text('2 étoiles')),
+                DropdownMenuItem(value: 1, child: Text('1 étoile')),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => rating = value);
+              },
             ),
-          ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              FilterChip(
-                label: const Text('Différent de l’image'),
-                selected: issueCodes.contains('NOT_AS_DESCRIBED'),
-                onSelected: (selected) => _toggleIssue('NOT_AS_DESCRIBED', selected),
-              ),
-              FilterChip(
-                label: const Text('Endommagé'),
-                selected: issueCodes.contains('DAMAGED'),
-                onSelected: (selected) => _toggleIssue('DAMAGED', selected),
-              ),
-              FilterChip(
-                label: const Text('Mauvais article'),
-                selected: issueCodes.contains('WRONG_ITEM'),
-                onSelected: (selected) => _toggleIssue('WRONG_ITEM', selected),
-              ),
-              FilterChip(
-                label: const Text('Pièce manquante'),
-                selected: issueCodes.contains('MISSING_PARTS'),
-                onSelected: (selected) => _toggleIssue('MISSING_PARTS', selected),
-              ),
-              FilterChip(
-                label: const Text('Qualité insuffisante'),
-                selected: issueCodes.contains('QUALITY_ISSUE'),
-                onSelected: (selected) => _toggleIssue('QUALITY_ISSUE', selected),
-              ),
-              FilterChip(
-                label: const Text('Emballage abîmé'),
-                selected: issueCodes.contains('PACKAGING_ISSUE'),
-                onSelected: (selected) => _toggleIssue('PACKAGING_ISSUE', selected),
-              ),
-              FilterChip(
-                label: const Text('Autre'),
-                selected: issueCodes.contains('OTHER'),
-                onSelected: (selected) => _toggleIssue('OTHER', selected),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: body,
-            maxLines: 4,
-            maxLength: 2000,
-            decoration: const InputDecoration(
-              labelText: 'Commentaire (optionnel)',
-              helperText: 'Critiquez le produit sans insultes ni propos haineux.',
-              border: OutlineInputBorder(),
+            const SizedBox(height: 8),
+            const Text(
+              'Les avis honnêtes, même négatifs, sont autorisés. Les insultes, menaces et données personnelles ne le sont pas.',
             ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _pickPhoto,
-                icon: const Icon(Icons.photo_outlined),
-                label: const Text('Photo'),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Ce qui vous a plu (facultatif)',
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-              OutlinedButton.icon(
-                onPressed: _pickVideo,
-                icon: const Icon(Icons.videocam_outlined),
-                label: const Text('Vidéo (10 s max.)'),
+            ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final entry in reviewPraiseTags.entries)
+                  FilterChip(
+                    label: Text(entry.value),
+                    selected: praiseTags.contains(entry.key),
+                    onSelected: (selected) => _togglePraise(entry.key, selected),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Signaler un problème (facultatif)',
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-            ],
-          ),
-          if (media != null)
-            Text('Média sélectionné : ${media!.name}'),
-        ],
+            ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                FilterChip(
+                  label: const Text('Différent de l’image'),
+                  selected: issueCodes.contains('NOT_AS_DESCRIBED'),
+                  onSelected: (selected) => _toggleIssue('NOT_AS_DESCRIBED', selected),
+                ),
+                FilterChip(
+                  label: const Text('Endommagé'),
+                  selected: issueCodes.contains('DAMAGED'),
+                  onSelected: (selected) => _toggleIssue('DAMAGED', selected),
+                ),
+                FilterChip(
+                  label: const Text('Mauvais article'),
+                  selected: issueCodes.contains('WRONG_ITEM'),
+                  onSelected: (selected) => _toggleIssue('WRONG_ITEM', selected),
+                ),
+                FilterChip(
+                  label: const Text('Pièce manquante'),
+                  selected: issueCodes.contains('MISSING_PARTS'),
+                  onSelected: (selected) => _toggleIssue('MISSING_PARTS', selected),
+                ),
+                FilterChip(
+                  label: const Text('Qualité insuffisante'),
+                  selected: issueCodes.contains('QUALITY_ISSUE'),
+                  onSelected: (selected) => _toggleIssue('QUALITY_ISSUE', selected),
+                ),
+                FilterChip(
+                  label: const Text('Emballage abîmé'),
+                  selected: issueCodes.contains('PACKAGING_ISSUE'),
+                  onSelected: (selected) => _toggleIssue('PACKAGING_ISSUE', selected),
+                ),
+                FilterChip(
+                  label: const Text('Autre'),
+                  selected: issueCodes.contains('OTHER'),
+                  onSelected: (selected) => _toggleIssue('OTHER', selected),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: body,
+              maxLines: 4,
+              maxLength: 2000,
+              decoration: const InputDecoration(
+                labelText: 'Commentaire (optionnel)',
+                helperText: 'Critiquez le produit sans insultes ni propos haineux.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _pickPhoto,
+                  icon: const Icon(Icons.photo_outlined),
+                  label: const Text('Photo'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _pickVideo,
+                  icon: const Icon(Icons.videocam_outlined),
+                  label: const Text('Vidéo (10 s max.)'),
+                ),
+              ],
+            ),
+            if (media != null)
+              Text('Média sélectionné : ${media!.name}'),
+          ],
+        ),
       ),
       actions: [
         TextButton(
@@ -1983,6 +2032,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
               mediaType: mediaType,
               durationSeconds: durationSeconds,
               issueCodes: issueCodes.toList(),
+              praiseTags: praiseTags.toList(),
             ),
           ),
           child: const Text('Envoyer'),

@@ -60,7 +60,7 @@ class CatalogRepository {
     const columns =
         'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
         'group_price,group_target,status,is_expirable,expiry_date,created_at,'
-        'shops(name,status),product_images(storage_path,sort_order,alt_text),'
+        'shops(name,status),product_images(storage_path,sort_order,alt_text,image_role),'
         'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)';
 
     List<String>? scopeIds;
@@ -129,7 +129,7 @@ class CatalogRepository {
         .select(
           'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
           'group_price,group_target,status,is_expirable,expiry_date,created_at,'
-          'shops(id,name,status,logo_url,handling_hours,vacation_until,vacation_message),product_images(storage_path,sort_order,alt_text)',
+          'shops(id,name,status,logo_url,handling_hours,vacation_until,vacation_message),product_images(storage_path,sort_order,alt_text,image_role)',
         )
         .eq('id', productId)
         .eq('status', 'ACTIVE')
@@ -240,6 +240,32 @@ class CatalogRepository {
     return _maps(rows);
   }
 
+  /// Derniers avis publiés avec le prénom masqué de l'auteur (« A***a ») et
+  /// ses étiquettes. Repli sur [productReviews] si la fonction n'existe pas.
+  Future<List<Map<String, dynamic>>> publicProductReviews(
+    String productId, {
+    int limit = 2,
+  }) async {
+    try {
+      final rows = await client.rpc(
+        'product_reviews_public',
+        params: {'p_product_id': productId, 'p_limit': limit},
+      );
+      return _maps(rows);
+    } on PostgrestException {
+      return productReviews(productId, limit: limit);
+    }
+  }
+
+  /// Avis d'une boutique : nombre, note moyenne, étiquettes et articles vendus.
+  Future<Map<String, dynamic>> shopReviewSummary(String shopId) async {
+    final data = await client.rpc(
+      'shop_review_summary',
+      params: {'p_shop_id': shopId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
   Future<String?> productImageUrl(String storagePath) async {
     final path = storagePath.trim();
     if (path.isEmpty) return null;
@@ -294,7 +320,7 @@ class CatalogRepository {
   static const _cardColumns =
       'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
       'group_price,group_target,status,is_expirable,expiry_date,created_at,'
-      'shops(name,status),product_images(storage_path,sort_order,alt_text),'
+      'shops(name,status),product_images(storage_path,sort_order,alt_text,image_role),'
       'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)';
 
   bool get _signedIn => client.auth.currentUser != null;
@@ -416,7 +442,7 @@ class CatalogRepository {
         .select(
           'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
           'group_price,group_target,status,is_expirable,expiry_date,created_at,'
-          'shops(name,status),product_images(storage_path,sort_order,alt_text),'
+          'shops(name,status),product_images(storage_path,sort_order,alt_text,image_role),'
           'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)',
         );
     return _maps(rows);

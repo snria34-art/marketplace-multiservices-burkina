@@ -6,6 +6,7 @@ import '../../../../core/providers/repository_providers.dart';
 import '../../../../core/format/fcfa_text.dart';
 import '../../../restaurants/presentation/restaurants_page.dart'
     show restaurantRepositoryProvider;
+import 'product_grid.dart' show firstProductImagePath;
 
 /// Un produit est « bientôt périmé » s'il expire dans cette fenêtre.
 const expiryWindowDays = 30;
@@ -321,11 +322,7 @@ class _HomeDealsStripState extends ConsumerState<HomeDealsStrip> {
     return pickDeals(await repo.products(limit: 40));
   }
 
-  String? _image(Map<String, dynamic> p) {
-    final raw = p['product_images'];
-    if (raw is! List || raw.isEmpty) return null;
-    return (raw.first as Map)['storage_path']?.toString();
-  }
+  String? _image(Map<String, dynamic> p) => firstProductImagePath(p);
 
   @override
   Widget build(BuildContext context) {

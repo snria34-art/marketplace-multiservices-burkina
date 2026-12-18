@@ -165,7 +165,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
         .select(
           'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
           'group_price,group_target,status,is_expirable,expiry_date,created_at,'
-          'shops(name,status),product_images(storage_path,sort_order,alt_text),'
+          'shops(name,status),product_images(storage_path,sort_order,alt_text,image_role),'
           'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)',
         )
         .eq('shop_id', widget.shopId)

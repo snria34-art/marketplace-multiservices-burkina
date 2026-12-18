@@ -32,7 +32,6 @@ import '../../features/auth/presentation/phone_sign_in_page.dart';
 import '../../features/auth/presentation/auth_recovery_page.dart';
 import '../../features/cart/presentation/cart_page.dart';
 import '../../features/catalog/presentation/home_page.dart';
-import '../../features/catalog/presentation/product_details_page.dart';
 import '../../features/checkout/presentation/checkout_page.dart';
 import '../../features/checkout/presentation/orders_page.dart';
 import '../../features/checkout/presentation/order_details_page.dart';
@@ -328,7 +327,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               icon: Icons.inventory_2_outlined,
             );
           }
-          return ProductDetailsPage(productId: productId);
+          // Anciens liens partagés : même fiche que /product/:id.
+          return ProductPage(productId: productId);
         },
       ),
       GoRoute(
