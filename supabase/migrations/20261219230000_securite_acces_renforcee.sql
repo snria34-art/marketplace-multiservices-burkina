@@ -129,13 +129,13 @@ create policy product_media_owner_manage on storage.objects
   with check (
     bucket_id = 'product-media'
     and owner_id = (select (auth.uid())::text)
-    and (storage.foldername(name))[1] = 'products'
+    and (storage.foldername(objects.name))[1] = 'products'
     and exists (
       select 1
       from public.products p
       join public.shops s on s.id = p.shop_id
       join public.sellers se on se.id = s.seller_id
-      where p.id::text = (storage.foldername(name))[2]
+      where p.id::text = (storage.foldername(objects.name))[2]
         and se.user_id = (select auth.uid())
     )
   );
@@ -150,12 +150,12 @@ create policy shop_media_owner_manage on storage.objects
   with check (
     bucket_id = 'shop-media'
     and owner_id = (select (auth.uid())::text)
-    and (storage.foldername(name))[1] = 'shops'
+    and (storage.foldername(objects.name))[1] = 'shops'
     and exists (
       select 1
       from public.shops s
       join public.sellers se on se.id = s.seller_id
-      where s.id::text = (storage.foldername(name))[2]
+      where s.id::text = (storage.foldername(objects.name))[2]
         and se.user_id = (select auth.uid())
     )
   );
@@ -170,11 +170,11 @@ create policy documents_owner_manage on storage.objects
   with check (
     bucket_id = 'documents'
     and owner_id = (select (auth.uid())::text)
-    and (storage.foldername(name))[1] = 'sellers'
+    and (storage.foldername(objects.name))[1] = 'sellers'
     and exists (
       select 1
       from public.sellers se
-      where se.id::text = (storage.foldername(name))[2]
+      where se.id::text = (storage.foldername(objects.name))[2]
         and se.user_id = (select auth.uid())
     )
   );
