@@ -827,6 +827,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           final reviewDeadline = DateTime.tryParse(order['review_deadline_at']?.toString() ?? '');
           final reviewOpen = delivered && reviewDeadline != null && DateTime.now().isBefore(reviewDeadline);
           final cod = data.payment?['provider']?.toString() == 'CASH_ON_DELIVERY';
+          final totalLabel = orderTotalLabel(data.payment?['status']?.toString());
           final displayStatus = order['completed_at'] != null
               ? 'Commande terminée'
               : cod && status == 'PAID'
@@ -850,7 +851,11 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   leading: const CircleAvatar(
                     child: Icon(Icons.receipt_long_outlined),
                   ),
-                  title: Text(widget.orderId),
+                  title: Text(
+                    formatOrderRef(order['order_number']).isNotEmpty
+                        ? formatOrderRef(order['order_number'])
+                        : 'Commande',
+                  ),
                   subtitle: Text(
                     '$displayStatus • ${frDateTime(order['created_at'])}',
                   ),
@@ -907,7 +912,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                         ('Livraison', order['delivery_fee']),
                         if ((num.tryParse('${order['discount_total']}') ?? 0) > 0)
                           ('Remise coupon', '−${order['discount_total']}'),
-                        ('Total payé', order['total']),
+                        (totalLabel, order['total']),
                       ])
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
@@ -916,7 +921,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                               Expanded(child: Text(line.$1)),
                               Text('${line.$2 ?? 0} FCFA',
                                   style: TextStyle(
-                                    fontWeight: line.$1 == 'Total payé'
+                                    fontWeight: line.$1 == totalLabel
                                         ? FontWeight.w700
                                         : FontWeight.normal,
                                   )),
@@ -1016,7 +1021,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       ),
                     ),
                     subtitle: Text(
-                      '${_statusLabel(group['status']?.toString())} • ${group['subtotal']?.toString() ?? '0'} XOF',
+                      '${shopGroupStatusLabel(group['status']?.toString(), cod: cod, fallback: _statusLabel)} • ${group['subtotal']?.toString() ?? '0'} XOF',
                     ),
                     children: [
                       if ((group['shop_id']?.toString() ?? '').isNotEmpty)
@@ -1840,4 +1845,21 @@ String returnErrorLabel(Object error) {
   if (t.contains('delivered_item_not_found')) return 'Cet article n’a pas encore été livré.';
   if (t.contains('reason_required')) return 'Indiquez le motif du retour.';
   return 'Retour impossible pour le moment. Réessayez ou contactez l’assistance.';
+}
+
+/// Titre du montant total : « payé » seulement quand le paiement a réussi.
+String orderTotalLabel(String? paymentStatus) => switch (paymentStatus) {
+      'SUCCEEDED' || 'REFUNDED' || 'PARTIALLY_REFUNDED' => 'Total payé',
+      _ => 'Total à payer',
+    };
+
+/// État d'un colis de boutique. Avec le paiement à la livraison, l'état PAID
+/// veut dire « commande acceptée, à payer au livreur », pas « payée ».
+String shopGroupStatusLabel(
+  String? status, {
+  required bool cod,
+  required String Function(String?) fallback,
+}) {
+  if (cod && status == 'PAID') return 'À payer à la livraison';
+  return fallback(status);
 }
