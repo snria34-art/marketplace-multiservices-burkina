@@ -44,12 +44,6 @@ jobs:
       - name: Tests de la base (code QR à usage unique)
         run: supabase test db supabase/tests/database/delivery_qr_single_use_test.sql
 
-      # Le test 13 du contrat de livraison (remboursements) échoue déjà sur main,
-      # sans lien avec le code QR : ces tests sont lancés pour information.
-      - name: Tous les tests de la base
-        continue-on-error: true
-        run: supabase test db
-
       - name: Données de démonstration
         run: |
           DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
@@ -107,6 +101,13 @@ jobs:
                left join public.delivery_events de on de.package_id = op.id and de.status = 'DELIVERED'
               order by t.created_at" | tee captures/etat-base.txt
           ls -la captures
+
+      # Pour information, après les captures (ces tests changent la base) :
+      # le test 13 du contrat de livraison (remboursements) échoue déjà sur main,
+      # sans lien avec le code QR.
+      - name: Tests de la base (dossier database)
+        continue-on-error: true
+        run: supabase test db supabase/tests/database
 
       - uses: actions/upload-artifact@v4
         if: always()
