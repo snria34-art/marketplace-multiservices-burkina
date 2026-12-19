@@ -115,6 +115,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   /// Paiement à la livraison (réglages de l'admin : activé, plafond).
   bool _cashOnDelivery = false;
   Map<String, dynamic> _cod = const {};
+
+  /// Mobile Money prêt côté serveur ? null tant que la vérification n'a pas répondu.
+  bool? _mobileMoneyReady;
   bool _quoteLoading = false;
   bool _quoteError = false;
   int _quoteRequestId = 0;
@@ -135,13 +138,68 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     _addressesFuture = _loadAddresses();
     if (!widget.isGroupBuy) _loadCod();
+    _loadMobileMoney();
   }
 
   Future<void> _loadCod() async {
     try {
       final r = await ref.read(supabaseProvider)?.rpc('cod_settings');
-      if (r is Map && mounted) setState(() => _cod = Map<String, dynamic>.from(r));
+      if (r is Map && mounted) {
+        setState(() {
+          _cod = Map<String, dynamic>.from(r);
+          _applyDefaultPayment();
+        });
+      }
     } catch (_) {}
+  }
+
+  /// Vérifie si Mobile Money est branché, pour ne pas le proposer d'office
+  /// quand il ne l'est pas. En cas de panne réseau, rien ne change.
+  Future<void> _loadMobileMoney() async {
+    final repo = ref.read(checkoutRepositoryProvider);
+    if (repo == null) return;
+    bool ready;
+    try {
+      await repo.ensurePaymentProviderConfigured(provider: _paymentProvider);
+      ready = true;
+    } on StateError {
+      ready = false;
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _mobileMoneyReady = ready;
+      _applyDefaultPayment();
+    });
+  }
+
+  Future<String?> _codBlockReason(num fee) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return null;
+    try {
+      final rows = await client
+          .from('cart_items')
+          .select('quantity,unit_price,products(shop_id)')
+          .eq('cart_id', widget.cartId);
+      return codBlockReason(
+        items: [for (final r in rows as List) Map<String, dynamic>.from(r as Map)],
+        fee: fee,
+        discount: num.tryParse('${_couponPreview?['discount'] ?? 0}') ?? 0,
+        maxAmount: num.tryParse('${_cod['max_amount'] ?? 50000}') ?? 50000,
+      );
+    } catch (_) {
+      // Vérification de confort : le serveur refuse de toute façon.
+      return null;
+    }
+  }
+
+  void _applyDefaultPayment() {
+    _cashOnDelivery = defaultCashOnDelivery(
+      mobileMoneyReady: _mobileMoneyReady,
+      codAvailable: _codAvailable,
+      current: _cashOnDelivery,
+    );
   }
 
   bool get _codAvailable => !widget.isGroupBuy && _cod['enabled'] == true;
@@ -335,6 +393,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         await repo.ensurePaymentProviderConfigured(
           provider: _paymentProvider,
         );
+      } else if (!widget.isGroupBuy) {
+        // Même règles que le serveur (une boutique, plafond) vérifiées AVANT de
+        // créer la commande : sinon elle resterait « en attente de paiement ».
+        final reason = await _codBlockReason(fee);
+        if (reason != null) {
+          if (mounted) {
+            setState(() => _loading = false);
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(reason)));
+          }
+          return;
+        }
       }
       if (!mounted) return;
 
@@ -773,14 +843,17 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 onChanged: (v) => setState(() => _cashOnDelivery = v ?? false),
                 child: Column(
                   children: [
-                    const RadioListTile<bool>(
+                    RadioListTile<bool>(
                       value: false,
+                      enabled: _mobileMoneyReady != false,
                       contentPadding: EdgeInsets.zero,
-                      secondary: Icon(Icons.phone_android),
-                      title: Text('Mobile Money'),
+                      secondary: const Icon(Icons.phone_android),
+                      title: const Text('Mobile Money'),
                       subtitle: Text(
-                        'Orange Money, Moov Money ou Wave : vous choisirez votre '
-                        'opérateur sur la page de paiement sécurisée.',
+                        _mobileMoneyReady == false
+                            ? 'Bientôt disponible. Pour l’instant, payez à la livraison.'
+                            : 'Orange Money, Moov Money ou Wave : vous choisirez votre '
+                                'opérateur sur la page de paiement sécurisée.',
                       ),
                     ),
                     if (_codAvailable)
@@ -1022,4 +1095,45 @@ class _AddressDialogState extends State<_AddressDialog> {
       ],
     );
   }
+}
+
+/// Paiement choisi d'office : à la livraison quand Mobile Money n'est pas
+/// branché et que la livraison le permet ; sinon le choix du client reste.
+bool defaultCashOnDelivery({
+  required bool? mobileMoneyReady,
+  required bool codAvailable,
+  required bool current,
+}) {
+  if (mobileMoneyReady == false && codAvailable) return true;
+  if (!codAvailable) return false;
+  return current;
+}
+
+/// Raison pour laquelle ce panier ne peut pas être payé à la livraison
+/// (mêmes règles que `choose_cash_on_delivery`), ou null s'il le peut.
+String? codBlockReason({
+  required List<Map<String, dynamic>> items,
+  required num fee,
+  required num discount,
+  required num maxAmount,
+}) {
+  final shops = <String>{};
+  num subtotal = 0;
+  for (final item in items) {
+    final product = item['products'];
+    final shop = product is Map ? product['shop_id']?.toString() : null;
+    if (shop != null && shop.isNotEmpty) shops.add(shop);
+    subtotal += (num.tryParse('${item['quantity']}') ?? 0) *
+        (num.tryParse('${item['unit_price']}') ?? 0);
+  }
+  if (shops.length > 1) {
+    return 'Le paiement à la livraison n’est possible que pour une seule boutique. '
+        'Passez une commande par boutique.';
+  }
+  final total = subtotal + fee - discount;
+  if (total > maxAmount) {
+    return 'Le paiement à la livraison est limité à $maxAmount FCFA par commande. '
+        'Retirez des articles pour passer sous ce montant.';
+  }
+  return null;
 }
