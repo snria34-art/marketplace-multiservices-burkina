@@ -174,6 +174,26 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     });
   }
 
+  Future<String?> _codBlockReason(num fee) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return null;
+    try {
+      final rows = await client
+          .from('cart_items')
+          .select('quantity,unit_price,products(shop_id)')
+          .eq('cart_id', widget.cartId);
+      return codBlockReason(
+        items: [for (final r in rows as List) Map<String, dynamic>.from(r as Map)],
+        fee: fee,
+        discount: num.tryParse('${_couponPreview?['discount'] ?? 0}') ?? 0,
+        maxAmount: num.tryParse('${_cod['max_amount'] ?? 50000}') ?? 50000,
+      );
+    } catch (_) {
+      // Vérification de confort : le serveur refuse de toute façon.
+      return null;
+    }
+  }
+
   void _applyDefaultPayment() {
     _cashOnDelivery = defaultCashOnDelivery(
       mobileMoneyReady: _mobileMoneyReady,
@@ -373,6 +393,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         await repo.ensurePaymentProviderConfigured(
           provider: _paymentProvider,
         );
+      } else if (!widget.isGroupBuy) {
+        // Même règles que le serveur (une boutique, plafond) vérifiées AVANT de
+        // créer la commande : sinon elle resterait « en attente de paiement ».
+        final reason = await _codBlockReason(fee);
+        if (reason != null) {
+          if (mounted) {
+            setState(() => _loading = false);
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(reason)));
+          }
+          return;
+        }
       }
       if (!mounted) return;
 
@@ -1075,4 +1107,33 @@ bool defaultCashOnDelivery({
   if (mobileMoneyReady == false && codAvailable) return true;
   if (!codAvailable) return false;
   return current;
+}
+
+/// Raison pour laquelle ce panier ne peut pas être payé à la livraison
+/// (mêmes règles que `choose_cash_on_delivery`), ou null s'il le peut.
+String? codBlockReason({
+  required List<Map<String, dynamic>> items,
+  required num fee,
+  required num discount,
+  required num maxAmount,
+}) {
+  final shops = <String>{};
+  num subtotal = 0;
+  for (final item in items) {
+    final product = item['products'];
+    final shop = product is Map ? product['shop_id']?.toString() : null;
+    if (shop != null && shop.isNotEmpty) shops.add(shop);
+    subtotal += (num.tryParse('${item['quantity']}') ?? 0) *
+        (num.tryParse('${item['unit_price']}') ?? 0);
+  }
+  if (shops.length > 1) {
+    return 'Le paiement à la livraison n’est possible que pour une seule boutique. '
+        'Passez une commande par boutique.';
+  }
+  final total = subtotal + fee - discount;
+  if (total > maxAmount) {
+    return 'Le paiement à la livraison est limité à $maxAmount FCFA par commande. '
+        'Retirez des articles pour passer sous ce montant.';
+  }
+  return null;
 }
