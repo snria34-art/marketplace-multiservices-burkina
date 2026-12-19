@@ -167,7 +167,7 @@ async def after_delivery():
             # Ouvre la liste des articles de la boutique (sous-titre du bloc boutique,
             # sinon la flèche à droite)
             if not await tap(page, "Livrée • 27500 XOF", exact=True):
-                await page.mouse.click(343, 708)
+                await page.mouse.click(345, 587)
                 await page.wait_for_timeout(2500)
             await page.mouse.move(196, 500)
             for _ in range(4):
