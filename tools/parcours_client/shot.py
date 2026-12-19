@@ -248,7 +248,33 @@ def place_cod_order(access, product_id):
     return oid
 
 
-async def browse_as(email, pages):
+PIN = "472915"  # code personnel fictif du vendeur de démonstration (base locale uniquement)
+# Centre des touches du pavé (écran 393 px), au cas où la sémantique ne les trouve pas.
+PAD = {"1": (81, 282), "2": (196, 282), "3": (311, 282), "4": (81, 354), "5": (196, 354),
+       "6": (311, 354), "7": (81, 426), "8": (196, 426), "9": (311, 426), "0": (196, 497)}
+
+
+async def unlock(page):
+    """Tape le code personnel si l'espace pro est verrouillé."""
+    await semantics(page)
+    locked = await page.get_by_text("code personnel").count() or await page.get_by_text("Entrez votre code").count()
+    if not locked:
+        return
+    for d in PIN:
+        box = None
+        try:
+            loc = page.get_by_role("button", name=d, exact=True)
+            if await loc.count():
+                box = await loc.first.bounding_box()
+        except Exception:  # noqa
+            box = None
+        x, y = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2) if box else PAD[d]
+        await page.mouse.click(x, y)
+        await page.wait_for_timeout(250)
+    await page.wait_for_timeout(6000)
+
+
+async def browse_as(email, pages, pin=False):
     tok = http("POST", "/auth/v1/token?grant_type=password", {"email": email, "password": PASSWORD})
     if not tok:
         print("connexion impossible", email); return
@@ -261,6 +287,13 @@ async def browse_as(email, pages):
         await page.evaluate("t => localStorage.setItem('sb-127-auth-token', t)", json.dumps(tok))
         for path, name in pages:
             try:
+                if pin:
+                    await page.goto("about:blank")
+                    await page.goto(WEB + "/#" + path)
+                    await settle(page)
+                    await unlock(page)
+                    await shot(page, name)
+                    continue
                 await go(page, path, name)
             except Exception as e:  # noqa
                 print("échec", path, e); log.append(f"échec {path}")
@@ -276,7 +309,12 @@ async def fournisseur():
     tok = http("POST", "/auth/v1/token?grant_type=password", {"email": EMAIL, "password": PASSWORD})
     if tok:
         print("commande à préparer", place_cod_order(tok["access_token"], "de300000-0000-4000-8001-000000000003"))
-    await browse_as("vendeur.demo@marketplace.test", FOURNISSEUR)
+    vtok = http("POST", "/auth/v1/token?grant_type=password",
+                {"email": "vendeur.demo@marketplace.test", "password": PASSWORD})
+    if vtok:
+        print("code personnel", rpc("set_personal_code", {"p_new_code": PIN, "p_current_code": None},
+                                    vtok["access_token"]))
+    await browse_as("vendeur.demo@marketplace.test", FOURNISSEUR, pin=True)
 
 
 if __name__ == "__main__":
