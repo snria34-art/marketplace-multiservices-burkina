@@ -1,3 +1,5 @@
+import '../../../core/format/address_text.dart';
+import '../../../core/format/date_text.dart';
 import '../../../core/orders/order_receipt_dialog.dart';
 import '../../disputes/presentation/dispute_pages.dart';
 import '../../../core/orders/order_refs.dart';
@@ -850,7 +852,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                   title: Text(widget.orderId),
                   subtitle: Text(
-                    '$displayStatus • ${order['created_at']?.toString() ?? ''}',
+                    '$displayStatus • ${frDateTime(order['created_at'])}',
                   ),
                   trailing: Text(
                     '${order['total']?.toString() ?? '0'} ${order['currency']?.toString() ?? 'XOF'}',
@@ -985,7 +987,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   child: ListTile(
                     leading: const Icon(Icons.location_on_outlined),
                     title: const Text('Adresse de livraison'),
-                    subtitle: Text(order['delivery_address'].toString()),
+                    subtitle: Text(deliveryAddressText(order['delivery_address'])),
                   ),
                 ),
               for (final group in data.groups) ...[
@@ -1062,7 +1064,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   child: ListTile(
                     leading: const Icon(Icons.star_outline),
                     title: Text(reviewOpen ? 'Avis possible jusqu’au' : 'Délai d’avis terminé'),
-                    subtitle: Text(reviewDeadline.toLocal().toString()),
+                    subtitle: Text(frDateTime(reviewDeadline)),
                   ),
                 ),
               ],
