@@ -164,11 +164,10 @@ async def after_delivery():
         await page.evaluate("t => localStorage.setItem('sb-127-auth-token', t)", json.dumps(tok))
         if order_id:
             await go(page, f"/orders/{order_id}", "18-commande-livree", ms=9000)
-            # Ouvre la liste des articles de la boutique (sous-titre du bloc boutique,
-            # sinon la flèche à droite)
-            if not await tap(page, "Livrée • 27500 XOF", exact=True):
-                await page.mouse.click(345, 587)
-                await page.wait_for_timeout(2500)
+            # Ouvre la liste des articles : clic sur le sous-titre « Livrée • … » du
+            # bloc boutique (le titre, lui, ouvre la page de la boutique).
+            await page.mouse.click(80, 603)
+            await page.wait_for_timeout(2500)
             await page.mouse.move(196, 500)
             for _ in range(4):
                 await page.mouse.wheel(0, 300)
