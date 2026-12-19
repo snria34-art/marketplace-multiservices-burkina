@@ -178,3 +178,59 @@ create policy documents_owner_manage on storage.objects
         and se.user_id = (select auth.uid())
     )
   );
+
+-- 5. Suspension de compte : le journal attend SUSPEND / BLOCK / REACTIVATE.
+--    Avant, la fonction écrivait le statut (SUSPENDED, ACTIVE…) et le bouton
+--    « Suspendre » de l'admin échouait toujours.
+create or replace function public.admin_set_account_status(
+  p_user_id uuid,
+  p_status public.account_status,
+  p_reason text
+)
+returns void
+language plpgsql
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_action text;
+begin
+  if not private.is_admin() then
+    raise exception 'admin access required' using errcode='42501';
+  end if;
+
+  if p_user_id = auth.uid() and p_status in ('SUSPENDED','BLOCKED') then
+    raise exception 'cannot disable current admin account' using errcode='22023';
+  end if;
+
+  v_action := case p_status::text
+    when 'SUSPENDED' then 'SUSPEND'
+    when 'BLOCKED' then 'BLOCK'
+    when 'ACTIVE' then 'REACTIVATE'
+  end;
+  if v_action is null then
+    raise exception 'unsupported_account_status' using errcode='22023';
+  end if;
+
+  update public.profiles
+  set status=p_status,updated_at=now()
+  where id=p_user_id;
+
+  if not found then
+    raise exception 'user not found' using errcode='P0002';
+  end if;
+
+  update auth.users
+  set banned_until = case
+    when p_status = 'ACTIVE'::public.account_status then null
+    else now() + interval '100 years'
+  end
+  where id=p_user_id;
+
+  insert into public.account_actions(target_user_id,actor_id,action,reason)
+  values(p_user_id,auth.uid(),v_action,p_reason);
+end;
+$function$;
+
+revoke all on function public.admin_set_account_status(uuid, public.account_status, text) from public, anon;
+grant execute on function public.admin_set_account_status(uuid, public.account_status, text) to authenticated;

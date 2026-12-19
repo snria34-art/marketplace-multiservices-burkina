@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(12);
 
 -- Comptes démo (seed.test.sql) : 0001 client, 0002 vendeur, 0009 administrateur.
 insert into public.admin_roles(name)
@@ -72,6 +72,12 @@ select lives_ok(
   'and reactivate them'
 );
 
+select ok(
+  (select array_agg(action order by action) from public.account_actions
+   where target_user_id = '10000000-0000-4000-8000-000000000001') = array['REACTIVATE','SUSPEND'],
+  'the account log records SUSPEND then REACTIVATE'
+);
+
 -- Versements : sans code récent, le changement de statut est refusé.
 select set_config('request.jwt.claims', '', true);
 insert into public.seller_payouts(seller_id, amount, status)
@@ -92,7 +98,7 @@ select throws_ok(
 -- Traitement automatique (pas d'utilisateur connecté) : pas de code demandé.
 select set_config('request.jwt.claims', '', true);
 select lives_ok(
-  $$update public.seller_payouts set status = 'PROCESSING'
+  $$update public.seller_payouts set status = 'FAILED'
     where seller_id in (select id from public.sellers where user_id = '10000000-0000-4000-8000-000000000002')$$,
   'background jobs without a signed-in user are not blocked'
 );
