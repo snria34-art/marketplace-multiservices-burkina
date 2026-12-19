@@ -83,6 +83,21 @@ String courierActionError(Object error) {
   if (text.contains('code_attempts_locked')) {
     return 'Trop d’essais faux : ce code est bloqué 30 minutes. L’administration est prévenue.';
   }
+  if (text.contains('delivery_qr_wrong_package')) {
+    return 'Ce code QR est celui d’une autre commande.';
+  }
+  if (text.contains('delivery_qr_expired')) {
+    return 'Ce code QR a expiré ou a été remplacé. Demandez au client d’actualiser son code QR.';
+  }
+  if (text.contains('delivery_already_done')) {
+    return 'Ce colis est déjà livré : ce code a déjà servi.';
+  }
+  if (text.contains('delivery_code_invalid')) {
+    return 'Ce n’est pas un code de livraison valable.';
+  }
+  if (text.contains('delivery_not_authorized_or_code_invalid')) {
+    return 'Seul le livreur désigné, en cours de livraison de ce colis, peut valider la remise.';
+  }
   if (text.contains('pickup_photo_required') ||
       text.contains('delivery_photo_required')) {
     return 'La photo du colis est obligatoire avant le code.';
