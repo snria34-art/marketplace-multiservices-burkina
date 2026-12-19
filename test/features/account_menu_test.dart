@@ -22,7 +22,7 @@ void main() {
         'Favoris',
         'Boutiques suivies',
         'Vus récemment',
-        'Remboursements',
+        'Retours et litiges',
       ]);
       expect(menu.account.map((s) => s.$2), [
         'Mes avantages',

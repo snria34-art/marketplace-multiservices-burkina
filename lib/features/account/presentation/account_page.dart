@@ -38,7 +38,7 @@ class AccountMenu {
     required this.more,
   });
 
-  /// Coupons, favoris, boutiques suivies, historique, remboursements.
+  /// Coupons, favoris, boutiques suivies, historique, retours et litiges.
   final List<AccountShortcut> shopping;
 
   /// Avantages, adresses, service client, aide, paramètres.
@@ -64,7 +64,7 @@ AccountMenu buildAccountMenu({
       (Icons.favorite, 'Favoris', '/follows'),
       (Icons.storefront, 'Boutiques suivies', '/follows?onglet=boutiques'),
       (Icons.history, 'Vus récemment', '/vus-recemment'),
-      (Icons.currency_exchange, 'Remboursements', '/orders?etape=refund'),
+      (Icons.currency_exchange, 'Retours et litiges', '/orders?etape=refund'),
     ],
     account: const [
       (Icons.card_giftcard_outlined, 'Mes avantages', '/avantages'),
@@ -463,8 +463,7 @@ class _ProfileHeader extends StatelessWidget {
   }
 }
 
-/// Bandeau rouge pâle vers les bons de réduction (« prenez vos bons, puis
-/// commandez »).
+/// Bandeau rouge pâle vers les bons de réduction (« prenez-les d'abord »).
 class _CouponBanner extends StatelessWidget {
   const _CouponBanner();
 
@@ -492,7 +491,7 @@ class _CouponBanner extends StatelessWidget {
                         ),
                       ),
                       TextSpan(text: '  |  '),
-                      TextSpan(text: 'Prenez vos bons, puis commandez'),
+                      TextSpan(text: "Prenez-les d'abord"),
                     ],
                   ),
                   maxLines: 1,
