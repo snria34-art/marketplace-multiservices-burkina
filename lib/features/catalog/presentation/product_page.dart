@@ -10,6 +10,7 @@ import '../../../core/security/security_messages.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'widgets/product_grid.dart';
+import 'widgets/rating_summary.dart';
 import 'widgets/variant_picker_sheet.dart';
 import '../../shop_chat/presentation/shop_chat_pages.dart';
 import '../../restaurants/presentation/dish_order_sheet.dart';
@@ -825,6 +826,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                 child: _ReviewsSection(
                   reviews: data.reviews,
                   count: data.reviewsCount,
+                  rating: data.socialProof['rating_avg'],
                   onSeeAll: () => _openAllReviews(data.reviewsCount),
                 ),
               ),
@@ -1550,11 +1552,15 @@ class _ReviewsSection extends StatelessWidget {
     required this.reviews,
     required this.count,
     required this.onSeeAll,
+    this.rating,
   });
 
   final List<Map<String, dynamic>> reviews;
   final int count;
   final VoidCallback onSeeAll;
+
+  /// Moyenne publiée ; sans avis, aucune étoile n'est affichée.
+  final Object? rating;
 
   @override
   Widget build(BuildContext context) {
@@ -1569,6 +1575,17 @@ class _ReviewsSection extends StatelessWidget {
             title: count > 0 ? 'Avis sur l’article ($count)' : 'Avis sur l’article',
             onSeeAll: count > 0 ? onSeeAll : null,
           ),
+          if (count > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: RatingSummary(
+                rating: rating,
+                count: count,
+                color: const Color(0xFFF5A623),
+                size: 17,
+                textStyle: const TextStyle(fontSize: 15, color: _C.muted),
+              ),
+            ),
           if (reviews.isEmpty)
             const Padding(
               padding: EdgeInsets.only(bottom: 12),
@@ -1659,7 +1676,6 @@ class _ShopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rating = num.tryParse('${summary['rating_avg']}');
     final sold = int.tryParse('${summary['sold_total']}') ?? 0;
     final logo = shop['logo_url']?.toString() ?? '';
     final shopMap = Map<String, dynamic>.from(shop);
@@ -1708,19 +1724,17 @@ class _ShopCard extends StatelessWidget {
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              if (rating != null) ...[
-                                for (var i = 1; i <= 5; i++)
-                                  Icon(
-                                    i <= rating.floor()
-                                        ? Icons.star
-                                        : (i - rating < 1 ? Icons.star_half : Icons.star_border),
-                                    size: 17,
-                                    color: _C.red,
-                                  ),
-                                const SizedBox(width: 6),
-                                const Text('|', style: TextStyle(color: Color(0xFFDDDDDD))),
-                                const SizedBox(width: 6),
-                              ],
+                              RatingSummary(
+                                rating: summary['rating_avg'],
+                                count: summary['reviews_count'],
+                                color: _C.red,
+                                size: 16,
+                                textStyle: const TextStyle(
+                                    color: Color(0xFF555555), fontSize: 14),
+                              ),
+                              const SizedBox(width: 6),
+                              const Text('|', style: TextStyle(color: Color(0xFFDDDDDD))),
+                              const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
                                   sold > 0
@@ -1878,8 +1892,8 @@ class _SocialProofChips extends StatelessWidget {
       if (rank > 0 && rank <= 10) 'N°$rank des ventes de la catégorie',
       if (sold > 0) '${formatSoldCount(sold)} vendus',
       if (sold7 > 0) '$sold7 vendus cette semaine',
-      if (reviews > 0 && rating != null)
-        '★ ${rating.toStringAsFixed(1).replaceAll('.', ',')} ($reviews avis)',
+      if (ratingOrNull(rating, reviews) != null)
+        '★ ${ratingSummaryLabel(rating, reviews)}',
       if (repeat > 0) '$repeat clients fidèles',
     ];
     if (chips.isEmpty) return const SizedBox.shrink();
