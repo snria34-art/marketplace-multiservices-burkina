@@ -23,6 +23,7 @@ CUSTOMER = "awa.demo@marketplace.test"
 COURIER = "livreur.demo@marketplace.test"
 PRODUCT = "de300000-0000-4000-8001-000000000002"
 VIDEO = "/tmp/qr-client.y4m"
+STAFF_CODE = "482917"  # code personnel fictif du livreur de démonstration
 
 
 def http(method, path, body=None, token=None):
@@ -66,18 +67,31 @@ async def open_as(page, tok, path, ms=9000, scroll=0):
         await page.wait_for_timeout(2000)
 
 
-async def tap_text(page, text):
+async def hash_go(page, path, ms=6000):
+    """Change d'écran sans recharger l'App (le code personnel reste saisi)."""
+    await page.evaluate("p => { window.location.hash = '#' + p; }", path)
+    await page.wait_for_timeout(ms)
+
+
+async def unlock(page):
+    """Les professionnels saisissent leur code personnel à chaque ouverture de l'App."""
+    for digit in STAFF_CODE:
+        await tap_text(page, digit, exact=True, wait=400)
+    await page.wait_for_timeout(4000)
+
+
+async def tap_text(page, text, exact=False, wait=2500):
     try:
         await page.evaluate("""() => { const p = document.querySelector('flt-semantics-placeholder');
                                      if (p) p.click(); }""")
         await page.wait_for_timeout(1500)
     except Exception as e:  # noqa
         print("semantique", e)
-    for loc in (page.get_by_role("button", name=text), page.get_by_text(text)):
+    for loc in (page.get_by_role("button", name=text, exact=exact), page.get_by_text(text, exact=exact)):
         try:
             if await loc.count():
                 await loc.first.click(timeout=5000)
-                await page.wait_for_timeout(2500)
+                await page.wait_for_timeout(wait)
                 return True
         except Exception as e:  # noqa
             print("clic", text, e)
@@ -140,6 +154,7 @@ async def phase_qr(p):
     oid = order_id()
     cust = login(CUSTOMER)
     cour = login(COURIER)
+    rpc("set_personal_code", {"p_new_code": STAFF_CODE, "p_current_code": None}, cour["access_token"])
 
     # 1. La cliente voit son code QR (aucun chiffre affiché).
     b = await p.chromium.launch()
@@ -170,7 +185,10 @@ async def phase_qr(p):
     ctx = await b.new_context(viewport={"width": 393, "height": 852}, device_scale_factor=2.75,
                               is_mobile=True, has_touch=True, locale="fr-FR", permissions=["camera"])
     page = await ctx.new_page()
-    await open_as(page, cour, f"/courier/livraison/{pkg}", ms=2500)
+    await open_as(page, cour, "/courier", ms=6000)
+    await unlock(page)
+    await shot(page, "04-livreur-espace")
+    await hash_go(page, f"/courier/livraison/{pkg}", ms=500)
     for i in range(10):
         await shot(page, f"04-livreur-scan-{i:02d}")
         await page.wait_for_timeout(1500)
@@ -178,7 +196,8 @@ async def phase_qr(p):
     print("colis après le scan :", status)
 
     # 4. Le même code QR une seconde fois : refusé.
-    await open_as(page, cour, f"/courier/livraison/{pkg}", ms=2500)
+    await hash_go(page, "/courier", ms=3000)
+    await hash_go(page, f"/courier/livraison/{pkg}", ms=500)
     for i in range(6):
         await shot(page, f"05-livreur-meme-code-{i:02d}")
         await page.wait_for_timeout(1500)
@@ -189,7 +208,9 @@ async def phase_qr(p):
     ctx = await b.new_context(viewport={"width": 393, "height": 852}, device_scale_factor=2.75,
                               is_mobile=True, has_touch=True, locale="fr-FR")
     page = await ctx.new_page()
-    await open_as(page, cour, f"/courier/livraison/{pkg}", ms=8000)
+    await open_as(page, cour, "/courier", ms=6000)
+    await unlock(page)
+    await hash_go(page, f"/courier/livraison/{pkg}", ms=8000)
     await shot(page, "06-livreur-sans-camera")
     if await tap_text(page, "Saisir le code de secours"):
         await shot(page, "06b-livreur-saisie-code-de-secours")
