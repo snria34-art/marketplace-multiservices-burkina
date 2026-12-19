@@ -146,6 +146,8 @@ abstract final class AppTheme {
         backgroundColor: AppColors.ink,
         actionTextColor: AppColors.yellow,
       ),
+      // Icônes des listes (menus vendeur, admin, compte) en vert.
+      listTileTheme: const ListTileThemeData(iconColor: AppColors.greenDark),
       dividerTheme: const DividerThemeData(color: AppColors.border),
       textSelectionTheme: const TextSelectionThemeData(
         cursorColor: AppColors.green,
