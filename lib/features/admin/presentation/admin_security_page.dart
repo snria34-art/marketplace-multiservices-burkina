@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
 import '../../../core/security/security_messages.dart';
 
 /// Couleur d'un niveau d'alerte.
@@ -83,6 +84,9 @@ class _AdminSecurityPageState extends ConsumerState<AdminSecurityPage> {
     );
     controller.dispose();
     if (!mounted || reason == null || reason.isEmpty) return;
+    // Le serveur exige aussi le code personnel pour changer un statut de compte.
+    final codeOk = await confirmWithPersonalCode(context, ref, reason: 'Confirmez la suspension avec votre code.');
+    if (!mounted || !codeOk) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(supabaseProvider)!.rpc('admin_set_account_status', params: {
@@ -94,7 +98,7 @@ class _AdminSecurityPageState extends ConsumerState<AdminSecurityPage> {
       messenger.showSnackBar(const SnackBar(content: Text('Compte suspendu.')));
       _reload();
     } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text('Suspension refusée : $error')));
+      messenger.showSnackBar(SnackBar(content: Text(securityErrorMessage(error) ?? 'Suspension refusée : $error')));
     }
   }
 

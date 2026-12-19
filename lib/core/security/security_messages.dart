@@ -15,6 +15,16 @@ String? securityErrorMessage(Object error) {
   if (text.contains('rate_limited')) {
     return 'Trop de tentatives en peu de temps. Patientez quelques minutes.';
   }
+  if (text.contains('owner_account_protected')) {
+    return 'Seule la propriétaire peut modifier le compte propriétaire.';
+  }
+  if (text.contains('personal_code_required')) {
+    return 'Confirmez avec votre code personnel.';
+  }
+  if (text.contains('booking_status_locked') ||
+      text.contains('booking_fields_locked')) {
+    return 'Cette réservation ne peut être modifiée que par le prestataire.';
+  }
   if (text.contains('account_not_active')) {
     return 'Votre compte est suspendu. Contactez le service client.';
   }
