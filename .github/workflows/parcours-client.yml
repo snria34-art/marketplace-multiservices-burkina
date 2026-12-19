@@ -41,10 +41,19 @@ jobs:
           DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
           python3 tools/parcours_client/map_categories.py tools/parcours_client/categories.tsv supabase/seed/demo_catalog.sql /tmp/demo_catalog_local.sql
           psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/demo_catalog_local.sql
-          psql "$DB" -f supabase/migrations/20261204203542_product_specs.sql || true
-          psql "$DB" -f supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql || true
-          psql "$DB" -f tools/parcours_client/prepare.sql
+          M=tools/parcours_client/map_categories.py; T=tools/parcours_client/categories.tsv
+          python3 $M $T supabase/migrations/20261204203542_product_specs.sql /tmp/specs.sql
+          python3 $M $T supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql /tmp/photos.sql
+          psql "$DB" -f /tmp/specs.sql || true
+          psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/photos.sql
           supabase status -o env > supa.env
+          set -a; . ./supa.env; set +a
+          # Cliente fictive créée par l'API d'administration de la base LOCALE
+          curl -sS -X POST "$API_URL/auth/v1/admin/users" \
+            -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"awa.demo@marketplace.test","password":"DemoOnly-2026!","email_confirm":true,"user_metadata":{"display_name":"Awa (cliente démo)"}}' | head -c 300; echo
+          psql "$DB" -f tools/parcours_client/prepare.sql
           grep -E '^(API_URL|ANON_KEY)=' supa.env
 
       - uses: subosito/flutter-action@v2

@@ -8,7 +8,7 @@ from playwright.async_api import async_playwright
 
 API, KEY, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 WEB = "http://localhost:8080"
-EMAIL, PASSWORD = "demo.customer@marketplace.test", "DemoOnly-2026!"
+EMAIL, PASSWORD = "awa.demo@marketplace.test", "DemoOnly-2026!"
 PRODUCT = "de300000-0000-4000-8001-000000000001"
 PRODUCT2 = "de300000-0000-4000-8001-000000000002"
 SHOP = "de300000-0000-4000-8000-000000000101"
@@ -85,10 +85,6 @@ async def tap(page, text, exact=False):
 
 
 async def main():
-    tok = http("POST", "/auth/v1/token?grant_type=password", {"email": EMAIL, "password": PASSWORD})
-    if not tok:
-        raise SystemExit("connexion démo impossible")
-    access = tok["access_token"]
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 393, "height": 852}, device_scale_factor=2.75,
@@ -108,6 +104,10 @@ async def main():
         await go(page, "/boutique/" + SHOP, "09-boutique")
 
         # ---------- Connexion du client de démonstration (session déposée comme l'app le fait)
+        tok = http("POST", "/auth/v1/token?grant_type=password", {"email": EMAIL, "password": PASSWORD})
+        if not tok:
+            print("connexion démo impossible"); await b.close(); return
+        access = tok["access_token"]
         await page.evaluate("t => localStorage.setItem('sb-127-auth-token', t)", json.dumps(tok))
         await go(page, "/moi", "10-moi-connecte", ms=9000)
 
