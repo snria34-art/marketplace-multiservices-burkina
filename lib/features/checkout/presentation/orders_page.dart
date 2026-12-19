@@ -1,3 +1,4 @@
+import '../../../core/format/date_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -184,7 +185,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '$status • ${order['created_at']?.toString() ?? ''}',
+                          '$status • ${frDateTime(order['created_at'])}',
                         ),
                         if (rawStatus.toUpperCase() == 'PENDING_PAYMENT' &&
                             DateTime.tryParse(
