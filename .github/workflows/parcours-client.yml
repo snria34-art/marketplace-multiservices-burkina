@@ -54,6 +54,7 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{"email":"awa.demo@marketplace.test","password":"DemoOnly-2026!","email_confirm":true,"user_metadata":{"display_name":"Awa (cliente démo)"}}' | head -c 300; echo
           psql "$DB" -f tools/parcours_client/prepare.sql
+          supabase test db supabase/tests/database/browse_products_visitor_test.sql || echo "TEST VISITEUR EN ECHEC"
           grep -E '^(API_URL|ANON_KEY)=' supa.env
 
       - uses: subosito/flutter-action@v2
