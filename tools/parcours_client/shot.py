@@ -113,7 +113,6 @@ async def main():
 
         # ---------- Panier
         rpc("add_to_cart", {"p_product_id": PRODUCT2, "p_quantity": 1, "p_variant_id": None}, access)
-        rpc("add_to_cart", {"p_product_id": "de300000-0000-4000-8001-000000000003", "p_quantity": 1, "p_variant_id": None}, access)
         await go(page, "/cart", "11-panier")
         carts = http("GET", "/rest/v1/carts?select=id&status=eq.ACTIVE", token=access) or []
         cart_id = carts[0]["id"] if carts else None
@@ -124,6 +123,8 @@ async def main():
         if cart_id:
             await go(page, f"/checkout/{cart_id}", "12-commande-adresse", ms=9000)
             await go(page, f"/checkout/{cart_id}", "13-commande-suite", scroll=8)
+            if await tap(page, "Payer à la livraison"):
+                await shot(page, "13b-commande-paiement-a-la-livraison")
             addr = (http("GET", "/rest/v1/delivery_addresses?select=id,latitude,longitude&limit=1", token=access) or [None])[0]
             if addr:
                 quote = rpc("calculate_delivery_fee", {"p_cart_id": cart_id, "p_delivery_address": addr}, access)
@@ -160,14 +161,21 @@ async def after_delivery():
         await page.goto(WEB + "/")
         await page.evaluate("t => localStorage.setItem('sb-127-auth-token', t)", json.dumps(tok))
         if order_id:
-            await go(page, f"/orders/{order_id}", "18-commande-livree", scroll=4, ms=9000)
+            await go(page, f"/orders/{order_id}", "18-commande-livree", ms=9000)
+            await tap(page, "Épicerie Démo Ouaga")
+            await page.mouse.move(196, 500)
+            for _ in range(4):
+                await page.mouse.wheel(0, 300)
+                await page.wait_for_timeout(350)
+            await page.wait_for_timeout(1500)
+            await shot(page, "19-articles-recus-a-noter")
             if await tap(page, "Noter"):
-                await shot(page, "19-donner-son-avis")
-        for path, name in [("/discussions", "20-discussions-boutiques"), ("/notifications", "21-notifications"),
-                           ("/mes-adresses", "22-mes-adresses"), ("/mes-coupons", "23-mes-coupons"),
-                           ("/avantages", "24-avantages"), ("/group-buy", "25-achats-groupes"),
-                           ("/restaurants", "26-restaurants"), ("/aide", "27-aide"),
-                           ("/parametres", "28-parametres")]:
+                await shot(page, "20-donner-son-avis")
+        for path, name in [("/discussions", "21-discussions-boutiques"), ("/notifications", "22-notifications"),
+                           ("/mes-adresses", "23-mes-adresses"), ("/mes-coupons", "24-mes-coupons"),
+                           ("/avantages", "25-avantages"), ("/group-buy", "26-achats-groupes"),
+                           ("/restaurants", "27-restaurants"), ("/aide", "28-aide"),
+                           ("/parametres", "29-parametres")]:
             await go(page, path, name)
         await b.close()
 
