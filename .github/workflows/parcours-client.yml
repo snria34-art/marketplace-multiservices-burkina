@@ -1,0 +1,95 @@
+name: Parcours client (captures)
+
+# Photographie chaque écran du parcours client sur une base Supabase LOCALE
+# de démonstration (jamais la base en ligne) et publie les images sur la
+# branche apercu-parcours-client.
+on:
+  push:
+    branches:
+      - 'claude/parcours-client-captures'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  parcours:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: Migration de démo compatible base vide
+        run: |
+          python3 - <<'PY'
+          p = 'supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql'
+          s = open(p).read()
+          old = "if not exists (select 1 from public.shops where id = v_shop) then"
+          new = ("if not exists (select 1 from public.shops where id = v_shop)\n"
+                 "     and exists (select 1 from public.sellers where id = 'de300000-0000-4000-8000-000000000002') then")
+          open(p, 'w').write(s.replace(old, new, 1))
+          PY
+
+      - name: Base locale + données de démonstration
+        run: |
+          supabase start -x studio,logflare,vector,imgproxy,supavisor,edge-runtime
+          supabase db reset
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/seed/demo_catalog.sql
+          psql "$DB" -f supabase/migrations/20261204203542_product_specs.sql || true
+          psql "$DB" -f supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql || true
+          psql "$DB" -f tools/parcours_client/prepare.sql
+          supabase status -o env > supa.env
+          grep -E '^(API_URL|ANON_KEY)=' supa.env
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Version web branchée sur la base locale
+        run: |
+          set -a; . ./supa.env; set +a
+          flutter pub get
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$API_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$ANON_KEY"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Captures
+        run: |
+          set -a; . ./supa.env; set +a
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+          (cd build/web && python -m http.server 8080 >/dev/null 2>&1 &)
+          sleep 2
+          mkdir -p captures
+          python tools/parcours_client/shot.py "$API_URL" "$ANON_KEY" captures avant || true
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f tools/parcours_client/delivered.sql || true
+          python tools/parcours_client/shot.py "$API_URL" "$ANON_KEY" captures apres || true
+          ls -la captures
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parcours-client
+          path: captures/
+
+      - name: Publier sur la branche apercu-parcours-client
+        run: |
+          cd captures
+          git init -q -b apercu-parcours-client
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -qm "Parcours client ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apercu-parcours-client
+
+      - name: Arrêt de la base locale
+        if: always()
+        run: supabase stop || true
