@@ -58,6 +58,22 @@ void main() {
     });
   });
 
+  testWidgets('écran étroit : la note passe à la ligne sans déborder', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 110,
+            child: RatingSummary(rating: 4.3, count: 1234, size: 16),
+          ),
+        ),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+    expect(find.text('4,3 · 1,2 k avis'), findsOneWidget);
+  });
+
   group('choix de la note', () {
     testWidgets('aucune étoile choisie d’avance', (tester) async {
       int? picked;

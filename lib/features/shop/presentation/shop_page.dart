@@ -55,6 +55,27 @@ double? shopRating(List<Map<String, dynamic>> products) {
   return count == 0 ? null : total / count;
 }
 
+/// Nombre d'avis de l'en-tête : le résumé serveur couvre toute la boutique ;
+/// sans lui, repli sur les articles chargés (au plus 60).
+int shopHeaderReviewCount(
+    Map<String, dynamic>? summary, List<Map<String, dynamic>> products) {
+  if (summary != null && summary.containsKey('reviews_count')) {
+    return _n(summary['reviews_count']).toInt();
+  }
+  return shopReviewCount(products);
+}
+
+/// Note de l'en-tête : moyenne serveur de toute la boutique, sinon repli.
+double? shopHeaderRating(
+    Map<String, dynamic>? summary, List<Map<String, dynamic>> products) {
+  if (summary != null && summary.containsKey('reviews_count')) {
+    if (_n(summary['reviews_count']).toInt() <= 0) return null;
+    final r = summary['rating_avg'];
+    return r == null ? null : _n(r).toDouble();
+  }
+  return shopRating(products);
+}
+
 /// Offres limitées : produits en promotion, plus forte remise d'abord.
 List<Map<String, dynamic>> shopOffers(List<Map<String, dynamic>> products,
     {int max = 3}) {
@@ -106,9 +127,14 @@ List<String> shopTrustLabels(Map<String, dynamic>? trust) {
 }
 
 class _ShopData {
-  const _ShopData(this.shop, this.products, this.following, [this.trust]);
+  const _ShopData(this.shop, this.products, this.following,
+      [this.trust, this.reviewSummary]);
   final Map<String, dynamic>? shop;
   final Map<String, dynamic>? trust;
+
+  /// Avis de toute la boutique (shop_review_summary), pas seulement des
+  /// articles chargés.
+  final Map<String, dynamic>? reviewSummary;
   final List<Map<String, dynamic>> products;
   final bool following;
 }
@@ -163,11 +189,18 @@ class _ShopPageState extends ConsumerState<ShopPage> {
       if (t is Map) trust = Map<String, dynamic>.from(t);
     } catch (_) {}
 
+    Map<String, dynamic>? reviewSummary;
+    try {
+      final r = await client.rpc('shop_review_summary', params: {'p_shop_id': widget.shopId});
+      if (r is Map) reviewSummary = Map<String, dynamic>.from(r);
+    } catch (_) {}
+
     return _ShopData(
       Map<String, dynamic>.from(shop),
       [for (final r in rows as List) Map<String, dynamic>.from(r as Map)],
       following,
       trust,
+      reviewSummary,
     );
   }
 
@@ -283,8 +316,8 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                     name: name,
                     logo: logo,
                     sold: shopSoldTotal(data.products),
-                    rating: shopRating(data.products),
-                    reviewsCount: shopReviewCount(data.products),
+                    rating: shopHeaderRating(data.reviewSummary, data.products),
+                    reviewsCount: shopHeaderReviewCount(data.reviewSummary, data.products),
                     verified:
                         shop['verification_status']?.toString() == 'VERIFIED',
                     handlingHours: shop['handling_hours'],
@@ -306,7 +339,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                 SliverToBoxAdapter(
                   child: _ShopTabs(
                     selected: _tab,
-                    reviews: shopReviewCount(data.products),
+                    reviews: shopHeaderReviewCount(data.reviewSummary, data.products),
                     onSelected: (i) => setState(() {
                       _tab = i;
                       if (i == 2) _reviews ??= _loadReviews();
@@ -317,7 +350,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                   SliverToBoxAdapter(
                     child: _ShopOffers(
                       offers: shopOffers(data.products),
-                      reviews: shopReviewCount(data.products),
+                      reviews: shopHeaderReviewCount(data.reviewSummary, data.products),
                       imageUrl: (p) {
                         final path = firstProductImagePath(p);
                         return path == null || catalog == null
