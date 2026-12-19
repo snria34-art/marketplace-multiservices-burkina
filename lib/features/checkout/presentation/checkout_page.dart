@@ -115,6 +115,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   /// Paiement à la livraison (réglages de l'admin : activé, plafond).
   bool _cashOnDelivery = false;
   Map<String, dynamic> _cod = const {};
+
+  /// Mobile Money prêt côté serveur ? null tant que la vérification n'a pas répondu.
+  bool? _mobileMoneyReady;
   bool _quoteLoading = false;
   bool _quoteError = false;
   int _quoteRequestId = 0;
@@ -135,13 +138,48 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     _addressesFuture = _loadAddresses();
     if (!widget.isGroupBuy) _loadCod();
+    _loadMobileMoney();
   }
 
   Future<void> _loadCod() async {
     try {
       final r = await ref.read(supabaseProvider)?.rpc('cod_settings');
-      if (r is Map && mounted) setState(() => _cod = Map<String, dynamic>.from(r));
+      if (r is Map && mounted) {
+        setState(() {
+          _cod = Map<String, dynamic>.from(r);
+          _applyDefaultPayment();
+        });
+      }
     } catch (_) {}
+  }
+
+  /// Vérifie si Mobile Money est branché, pour ne pas le proposer d'office
+  /// quand il ne l'est pas. En cas de panne réseau, rien ne change.
+  Future<void> _loadMobileMoney() async {
+    final repo = ref.read(checkoutRepositoryProvider);
+    if (repo == null) return;
+    bool ready;
+    try {
+      await repo.ensurePaymentProviderConfigured(provider: _paymentProvider);
+      ready = true;
+    } on StateError {
+      ready = false;
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _mobileMoneyReady = ready;
+      _applyDefaultPayment();
+    });
+  }
+
+  void _applyDefaultPayment() {
+    _cashOnDelivery = defaultCashOnDelivery(
+      mobileMoneyReady: _mobileMoneyReady,
+      codAvailable: _codAvailable,
+      current: _cashOnDelivery,
+    );
   }
 
   bool get _codAvailable => !widget.isGroupBuy && _cod['enabled'] == true;
@@ -773,14 +811,17 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 onChanged: (v) => setState(() => _cashOnDelivery = v ?? false),
                 child: Column(
                   children: [
-                    const RadioListTile<bool>(
+                    RadioListTile<bool>(
                       value: false,
+                      enabled: _mobileMoneyReady != false,
                       contentPadding: EdgeInsets.zero,
-                      secondary: Icon(Icons.phone_android),
-                      title: Text('Mobile Money'),
+                      secondary: const Icon(Icons.phone_android),
+                      title: const Text('Mobile Money'),
                       subtitle: Text(
-                        'Orange Money, Moov Money ou Wave : vous choisirez votre '
-                        'opérateur sur la page de paiement sécurisée.',
+                        _mobileMoneyReady == false
+                            ? 'Bientôt disponible. Pour l’instant, payez à la livraison.'
+                            : 'Orange Money, Moov Money ou Wave : vous choisirez votre '
+                                'opérateur sur la page de paiement sécurisée.',
                       ),
                     ),
                     if (_codAvailable)
@@ -1022,4 +1063,16 @@ class _AddressDialogState extends State<_AddressDialog> {
       ],
     );
   }
+}
+
+/// Paiement choisi d'office : à la livraison quand Mobile Money n'est pas
+/// branché et que la livraison le permet ; sinon le choix du client reste.
+bool defaultCashOnDelivery({
+  required bool? mobileMoneyReady,
+  required bool codAvailable,
+  required bool current,
+}) {
+  if (mobileMoneyReady == false && codAvailable) return true;
+  if (!codAvailable) return false;
+  return current;
 }
