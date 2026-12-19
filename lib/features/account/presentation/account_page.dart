@@ -26,13 +26,33 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   Future<Map<OrderBucket, int>>? _counts;
   late Future<bool> _isSeller;
   late Future<bool> _isAdmin;
+  String? _profileName;
 
   @override
   void initState() {
     super.initState();
+    _loadProfileName();
     _counts = _loadCounts();
     _isSeller = _loadIsSeller();
     _isAdmin = _loadIsAdmin();
+  }
+
+  /// Nom choisi par le client dans son profil (pseudo, sinon prénom et nom).
+  Future<void> _loadProfileName() async {
+    try {
+      final client = ref.read(supabaseProvider);
+      final user = client?.auth.currentUser;
+      if (client == null || user == null) return;
+      final row = await client
+          .from('profiles')
+          .select('display_name,first_name,last_name')
+          .eq('id', user.id)
+          .maybeSingle();
+      final name = profileDisplayName(row);
+      if (mounted && name.isNotEmpty) setState(() => _profileName = name);
+    } catch (_) {
+      // Le nom est un confort : l'e-mail reste affiché à défaut.
+    }
   }
 
   /// Administrateur actif : affiche le raccourci « Administration ».
@@ -101,7 +121,12 @@ class _AccountPageState extends ConsumerState<AccountPage> {
         ref.watch(featureFlagsProvider).asData?.value ?? FeatureFlags.allOn;
     final user = ref.watch(supabaseProvider)?.auth.currentUser;
     final meta = user?.userMetadata ?? const <String, dynamic>{};
-    final name = (meta['full_name'] ?? meta['name'] ?? user?.email ?? '')
+    final name = (_profileName ??
+            meta['display_name'] ??
+            meta['full_name'] ??
+            meta['name'] ??
+            user?.email ??
+            '')
         .toString();
     final contact = user?.phone?.isNotEmpty == true ? user!.phone! : user?.email;
 
@@ -119,6 +144,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
               _isSeller = _loadIsSeller();
               _isAdmin = _loadIsAdmin();
             });
+            await _loadProfileName();
             await next;
           },
           child: CustomScrollView(
@@ -551,4 +577,15 @@ class _AgentEntryState extends ConsumerState<_AgentEntry> {
       },
     );
   }
+}
+
+/// Nom à afficher depuis une ligne `profiles` : pseudo, sinon prénom et nom.
+String profileDisplayName(Map<String, dynamic>? row) {
+  if (row == null) return '';
+  final display = (row['display_name'] ?? '').toString().trim();
+  if (display.isNotEmpty) return display;
+  return [row['first_name'], row['last_name']]
+      .map((v) => (v ?? '').toString().trim())
+      .where((v) => v.isNotEmpty)
+      .join(' ');
 }
