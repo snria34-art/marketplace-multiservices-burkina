@@ -2,7 +2,8 @@
 -- chargé ». browse_products appelait toujours my_price_preference(), dont
 -- l'exécution est retirée au rôle anon (durcissement des fonctions
 -- SECURITY DEFINER). Pour un visiteur, il n'y a de toute façon aucune
--- préférence de prix : on ne l'appelle que pour un client connecté.
+-- préférence de prix : on ne l'appelle que pour un client connecté
+-- (dans une instruction à part, pas dans la déclaration).
 -- Le reste de la fonction est inchangé.
 create or replace function public.browse_products(
   p_category_ids uuid[] default null,
@@ -18,11 +19,14 @@ stable
 set search_path to ''
 as $function$
 declare
-  v_pref jsonb := case when (select auth.uid()) is null
-                       then jsonb_build_object('count', 0)
-                       else public.my_price_preference() end;
+  v_pref jsonb := jsonb_build_object('count', 0);
   v_lo numeric; v_hi numeric; v_known boolean;
 begin
+  -- Instruction séparée : Postgres ne vérifie le droit d'exécution qu'au
+  -- moment où elle s'exécute, donc jamais pour un visiteur.
+  if (select auth.uid()) is not null then
+    v_pref := public.my_price_preference();
+  end if;
   v_known := coalesce((v_pref->>'count')::int,0) >= 3 and (v_pref->>'low') is not null;
   if v_known then v_lo := (v_pref->>'low')::numeric; v_hi := (v_pref->>'high')::numeric; end if;
   if coalesce(p_sort,'recent') <> 'recent' or p_min is not null or p_max is not null then
