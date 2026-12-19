@@ -185,7 +185,102 @@ async def after_delivery():
         await b.close()
 
 
+# Écrans client supplémentaires (tous les menus de l'app), dans l'ordre d'un client qui explore.
+CLIENT_PLUS = [
+    ("/modules", "c01-tous-les-modules"), ("/services", "c02-services"),
+    ("/promotions", "c03-promotions"), ("/top-ventes", "c04-top-ventes"),
+    ("/vus-recemment", "c05-vus-recemment"), ("/follows", "c06-favoris-et-boutiques-suivies"),
+    ("/expiry", "c07-bientot-perimes"), ("/devis", "c08-mes-demandes-de-devis"),
+    ("/mes-echantillons", "c09-mes-echantillons"), ("/parrainage", "c10-parrainage"),
+    ("/portefeuille", "c11-portefeuille"), ("/profil", "c12-mon-profil"),
+    ("/villes", "c13-villes-et-secteurs"), ("/messages", "c14-messages"),
+    ("/notifications/preferences", "c15-reglages-notifications"),
+    ("/confidentialite", "c16-confidentialite-du-compte"), ("/assistante", "c17-assistante-achats"),
+    ("/partenaire", "c18-devenir-fournisseur"), ("/revendeur", "c19-revendeur"),
+    ("/transport", "c20-transport"), ("/mechanics", "c21-mecaniciens"),
+    ("/rides", "c22-taxi"), ("/rentals", "c23-location"), ("/real-estate", "c24-immobilier"),
+    ("/accommodations", "c25-hebergement"), ("/events", "c26-evenements"), ("/jobs", "c27-emplois"),
+    ("/professionals", "c28-professionnels"), ("/agriculture", "c29-agriculture"),
+    ("/freight", "c30-fret"), ("/health", "c31-sante"), ("/beauty", "c32-beaute"),
+    ("/home-services", "c33-services-a-domicile"), ("/digital", "c34-numerique"),
+    ("/training", "c35-formations"), ("/creative", "c36-creatifs"), ("/parcels", "c37-colis"),
+    ("/legal/cgu", "c38-conditions-generales"), ("/legal/reglement", "c39-reglement"),
+    ("/legal/confidentialite", "c40-politique-confidentialite"),
+]
+
+# Écrans de l'espace fournisseur.
+FOURNISSEUR = [
+    ("/seller", "f01-espace-vendeur"), ("/seller/dashboard", "f02-tableau-de-bord"),
+    ("/seller/orders", "f03-commandes-recues"), ("/seller/products", "f04-mes-produits"),
+    ("/seller/stock", "f05-stock"), ("/seller/shop", "f06-ma-boutique"),
+    ("/seller/stats", "f07-statistiques"), ("/seller/finance", "f08-finances-et-paiements"),
+    ("/seller/clients", "f09-mes-clients"), ("/seller/reviews", "f10-avis-recus"),
+    ("/seller/questions", "f11-questions-des-clients"), ("/seller/coupons", "f12-coupons"),
+    ("/seller/promotions", "f13-promotions"), ("/seller/ventes-flash", "f14-ventes-flash"),
+    ("/seller/marketing", "f15-marketing"), ("/seller/publicite", "f16-publicite"),
+    ("/seller/annonces", "f17-annonces"), ("/seller/devis", "f18-demandes-de-devis"),
+    ("/seller/echantillons", "f19-echantillons"), ("/seller/forfait", "f20-forfait"),
+    ("/seller/fiscal", "f21-infos-fiscales"), ("/seller/rapport-mensuel", "f22-rapport-mensuel"),
+    ("/seller/vacances", "f23-mode-vacances"), ("/seller/agents", "f24-equipe"),
+    ("/seller/assistante-ia", "f25-assistante-ia"), ("/seller/agents-ia", "f26-agents-ia"),
+    ("/seller/restaurant", "f27-restaurant"), ("/seller/moderation", "f28-moderation"),
+    ("/seller/settings", "f29-parametres-boutique"), ("/litiges", "f30-litiges"),
+    ("/discussions", "f31-discussions-clients"), ("/caisse", "f32-caisse"),
+]
+
+
+def place_cod_order(access, product_id):
+    rpc("add_to_cart", {"p_product_id": product_id, "p_quantity": 1, "p_variant_id": None}, access)
+    carts = http("GET", "/rest/v1/carts?select=id&status=eq.ACTIVE", token=access) or []
+    addr = (http("GET", "/rest/v1/delivery_addresses?select=id,latitude,longitude&limit=1", token=access) or [None])[0]
+    if not carts or not addr:
+        return None
+    cart_id = carts[0]["id"]
+    quote = rpc("calculate_delivery_fee", {"p_cart_id": cart_id, "p_delivery_address": addr}, access)
+    fee = quote.get("customer_fee", 0) if isinstance(quote, dict) else 0
+    oid = rpc("checkout_cart", {"p_cart_id": cart_id, "p_delivery_address": {"id": addr["id"]},
+                                "p_delivery_fee": fee, "p_coupon_code": None,
+                                "p_idempotency_key": str(uuid.uuid4())}, access)
+    if not oid:
+        return None
+    oid = str(oid).strip('"')
+    rpc("choose_cash_on_delivery", {"p_order_id": oid}, access)
+    return oid
+
+
+async def browse_as(email, pages):
+    tok = http("POST", "/auth/v1/token?grant_type=password", {"email": email, "password": PASSWORD})
+    if not tok:
+        print("connexion impossible", email); return
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        ctx = await b.new_context(viewport={"width": 393, "height": 852}, device_scale_factor=2.75,
+                                  is_mobile=True, has_touch=True, locale="fr-FR")
+        page = await ctx.new_page()
+        await page.goto(WEB + "/")
+        await page.evaluate("t => localStorage.setItem('sb-127-auth-token', t)", json.dumps(tok))
+        for path, name in pages:
+            try:
+                await go(page, path, name)
+            except Exception as e:  # noqa
+                print("échec", path, e); log.append(f"échec {path}")
+        await b.close()
+
+
+async def client_plus():
+    await browse_as(EMAIL, CLIENT_PLUS)
+
+
+async def fournisseur():
+    # Une commande à préparer pour que l'espace vendeur ait quelque chose à montrer.
+    tok = http("POST", "/auth/v1/token?grant_type=password", {"email": EMAIL, "password": PASSWORD})
+    if tok:
+        print("commande à préparer", place_cod_order(tok["access_token"], "de300000-0000-4000-8001-000000000003"))
+    await browse_as("vendeur.demo@marketplace.test", FOURNISSEUR)
+
+
 if __name__ == "__main__":
     step = sys.argv[4] if len(sys.argv) > 4 else "avant"
-    asyncio.run(main() if step == "avant" else after_delivery())
+    asyncio.run({"avant": main, "apres": after_delivery, "plus": client_plus,
+                 "fournisseur": fournisseur}[step]())
     open(f"{OUT}/journal-{step}.txt", "w").write("\n".join(log))
