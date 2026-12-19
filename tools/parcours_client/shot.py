@@ -123,8 +123,10 @@ async def main():
         if cart_id:
             await go(page, f"/checkout/{cart_id}", "12-commande-adresse", ms=9000)
             await go(page, f"/checkout/{cart_id}", "13-commande-suite", scroll=8)
-            if await tap(page, "Payer à la livraison"):
-                await shot(page, "13b-commande-paiement-a-la-livraison")
+            # Choix « Payer à la livraison » (clic à l'endroit du bouton radio, écran défilé)
+            await page.mouse.click(40, 738)
+            await page.wait_for_timeout(2000)
+            await shot(page, "13b-commande-paiement-a-la-livraison")
             addr = (http("GET", "/rest/v1/delivery_addresses?select=id,latitude,longitude&limit=1", token=access) or [None])[0]
             if addr:
                 quote = rpc("calculate_delivery_fee", {"p_cart_id": cart_id, "p_delivery_address": addr}, access)
@@ -162,14 +164,16 @@ async def after_delivery():
         await page.evaluate("t => localStorage.setItem('sb-127-auth-token', t)", json.dumps(tok))
         if order_id:
             await go(page, f"/orders/{order_id}", "18-commande-livree", ms=9000)
-            await tap(page, "Épicerie Démo Ouaga")
+            # Ouvre la liste des articles de la boutique (flèche à droite du bloc boutique)
+            await page.mouse.click(343, 708)
+            await page.wait_for_timeout(2500)
             await page.mouse.move(196, 500)
             for _ in range(4):
                 await page.mouse.wheel(0, 300)
                 await page.wait_for_timeout(350)
             await page.wait_for_timeout(1500)
             await shot(page, "19-articles-recus-a-noter")
-            if await tap(page, "Noter"):
+            if await tap(page, "Noter", exact=True):
                 await shot(page, "20-donner-son-avis")
         for path, name in [("/discussions", "21-discussions-boutiques"), ("/notifications", "22-notifications"),
                            ("/mes-adresses", "23-mes-adresses"), ("/mes-coupons", "24-mes-coupons"),
