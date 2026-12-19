@@ -166,7 +166,7 @@ async def after_delivery():
             await go(page, f"/orders/{order_id}", "18-commande-livree", ms=9000)
             # Ouvre la liste des articles : clic sur le sous-titre « Livrée • … » du
             # bloc boutique (le titre, lui, ouvre la page de la boutique).
-            await page.mouse.click(80, 603)
+            await page.mouse.click(80, 582)
             await page.wait_for_timeout(2500)
             await page.mouse.move(196, 500)
             for _ in range(4):
