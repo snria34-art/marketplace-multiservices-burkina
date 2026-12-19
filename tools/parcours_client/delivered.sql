@@ -3,7 +3,7 @@
 \set ON_ERROR_STOP off
 update public.order_groups set status = 'DELIVERED'
  where order_id in (select id from public.orders where customer_id = (select id from auth.users where email = 'awa.demo@marketplace.test'));
-update public.orders set status = 'DELIVERED', updated_at = now()
+update public.orders set status = 'DELIVERED', updated_at = now(), review_deadline_at = now() + interval '7 days'
  where customer_id = (select id from auth.users where email = 'awa.demo@marketplace.test');
 update public.orders set status = 'DELIVERED'
  where customer_id = (select id from auth.users where email = 'awa.demo@marketplace.test');
