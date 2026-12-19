@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
+import '../../../../core/theme/app_colors.dart';
 
 /// Mouvement de stock (propriétaire, gérant, préparateur) + historique + seuil
 /// d'alerte. Renvoie true si le stock a changé.
@@ -246,7 +247,7 @@ class _StockSheetState extends ConsumerState<_StockSheet> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                  child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
                 ),
               const SizedBox(height: 10),
               FilledButton(
@@ -301,7 +302,7 @@ class _StockSheetState extends ConsumerState<_StockSheet> {
                             '${(m['delta'] as num? ?? 0) > 0 ? '+' : ''}${m['delta']}',
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
-                              color: (m['delta'] as num? ?? 0) > 0 ? Colors.green : Colors.red,
+                              color: (m['delta'] as num? ?? 0) > 0 ? AppColors.green : AppColors.danger,
                             ),
                           ),
                           title: Text(

@@ -5,9 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'widgets/image_search.dart';
 import 'widgets/product_grid.dart';
+import '../../../core/theme/app_colors.dart';
 
-const _red = Color(0xFFE5322D);
-const _muted = Color(0xFF8C8C8C);
+const _red = AppColors.red;
+const _muted = AppColors.textMuted;
 
 /// Suggestions affichées tant qu'il n'y a pas assez de recherches populaires.
 const _starterSearches = [
@@ -480,7 +481,7 @@ class _SellerQuestionsPageState extends ConsumerState<SellerQuestionsPage> {
                           isThreeLine: answered,
                           trailing: answered
                               ? const Icon(Icons.check_circle,
-                                  color: Color(0xFF1FA83C))
+                                  color: AppColors.green)
                               : const Icon(Icons.reply, color: _red),
                           onTap: () => _answer(item),
                         ),

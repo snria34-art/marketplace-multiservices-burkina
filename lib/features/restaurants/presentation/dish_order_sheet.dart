@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import 'option_editor.dart' show foodEmoji, selectionBadge;
+import '../../../core/theme/app_colors.dart';
 
-const _red = Color(0xFFE5322D);
+const _red = AppColors.red;
 
 /// Commande d'un plat : nombre de plats (1 à 4) puis les ingrédients choisis
 /// par le restaurant (« Viande : Sans / Avec / Beaucoup », « Piment : Pas de
@@ -219,7 +220,7 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
                     Container(
                       margin: const EdgeInsets.only(top: 6),
                       padding: const EdgeInsets.all(8),
-                      color: const Color(0xFFFFF1F0),
+                      color: AppColors.redSoft,
                       child: Text(restaurantHoursLabel(widget.dish)),
                     )
                   else if (_portionsLeft != null)
@@ -335,7 +336,7 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: required ? const Color(0xFFFFF1E8) : const Color(0xFFF1EDFF),
+        color: required ? AppColors.redSoft : AppColors.greenSoft,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -358,14 +359,14 @@ class _DishOrderSheetState extends ConsumerState<_DishOrderSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               color: Colors.white,
-              border: Border.all(color: required ? const Color(0xFFFFB27A) : const Color(0xFF9C8CF0)),
+              border: Border.all(color: required ? AppColors.red : AppColors.green),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(selectionBadge(type, min, max),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: required ? const Color(0xFFE5610A) : const Color(0xFF5B45D6),
+                  color: required ? AppColors.red : AppColors.greenDark,
                 )),
           ),
         ],

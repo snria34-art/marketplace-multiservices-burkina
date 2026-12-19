@@ -6,6 +6,7 @@ import '../../../../core/providers/repository_providers.dart';
 import '../../../restaurants/presentation/restaurants_page.dart'
     show restaurantRepositoryProvider;
 import 'product_grid.dart' show firstProductImagePath;
+import '../../../../core/theme/app_colors.dart';
 
 /// Un produit est « bientôt périmé » s'il expire dans cette fenêtre.
 const expiryWindowDays = 30;
@@ -201,7 +202,7 @@ class _RestaurantCard extends StatelessWidget {
                         ].join(' · '),
                         style: const TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF8C8C8C),
+                          color: AppColors.textMuted,
                         ),
                       ),
                     ],
@@ -260,7 +261,7 @@ class _DishRow extends StatelessWidget {
             Text(
               '${dish['price'] ?? 0} XOF',
               style: const TextStyle(
-                color: Color(0xFFE5322D),
+                color: AppColors.red,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -275,7 +276,7 @@ class _DishRow extends StatelessWidget {
                 ok ? 'Disponible' : 'Épuisé',
                 style: TextStyle(
                   fontSize: 11,
-                  color: ok ? const Color(0xFF1FA83C) : const Color(0xFF757575),
+                  color: ok ? AppColors.green : const Color(0xFF757575),
                 ),
               ),
             ),
@@ -348,7 +349,7 @@ class _HomeDealsStripState extends ConsumerState<HomeDealsStrip> {
                           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                       Text('Prix du moment',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 10.5, color: Color(0xFF1FA83C))),
+                          style: TextStyle(fontSize: 10.5, color: AppColors.green)),
                     ],
                   ),
                 ),
@@ -375,7 +376,7 @@ class _HomeDealsStripState extends ConsumerState<HomeDealsStrip> {
                         Text(
                           '${deal['price']} F',
                           style: const TextStyle(
-                            color: Color(0xFFE5322D),
+                            color: AppColors.red,
                             fontWeight: FontWeight.w800,
                             fontSize: 14,
                           ),

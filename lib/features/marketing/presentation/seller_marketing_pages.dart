@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../seller/data/seller_products_repository.dart';
+import '../../../core/theme/app_colors.dart';
 
 String formatFcfa(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -180,7 +181,7 @@ class _SellerAdsPageState extends ConsumerState<SellerAdsPage> {
                         padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
                         children: [
                           Card(
-                            color: const Color(0xFFFFF3E0),
+                            color: AppColors.yellowSoft,
                             child: Padding(
                               padding: const EdgeInsets.all(14),
                               child: Text(

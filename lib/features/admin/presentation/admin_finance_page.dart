@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Finances plateforme : soldes du grand livre, rapprochement, taux de commission.
 class AdminFinancePage extends ConsumerStatefulWidget {
@@ -123,8 +124,8 @@ class _AdminFinancePageState extends ConsumerState<AdminFinancePage> {
             if (_lastRun != null)
               Card(
                 color: _lastRun!['ok'] == true
-                    ? const Color(0xFFEAF7EE)
-                    : const Color(0xFFFFF1F0),
+                    ? AppColors.greenSoft
+                    : AppColors.redSoft,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Fils officiels de la boîte « Messages » (comme Pinduoduo).
 class InboxCategory {
@@ -15,12 +16,12 @@ class InboxCategory {
 }
 
 const inboxCategories = <InboxCategory>[
-  InboxCategory('promo', 'Promotions et bons plans', Icons.local_offer, Color(0xFFF0554E)),
-  InboxCategory('orders', 'Commandes et paiements', Icons.receipt_long, Color(0xFFF5A623)),
-  InboxCategory('interactions', 'Avis et questions', Icons.chat_bubble, Color(0xFF1E6FD9)),
-  InboxCategory('delivery', 'Livraison', Icons.local_shipping, Color(0xFF21B65A)),
-  InboxCategory('seller', 'Espace vendeur', Icons.storefront, Color(0xFF7B3FE4)),
-  InboxCategory('other', 'Notifications', Icons.notifications, Color(0xFF607D8B)),
+  InboxCategory('promo', 'Promotions et bons plans', Icons.local_offer, AppColors.red),
+  InboxCategory('orders', 'Commandes et paiements', Icons.receipt_long, AppColors.star),
+  InboxCategory('interactions', 'Avis et questions', Icons.chat_bubble, AppColors.green),
+  InboxCategory('delivery', 'Livraison', Icons.local_shipping, AppColors.green),
+  InboxCategory('seller', 'Espace vendeur', Icons.storefront, AppColors.yellowText),
+  InboxCategory('other', 'Notifications', Icons.notifications, AppColors.info),
 ];
 
 InboxCategory? inboxCategoryByKey(String? key) {
@@ -227,7 +228,7 @@ class _InboxViewState extends ConsumerState<InboxView> {
           official: true,
           leading: const CircleAvatar(
             radius: 27,
-            backgroundColor: Color(0xFFE5322D),
+            backgroundColor: AppColors.red,
             child: Icon(Icons.support_agent, color: Colors.white, size: 28),
           ),
           onTap: () => widget.onOpenSupport('${c['id']}'),
@@ -318,10 +319,10 @@ class _ThreadTile extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             decoration: BoxDecoration(
-                              border: Border.all(color: const Color(0xFFE5322D)),
+                              border: Border.all(color: AppColors.red),
                               borderRadius: BorderRadius.circular(3),
                             ),
-                            child: const Text('Officiel', style: TextStyle(color: Color(0xFFE5322D), fontSize: 11)),
+                            child: const Text('Officiel', style: TextStyle(color: AppColors.red, fontSize: 11)),
                           ),
                         ],
                         const Spacer(),
@@ -361,7 +362,7 @@ class _Badge extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minWidth: 22),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: const Color(0xFFE5322D), borderRadius: BorderRadius.circular(11)),
+      decoration: BoxDecoration(color: AppColors.red, borderRadius: BorderRadius.circular(11)),
       child: Text(count > 99 ? '99+' : '$count',
           textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12)),
     );
@@ -382,7 +383,7 @@ class _ShopAvatar extends StatelessWidget {
       backgroundColor: const Color(0xFFF1F1F1),
       child: isCustomer
           ? const Icon(Icons.person_outline, color: Color(0xFF555555))
-          : Text(initial, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF2F6FDB))),
+          : Text(initial, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.greenDark)),
     );
     final url = logoUrl;
     if (url == null || !url.startsWith('http')) return fallback;

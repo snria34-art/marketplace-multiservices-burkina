@@ -16,15 +16,16 @@ import 'widgets/image_search.dart';
 import 'widgets/price_filter_bar.dart';
 import 'widgets/home_special_tabs.dart';
 import 'widgets/product_grid.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Couleurs de l'accueil « vitrine » : rouge pour les prix et l'onglet actif,
 /// vert pour les offres spéciales (commande groupée, anti-gaspillage).
 class _Palette {
-  static const red = Color(0xFFE5322D);
-  static const green = Color(0xFF1FA83C);
+  static const red = AppColors.red;
+  static const green = AppColors.green;
   static const searchBg = Color(0xFFF1F1F1);
   static const pageBg = Color(0xFFF4F4F4);
-  static const textMuted = Color(0xFF8C8C8C);
+  static const textMuted = AppColors.textMuted;
 }
 
 /// Onglet de l'accueil : « Recommandés », un raccourci spécial ou un type
@@ -930,7 +931,7 @@ class _RankingStrip extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 11, color: Color(0xFF999999))),
+                              fontSize: 11, color: AppColors.textMuted)),
                     ],
                   ),
                 ),
@@ -1002,12 +1003,12 @@ class _ShortcutRow extends StatelessWidget {
       child: Row(
         children: [
           if (flags.isOn('flash_sales'))
-            item('⚡', 'Vente flash', const Color(0xFFFFE8E6), () => context.push('/promotions')),
+            item('⚡', 'Vente flash', AppColors.redSoft, () => context.push('/promotions')),
           if (flags.isOn('group_buy'))
-            item('👥', 'Achat groupé', const Color(0xFFE6F4EA), () => context.push('/group-buy')),
-          item('💳', 'Recharge', const Color(0xFFE6F1FB), () => context.push('/portefeuille')),
-          item('🏆', 'Top ventes', const Color(0xFFFFF4D6), () => context.push('/top-ventes')),
-          item('▦', 'Autres', const Color(0xFFEAF1FF), onAllAisles),
+            item('👥', 'Achat groupé', AppColors.greenSoft, () => context.push('/group-buy')),
+          item('💳', 'Recharge', AppColors.yellowSoft, () => context.push('/portefeuille')),
+          item('🏆', 'Top ventes', AppColors.yellowSoft, () => context.push('/top-ventes')),
+          item('▦', 'Autres', AppColors.greenSoft, onAllAisles),
         ],
       ),
     );

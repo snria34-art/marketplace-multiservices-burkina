@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 class SellerShopPage extends ConsumerStatefulWidget {
   const SellerShopPage({super.key});
@@ -106,7 +107,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
               ListTile(
                 title: Text(h < 24 ? 'Sous $h heures' : 'Sous ${h ~/ 24} jour${h >= 48 ? 's' : ''}'),
                 trailing: '${shop['handling_hours']}' == '$h'
-                    ? const Icon(Icons.check, color: Colors.green)
+                    ? const Icon(Icons.check, color: AppColors.green)
                     : null,
                 onTap: () => Navigator.pop(context, h),
               ),
@@ -257,7 +258,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
               ListTile(
                 leading: Icon(
                   _location == null ? Icons.my_location : Icons.check_circle,
-                  color: _location == null ? null : Colors.green,
+                  color: _location == null ? null : AppColors.green,
                 ),
                 title: Text(_location == null
                     ? 'Position GPS de la boutique non enregistrée'

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Parrainage : mon code à partager, et saisie du code d'un parrain.
 class ReferralPage extends ConsumerStatefulWidget {
@@ -97,7 +98,7 @@ class _ReferralPageState extends ConsumerState<ReferralPage> {
             padding: const EdgeInsets.all(16),
             children: [
               Card(
-                color: const Color(0xFFE5322D),
+                color: AppColors.red,
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(

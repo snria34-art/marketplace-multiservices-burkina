@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
+import '../../../core/theme/app_colors.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
@@ -816,7 +817,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Row(
                     children: [
-                      const Icon(Icons.check_circle, color: Colors.green),
+                      const Icon(Icons.check_circle, color: AppColors.green),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -911,7 +912,7 @@ class _GroupBuyNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final price = unitPrice == null ? null : '$unitPrice FCFA';
     return Card(
-      color: const Color(0xFFFFF7E0),
+      color: AppColors.yellowSoft,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(

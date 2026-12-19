@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../application/module_controller.dart';
 import '../domain/marketplace_module.dart';
+import '../../../core/theme/app_colors.dart';
 
 class ServiceModuleSliver extends ConsumerWidget {
   const ServiceModuleSliver({super.key});
@@ -220,7 +221,7 @@ class ModulesPage extends ConsumerWidget {
                     Icon(
                       _iconFor(module.iconName),
                       size: 28,
-                      color: const Color(0xFFE5322D),
+                      color: AppColors.red,
                     ),
                     const SizedBox(height: 6),
                     Text(

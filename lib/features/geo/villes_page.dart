@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'geo_repository.dart';
+import '../../core/theme/app_colors.dart';
 
 /// Annuaire des zones du Burkina : régions, provinces, communes, secteurs.
 class VillesPage extends ConsumerStatefulWidget {
@@ -116,7 +117,7 @@ class _VillesPageState extends ConsumerState<VillesPage> {
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
                 '13 régions · 45 provinces · 351 communes',
-                style: TextStyle(color: Color(0xFF8C8C8C)),
+                style: TextStyle(color: AppColors.textMuted),
               ),
             ),
             for (final region in regions) _RegionTile(region: region),

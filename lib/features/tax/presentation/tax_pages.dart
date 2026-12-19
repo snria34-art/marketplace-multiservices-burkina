@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/monthly_csv.dart';
+import '../../../core/theme/app_colors.dart';
 
 String _fcfa(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -133,9 +134,9 @@ class _SellerTaxInfoPageState extends ConsumerState<SellerTaxInfoPage> {
   @override
   Widget build(BuildContext context) {
     final color = switch (_status) {
-      'VERIFIED' => Colors.green,
-      'REJECTED' => Colors.red,
-      'FORMAT_OK' => Colors.orange,
+      'VERIFIED' => AppColors.green,
+      'REJECTED' => AppColors.danger,
+      'FORMAT_OK' => AppColors.warning,
       _ => Colors.grey,
     };
     return Scaffold(
@@ -436,7 +437,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
             ),
             const SizedBox(height: 10),
             Card(
-              color: const Color(0xFFFFF8E1),
+              color: AppColors.yellowSoft,
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
@@ -448,9 +449,9 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
             ),
             if (widget.admin && (company == null || company['ifu'] == null))
               Card(
-                color: const Color(0xFFFFEBEE),
+                color: AppColors.dangerSoft,
                 child: ListTile(
-                  leading: const Icon(Icons.warning_amber, color: Colors.red),
+                  leading: const Icon(Icons.warning_amber, color: AppColors.danger),
                   title: const Text('IFU de la société non renseigné'),
                   subtitle: const Text('Touchez pour ajouter raison sociale, IFU, RCCM, régime.'),
                   onTap: _company,
@@ -471,7 +472,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                       Text('${totals['orders'] ?? 0} commande(s) payée(s) en ligne'),
                       _stat('Ventes en ligne TTC', totals['online_ttc']),
                       _stat('Ventes en boutique TTC', totals['counter_ttc']),
-                      _stat('Remboursements', totals['refunds'], color: Colors.red),
+                      _stat('Remboursements', totals['refunds'], color: AppColors.danger),
                       _stat('Ventes nettes TTC', totals['net_sales_ttc']),
                       _stat('TVA (vendeurs assujettis, ${_report['vat_rate'] ?? 18} %)', totals['vat']),
                       _stat('Commissions de la plateforme', totals['commissions']),
@@ -482,7 +483,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text('⚠ ${totals['sellers_without_ifu']} vendeur(s) sans IFU',
-                              style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+                              style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
                         ),
                     ],
                   ),
@@ -519,7 +520,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                     children: [
                       _stat('Ventes en ligne TTC (${r['orders']} cmd)', r['online_ttc']),
                       _stat('Ventes boutique TTC (${r['counter_count']})', r['counter_ttc']),
-                      _stat('Remboursements', r['refunds'], color: Colors.red),
+                      _stat('Remboursements', r['refunds'], color: AppColors.danger),
                       _stat('Montant HT', r['ht']),
                       _stat('TVA', r['vat']),
                       _stat('Commissions', r['commissions']),

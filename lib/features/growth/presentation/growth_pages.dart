@@ -9,6 +9,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../seller/data/seller_products_repository.dart';
+import '../../../core/theme/app_colors.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -125,13 +126,13 @@ class _FlashSaleStripState extends ConsumerState<FlashSaleStrip> {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
             child: Row(
               children: [
-                const Icon(Icons.bolt, color: Color(0xFFE5322D)),
+                const Icon(Icons.bolt, color: AppColors.red),
                 const Text('Ventes flash', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 const SizedBox(width: 8),
                 if (_end != null)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: const Color(0xFFE5322D), borderRadius: BorderRadius.circular(4)),
+                    decoration: BoxDecoration(color: AppColors.red, borderRadius: BorderRadius.circular(4)),
                     child: Text('Fin dans ${countdownLabel(_end!, DateTime.now())}',
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
@@ -207,7 +208,7 @@ class _DishOfDayStripState extends ConsumerState<DishOfDayStrip> {
           const Padding(
             padding: EdgeInsets.fromLTRB(12, 10, 12, 6),
             child: Row(children: [
-              Icon(Icons.restaurant, color: Color(0xFFE5322D)),
+              Icon(Icons.restaurant, color: AppColors.red),
               SizedBox(width: 4),
               Text('Plats du jour', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ]),
@@ -411,7 +412,7 @@ class _SellerFlashSalesPageState extends ConsumerState<SellerFlashSalesPage> {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
             children: [
               const Card(
-                color: Color(0xFFFFF3E0),
+                color: AppColors.yellowSoft,
                 child: Padding(
                   padding: EdgeInsets.all(12),
                   child: Text('Un prix réduit pendant quelques heures, affiché sur l’accueil avec un compte à rebours. '
@@ -423,7 +424,7 @@ class _SellerFlashSalesPageState extends ConsumerState<SellerFlashSalesPage> {
               for (final f in items)
                 Card(
                   child: ListTile(
-                    leading: Icon(Icons.bolt, color: f['status'] == 'LIVE' ? Colors.red : Colors.grey),
+                    leading: Icon(Icons.bolt, color: f['status'] == 'LIVE' ? AppColors.danger : Colors.grey),
                     title: Text('${f['product_name']}'),
                     subtitle: Text('${fcfa(f['flash_price'])} au lieu de ${fcfa(f['price'])}\n'
                         '${_status[f['status']] ?? f['status']} · fin ${DateTime.tryParse('${f['ends_at']}')?.toLocal().toString().substring(0, 16) ?? ''}'),
@@ -487,9 +488,9 @@ class _ShopBadgesRowState extends ConsumerState<ShopBadgesRow> {
         );
     return Wrap(
       children: [
-        if (b['verified'] == true) chip(Icons.verified, 'Fournisseur vérifié', const Color(0xFF1E6FD9)),
+        if (b['verified'] == true) chip(Icons.verified, 'Fournisseur vérifié', AppColors.green),
         if ((num.tryParse('${b['orders_delivered']}') ?? 0) > 0)
-          chip(Icons.local_shipping_outlined, '${b['orders_delivered']} commandes livrées', Colors.green),
+          chip(Icons.local_shipping_outlined, '${b['orders_delivered']} commandes livrées', AppColors.green),
         if (b['since_year'] != null) chip(Icons.storefront_outlined, 'Depuis ${b['since_year']}', Colors.black54),
       ],
     );
@@ -579,12 +580,12 @@ class _DailyRewardsCardState extends ConsumerState<DailyRewardsCard> {
           children: [
             Row(
               children: [
-                const Icon(Icons.card_giftcard, color: Color(0xFFE5322D)),
+                const Icon(Icons.card_giftcard, color: AppColors.red),
                 const SizedBox(width: 6),
                 const Expanded(
                   child: Text('Récompense du jour', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 ),
-                Text('$balance pts', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFE5322D))),
+                Text('$balance pts', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.red)),
               ],
             ),
             const SizedBox(height: 8),
@@ -596,7 +597,7 @@ class _DailyRewardsCardState extends ConsumerState<DailyRewardsCard> {
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       decoration: BoxDecoration(
-                        color: i < streak ? const Color(0xFFE5322D) : const Color(0xFFF4F4F4),
+                        color: i < streak ? AppColors.red : const Color(0xFFF4F4F4),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Column(
@@ -782,7 +783,7 @@ class _MyRfqsPageState extends ConsumerState<MyRfqsPage> {
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
               children: [
                 const Card(
-                  color: Color(0xFFE3F2FD),
+                  color: AppColors.greenSoft,
                   child: Padding(
                     padding: EdgeInsets.all(12),
                     child: Text('Achat en gros ? Décrivez votre besoin : plusieurs fournisseurs vous envoient '
@@ -802,7 +803,7 @@ class _MyRfqsPageState extends ConsumerState<MyRfqsPage> {
                         for (final q in _maps(r['quotes']))
                           ListTile(
                             leading: Icon(q['verified'] == true ? Icons.verified : Icons.storefront_outlined,
-                                color: q['verified'] == true ? const Color(0xFF1E6FD9) : null),
+                                color: q['verified'] == true ? AppColors.green : null),
                             title: Text('${q['shop_name']} · ${fcfa(q['total_price'])}'),
                             subtitle: Text('Livraison en ${q['delivery_days']} jour(s)'
                                 '${(q['message'] ?? '').toString().isEmpty ? '' : '\n${q['message']}'}'),
@@ -1080,7 +1081,7 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
                     Card(
                       child: ListTile(
                         leading: Icon(Icons.payments_outlined,
-                            color: settings['enabled'] == true ? Colors.green : Colors.grey),
+                            color: settings['enabled'] == true ? AppColors.green : Colors.grey),
                         title: Text(settings['enabled'] == true ? 'Activé' : 'Désactivé'),
                         subtitle: Text('Jusqu’à ${fcfa(settings['max_amount'])} par commande · '
                             '${settings['max_open_orders']} commande(s) en cours max. par client'),
@@ -1106,7 +1107,7 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
                       Card(
                         child: ListTile(
                           leading: c['overdue'] == true
-                              ? const Icon(Icons.warning_amber_rounded, color: Colors.red)
+                              ? const Icon(Icons.warning_amber_rounded, color: AppColors.danger)
                               : null,
                           title: Text('${c['name']}'),
                           subtitle: Text('${c['orders']} commande(s) livrée(s)'

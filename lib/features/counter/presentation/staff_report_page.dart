@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Rapport équipe (propriétaire, gérant) : ventes comptoir, commandes traitées,
 /// écarts de caisse par personne ; caisses de la période.
@@ -123,7 +124,7 @@ class _StaffReportPageState extends ConsumerState<StaffReportPage> {
                     child: ListTile(
                       leading: Icon(
                         s['status'] == 'OPEN' ? Icons.lock_open : Icons.lock,
-                        color: (num.tryParse('${s['difference']}') ?? 0) != 0 ? Colors.red : null,
+                        color: (num.tryParse('${s['difference']}') ?? 0) != 0 ? AppColors.danger : null,
                       ),
                       title: Text('${s['user_name'] ?? ''} · ${s['shop_name'] ?? ''}'),
                       subtitle: Text(

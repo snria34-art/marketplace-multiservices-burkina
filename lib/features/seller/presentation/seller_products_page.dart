@@ -7,6 +7,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../data/seller_products_repository.dart';
 import 'seller_variants_page.dart';
+import '../../../core/theme/app_colors.dart';
 
 final sellerProductsRepositoryProvider =
     Provider<SellerProductsRepository?>((ref) {
@@ -604,7 +605,7 @@ class _SellerProductsPageState
                             Icons.groups_outlined,
                             color: product['group_price'] == null
                                 ? null
-                                : const Color(0xFFE5322D),
+                                : AppColors.red,
                           ),
                           tooltip: 'Achat groupé',
                         ),

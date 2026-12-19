@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../data/whatsapp_links.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Ouvre un lien dans l'application externe (WhatsApp, Facebook…).
 Future<void> openExternalLink(BuildContext context, Uri uri) async {
@@ -95,7 +96,7 @@ class _HomeBannerCarouselState extends ConsumerState<HomeBannerCarousel> {
                 onPageChanged: (i) => setState(() => _index = i),
                 itemBuilder: (_, i) {
                   final b = _banners[i];
-                  final color = _hex(b['color']?.toString(), const Color(0xFFE5322D));
+                  final color = _hex(b['color']?.toString(), AppColors.red);
                   final image = b['image_url']?.toString();
                   final route = b['link_route']?.toString();
                   return InkWell(
@@ -207,7 +208,7 @@ class _SponsoredStripState extends ConsumerState<SponsoredStrip> {
             padding: EdgeInsets.fromLTRB(12, 10, 12, 6),
             child: Row(
               children: [
-                Icon(Icons.campaign, color: Color(0xFFE5322D), size: 20),
+                Icon(Icons.campaign, color: AppColors.red, size: 20),
                 SizedBox(width: 4),
                 Text('Sponsorisé', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               ],

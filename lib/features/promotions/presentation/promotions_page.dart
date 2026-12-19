@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Page « BONS » : réductions actives des boutiques, puis fil de produits.
 class PromotionsPage extends ConsumerStatefulWidget {
@@ -61,14 +62,14 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
         },
         child: CustomScrollView(
           slivers: [
-            // ---- En-tête rose
+            // ---- En-tête rouge (texte blanc et jaune)
             SliverToBoxAdapter(
               child: Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFFFFD6DE), Color(0xFFFF8FA3)],
+                    colors: [AppColors.red, AppColors.redDark],
                   ),
                 ),
                 padding: EdgeInsets.fromLTRB(
@@ -79,7 +80,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                     Text(
                       'Réductions du jour',
                       style: TextStyle(
-                        color: Color(0xFFC2185B),
+                        color: AppColors.yellow,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                       ),
@@ -98,7 +99,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                     SizedBox(height: 6),
                     Text(
                       'Réductions actives dans les boutiques de la plateforme.',
-                      style: TextStyle(color: Color(0xFF7A1438)),
+                      style: TextStyle(color: Colors.white),
                     ),
                   ],
                 ),
@@ -140,7 +141,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                         const Text(
                           'Bons des boutiques',
                           style: TextStyle(
-                            color: Color(0xFFE5322D),
+                            color: AppColors.red,
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                           ),
@@ -161,9 +162,9 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                                 width: 150,
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF4E5),
+                                  color: AppColors.yellowSoft,
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFFF5D7A8)),
+                                  border: Border.all(color: AppColors.yellow),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,7 +174,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                                       style: const TextStyle(
                                         fontSize: 26,
                                         fontWeight: FontWeight.w900,
-                                        color: Color(0xFFE5322D),
+                                        color: AppColors.red,
                                       ),
                                     ),
                                     Text(
@@ -192,7 +193,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                                     Text(
                                       _until(p['ends_at']),
                                       style: const TextStyle(
-                                          fontSize: 12, color: Color(0xFFE5322D)),
+                                          fontSize: 12, color: AppColors.red),
                                     ),
                                   ],
                                 ),

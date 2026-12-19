@@ -4,11 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/repository_providers.dart';
 import 'product_illustration.dart';
+import '../../../../core/theme/app_colors.dart';
 
 class _P {
-  static const red = Color(0xFFE5322D);
-  static const green = Color(0xFF1FA83C);
-  static const textMuted = Color(0xFF8C8C8C);
+  static const red = AppColors.red;
+  static const green = AppColors.green;
+  static const textMuted = AppColors.textMuted;
 }
 
 /// Nombre d'unités vendues (statistiques publiques recalculées toutes les 30 min).

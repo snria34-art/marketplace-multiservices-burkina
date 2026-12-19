@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import 'seller_staff_page.dart' show staffRoleLabels;
+import '../../../core/theme/app_colors.dart';
 
 const _orderStatusLabels = {
   'PENDING_PAYMENT': 'En attente de paiement',
@@ -213,7 +214,7 @@ class _OrdersTab extends StatelessWidget {
                           ),
                           Text(
                             _orderStatusLabels[o['status']] ?? '${o['status']}',
-                            style: const TextStyle(color: Color(0xFFE5322D)),
+                            style: const TextStyle(color: AppColors.red),
                           ),
                         ],
                       ),
@@ -228,8 +229,8 @@ class _OrdersTab extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             color: o['group_buy_status'] == 'SUCCESS'
-                                ? const Color(0xFF1FA83C)
-                                : const Color(0xFFE08A00),
+                                ? AppColors.green
+                                : AppColors.warning,
                           ),
                         ),
                       ],
@@ -332,7 +333,7 @@ class _StockTab extends StatelessWidget {
                   '$available dispo',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: low ? const Color(0xFFC62828) : const Color(0xFF1A7F37),
+                    color: low ? AppColors.danger : AppColors.green,
                   ),
                 ),
               );

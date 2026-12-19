@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Libellé français d'un statut de remboursement.
 String refundStatusLabel(String? status) => switch (status) {
@@ -100,7 +101,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                       child: _Tile(
                         label: 'Remboursé',
                         value: '${totals.received.round()} FCFA',
-                        color: const Color(0xFF1A9A3C),
+                        color: AppColors.green,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -108,7 +109,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                       child: _Tile(
                         label: 'En cours',
                         value: '${totals.pending.round()} FCFA',
-                        color: const Color(0xFFE08A00),
+                        color: AppColors.warning,
                       ),
                     ),
                   ],

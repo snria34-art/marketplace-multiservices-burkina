@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
+import '../../../core/theme/app_colors.dart';
 
 const _roleLabels = {
   'SELLER': 'Fournisseur',
@@ -194,7 +195,7 @@ class _AdminWorkSessionsPageState extends ConsumerState<AdminWorkSessionsPage> {
                               Text(
                                 '$failed erreur(s)',
                                 style: const TextStyle(
-                                  color: Color(0xFFC62828),
+                                  color: AppColors.danger,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),

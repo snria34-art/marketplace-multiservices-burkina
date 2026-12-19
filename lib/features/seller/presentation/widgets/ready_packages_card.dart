@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
+import '../../../../core/theme/app_colors.dart';
 
 /// Colis prêts à remettre au livreur, avec leur code de retrait.
 /// Le livreur saisit ce code à l'enlèvement : ne le donnez qu'en main propre.
@@ -35,7 +36,7 @@ class _ReadyPackagesCardState extends ConsumerState<ReadyPackagesCard> {
         final rows = snapshot.data ?? const <Map<String, dynamic>>[];
         if (rows.isEmpty) return const SizedBox.shrink();
         return Card(
-          color: const Color(0xFFFFF7E0),
+          color: AppColors.yellowSoft,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(

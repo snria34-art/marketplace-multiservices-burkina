@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Messages clairs pour les erreurs des assistants IA.
 String aiErrorMessage(Object error) {
@@ -124,7 +125,7 @@ class _ShoppingAssistantPageState extends ConsumerState<ShoppingAssistantPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Row(children: [
-          CircleAvatar(radius: 16, backgroundColor: Color(0xFFE5322D), child: Text('A', style: TextStyle(color: Colors.white))),
+          CircleAvatar(radius: 16, backgroundColor: AppColors.red, child: Text('A', style: TextStyle(color: Colors.white))),
           SizedBox(width: 8),
           Text('Awa · assistante'),
         ]),
@@ -144,7 +145,7 @@ class _ShoppingAssistantPageState extends ConsumerState<ShoppingAssistantPage> {
                       margin: const EdgeInsets.symmetric(vertical: 4),
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: item.role == 'user' ? const Color(0xFFE5322D) : Colors.white,
+                        color: item.role == 'user' ? AppColors.red : Colors.white,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(item.text,
@@ -159,7 +160,7 @@ class _ShoppingAssistantPageState extends ConsumerState<ShoppingAssistantPage> {
                         leading: const Icon(Icons.shopping_bag_outlined),
                         title: Text('${p['name']}', maxLines: 2, overflow: TextOverflow.ellipsis),
                         subtitle: Text(_fcfa(p['price']),
-                            style: const TextStyle(color: Color(0xFFE5322D), fontWeight: FontWeight.w700)),
+                            style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w700)),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('/product/${p['id']}'),
                       ),
@@ -345,7 +346,7 @@ class _SellerAiPageState extends ConsumerState<SellerAiPage> {
               Container(
                 constraints: const BoxConstraints(maxHeight: 300),
                 width: double.infinity,
-                color: const Color(0xFFFFF8E1),
+                color: AppColors.yellowSoft,
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(12),
                   child: Column(

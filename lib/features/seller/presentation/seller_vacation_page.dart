@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/seller_products_repository.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Vrai si la boutique est en vacances maintenant.
 bool shopOnVacation(Map<String, dynamic>? shop, {DateTime? now}) {
@@ -133,7 +134,7 @@ class _SellerVacationPageState extends ConsumerState<SellerVacationPage> {
                     child: ListTile(
                       leading: Icon(
                         shopOnVacation(s) ? Icons.beach_access : Icons.storefront,
-                        color: shopOnVacation(s) ? Colors.orange : Colors.green,
+                        color: shopOnVacation(s) ? AppColors.warning : AppColors.green,
                       ),
                       title: Text('${s['name']}'),
                       subtitle: Text(shopOnVacation(s)

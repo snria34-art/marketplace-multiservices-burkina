@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 String planErrorLabel(Object e) {
   final t = e.toString();
@@ -74,9 +75,9 @@ class _SellerPlanPageState extends ConsumerState<SellerPlanPage> {
           return ListView(padding: const EdgeInsets.all(12), children: [
             if (launch != null)
               Card(
-                color: const Color(0xFFE8F5E9),
+                color: AppColors.greenSoft,
                 child: ListTile(
-                  leading: const Icon(Icons.celebration_outlined, color: Colors.green),
+                  leading: const Icon(Icons.celebration_outlined, color: AppColors.green),
                   title: Text(launch),
                 ),
               ),

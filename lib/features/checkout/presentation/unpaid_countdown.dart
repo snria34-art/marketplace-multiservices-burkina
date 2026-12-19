@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Délai pour payer une commande avant son annulation automatique.
 const unpaidOrderDelay = Duration(hours: 24);
@@ -111,7 +112,7 @@ class _UnpaidCountdownChipState extends State<UnpaidCountdownChip> {
     return Text(
       unpaidShortText(left),
       style: const TextStyle(
-        color: Color(0xFFE5322D),
+        color: AppColors.red,
         fontWeight: FontWeight.w700,
         fontSize: 12,
       ),

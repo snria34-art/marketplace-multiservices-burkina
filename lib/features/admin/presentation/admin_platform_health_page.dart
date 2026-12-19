@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 class AdminPlatformHealthPage extends ConsumerStatefulWidget {
   const AdminPlatformHealthPage({super.key});
@@ -118,11 +119,11 @@ class _AdminPlatformHealthPageState
   Color _statusColor(String status) {
     switch (status) {
       case 'UP':
-        return Colors.green;
+        return AppColors.green;
       case 'DOWN':
-        return Colors.red;
+        return AppColors.danger;
       case 'DEGRADED':
-        return Colors.orange;
+        return AppColors.warning;
       default:
         return Colors.grey;
     }

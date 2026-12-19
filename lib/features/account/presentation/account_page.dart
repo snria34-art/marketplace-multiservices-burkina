@@ -11,6 +11,7 @@ import '../../../core/widgets/main_bottom_bar.dart';
 import '../../../core/status/feature_flags.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../checkout/presentation/orders_page.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Page « Moi » : profil, commandes par étape, raccourcis du compte.
 class AccountPage extends ConsumerStatefulWidget {
@@ -21,7 +22,7 @@ class AccountPage extends ConsumerStatefulWidget {
 }
 
 class _AccountPageState extends ConsumerState<AccountPage> {
-  static const _red = Color(0xFFE5322D);
+  static const _red = AppColors.red;
 
   Future<Map<OrderBucket, int>>? _counts;
   late Future<bool> _isSeller;
@@ -159,7 +160,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   children: [
                     CircleAvatar(
                       radius: 30,
-                      backgroundColor: const Color(0xFF5B6CC9),
+                      backgroundColor: AppColors.green,
                       child: Text(
                         name.isEmpty ? '?' : name.characters.first.toUpperCase(),
                         style: const TextStyle(
@@ -229,7 +230,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                           onPressed: () => context.push('/orders'),
                           child: const Text(
                             'Tout voir ›',
-                            style: TextStyle(color: Color(0xFF8C8C8C)),
+                            style: TextStyle(color: AppColors.textMuted),
                           ),
                         ),
                       ],
@@ -397,7 +398,7 @@ class _Shortcut extends StatelessWidget {
               Badge(
                 isLabelVisible: badge > 0,
                 label: Text(badge > 99 ? '99+' : '$badge'),
-                backgroundColor: const Color(0xFFE5322D),
+                backgroundColor: AppColors.red,
                 child: Icon(icon, size: 28, color: color),
               ),
               const SizedBox(height: 6),
@@ -494,7 +495,7 @@ class _StaffInvitationCardState extends ConsumerState<_StaffInvitationCard> {
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: Card(
-        color: const Color(0xFFEAF7EC),
+        color: AppColors.greenSoft,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -563,10 +564,10 @@ class _AgentEntryState extends ConsumerState<_AgentEntry> {
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: Material(
-            color: const Color(0xFFEAF1FD),
+            color: AppColors.greenSoft,
             borderRadius: BorderRadius.circular(12),
             child: ListTile(
-              leading: const Icon(Icons.badge, color: Color(0xFF1E6FD9)),
+              leading: const Icon(Icons.badge, color: AppColors.green),
               title: Text('Espace agent · ${ctx['seller_name']}'),
               subtitle: Text('$role · commandes et stock'),
               trailing: const Icon(Icons.chevron_right),

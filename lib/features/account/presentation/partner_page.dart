@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import 'kyc_page.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Devenir fournisseur ou livreur : demande + pièce d'identité, puis validation
 /// par l'administration. Les vendeurs sont ajoutés par le fournisseur lui-même.
@@ -37,7 +38,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
       contentPadding: EdgeInsets.zero,
       leading: Icon(
         status == 'APPROVED' ? Icons.verified : Icons.badge_outlined,
-        color: status == 'APPROVED' ? const Color(0xFF1FA83C) : const Color(0xFFE5322D),
+        color: status == 'APPROVED' ? AppColors.green : AppColors.red,
       ),
       title: Text('Pièce d’identité : ${kycStatusLabel(status)}'),
       subtitle: done ? null : const Text('Obligatoire : recto, verso et photo du visage.'),
@@ -155,7 +156,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                     children: [
                       const ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.storefront, color: Color(0xFFE5322D)),
+                        leading: Icon(Icons.storefront, color: AppColors.red),
                         title: Text('Devenir fournisseur',
                             style: TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text('Votre boutique, vos produits, l’encaissement Mobile Money. '
@@ -207,7 +208,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                     children: [
                       const ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.delivery_dining, color: Color(0xFFE5322D)),
+                        leading: Icon(Icons.delivery_dining, color: AppColors.red),
                         title: Text('Livrer des colis',
                             style: TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text('Prenez des missions près de chez vous, payé par livraison.'),

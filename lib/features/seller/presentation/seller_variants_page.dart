@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import 'seller_products_page.dart' show sellerProductsRepositoryProvider;
+import '../../../core/theme/app_colors.dart';
 
 /// Vendeur : conditionnements (variantes avec photo, prix, stock),
 /// minimum de commande et prix dégressifs par quantité.
@@ -237,8 +238,8 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
                 onTap: () => Navigator.pop(ctx, 'down'),
               ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: const Text('Supprimer', style: TextStyle(color: Colors.red)),
+              leading: const Icon(Icons.delete_outline, color: AppColors.danger),
+              title: const Text('Supprimer', style: TextStyle(color: AppColors.danger)),
               onTap: () => Navigator.pop(ctx, 'delete'),
             ),
           ],
@@ -711,7 +712,7 @@ class _VariantEditorState extends State<_VariantEditor> {
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: _imageId == img['id'].toString()
-                                ? const Color(0xFFFF6A00)
+                                ? AppColors.red
                                 : Colors.transparent,
                             width: 3,
                           ),
@@ -737,7 +738,7 @@ class _VariantEditorState extends State<_VariantEditor> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
               ),
             const SizedBox(height: 12),
             FilledButton(onPressed: _save, child: const Text('Enregistrer')),
@@ -880,7 +881,7 @@ class _RulesEditorState extends State<_RulesEditor> {
                 ),
               ),
             if (_error != null)
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              Text(_error!, style: const TextStyle(color: AppColors.danger)),
             const SizedBox(height: 12),
             FilledButton(onPressed: _save, child: const Text('Enregistrer')),
           ],

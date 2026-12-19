@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Pourquoi une commande a été annulée, en mots simples.
 String cancelReasonText(String? reason) {
@@ -35,7 +36,7 @@ class CancelReasonBanner extends ConsumerWidget {
         final reason = snap.hasError ? null : snap.data?.toString();
         return Card(
           child: ListTile(
-            leading: const Icon(Icons.cancel_outlined, color: Color(0xFFE5322D)),
+            leading: const Icon(Icons.cancel_outlined, color: AppColors.red),
             title: const Text('Commande annulée'),
             subtitle: Text(cancelReasonText(reason)),
           ),

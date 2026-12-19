@@ -17,6 +17,7 @@ import 'address_photos_button.dart';
 import 'courier_company_section.dart';
 import 'courier_labels.dart';
 import 'courier_map.dart';
+import '../../../core/theme/app_colors.dart';
 
 final courierRepositoryProvider = Provider<CourierRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -796,9 +797,9 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                             child: TextButton.icon(
                               onPressed: () => _reportIssue(item),
                               icon: const Icon(Icons.report_problem_outlined,
-                                  color: Color(0xFFE5322D)),
+                                  color: AppColors.red),
                               label: const Text('Livraison impossible',
-                                  style: TextStyle(color: Color(0xFFE5322D))),
+                                  style: TextStyle(color: AppColors.red)),
                             ),
                           ),
                         ),
@@ -808,7 +809,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                           margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFF3E0),
+                            color: AppColors.yellowSoft,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -1085,7 +1086,7 @@ class _AvailabilityCardState extends ConsumerState<_AvailabilityCard> {
             : 'Aucune nouvelle mission ne vous est proposée. Vos missions en cours continuent.'),
         secondary: Icon(
           available ? Icons.circle : Icons.circle_outlined,
-          color: available ? const Color(0xFF1A9A3C) : const Color(0xFF8C8C8C),
+          color: available ? AppColors.green : AppColors.textMuted,
         ),
       ),
     );
@@ -1108,7 +1109,7 @@ class _OfflineBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF3E0),
+        color: AppColors.yellowSoft,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -1150,7 +1151,7 @@ class _CourierRatingCardState extends ConsumerState<_CourierRatingCard> {
         if (row == null || total == 0) return const SizedBox.shrink();
         return Card(
           child: ListTile(
-            leading: const Icon(Icons.star, color: Color(0xFFF5A623)),
+            leading: const Icon(Icons.star, color: AppColors.star),
             title: Text('Note moyenne : ${row['average']} / 5'),
             subtitle: Text('$total avis de clients'),
           ),

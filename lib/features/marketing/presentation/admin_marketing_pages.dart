@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/whatsapp_links.dart';
 import 'seller_marketing_pages.dart' show adStatusLabels, clickRate, formatFcfa, marketingError;
+import '../../../core/theme/app_colors.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -628,7 +629,7 @@ class _AdminCommunityPageState extends ConsumerState<AdminCommunityPage> {
                 ),
                 const SizedBox(height: 8),
                 const Card(
-                  color: Color(0xFFFFF3E0),
+                  color: AppColors.yellowSoft,
                   child: Padding(
                     padding: EdgeInsets.all(12),
                     child: Text(

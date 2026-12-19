@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers/repository_providers.dart';
 import 'company_labels.dart';
+import '../../core/theme/app_colors.dart';
 
 /// Espace du Chef des livreurs : entreprise, livreurs, commandes de livraison.
 class DeliveryCompanyPage extends ConsumerStatefulWidget {
@@ -337,7 +338,7 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
                 if (error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(error!, style: const TextStyle(color: Color(0xFFE5322D))),
+                    child: Text(error!, style: const TextStyle(color: AppColors.red)),
                   ),
               ],
             ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Code de livraison du client : à donner au livreur uniquement à la remise du colis.
 class DeliveryCodeCard extends ConsumerWidget {
@@ -23,9 +24,9 @@ class DeliveryCodeCard extends ConsumerWidget {
           return const SizedBox.shrink();
         }
         return Card(
-          color: const Color(0xFFEAF7EE),
+          color: AppColors.greenSoft,
           child: ListTile(
-            leading: const Icon(Icons.lock_outline, color: Color(0xFF1FA83C)),
+            leading: const Icon(Icons.lock_outline, color: AppColors.green),
             title: const Text('Code de livraison'),
             subtitle: const Text(
               'Donnez-le au livreur seulement quand vous recevez le colis.',
