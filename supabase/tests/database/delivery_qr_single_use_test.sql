@@ -29,7 +29,7 @@ select order_id, '10000000-0000-4000-8000-000000000001', 'PAID', 1000, 1000 from
 insert into public.order_groups(id, order_id, shop_id, status, subtotal)
 select group_id, order_id, shop_id, 'PAID', 1000 from t_ids;
 insert into public.order_packages(id, order_group_id, status)
-select pkg1, group_id, 'CREATED' from t_ids
+select pkg1, group_id, 'CREATED'::public.delivery_status from t_ids
 union all select pkg2, group_id, 'CREATED' from t_ids
 union all select pkg3, group_id, 'CREATED' from t_ids;
 
@@ -88,11 +88,11 @@ reset role;
 update public.order_packages set status = 'IN_TRANSIT'
 where id in (select pkg1 from t_ids union all select pkg2 from t_ids union all select pkg3 from t_ids);
 insert into public.delivery_assignments(id, package_id, courier_id, status, assigned_at)
-select as1, pkg1, '10000000-0000-4000-8000-000000000003', 'IN_TRANSIT', now() from t_ids
+select as1, pkg1, '10000000-0000-4000-8000-000000000003'::uuid, 'IN_TRANSIT'::public.delivery_status, now() from t_ids
 union all select as2, pkg2, '10000000-0000-4000-8000-000000000003', 'IN_TRANSIT', now() from t_ids
 union all select as3, pkg3, '10000000-0000-4000-8000-000000000003', 'IN_TRANSIT', now() from t_ids;
 insert into public.delivery_evidence(package_id, assignment_id, courier_id, evidence_type, media_type, storage_path)
-select pkg1, as1, '10000000-0000-4000-8000-000000000003', 'DELIVERY', 'IMAGE', 'test/qr-' || pkg1 || '.jpg' from t_ids
+select pkg1, as1, '10000000-0000-4000-8000-000000000003'::uuid, 'DELIVERY', 'IMAGE', 'test/qr-' || pkg1 || '.jpg' from t_ids
 union all select pkg2, as2, '10000000-0000-4000-8000-000000000003', 'DELIVERY', 'IMAGE', 'test/qr-' || pkg2 || '.jpg' from t_ids
 union all select pkg3, as3, '10000000-0000-4000-8000-000000000003', 'DELIVERY', 'IMAGE', 'test/qr-' || pkg3 || '.jpg' from t_ids;
 
