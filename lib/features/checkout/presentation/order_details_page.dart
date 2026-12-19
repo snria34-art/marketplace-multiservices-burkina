@@ -22,6 +22,7 @@ import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
 import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
 import '../../catalog/data/review_tags.dart';
+import '../../catalog/presentation/widgets/rating_summary.dart' show StarRatingPicker;
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -691,7 +692,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       if (!mounted) return;
       final message = createdReviewId != null
           ? 'Avis enregistré, mais le média n’a pas pu être associé. Contactez le support si nécessaire.'
-          : 'Avis non envoyé : $error';
+          : reviewErrorMessage(error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
@@ -1347,7 +1348,8 @@ class _ReviewDialog extends StatefulWidget {
 }
 
 class _ReviewDialogState extends State<_ReviewDialog> {
-  int rating = 5;
+  /// Aucune note par défaut : le client choisit lui-même.
+  int? rating;
   final body = TextEditingController();
   XFile? media;
   String? mediaType;
@@ -1452,18 +1454,9 @@ class _ReviewDialogState extends State<_ReviewDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            DropdownButtonFormField<int>(
-              initialValue: rating,
-              items: const [
-                DropdownMenuItem(value: 5, child: Text('5 étoiles')),
-                DropdownMenuItem(value: 4, child: Text('4 étoiles')),
-                DropdownMenuItem(value: 3, child: Text('3 étoiles')),
-                DropdownMenuItem(value: 2, child: Text('2 étoiles')),
-                DropdownMenuItem(value: 1, child: Text('1 étoile')),
-              ],
-              onChanged: (value) {
-                if (value != null) setState(() => rating = value);
-              },
+            StarRatingPicker(
+              value: rating,
+              onChanged: (value) => setState(() => rating = value),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -1576,10 +1569,12 @@ class _ReviewDialogState extends State<_ReviewDialog> {
           child: const Text('Annuler'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(
+          onPressed: rating == null
+              ? null
+              : () => Navigator.pop(
             context,
             _ReviewForm(
-              rating: rating,
+              rating: rating!,
               body: body.text.trim(),
               media: media,
               mediaType: mediaType,
@@ -1747,7 +1742,7 @@ class _CourierRatingPromptState extends ConsumerState<_CourierRatingPrompt> {
   }
 
   Future<void> _rate(Map<String, dynamic> row) async {
-    var stars = 5;
+    int? stars;
     final comment = TextEditingController();
     final send = await showDialog<bool>(
       context: context,
@@ -1757,19 +1752,10 @@ class _CourierRatingPromptState extends ConsumerState<_CourierRatingPrompt> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 1; i <= 5; i++)
-                    IconButton(
-                      onPressed: () => setLocal(() => stars = i),
-                      icon: Icon(
-                        i <= stars ? Icons.star : Icons.star_border,
-                        color: const Color(0xFFF5A623),
-                        size: 32,
-                      ),
-                    ),
-                ],
+              StarRatingPicker(
+                value: stars,
+                size: 32,
+                onChanged: (i) => setLocal(() => stars = i),
               ),
               TextField(
                 controller: comment,
@@ -1786,7 +1772,7 @@ class _CourierRatingPromptState extends ConsumerState<_CourierRatingPrompt> {
               child: const Text('Plus tard'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialog, true),
+              onPressed: stars == null ? null : () => Navigator.pop(dialog, true),
               child: const Text('Envoyer'),
             ),
           ],
@@ -1795,7 +1781,7 @@ class _CourierRatingPromptState extends ConsumerState<_CourierRatingPrompt> {
     );
     final text = comment.text.trim();
     comment.dispose();
-    if (send != true || !mounted) return;
+    if (send != true || stars == null || !mounted) return;
     try {
       await ref.read(supabaseProvider)?.rpc('rate_courier', params: {
         'p_package_id': row['package_id'],

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
+import '../../catalog/presentation/widgets/rating_summary.dart';
 import '../../follows/presentation/follows_page.dart'
     show followsRepositoryProvider;
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
@@ -283,6 +284,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                     logo: logo,
                     sold: shopSoldTotal(data.products),
                     rating: shopRating(data.products),
+                    reviewsCount: shopReviewCount(data.products),
                     verified:
                         shop['verification_status']?.toString() == 'VERIFIED',
                     handlingHours: shop['handling_hours'],
@@ -356,6 +358,7 @@ class _ShopHeader extends StatelessWidget {
     required this.logo,
     required this.sold,
     required this.rating,
+    required this.reviewsCount,
     required this.verified,
     required this.handlingHours,
     required this.vacation,
@@ -371,6 +374,7 @@ class _ShopHeader extends StatelessWidget {
   final String logo;
   final int sold;
   final double? rating;
+  final int reviewsCount;
   final bool verified;
   final Object? handlingHours;
   final String? vacation;
@@ -384,7 +388,6 @@ class _ShopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const red = Color(0xFFE5322D);
-    final stars = rating == null ? 0 : rating!.round().clamp(0, 5);
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
@@ -416,24 +419,21 @@ class _ShopHeader extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            sold > 0 ? '$sold pièces vendues' : 'Nouvelle boutique',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 12.5, color: Color(0xFF8A5A2B)),
-                          ),
-                        ),
-                        if (rating != null) ...[
-                          const SizedBox(width: 6),
-                          for (var i = 0; i < 5; i++)
-                            Icon(i < stars ? Icons.star : Icons.star_border,
-                                size: 14, color: red),
-                        ],
-                      ],
+                    Text(
+                      sold > 0 ? '$sold pièces vendues' : 'Nouvelle boutique',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12.5, color: Color(0xFF8A5A2B)),
+                    ),
+                    const SizedBox(height: 3),
+                    RatingSummary(
+                      rating: rating,
+                      count: reviewsCount,
+                      color: red,
+                      size: 14,
+                      textStyle: const TextStyle(
+                          fontSize: 12.5, color: Color(0xFF555555)),
                     ),
                   ],
                 ),
