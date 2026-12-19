@@ -175,15 +175,21 @@ class _DeliveryScanPageState extends ConsumerState<DeliveryScanPage> {
                     onTypeCode: _typeBackupCode,
                   ),
                 ),
-                IgnorePointer(
-                  child: Container(
-                    width: 240,
-                    height: 240,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.white, width: 3),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
+                // Cadre de visée, caché si la caméra ne s'ouvre pas.
+                ValueListenableBuilder<MobileScannerState>(
+                  valueListenable: _scanner,
+                  builder: (context, state, _) => state.error != null
+                      ? const SizedBox.shrink()
+                      : IgnorePointer(
+                          child: Container(
+                            width: 240,
+                            height: 240,
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.white, width: 3),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                        ),
                 ),
                 if (_busy) const CircularProgressIndicator(color: Colors.white),
               ],
