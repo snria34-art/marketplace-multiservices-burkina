@@ -43,7 +43,7 @@ out = {"code": CODE}
 cust = login("awa.demo@marketplace.test")
 if cust:
     t = cust["access_token"]
-    rpc("add_to_cart", {"p_product_id": PRODUCT2, "p_quantity": 2, "p_variant_id": None}, t)
+    rpc("add_to_cart", {"p_product_id": PRODUCT2, "p_quantity": 1, "p_variant_id": None}, t)
     carts = http("GET", "/rest/v1/carts?select=id&status=eq.ACTIVE", token=t) or []
     addr = (http("GET", "/rest/v1/delivery_addresses?select=id,latitude,longitude&limit=1", token=t) or [None])[0]
     if carts and addr:
@@ -58,7 +58,7 @@ if cust:
             out["order_id"] = str(oid).strip('"')
             rpc("choose_cash_on_delivery", {"p_order_id": out["order_id"]}, t)
     # Un article reste dans le panier pour la capture du panier.
-    rpc("add_to_cart", {"p_product_id": PRODUCT, "p_quantity": 1, "p_variant_id": None}, t)
+    rpc("add_to_cart", {"p_product_id": PRODUCT2, "p_quantity": 1, "p_variant_id": None}, t)
 
 for email in ("fatou.demo@marketplace.test", "admin.demo@marketplace.test"):
     tok = login(email)
