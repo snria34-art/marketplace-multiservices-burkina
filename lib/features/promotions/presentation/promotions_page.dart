@@ -296,6 +296,7 @@ class _Shortcuts extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(big,
                     style: const TextStyle(
@@ -331,7 +332,9 @@ class _Shortcuts extends StatelessWidget {
         future: coupons,
         builder: (context, snap) {
           final n = snap.data ?? 0;
-          return Row(
+          return IntrinsicHeight(
+            child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               tile('🎟️', 'Mes coupons', () => context.push('/mes-coupons'),
                   badge: n > 0 ? '$n' : null),
@@ -340,6 +343,7 @@ class _Shortcuts extends StatelessWidget {
               tile('🎁', 'Parrainage', () => context.push('/parrainage')),
               tile('⏳', 'Expiration', () => context.push('/expiry')),
             ],
+          ),
           );
         },
       ),
