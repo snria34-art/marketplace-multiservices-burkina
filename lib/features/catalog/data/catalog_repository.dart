@@ -410,6 +410,22 @@ class CatalogRepository {
     return _maps(rows);
   }
 
+  /// « Top ventes » : produits en ligne déjà vendus, du mieux classé au moins
+  /// bien. Le filtre passe avant la limite, pour ne perdre aucun vrai vendeur.
+  Future<List<Map<String, dynamic>>> bestSellers({int limit = 50}) async {
+    final rows = await client
+        .from('product_sales_stats')
+        .select('rank_score,products!inner($_cardColumns)')
+        .gt('sold_total', 0)
+        .eq('products.status', 'ACTIVE')
+        .order('rank_score', ascending: false)
+        .limit(limit);
+    return [
+      for (final r in (rows as List).whereType<Map>())
+        if (r['products'] is Map) Map<String, dynamic>.from(r['products'] as Map),
+    ];
+  }
+
   /// Ventes, avis, clients fidèles et rang dans la catégorie.
   Future<Map<String, dynamic>> socialProof(String productId) async {
     final data = await client.rpc(

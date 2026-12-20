@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/mechanic_repository.dart';
+import '../../../core/format/fcfa_text.dart';
 
 final mechanicRepositoryProvider = Provider<MechanicRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -350,7 +351,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
                         mechanic['display_name']?.toString() ?? 'Mécanicien',
                       ),
                       subtitle: Text(
-                        '${quote['diagnosis']?.toString() ?? ''}\n${quote['amount']?.toString() ?? '0'} ${quote['currency']?.toString() ?? 'XOF'} • ${quote['status']?.toString() ?? ''}',
+                        '${quote['diagnosis']?.toString() ?? ''}\n${fcfaText(quote['amount'])} • ${quote['status']?.toString() ?? ''}',
                       ),
                       trailing: quote['status'] == 'PENDING'
                           ? FilledButton(

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
+import '../../../core/format/fcfa_text.dart';
 
 class AdminDashboardPage extends ConsumerStatefulWidget {
   const AdminDashboardPage({super.key});
@@ -177,7 +178,7 @@ class _AdminDashboardPageState
                       return DropdownMenuItem<String>(
                         value: row['id'].toString(),
                         child: Text(
-                          '${row['name']} • ${row['nominal_value']} XOF',
+                          '${row['name']} • ${fcfaOrDash(row['nominal_value'])}',
                         ),
                       );
                     }).toList(),
