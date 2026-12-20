@@ -87,6 +87,7 @@ jobs:
           (cd build/web && python -m http.server 8080 >/dev/null 2>&1 &)
           sleep 2
           mkdir -p captures
+          python tools/parcours_client/shot.py "$API_URL" "$ANON_KEY" captures pdd || true
           python tools/parcours_client/shot.py "$API_URL" "$ANON_KEY" captures avant || true
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f tools/parcours_client/delivered.sql || true
           python tools/parcours_client/shot.py "$API_URL" "$ANON_KEY" captures apres || true

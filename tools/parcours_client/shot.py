@@ -304,6 +304,30 @@ async def client_plus():
     await browse_as(EMAIL, CLIENT_PLUS)
 
 
+PDD = [("/follows", "n01-suivis", 0), ("/follows", "n02-suivis-suite", 5),
+       ("/promotions", "n03-reductions", 0), ("/promotions", "n04-reductions-suite", 5),
+       ("/promotions", "n05-reductions-fin", 10), ("/mes-suivis", "n06-mes-suivis", 0)]
+
+
+async def pdd():
+    tok = http("POST", "/auth/v1/token?grant_type=password", {"email": EMAIL, "password": PASSWORD})
+    if not tok:
+        print("connexion impossible", EMAIL); return
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        ctx = await b.new_context(viewport={"width": 393, "height": 852}, device_scale_factor=2.75,
+                                  is_mobile=True, has_touch=True, locale="fr-FR")
+        page = await ctx.new_page()
+        await page.goto(WEB + "/")
+        await page.evaluate("t => localStorage.setItem('sb-127-auth-token', t)", json.dumps(tok))
+        for path, name, scroll in PDD:
+            try:
+                await go(page, path, name, scroll=scroll)
+            except Exception as e:  # noqa
+                print("échec", path, e); log.append(f"échec {path}")
+        await b.close()
+
+
 async def fournisseur():
     # Une commande à préparer pour que l'espace vendeur ait quelque chose à montrer.
     tok = http("POST", "/auth/v1/token?grant_type=password", {"email": EMAIL, "password": PASSWORD})
@@ -320,5 +344,5 @@ async def fournisseur():
 if __name__ == "__main__":
     step = sys.argv[4] if len(sys.argv) > 4 else "avant"
     asyncio.run({"avant": main, "apres": after_delivery, "plus": client_plus,
-                 "fournisseur": fournisseur}[step]())
+                 "fournisseur": fournisseur, "pdd": pdd}[step]())
     open(f"{OUT}/journal-{step}.txt", "w").write("\n".join(log))
