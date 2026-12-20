@@ -40,4 +40,32 @@ void main() {
       'order_paid:A',
     ]);
   });
+
+  test('Un colis livré reste près de la livraison, pas au début', () {
+    final items = [
+      {
+        'type': 'delivery_update',
+        'created_at': '2026-12-19T23:30:00Z',
+        'data': {'status': 'DELIVERED', 'type': 'delivery_update'},
+      },
+      n('order_delivered', '2026-12-19T23:30:00Z', order: 'A'),
+      n('order_paid', '2026-12-19T23:25:30Z', order: 'A'),
+      {
+        'type': 'delivery_update',
+        'created_at': '2026-12-19T23:25:00Z',
+        'data': {'status': 'CREATED', 'type': 'delivery_update'},
+      },
+      n('order_created', '2026-12-19T23:25:00Z', order: 'A'),
+    ];
+    final out = orderStepsInOrder(items)
+        .map((e) => '${e['type']}${(e['data'] as Map)['status'] == null ? '' : ':${(e['data'] as Map)['status']}'}')
+        .toList();
+    expect(out, [
+      'order_created',
+      'delivery_update:CREATED',
+      'order_paid',
+      'order_delivered',
+      'delivery_update:DELIVERED',
+    ]);
+  });
 }

@@ -262,6 +262,32 @@ const _orderStepRank = {
   'order_delivered': 8,
 };
 
+/// Rang d'une notification ; pour le colis, selon son état réel.
+num _stepRank(String type, Map<String, dynamic> n) {
+  if (type == 'delivery_update') {
+    final data = n['data'];
+    final status = data is Map ? data['status']?.toString() : null;
+    switch (status) {
+      case 'READY_FOR_PICKUP':
+        return 6;
+      case 'ASSIGNED':
+      case 'ACCEPTED':
+      case 'PICKED_UP':
+        return 6.5;
+      case 'IN_TRANSIT':
+        return 7;
+      case 'DELIVERED':
+        return 8;
+      case 'RETURNED':
+      case 'DAMAGED':
+      case 'LOST':
+      case 'CANCELLED':
+        return 99;
+    }
+  }
+  return _orderStepRank[type] ?? 99;
+}
+
 /// Remet les notifications d'une même commande dans l'ordre des étapes
 /// (créée, colis enregistré, confirmée… livrée), la commande la plus récente
 /// en haut. Les autres notifications gardent leur place, de la plus récente à
@@ -314,10 +340,15 @@ List<Map<String, dynamic>> orderStepsInOrder(List<Map<String, dynamic>> items) {
   }
   for (final g in groups.values) {
     g.sort((a, b) {
-      final ra = _orderStepRank[type[a]] ?? 99;
-      final rb = _orderStepRank[type[b]] ?? 99;
+      final ra = _stepRank(type[a]!, a);
+      final rb = _stepRank(type[b]!, b);
       if (ra != rb) return ra.compareTo(rb);
-      return at(a).compareTo(at(b));
+      final t = at(a).compareTo(at(b));
+      if (t != 0) return t;
+      // Même étape, même instant : la commande avant son colis.
+      final ca = type[a] == 'delivery_update' ? 1 : 0;
+      final cb = type[b] == 'delivery_update' ? 1 : 0;
+      return ca.compareTo(cb);
     });
   }
   return [for (final g in out) ...g];
