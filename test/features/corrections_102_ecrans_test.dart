@@ -28,6 +28,12 @@ void main() {
       expect(stockAgent([merged], now), isEmpty);
     });
 
+    test('conditionnements actifs sans stock : rupture, même si le produit garde un ancien stock', () {
+      final old = {...product, 'inventory': {'quantity': 40, 'reserved_quantity': 0}};
+      final merged = withVariantStock(old, const [], hasVariants: true);
+      expect(stockAgent([merged], now).single.title, 'Rupture de stock');
+    });
+
     test('conditionnements tous vendus : rupture signalée', () {
       final merged = withVariantStock(product, [
         {'quantity': 3, 'reserved_quantity': 3},

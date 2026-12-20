@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/providers/repository_providers.dart';
 import '../../seller/presentation/seller_products_page.dart'
     show sellerProductsRepositoryProvider;
 
@@ -38,11 +39,15 @@ num _n(Object? v) => v is num ? v : num.tryParse(v?.toString() ?? '') ?? 0;
 }
 
 /// Remplace le stock du produit par la somme de ses conditionnements, s'il en a.
+///
+/// [hasVariants] : le produit a des conditionnements actifs ; leur stock
+/// remplace alors celui du produit, même s'il est vide (rupture réelle).
 Map<String, dynamic> withVariantStock(
   Map<String, dynamic> product,
-  List<Map<String, dynamic>> variants,
-) {
-  if (variants.isEmpty) return product;
+  List<Map<String, dynamic>> variants, {
+  bool hasVariants = false,
+}) {
+  if (variants.isEmpty && !hasVariants) return product;
   var quantity = 0;
   var reserved = 0;
   for (final v in variants) {
@@ -163,18 +168,47 @@ class _ShopAgentsPageState extends ConsumerState<ShopAgentsPage> {
 
   Future<List<Map<String, dynamic>>> _load() async {
     final repo = ref.read(sellerProductsRepositoryProvider);
+    final client = ref.read(supabaseProvider);
     if (repo == null) return const [];
     final products = await repo.products();
-    // Un produit à conditionnements garde son stock sur chaque conditionnement :
-    // sans ce calcul, il paraîtrait en rupture alors qu'il reste à vendre.
+    if (client == null) return products;
+    // Un produit à conditionnements garde son stock sur chaque conditionnement
+    // actif : c'est ce stock-là que les clients peuvent acheter.
+    final ids = [for (final p in products) p['id'].toString()];
+    final activeVariants = <String, Set<String>>{};
+    try {
+      for (var i = 0; i < ids.length; i += 100) {
+        final rows = await client
+            .from('product_variants')
+            .select('id,product_id')
+            .eq('active', true)
+            .inFilter('product_id', ids.sublist(i, i + 100 > ids.length ? ids.length : i + 100));
+        for (final r in (rows as List).whereType<Map>()) {
+          activeVariants
+              .putIfAbsent(r['product_id'].toString(), () => <String>{})
+              .add(r['id'].toString());
+        }
+      }
+    } catch (_) {
+      return products;
+    }
     return Future.wait([
       for (final p in products)
-        if (_stock(p).available > 0 || p['status']?.toString() != 'ACTIVE')
+        if (!activeVariants.containsKey(p['id'].toString()))
           Future.value(p)
         else
           repo
               .variantInventory(p['id'].toString())
-              .then((rows) => withVariantStock(p, rows))
+              .then((rows) => withVariantStock(
+                    p,
+                    [
+                      for (final r in rows)
+                        if (activeVariants[p['id'].toString()]!
+                            .contains(r['variant_id']?.toString()))
+                          r,
+                    ],
+                    hasVariants: true,
+                  ))
               .catchError((_) => p),
     ]);
   }

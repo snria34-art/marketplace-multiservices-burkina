@@ -519,7 +519,7 @@ class _TopSalesPageState extends ConsumerState<TopSalesPage> {
     final catalog = ref.read(catalogRepositoryProvider);
     if (catalog == null) return const [];
     // Un classement des ventes ne montre que des produits déjà vendus.
-    return onlySold(await catalog.topProducts(limit: 50));
+    return onlySold(await catalog.bestSellers(limit: 50));
   }
 
   @override
