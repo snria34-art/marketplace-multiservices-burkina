@@ -429,13 +429,33 @@ class CatalogRepository {
   /// Classement des baisses de prix : produits dont le prix barré dépasse le
   /// prix actuel, de la plus grosse baisse à la plus petite.
   Future<List<Map<String, dynamic>>> priceDrops({int limit = 20}) async {
-    final rows = await client
-        .from('products')
-        .select(_cardColumns)
-        .eq('status', 'ACTIVE')
-        .not('compare_at_price', 'is', null)
-        .limit(200);
-    return rankPriceDrops(_maps(rows)).take(limit).toList();
+    // Toutes les lignes candidates sont lues (par pages) avant le classement,
+    // pour ne pas rater les plus grosses baisses.
+    final rows = await _allPages(
+      (from, to) => client
+          .from('products')
+          .select(_cardColumns)
+          .eq('status', 'ACTIVE')
+          .not('compare_at_price', 'is', null)
+          .order('id')
+          .range(from, to),
+    );
+    return rankPriceDrops(rows).take(limit).toList();
+  }
+
+  /// Lit une requête page par page (1 000 lignes) jusqu'à [max] lignes.
+  Future<List<Map<String, dynamic>>> _allPages(
+    Future<dynamic> Function(int from, int to) page, {
+    int size = 1000,
+    int max = 10000,
+  }) async {
+    final out = <Map<String, dynamic>>[];
+    for (var from = 0; from < max; from += size) {
+      final rows = _maps(await page(from, from + size - 1));
+      out.addAll(rows);
+      if (rows.length < size) break;
+    }
+    return out;
   }
 
   /// Boutiques à découvrir, chacune avec ses meilleurs produits (onglet Suivis).
@@ -457,13 +477,19 @@ class CatalogRepository {
         if (!exclude.contains(r['id']?.toString())) r,
     ];
     if (list.isEmpty) return const [];
-    final products = await client
-        .from('products')
-        .select(_cardColumns)
-        .eq('status', 'ACTIVE')
-        .inFilter('shop_id', [for (final s in list) s['id'].toString()])
-        .limit(500);
-    return buildShopShowcases(list, _maps(products), perShop: perShop)
+    // Tous les produits actifs de ces boutiques, lus par pages, avant le tri
+    // par ventes : aucune boutique ni meilleure vente n'est coupée.
+    final ids = [for (final s in list) s['id'].toString()];
+    final products = await _allPages(
+      (from, to) => client
+          .from('products')
+          .select(_cardColumns)
+          .eq('status', 'ACTIVE')
+          .inFilter('shop_id', ids)
+          .order('id')
+          .range(from, to),
+    );
+    return buildShopShowcases(list, products, perShop: perShop)
         .take(shops)
         .toList();
   }
