@@ -308,7 +308,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         content: Text(before ? 'Retiré de vos favoris.' : 'Ajouté à vos favoris.'),
         action: before
             ? null
-            : SnackBarAction(label: 'Voir', onPressed: () => router.push('/follows')),
+            : SnackBarAction(label: 'Voir', onPressed: () => router.push('/mes-suivis')),
       ));
     } catch (_) {
       if (!mounted) return;
