@@ -30,17 +30,6 @@ jobs:
       - name: Type-check Supabase Edge Functions
         run: deno check supabase/functions/*/index.ts
 
-      - name: Demo migration compatible with an empty database
-        run: |
-          python3 - <<'PY2'
-          p = 'supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql'
-          s = open(p).read()
-          old = "if not exists (select 1 from public.shops where id = v_shop) then"
-          new = ("if not exists (select 1 from public.shops where id = v_shop)\n"
-                 "     and exists (select 1 from public.sellers where id = 'de300000-0000-4000-8000-000000000002') then")
-          open(p, 'w').write(s.replace(old, new, 1))
-          PY2
-
       - name: Start local Supabase
         run: supabase start
 
