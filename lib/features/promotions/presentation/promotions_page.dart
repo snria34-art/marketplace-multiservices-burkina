@@ -159,7 +159,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
             SliverToBoxAdapter(
               child: _ProductStrip(
                 future: _drops,
-                title: 'Classement des baisses de prix',
+                title: 'Top baisses de prix',
                 subtitle: 'Prix en baisse',
                 ranked: true,
               ),
@@ -300,18 +300,24 @@ class _Shortcuts extends StatelessWidget {
                 Text(big,
                     style: const TextStyle(
                         fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFFE5322D))),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE5322D),
-                    borderRadius: BorderRadius.circular(20),
+                const SizedBox(height: 4),
+                Text(label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 11.5, height: 1.15, fontWeight: FontWeight.w700, color: Color(0xFF8A1C14))),
+                if (badge != null)
+                  Container(
+                    margin: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5322D),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(badge,
+                        maxLines: 1,
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
                   ),
-                  child: Text(badge ?? label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
-                ),
               ],
             ),
           ),
@@ -328,7 +334,7 @@ class _Shortcuts extends StatelessWidget {
           return Row(
             children: [
               tile('🎟️', 'Mes coupons', () => context.push('/mes-coupons'),
-                  badge: n > 0 ? '$n coupon${n > 1 ? 's' : ''}' : 'Mes coupons'),
+                  badge: n > 0 ? '$n' : null),
               tile('👥', 'Achat groupé', () => context.push('/group-buy')),
               tile('🏆', 'Top ventes', () => context.push('/top-ventes')),
               tile('🎁', 'Parrainage', () => context.push('/parrainage')),
@@ -381,7 +387,7 @@ class _ProductStrip extends ConsumerWidget {
                   Expanded(
                     child: Text(title,
                         style: const TextStyle(
-                            color: _red, fontSize: 20, fontWeight: FontWeight.w800)),
+                            color: _red, fontSize: 18, fontWeight: FontWeight.w800)),
                   ),
                   Text(subtitle, style: const TextStyle(color: Color(0xFF9E9E9E))),
                 ],
@@ -431,15 +437,15 @@ class _ProductStrip extends ConsumerWidget {
                                 ),
                                 if (ranked)
                                   Positioned(
-                                    left: 0,
+                                    right: 0,
                                     top: 0,
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                                       decoration: const BoxDecoration(
                                         color: Color(0xFFFFD54F),
                                         borderRadius: BorderRadius.only(
-                                          topLeft: Radius.circular(8),
-                                          bottomRight: Radius.circular(8),
+                                          topRight: Radius.circular(8),
+                                          bottomLeft: Radius.circular(8),
                                         ),
                                       ),
                                       child: Text(rankLabel(i + 1),
