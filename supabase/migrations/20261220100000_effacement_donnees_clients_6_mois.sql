@@ -62,7 +62,8 @@ begin
     select u.id
       from auth.users u
       join public.profiles p on p.id = u.id
-     where u.email not like '%@deleted.invalid'
+     where coalesce(u.email, '') not like '%@deleted.invalid'
+       and p.status <> 'BLOCKED'
        and greatest(u.created_at, coalesce(u.last_sign_in_at, u.created_at),
                     coalesce((select max(o.created_at) from public.orders o where o.customer_id = u.id), u.created_at))
            < v_limit
