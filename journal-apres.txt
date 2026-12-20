@@ -1,0 +1,12 @@
+capture 18-commande-livree
+capture 19-articles-recus-a-noter
+capture 20-donner-son-avis
+capture 21-discussions-boutiques
+capture 22-notifications
+capture 23-mes-adresses
+capture 24-mes-coupons
+capture 25-avantages
+capture 26-achats-groupes
+capture 27-restaurants
+capture 28-aide
+capture 29-parametres
