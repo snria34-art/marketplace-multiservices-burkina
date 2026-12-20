@@ -4,7 +4,7 @@ import 'package:marketplace_multiservices_burkina/features/notifications/present
 Map<String, dynamic> n(String type, String at, {String? order}) => {
       'type': type,
       'created_at': at,
-      'data': {if (order != null) 'order_id': order, 'type': type},
+      'data': {'order_id': ?order, 'type': type},
     };
 
 void main() {
