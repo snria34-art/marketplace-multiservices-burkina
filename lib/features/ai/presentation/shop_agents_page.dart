@@ -37,6 +37,24 @@ num _n(Object? v) => v is num ? v : num.tryParse(v?.toString() ?? '') ?? 0;
   return (available: q - _n(inv['reserved_quantity']).toInt(), quantity: q);
 }
 
+/// Remplace le stock du produit par la somme de ses conditionnements, s'il en a.
+Map<String, dynamic> withVariantStock(
+  Map<String, dynamic> product,
+  List<Map<String, dynamic>> variants,
+) {
+  if (variants.isEmpty) return product;
+  var quantity = 0;
+  var reserved = 0;
+  for (final v in variants) {
+    quantity += _n(v['quantity']).toInt();
+    reserved += _n(v['reserved_quantity']).toInt();
+  }
+  return {
+    ...product,
+    'inventory': {'quantity': quantity, 'reserved_quantity': reserved},
+  };
+}
+
 int? _daysLeft(Map<String, dynamic> p, DateTime now) {
   if (p['is_expirable'] != true) return null;
   final d = DateTime.tryParse(p['expiry_date']?.toString() ?? '');
@@ -143,8 +161,23 @@ class ShopAgentsPage extends ConsumerStatefulWidget {
 class _ShopAgentsPageState extends ConsumerState<ShopAgentsPage> {
   late Future<List<Map<String, dynamic>>> _future = _load();
 
-  Future<List<Map<String, dynamic>>> _load() async =>
-      await ref.read(sellerProductsRepositoryProvider)?.products() ?? const [];
+  Future<List<Map<String, dynamic>>> _load() async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return const [];
+    final products = await repo.products();
+    // Un produit à conditionnements garde son stock sur chaque conditionnement :
+    // sans ce calcul, il paraîtrait en rupture alors qu'il reste à vendre.
+    return Future.wait([
+      for (final p in products)
+        if (_stock(p).available > 0 || p['status']?.toString() != 'ACTIVE')
+          Future.value(p)
+        else
+          repo
+              .variantInventory(p['id'].toString())
+              .then((rows) => withVariantStock(p, rows))
+              .catchError((_) => p),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {

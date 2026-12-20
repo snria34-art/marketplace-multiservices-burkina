@@ -501,6 +501,10 @@ class _SellerQuestionsPageState extends ConsumerState<SellerQuestionsPage> {
 // ---------------------------------------------------------------------------
 // Top ventes : classement (ventes récentes, ventes totales, avis, vues).
 // ---------------------------------------------------------------------------
+/// Garde les produits vendus au moins une fois, dans l'ordre reçu.
+List<Map<String, dynamic>> onlySold(List<Map<String, dynamic>> products) =>
+    [for (final p in products) if (soldCountOf(p) > 0) p];
+
 class TopSalesPage extends ConsumerStatefulWidget {
   const TopSalesPage({super.key});
 
@@ -514,7 +518,8 @@ class _TopSalesPageState extends ConsumerState<TopSalesPage> {
   Future<List<Map<String, dynamic>>> _load() async {
     final catalog = ref.read(catalogRepositoryProvider);
     if (catalog == null) return const [];
-    return catalog.topProducts(limit: 50);
+    // Un classement des ventes ne montre que des produits déjà vendus.
+    return onlySold(await catalog.topProducts(limit: 50));
   }
 
   @override
@@ -539,7 +544,15 @@ class _TopSalesPageState extends ConsumerState<TopSalesPage> {
           }
           final items = snapshot.data ?? const <Map<String, dynamic>>[];
           if (items.isEmpty) {
-            return const Center(child: Text('Aucun produit pour le moment.'));
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Pas encore de ventes : le classement apparaîtra avec les premières commandes.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
           }
           return RefreshIndicator(
             onRefresh: () async => setState(() => _future = _load()),

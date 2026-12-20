@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/service_repository.dart';
+import '../../../core/format/fcfa_text.dart';
 
 final serviceRepositoryProvider = Provider<ServiceRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -232,7 +233,7 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
                                       'Prestataire') +
                                   (price == null
                                       ? ''
-                                      : ' • $price XOF'),
+                                      : ' • ${fcfaOrDash(price)}'),
                             ),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => _requestService(service),

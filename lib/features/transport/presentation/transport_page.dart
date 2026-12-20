@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/transport_repository.dart';
+import '../../../core/format/fcfa_text.dart';
 
 final transportRepositoryProvider = Provider<TransportRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -159,7 +160,7 @@ class _TransportPageState extends ConsumerState<TransportPage> {
                         '${departure['name']?.toString() ?? '?'} → ${arrival['name']?.toString() ?? '?'}',
                       ),
                       subtitle: Text(
-                        '${company['name']?.toString() ?? 'Compagnie'}\nDépart : ${trip['departure_at']?.toString() ?? ''}\nPrix : ${trip['price']?.toString() ?? '0'} XOF',
+                        '${company['name']?.toString() ?? 'Compagnie'}\nDépart : ${trip['departure_at']?.toString() ?? ''}\nPrix : ${fcfaText(trip['price'])}',
                       ),
                       trailing: FilledButton(
                         onPressed: () => _reserve(trip),

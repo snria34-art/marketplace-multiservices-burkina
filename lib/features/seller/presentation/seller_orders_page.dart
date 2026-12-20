@@ -7,6 +7,7 @@ import '../../../core/providers/repository_providers.dart';
 import 'widgets/order_group_actions.dart';
 import 'widgets/ready_packages_card.dart';
 import '../../cart/domain/cart_line.dart';
+import '../../../core/format/fcfa_text.dart';
 
 /// Règle affichée au vendeur pour une commande à payer à la livraison.
 String? sellerCodLine(Map<String, dynamic> group) {
@@ -15,6 +16,16 @@ String? sellerCodLine(Map<String, dynamic> group) {
   return c
       ? 'À payer à la livraison · confirmée par le client'
       : 'À payer à la livraison · en attente de confirmation du client : ne pas expédier';
+}
+
+/// État affiché au fournisseur. Une commande à payer à la livraison passe en
+/// « PAID » pour être préparée, mais l'argent n'est pas encore encaissé.
+String sellerStatusLabel(Map<String, dynamic> group, Map<String, String> labels) {
+  final status = group['status']?.toString();
+  if (status == 'PAID' && group['cod_confirmed'] is bool) {
+    return 'À encaisser à la livraison';
+  }
+  return labels[status] ?? status ?? '-';
 }
 
 class SellerOrdersPage extends ConsumerStatefulWidget {
@@ -234,9 +245,7 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                                       group['requested_delivery_at'])}\n'
                               : ''}Commande : ${group['order_ref']?.toString() ??
                               group['order_id']?.toString() ??
-                              '-'}\nÉtat : ${_statusLabels[group['status']?.toString()] ??
-                              group['status']?.toString() ??
-                              '-'} • Sous-total : ${group['subtotal']?.toString() ?? '0'} FCFA${_groupBuyLine(group) == null
+                              '-'}\nÉtat : ${sellerStatusLabel(group, _statusLabels)} • Sous-total : ${fcfaText(group['subtotal'])}${_groupBuyLine(group) == null
                               ? ''
                               : '\n${_groupBuyLine(group)!}'}${sellerCodLine(group) == null
                               ? ''
@@ -266,11 +275,11 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                                     'Produit',
                               ),
                               subtitle: Text(
-                                'Qté : ${item['quantity']?.toString() ?? '0'} • ${item['unit_price']?.toString() ?? '0'} FCFA'
+                                'Qté : ${item['quantity']?.toString() ?? '0'} • ${fcfaText(item['unit_price'])}'
                                 '${orderItemDetails(item).isEmpty ? '' : '\n${orderItemDetails(item)}'}',
                               ),
                               trailing: Text(
-                                '${item['total_price']?.toString() ?? '0'} FCFA',
+                                fcfaText(item['total_price']),
                               ),
                             );
                           },
