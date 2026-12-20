@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import 'unpaid_countdown.dart';
+import '../../../core/format/fcfa_text.dart';
 
 /// Étapes affichées dans « Moi › Mes commandes ».
 enum OrderBucket {
@@ -199,7 +200,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                       ],
                     ),
                     trailing: Text(
-                      '${order['total']?.toString() ?? '0'} ${order['currency']?.toString() ?? 'XOF'}',
+                      fcfaText(order['total']),
                     ),
                     onTap: orderId.isNotEmpty
                         ? () => context.push('/orders/$orderId')

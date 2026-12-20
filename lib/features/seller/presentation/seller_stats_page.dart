@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/seller_repository.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/fcfa_text.dart';
 
 final sellerStatsRepositoryProvider = Provider<SellerRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -77,7 +78,7 @@ class _SellerStatsPageState extends ConsumerState<SellerStatsPage> {
               _Metric(title: 'Produits actifs', value: products.toString()),
               _Metric(title: 'Commandes en cours', value: pending.toString()),
               _Metric(title: 'Commandes livrées', value: delivered.toString()),
-              _Metric(title: 'Ventes livrées', value: '${sales.toStringAsFixed(0)} XOF'),
+              _Metric(title: 'Ventes livrées', value: fcfaText(sales)),
             ],
           );
         },

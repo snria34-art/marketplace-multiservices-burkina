@@ -410,6 +410,64 @@ class CatalogRepository {
     return _maps(rows);
   }
 
+  /// « Top ventes » : produits en ligne déjà vendus, du mieux classé au moins
+  /// bien. Le filtre passe avant la limite, pour ne perdre aucun vrai vendeur.
+  Future<List<Map<String, dynamic>>> bestSellers({int limit = 50}) async {
+    final rows = await client
+        .from('product_sales_stats')
+        .select('rank_score,products!inner($_cardColumns)')
+        .gt('sold_total', 0)
+        .eq('products.status', 'ACTIVE')
+        .order('rank_score', ascending: false)
+        .limit(limit);
+    return [
+      for (final r in (rows as List).whereType<Map>())
+        if (r['products'] is Map) Map<String, dynamic>.from(r['products'] as Map),
+    ];
+  }
+
+  /// Classement des baisses de prix : produits dont le prix barré dépasse le
+  /// prix actuel, de la plus grosse baisse à la plus petite.
+  Future<List<Map<String, dynamic>>> priceDrops({int limit = 20}) async {
+    final rows = await client
+        .from('products')
+        .select(_cardColumns)
+        .eq('status', 'ACTIVE')
+        .not('compare_at_price', 'is', null)
+        .limit(200);
+    return rankPriceDrops(_maps(rows)).take(limit).toList();
+  }
+
+  /// Boutiques à découvrir, chacune avec ses meilleurs produits (onglet Suivis).
+  /// [exclude] : boutiques déjà suivies.
+  Future<List<ShopShowcase>> discoverShops({
+    Set<String> exclude = const {},
+    int shops = 8,
+    int perShop = 6,
+  }) async {
+    final shopRows = await client
+        .from('shops')
+        .select('id,name,description,logo_url,created_at')
+        .eq('status', 'ACTIVE')
+        .eq('verification_status', 'VERIFIED')
+        .order('created_at')
+        .limit(40);
+    final list = [
+      for (final r in _maps(shopRows))
+        if (!exclude.contains(r['id']?.toString())) r,
+    ];
+    if (list.isEmpty) return const [];
+    final products = await client
+        .from('products')
+        .select(_cardColumns)
+        .eq('status', 'ACTIVE')
+        .inFilter('shop_id', [for (final s in list) s['id'].toString()])
+        .limit(500);
+    return buildShopShowcases(list, _maps(products), perShop: perShop)
+        .take(shops)
+        .toList();
+  }
+
   /// Ventes, avis, clients fidèles et rang dans la catégorie.
   Future<Map<String, dynamic>> socialProof(String productId) async {
     final data = await client.rpc(
@@ -496,4 +554,74 @@ class CatalogRepository {
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
   }
+}
+
+
+/// Une boutique et ses meilleurs produits, classés de 1 à N.
+class ShopShowcase {
+  const ShopShowcase({required this.shop, required this.products, required this.sold});
+
+  final Map<String, dynamic> shop;
+  final List<Map<String, dynamic>> products;
+  final int sold;
+}
+
+int _soldTotal(Map<String, dynamic> p) {
+  final raw = p['product_sales_stats'];
+  final stats = raw is List ? (raw.isEmpty ? null : raw.first) : raw;
+  if (stats is! Map) return 0;
+  return num.tryParse('${stats['sold_total']}')?.toInt() ?? 0;
+}
+
+/// Montant de la baisse (prix barré − prix), 0 s'il n'y en a pas.
+num priceDropOf(Map<String, dynamic> p) {
+  final before = num.tryParse('${p['compare_at_price']}');
+  final now = num.tryParse('${p['price']}');
+  if (before == null || now == null || before <= now) return 0;
+  return before - now;
+}
+
+/// Produits en baisse, de la plus grosse baisse (en part du prix) à la plus petite.
+List<Map<String, dynamic>> rankPriceDrops(List<Map<String, dynamic>> products) {
+  num share(Map<String, dynamic> p) {
+    final before = num.tryParse('${p['compare_at_price']}') ?? 0;
+    return before <= 0 ? 0 : priceDropOf(p) / before;
+  }
+
+  final drops = [for (final p in products) if (priceDropOf(p) > 0) p];
+  drops.sort((a, b) {
+    final c = share(b).compareTo(share(a));
+    return c != 0 ? c : priceDropOf(b).compareTo(priceDropOf(a));
+  });
+  return drops;
+}
+
+/// Regroupe les produits par boutique : les plus vendus d'abord, puis les
+/// plus récents ; les boutiques qui vendent le plus passent en tête.
+List<ShopShowcase> buildShopShowcases(
+  List<Map<String, dynamic>> shops,
+  List<Map<String, dynamic>> products, {
+  int perShop = 6,
+}) {
+  final byShop = <String, List<Map<String, dynamic>>>{};
+  for (final p in products) {
+    byShop.putIfAbsent(p['shop_id']?.toString() ?? '', () => []).add(p);
+  }
+  final out = <ShopShowcase>[];
+  for (final s in shops) {
+    final items = byShop[s['id']?.toString()] ?? const [];
+    if (items.isEmpty) continue;
+    final sorted = [...items]..sort((a, b) {
+        final c = _soldTotal(b).compareTo(_soldTotal(a));
+        if (c != 0) return c;
+        return '${b['created_at']}'.compareTo('${a['created_at']}');
+      });
+    out.add(ShopShowcase(
+      shop: s,
+      products: sorted.take(perShop).toList(),
+      sold: items.fold(0, (sum, p) => sum + _soldTotal(p)),
+    ));
+  }
+  out.sort((a, b) => b.sold.compareTo(a.sold));
+  return out;
 }

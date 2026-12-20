@@ -482,6 +482,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const FollowsPage(),
       ),
       GoRoute(
+        path: '/mes-suivis',
+        builder: (_, _) => const MyFollowsPage(),
+      ),
+      GoRoute(
         path: '/group-buy',
         builder: (_, state) => GroupBuyPage(
           initialTab: state.uri.queryParameters['onglet'] == 'mes' ? 1 : 0,
