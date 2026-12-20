@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(9);
 
 -- Client inactif depuis 7 mois (fictif), client actif et vendeur démo.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -9,6 +9,9 @@ values ('20000000-0000-4000-8000-0000000000aa', 'authenticated', 'authenticated'
   now() - interval '7 months', now(), now() - interval '7 months', false, false);
 update public.profiles set first_name = 'Inactif', phone = '+22600000099'
  where id = '20000000-0000-4000-8000-0000000000aa';
+insert into public.delivery_addresses(customer_id, label, recipient_name, phone, address_line, city, photo_paths)
+values ('20000000-0000-4000-8000-0000000000aa', 'Maison', 'Inactif', '+22600000099', 'Adresse test', 'Ouagadougou',
+        array['20000000-0000-4000-8000-0000000000aa/photo.jpg']);
 update auth.users set last_sign_in_at = now() where id = '10000000-0000-4000-8000-000000000001';
 update auth.users set created_at = now() - interval '2 years', last_sign_in_at = now() - interval '2 years'
  where id = '10000000-0000-4000-8000-000000000002';
@@ -32,6 +35,10 @@ select ok((select email = 'demo.customer@marketplace.test' from auth.users where
   'un client actif est gardé');
 select ok((select email = 'demo.seller@marketplace.test' from auth.users where id = '10000000-0000-4000-8000-000000000002'),
   'un vendeur n''est jamais effacé, même inactif');
+
+select ok(exists (select 1 from public.storage_purge_queue
+  where bucket_id = 'address-media' and name = '20000000-0000-4000-8000-0000000000aa/photo.jpg'),
+  'les photos d''adresse du client effacé sont mises en file pour suppression');
 
 select ok(private.purge_old_order_addresses(6) >= 0, 'l''effacement des adresses de commande fonctionne');
 

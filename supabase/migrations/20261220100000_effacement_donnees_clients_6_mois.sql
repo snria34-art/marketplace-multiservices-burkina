@@ -5,6 +5,17 @@
 --    suppression de compte demandée par le client).
 -- Ne touche jamais aux vendeurs, livreurs, équipes ni à l'administration.
 
+-- Fichiers à supprimer par l'API Storage (la base ne peut pas les effacer elle-même).
+create table if not exists public.storage_purge_queue (
+  id bigserial primary key,
+  bucket_id text not null,
+  name text not null,
+  queued_at timestamptz not null default now()
+);
+alter table public.storage_purge_queue enable row level security;
+revoke all on table public.storage_purge_queue from public, anon, authenticated;
+revoke all on sequence public.storage_purge_queue_id_seq from public, anon, authenticated;
+
 create or replace function private.purge_old_order_addresses(p_months integer default 6)
 returns integer
 language plpgsql
@@ -75,6 +86,9 @@ begin
     update public.profiles set first_name = 'Compte', last_name = 'supprimé', display_name = null,
       phone = null, avatar_url = null, status = 'BLOCKED', referral_code = null, updated_at = now()
     where id = v_user;
+    insert into public.storage_purge_queue(bucket_id, name)
+    select 'address-media', unnest(photo_paths) from public.delivery_addresses
+     where customer_id = v_user and cardinality(photo_paths) > 0;
     delete from public.delivery_addresses where customer_id = v_user;
     delete from public.coupon_recipients where user_id = v_user;
     delete from public.product_favorites where user_id = v_user;
@@ -103,6 +117,21 @@ begin
     end if;
     perform cron.schedule('purge-customer-data-6-months', '20 3 * * *',
       'select private.purge_old_order_addresses(6); select private.purge_inactive_customers(6);');
+    -- Puis les photos d'adresse mises en file, supprimées par la fonction purge-storage-queue.
+    if exists (select 1 from pg_extension where extname = 'pg_net') then
+      if exists (select 1 from cron.job where jobname = 'purge-storage-queue') then
+        perform cron.unschedule('purge-storage-queue');
+      end if;
+      perform cron.schedule('purge-storage-queue', '35 3 * * *', $c$
+        select net.http_post(
+          url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url' limit 1)
+            || '/functions/v1/purge-storage-queue',
+          headers := jsonb_build_object('Content-Type', 'application/json'),
+          body := '{}'::jsonb,
+          timeout_milliseconds := 30000
+        );
+      $c$);
+    end if;
   end if;
 end;
 $$;
