@@ -8,7 +8,7 @@ void main() {
   });
 
   test('texte envoyé avec l’article : nom et prix lisibles', () {
-    expect(productShareText('Riz parfumé 25 kg', 16500.0),
+    expect(shopChatProductText('Riz parfumé 25 kg', 16500.0),
         'Je vous écris au sujet de cet article : Riz parfumé 25 kg (16 500 FCFA).');
   });
 

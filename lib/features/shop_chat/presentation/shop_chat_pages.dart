@@ -27,7 +27,7 @@ const kShopWelcomeText =
     'Vous pouvez choisir une question ci-dessous.';
 
 /// Texte envoyé quand le client partage l'article dont il parle.
-String productShareText(String name, Object? price) =>
+String shopChatProductText(String name, Object? price) =>
     'Je vous écris au sujet de cet article : $name (${fcfaText(price)}).';
 
 /// Dernière question du client dans une discussion (messages qui ne sont pas
@@ -375,7 +375,7 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
                         product: _product!,
                         busy: _sending,
                         onSend: () async {
-                          await _send(productShareText(
+                          await _send(shopChatProductText(
                               '${_product!['name'] ?? 'Article'}', _product!['price']));
                           if (mounted) setState(() => _productSent = true);
                         },
