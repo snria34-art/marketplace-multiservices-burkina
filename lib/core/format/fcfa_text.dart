@@ -32,3 +32,6 @@ String fcfaOrDash(Object? value) {
   if (value == null || '$value'.trim().isEmpty) return '-';
   return fcfaText(value);
 }
+
+/// Le nombre seul, avec l’espace des milliers : « 5 000 » (pour « 5 000 F »).
+String amountText(Object? value) => fcfaText(value).replaceFirst(' FCFA', '');

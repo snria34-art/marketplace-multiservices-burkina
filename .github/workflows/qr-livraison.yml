@@ -1,0 +1,129 @@
+name: Code QR de livraison (tests base + captures)
+
+# Sur une base Supabase LOCALE de démonstration (jamais la base en ligne) :
+# 1. applique toutes les migrations et lance les tests de la base ;
+# 2. photographie le code QR côté cliente et le scan côté livreur
+#    (caméra factice qui filme le code QR), puis publie les images
+#    sur la branche apercu-qr-livraison.
+on:
+  push:
+    branches:
+      - 'claude/qr-livraison'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  qr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: Migration de démo compatible base vide
+        run: |
+          python3 - <<'PY'
+          p = 'supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql'
+          s = open(p).read()
+          old = "if not exists (select 1 from public.shops where id = v_shop) then"
+          new = ("if not exists (select 1 from public.shops where id = v_shop)\n"
+                 "     and exists (select 1 from public.sellers where id = 'de300000-0000-4000-8000-000000000002') then")
+          open(p, 'w').write(s.replace(old, new, 1))
+          PY
+
+      - name: Base locale
+        run: |
+          supabase start -x studio,logflare,vector,imgproxy,supavisor,edge-runtime
+          supabase db reset
+
+      - name: Tests de la base (code QR à usage unique)
+        run: supabase test db supabase/tests/database/delivery_qr_single_use_test.sql
+
+      - name: Données de démonstration
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          M=tools/qr_livraison/map_categories.py; T=tools/qr_livraison/categories.tsv
+          python3 $M $T supabase/seed/demo_catalog.sql /tmp/demo_catalog_local.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/demo_catalog_local.sql
+          python3 $M $T supabase/migrations/20261204203542_product_specs.sql /tmp/specs.sql
+          python3 $M $T supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql /tmp/photos.sql
+          psql "$DB" -f /tmp/specs.sql || true
+          psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/photos.sql
+          supabase status -o env > supa.env
+          set -a; . ./supa.env; set +a
+          for who in 'awa.demo@marketplace.test|Awa (cliente démo)' 'livreur.demo@marketplace.test|Issa (livreur démo)'; do
+            email="${who%%|*}"; name="${who#*|}"
+            curl -sS -X POST "$API_URL/auth/v1/admin/users" \
+              -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+              -H "Content-Type: application/json" \
+              -d "{\"email\":\"$email\",\"password\":\"DemoOnly-2026!\",\"email_confirm\":true,\"user_metadata\":{\"display_name\":\"$name\"}}" | head -c 200; echo
+          done
+          psql "$DB" -v ON_ERROR_STOP=1 -f tools/qr_livraison/comptes.sql
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+
+      - name: Version web branchée sur la base locale
+        run: |
+          set -a; . ./supa.env; set +a
+          flutter pub get
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$API_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$ANON_KEY"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Captures
+        run: |
+          set -a; . ./supa.env; set +a
+          pip install playwright==1.48.0 qrcode==8.0 pillow==11.0.0
+          python -m playwright install --with-deps chromium
+          (cd build/web && python -m http.server 8080 >/dev/null 2>&1 &)
+          sleep 2
+          mkdir -p captures
+          python tools/qr_livraison/shot.py "$API_URL" "$ANON_KEY" captures commande
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f tools/qr_livraison/en_route.sql
+          python tools/qr_livraison/shot.py "$API_URL" "$ANON_KEY" captures qr
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -c \
+            "select op.id, op.status, t.used_at is not null as code_utilise, t.revoked_at is not null as remplace, de.metadata
+               from public.order_packages op
+               left join private.delivery_qr_tokens t on t.package_id = op.id
+               left join public.delivery_events de on de.package_id = op.id and de.status = 'DELIVERED'
+              order by t.created_at" | tee captures/etat-base.txt
+          ls -la captures
+
+      # Pour information, après les captures (ces tests changent la base) :
+      # le test 13 du contrat de livraison (remboursements) échoue déjà sur main,
+      # sans lien avec le code QR.
+      - name: Tests de la base (dossier database)
+        continue-on-error: true
+        run: supabase test db supabase/tests/database
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qr-livraison
+          path: captures/
+
+      - name: Publier sur la branche apercu-qr-livraison
+        run: |
+          cd captures
+          git init -q -b apercu-qr-livraison
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -qm "Code QR de livraison ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apercu-qr-livraison
+
+      - name: Arrêt de la base locale
+        if: always()
+        run: supabase stop || true

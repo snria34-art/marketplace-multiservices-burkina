@@ -56,9 +56,10 @@ void main() {
       expect(isSellerRoute('/seller-tools'), isFalse);
     });
 
-    test('matches only the courier route', () {
+    test('matches the courier area, delivery QR scanner included', () {
       expect(isCourierRoute('/courier'), isTrue);
-      expect(isCourierRoute('/courier/extra'), isFalse);
+      expect(isCourierRoute('/courier/livraison/abc'), isTrue);
+      expect(isCourierRoute('/courier-company'), isFalse);
       expect(isCourierRoute('/orders'), isFalse);
     });
 

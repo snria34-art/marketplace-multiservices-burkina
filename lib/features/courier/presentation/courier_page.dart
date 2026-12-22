@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +10,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/location/device_location_service.dart';
+import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/courier_repository.dart';
@@ -16,6 +20,7 @@ import 'available_missions_sheet.dart';
 import 'address_photos_button.dart';
 import 'courier_company_section.dart';
 import 'courier_labels.dart';
+import 'delivery_scan_page.dart';
 import 'courier_map.dart';
 
 final courierRepositoryProvider = Provider<CourierRepository?>((ref) {
@@ -338,6 +343,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
       'accept' => 'Accepter cette mission ?',
       'pickup' => 'Récupérer ce colis ?',
       'start' => 'Démarrer la livraison ?',
+      'return' => 'Rapporter ce colis à la boutique ?',
       _ => 'Livrer ce colis ?',
     };
     final okRoute = await showDialog<bool>(
@@ -363,7 +369,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
     try {
       final packageId = assignment['package_id'].toString();
       if (action == 'accept') {
-        await repo.accept(assignment['id'].toString());
+        await repo.accept(
+            (assignment['assignment_id'] ?? assignment['id']).toString());
       } else if (action == 'pickup') {
         final pickupEvidenceConfirmed = await _confirmEvidenceCapture(
           'Photographiez uniquement l’article remis par le vendeur. Évitez tout visage et toute donnée personnelle.',
@@ -391,6 +398,24 @@ class _CourierPageState extends ConsumerState<CourierPage> {
         }
       } else if (action == 'start') {
         await repo.start(packageId);
+      } else if (action == 'return') {
+        final returnEvidenceConfirmed = await _confirmEvidenceCapture(
+          'Photographiez le colis rendu à la boutique. Évitez tout visage et toute donnée personnelle.',
+        );
+        if (!mounted || !returnEvidenceConfirmed) return;
+        final photo = await ImagePicker().pickImage(
+          source: ImageSource.camera,
+          imageQuality: 75,
+          maxWidth: 1600,
+        );
+        if (!mounted || photo == null) return;
+        await repo.uploadEvidence(
+          packageId: packageId,
+          file: photo,
+          evidenceType: 'RETURN',
+        );
+        if (!mounted) return;
+        await repo.returnToShop(packageId);
       } else if (action == 'deliver') {
         final deliveryEvidenceConfirmed = await _confirmEvidenceCapture(
           'Photographiez le colis déposé ou remis. Ne photographiez pas le visage du client sans son accord.',
@@ -421,14 +446,13 @@ class _CourierPageState extends ConsumerState<CourierPage> {
             SnackBar(content: Text('Colis déposé au point relais ${relay['name']}. Le client est prévenu.')),
           );
         } else {
-        var confirmed = false;
-        while (!confirmed) {
-          final code = await _askCode('Code de livraison (donné par le client)', 6);
-          if (!mounted || code == null) return;
-          confirmed = await repo.confirmDelivery(packageId: packageId, deliveryCode: code);
-          if (!mounted) return;
-          if (!confirmed) _showWrongCode();
-        }
+          // Le client montre son code QR (à usage unique) : le livreur le scanne.
+          final delivered = await Navigator.of(context).push<bool>(
+            MaterialPageRoute(
+              builder: (_) => DeliveryScanPage(packageId: packageId),
+            ),
+          );
+          if (!mounted || delivered != true) return;
         }
       }
 
@@ -603,6 +627,64 @@ class _CourierPageState extends ConsumerState<CourierPage> {
     }
   }
 
+  Future<void> _release(Map<String, dynamic> item) async {
+    final repo = ref.read(courierRepositoryProvider);
+    final assignmentId = (item['assignment_id'] ?? item['id'])?.toString();
+    if (repo == null || assignmentId == null || _busy) return;
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Rendre cette mission ?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Vous n’avez pas encore pris le colis : la mission sera proposée '
+              'aux autres livreurs et l’équipe sera prévenue.',
+            ),
+            TextField(
+              controller: reason,
+              maxLength: 300,
+              decoration: const InputDecoration(
+                labelText: 'Pourquoi ? (facultatif)',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Garder la mission'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Rendre'),
+          ),
+        ],
+      ),
+    );
+    final text = reason.text.trim();
+    reason.dispose();
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await repo.release(assignmentId, reason: text.isEmpty ? null : text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Mission rendue. Elle est proposée aux autres livreurs.')),
+      );
+      setState(() => _future = _load());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(courierActionError(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _call(String phone) async {
     final opened = await launchUrl(Uri(scheme: 'tel', path: phone));
     if (!opened && mounted) {
@@ -689,9 +771,12 @@ class _CourierPageState extends ConsumerState<CourierPage> {
               padding: const EdgeInsets.all(12),
               children: [
                 if (_offline) _OfflineBanner(since: _lastAt),
+                const _AlertsCard(),
                 const _AvailabilityCard(),
+                const _CourierProfileCard(),
                 const _CourierRatingCard(),
-                const _DeliveriesSummaryCard(),
+                const _EarningsCard(),
+                const _CashCard(),
                 const CourierCompanySection(),
                 const SizedBox(height: 24),
                 const Center(child: Text('Aucune livraison en cours.')),
@@ -722,9 +807,12 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                 return Column(
                   children: [
                     if (_offline) _OfflineBanner(since: _lastAt),
+                    const _AlertsCard(),
                     const _AvailabilityCard(),
+                    const _CourierProfileCard(),
                     const _CourierRatingCard(),
-                    const _DeliveriesSummaryCard(),
+                    const _EarningsCard(),
+                    const _CashCard(),
                     const CourierCompanySection(),
                     const SizedBox(height: 8),
                     CourierMapCard(
@@ -769,7 +857,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                           '${item['shop_name'] ?? 'Boutique'} · Colis ${shortPackageCode(item['package_id']?.toString())}',
                         ),
                         subtitle: Text(
-                          '${courierStatusLabel(status)}\n'
+                          '${courierStatusLabel(status)}'
+                          '${courierGainLabel(item) == null ? '' : ' · ${courierGainLabel(item)}'}\n'
                           'De ${pickupPlaceLabel(item)}\n'
                           'À ${deliveryPlaceLabel(item)}\n'
                           'Affecté le ${courierDate(item['assigned_at'])}',
@@ -800,6 +889,32 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                               label: const Text('Livraison impossible',
                                   style: TextStyle(color: Color(0xFFE5322D))),
                             ),
+                          ),
+                        ),
+                      if (missionReleasable(status))
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: TextButton.icon(
+                              onPressed: _busy ? null : () => _release(item),
+                              icon: const Icon(Icons.undo),
+                              label: const Text('Rendre la mission'),
+                            ),
+                          ),
+                        ),
+                      if (missionIssueLabel(item) != null)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF8E1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            missionIssueLabel(item)!,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
                       if ((_cashToCollect['${item['package_id']}'] ?? 0) > 0)
@@ -908,6 +1023,14 @@ class _CourierPageState extends ConsumerState<CourierPage> {
       );
     }
 
+    if (missionReturnOrdered(item) &&
+        (status == 'PICKED_UP' || status == 'IN_TRANSIT')) {
+      return FilledButton(
+        onPressed: _busy ? null : () => _action(item, 'return'),
+        child: const Text('Rapporté à la boutique'),
+      );
+    }
+
     if (status == 'PICKED_UP') {
       return FilledButton.tonal(
         onPressed: _busy ? null : () => _action(item, 'start'),
@@ -982,27 +1105,81 @@ class _CourierHistoryState extends ConsumerState<_CourierHistory> {
 }
 
 
-/// Courses livrées aujourd'hui et ce mois-ci (frais de livraison avant tout partage avec la plateforme).
-class _DeliveriesSummaryCard extends ConsumerStatefulWidget {
-  const _DeliveriesSummaryCard();
+/// Gains du livreur : frais de livraison payés par les clients pour ses colis.
+class _EarningsCard extends ConsumerStatefulWidget {
+  const _EarningsCard();
 
   @override
-  ConsumerState<_DeliveriesSummaryCard> createState() =>
-      _DeliveriesSummaryCardState();
+  ConsumerState<_EarningsCard> createState() => _EarningsCardState();
 }
 
-class _DeliveriesSummaryCardState
-    extends ConsumerState<_DeliveriesSummaryCard> {
+class _EarningsCardState extends ConsumerState<_EarningsCard> {
   late final Future<Map<String, dynamic>?> _future = _load();
 
   Future<Map<String, dynamic>?> _load() async {
-    final client = ref.read(supabaseProvider);
-    if (client == null) return null;
-    final rows = await client.rpc('courier_deliveries_summary');
-    if (rows is List && rows.isNotEmpty && rows.first is Map) {
-      return Map<String, dynamic>.from(rows.first as Map);
+    final repo = ref.read(courierRepositoryProvider);
+    if (repo == null) return null;
+    try {
+      return await repo.earnings();
+    } catch (_) {
+      return null;
     }
-    return null;
+  }
+
+  void _openDetails(Map<String, dynamic> data) {
+    final recent = [
+      for (final r in (data['recent'] is List ? data['recent'] as List : const []))
+        if (r is Map) Map<String, dynamic>.from(r),
+    ];
+    final company = num.tryParse('${data['company_month_amount']}') ?? 0;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheet).size.height * 0.8,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Text('Mes gains',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text('À recevoir : ${fcfaText(data['pending_amount'])}'),
+              Text('Déjà payé : ${fcfaText(data['paid_amount'])}'),
+              if (company > 0)
+                Text('Courses d’entreprise ce mois : ${fcfaText(company)} '
+                    '(payées par l’entreprise)'),
+              const SizedBox(height: 8),
+              const Text(
+                'Chaque livraison terminée vous rapporte les frais de livraison '
+                'payés par le client pour ce colis. L’équipe vous paie, puis '
+                'la ligne passe à « Payé ».',
+                style: TextStyle(fontSize: 12.5),
+              ),
+              const Divider(),
+              if (recent.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('Aucune livraison terminée pour l’instant.'),
+                ),
+              for (final r in recent)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${r['shop_name'] ?? 'Boutique'} · '
+                      'Colis ${shortPackageCode(r['package_id']?.toString())}'),
+                  subtitle: Text('${courierDate(r['created_at'])} · ${earningStatusLabel(r)}'),
+                  trailing: Text(fcfaText(r['amount']),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1014,11 +1191,294 @@ class _DeliveriesSummaryCardState
         if (data == null) return const SizedBox.shrink();
         return Card(
           child: ListTile(
-            leading: const Icon(Icons.local_shipping_outlined),
-            title: Text(deliveriesSummaryLine(data)),
-            subtitle: const Text(
-              'Nombre de courses livrées. Votre prix est celui que vous fixez.',
+            leading: const Icon(Icons.account_balance_wallet_outlined),
+            title: const Text('Mes gains'),
+            subtitle: Text(earningsSummaryText(data)),
+            isThreeLine: true,
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openDetails(data),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Zone, téléphone et numéro Mobile Money du livreur, modifiables.
+class _CourierProfileCard extends ConsumerStatefulWidget {
+  const _CourierProfileCard();
+
+  @override
+  ConsumerState<_CourierProfileCard> createState() => _CourierProfileCardState();
+}
+
+class _CourierProfileCardState extends ConsumerState<_CourierProfileCard> {
+  late Future<Map<String, dynamic>?> _future = _load();
+
+  Future<Map<String, dynamic>?> _load() async {
+    final repo = ref.read(courierRepositoryProvider);
+    if (repo == null) return null;
+    try {
+      return await repo.profile();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _save(Future<void> Function(CourierRepository repo) action, String done) async {
+    final repo = ref.read(courierRepositoryProvider);
+    if (repo == null) return;
+    try {
+      await action(repo);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      setState(() => _future = _load());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(courierProfileError(error))));
+    }
+  }
+
+  Future<void> _editContact(Map<String, dynamic> data) async {
+    final zone = TextEditingController(text: data['zone']?.toString() ?? '');
+    final phone = TextEditingController(text: data['phone']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Ma zone et mon téléphone'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: zone,
+              maxLength: 120,
+              decoration: const InputDecoration(labelText: 'Zone (ville, secteur ou quartier)'),
             ),
+            TextField(
+              controller: phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Téléphone'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    final z = zone.text.trim();
+    final p = phone.text.trim();
+    zone.dispose();
+    phone.dispose();
+    if (ok != true || !mounted) return;
+    await _save((repo) => repo.updateContact(zone: z, phone: p), 'Zone et téléphone enregistrés.');
+  }
+
+  Future<void> _editPayout(Map<String, dynamic> data) async {
+    var provider = payoutProviders.containsKey(data['payout_provider'])
+        ? data['payout_provider'].toString()
+        : 'ORANGE_MONEY';
+    final phone = TextEditingController(
+        text: data['payout_phone']?.toString() ?? data['phone']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setLocal) => AlertDialog(
+          title: const Text('Recevoir mes gains'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: provider,
+                decoration: const InputDecoration(labelText: 'Mobile Money'),
+                items: [
+                  for (final e in payoutProviders.entries)
+                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                ],
+                onChanged: (v) => setLocal(() => provider = v ?? provider),
+              ),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Numéro du compte'),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'L’équipe vous paie sur ce numéro. Vérifiez qu’il est bien à votre nom.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+          ],
+        ),
+      ),
+    );
+    final p = phone.text.trim();
+    phone.dispose();
+    if (ok != true || !mounted) return;
+    await _save((repo) => repo.setPayout(provider: provider, phone: p), 'Numéro Mobile Money enregistré.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        if (data == null || data.isEmpty) return const SizedBox.shrink();
+        final payout = payoutLabel(data);
+        return Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.place_outlined),
+                title: Text('Zone : ${data['zone'] ?? '-'}'),
+                subtitle: Text('Téléphone : ${data['phone'] ?? '-'}'),
+                trailing: TextButton(
+                  onPressed: () => _editContact(data),
+                  child: const Text('Modifier'),
+                ),
+              ),
+              ListTile(
+                leading: Icon(Icons.phone_android,
+                    color: payout == null ? const Color(0xFFE5322D) : null),
+                title: Text(payout == null
+                    ? 'Ajoutez votre numéro Mobile Money'
+                    : 'Gains payés sur : $payout'),
+                subtitle: payout == null
+                    ? const Text('Il sert à vous payer vos gains.')
+                    : null,
+                trailing: TextButton(
+                  onPressed: () => _editPayout(data),
+                  child: Text(payout == null ? 'Ajouter' : 'Modifier'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Argent encaissé auprès des clients (paiement à la livraison) et pas encore remis.
+class _CashCard extends ConsumerStatefulWidget {
+  const _CashCard();
+
+  @override
+  ConsumerState<_CashCard> createState() => _CashCardState();
+}
+
+class _CashCardState extends ConsumerState<_CashCard> {
+  late final Future<Map<String, dynamic>?> _future = _load();
+
+  Future<Map<String, dynamic>?> _load() async {
+    final repo = ref.read(courierRepositoryProvider);
+    if (repo == null) return null;
+    try {
+      return await repo.cashToRemit();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        final text = data == null ? null : cashToRemitText(data);
+        if (text == null) return const SizedBox.shrink();
+        final late = data!['overdue'] == true;
+        return Card(
+          color: late ? const Color(0xFFFDECEA) : const Color(0xFFFFF8E1),
+          child: ListTile(
+            leading: Icon(Icons.payments_outlined,
+                color: late ? const Color(0xFFE5322D) : null),
+            title: const Text('Argent à remettre'),
+            subtitle: Text(text),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Prévient le livreur quand les alertes de mission n'arrivent sur aucun téléphone.
+class _AlertsCard extends ConsumerStatefulWidget {
+  const _AlertsCard();
+
+  @override
+  ConsumerState<_AlertsCard> createState() => _AlertsCardState();
+}
+
+class _AlertsCardState extends ConsumerState<_AlertsCard> {
+  late Future<int?> _future = _load();
+  bool _working = false;
+
+  Future<int?> _load() async {
+    final repo = ref.read(courierRepositoryProvider);
+    if (repo == null) return null;
+    try {
+      return await repo.activePushDevices();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _enable() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null || _working) return;
+    setState(() => _working = true);
+    try {
+      await PushNotificationService.instance.initialize(client);
+      final count = await _load();
+      if ((count ?? 0) == 0) {
+        await PushNotificationService.instance.openSystemNotificationSettings();
+      }
+    } catch (_) {
+      // Les réglages du téléphone restent le dernier recours.
+    } finally {
+      if (mounted) {
+        setState(() {
+          _working = false;
+          _future = _load();
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<int?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final count = snapshot.data;
+        if (count == null || count > 0) return const SizedBox.shrink();
+        return Card(
+          color: const Color(0xFFFFF3E0),
+          child: ListTile(
+            leading: const Icon(Icons.notifications_off_outlined,
+                color: Color(0xFFE5322D)),
+            title: const Text('Les alertes de mission sont coupées'),
+            subtitle: Text(kIsWeb
+                ? 'Sur le site, aucune alerte n’arrive. Installez l’app Android '
+                    'et connectez-vous pour être prévenu des nouvelles missions.'
+                : 'Aucun téléphone ne reçoit vos alertes. Touchez « Activer » '
+                    'et autorisez les notifications.'),
+            isThreeLine: true,
+            trailing: kIsWeb
+                ? null
+                : FilledButton(
+                    onPressed: _working ? null : _enable,
+                    child: Text(_working ? '…' : 'Activer'),
+                  ),
           ),
         );
       },

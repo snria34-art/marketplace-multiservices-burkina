@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import 'admin_app_status_page.dart' show appStatusErrorLabel;
+import 'delivery_fee_mode.dart';
 
 /// Résumé lisible d'une règle de prix de livraison.
 String deliveryRuleSummary(Map<String, dynamic> r) {
@@ -78,10 +79,10 @@ class _OwnerDeliveryPageState extends ConsumerState<OwnerDeliveryPage> {
     _load();
   }
 
-  Future<void> _setMode(bool rules) => _run(
+  Future<void> _setMode(String mode) => _run(
         () => ref.read(supabaseProvider)!.rpc('owner_set_delivery_fee_mode',
-            params: {'p_mode': rules ? 'RULES' : 'FREE'}),
-        rules ? 'Les tarifs sont appliqués aux clients.' : 'Livraison gratuite à la commande.',
+            params: {'p_mode': mode}),
+        'Réglé : ${deliveryFeeModeTitle(mode).toLowerCase()}.',
       );
 
   Future<void> _edit([Map<String, dynamic>? rule]) async {
@@ -171,20 +172,40 @@ class _OwnerDeliveryPageState extends ConsumerState<OwnerDeliveryPage> {
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
               children: [
                 Card(
-                  child: SwitchListTile(
-                    title: const Text('Faire payer la livraison au client'),
-                    subtitle: Text(_mode == 'RULES'
-                        ? 'Actif : le client paie selon les règles ci-dessous.'
-                        : 'Désactivé : aucun frais à la commande, le livreur fixe son prix.'),
-                    value: _mode == 'RULES',
-                    onChanged: _setMode,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: Text('Qui paie la livraison ?',
+                            style: TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                      RadioGroup<String>(
+                        groupValue: _mode,
+                        onChanged: (v) {
+                          if (v != null && v != _mode) _setMode(v);
+                        },
+                        child: Column(
+                          children: [
+                            for (final m in deliveryFeeModes)
+                              RadioListTile<String>(
+                                value: m,
+                                title: Text(deliveryFeeModeTitle(m)),
+                                subtitle: Text(deliveryFeeModeDetail(m)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (_mode == 'RULES' && !_rules.any((r) => r['active'] == true))
-                  const Card(
+                if (!_rules.any((r) => r['active'] == true))
+                  Card(
                     child: ListTile(
-                      leading: Icon(Icons.warning_amber),
-                      title: Text('Aucune règle active : les commandes seront bloquées.'),
+                      leading: const Icon(Icons.warning_amber),
+                      title: Text(_mode == 'RULES'
+                          ? 'Aucune règle active : les commandes seront bloquées.'
+                          : 'Aucune règle active : le livreur gagnera 0 FCFA par course.'),
                     ),
                   ),
                 for (final r in _rules)
