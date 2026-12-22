@@ -9,6 +9,7 @@ import '../../catalog/data/catalog_repository.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../../core/theme/app_colors.dart';
+import 'festive_page.dart' show festiveSeasonLabel;
 
 /// Page « BONS » : raccourcis, coupons du client, classement des baisses de
 /// prix, ventes flash, réductions des boutiques, puis fil de produits.
@@ -154,11 +155,45 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                 ),
               ),
             ),
+            // ---- Bandeau des fêtes (1er décembre – 10 janvier)
+            if (festiveSeasonLabel(DateTime.now()) != null)
+              SliverToBoxAdapter(
+                child: InkWell(
+                  onTap: () => context.push('/fetes'),
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.yellow,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.celebration, color: AppColors.red, size: 30),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(festiveSeasonLabel(DateTime.now())!,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.onYellow)),
+                              const Text('Coupons à heure fixe et promos du Nouvel an',
+                                  style: TextStyle(color: AppColors.onYellow)),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, color: AppColors.onYellow),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             // ---- Raccourcis
             SliverToBoxAdapter(child: _Shortcuts(coupons: _coupons)),
             // ---- Classement des baisses de prix
             SliverToBoxAdapter(
-              child: _ProductStrip(
+              child: PromoProductStrip(
                 future: _drops,
                 title: 'Top baisses de prix',
                 subtitle: 'Prix en baisse',
@@ -167,7 +202,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
             ),
             // ---- Ventes flash
             SliverToBoxAdapter(
-              child: _ProductStrip(
+              child: PromoProductStrip(
                 future: _flash,
                 title: 'Ventes flash',
                 subtitle: 'Pour quelques heures',
@@ -354,8 +389,8 @@ class _Shortcuts extends StatelessWidget {
 
 /// Bande de produits : classement des baisses de prix ou ventes flash.
 /// Cachée quand elle est vide.
-class _ProductStrip extends ConsumerWidget {
-  const _ProductStrip({
+class PromoProductStrip extends ConsumerWidget {
+  const PromoProductStrip({
     required this.future,
     required this.title,
     required this.subtitle,
