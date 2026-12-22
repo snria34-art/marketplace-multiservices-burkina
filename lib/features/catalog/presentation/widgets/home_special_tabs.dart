@@ -6,6 +6,7 @@ import '../../../../core/providers/repository_providers.dart';
 import '../../../restaurants/presentation/restaurants_page.dart'
     show restaurantRepositoryProvider;
 import 'product_grid.dart' show firstProductImagePath;
+import '../../../../core/format/fcfa_text.dart';
 
 /// Un produit est « bientôt périmé » s'il expire dans cette fenêtre.
 const expiryWindowDays = 30;
@@ -258,7 +259,7 @@ class _DishRow extends StatelessWidget {
               ),
             ),
             Text(
-              '${dish['price'] ?? 0} XOF',
+              fcfaText(dish['price']),
               style: const TextStyle(
                 color: Color(0xFFE5322D),
                 fontWeight: FontWeight.w600,
@@ -373,7 +374,7 @@ class _HomeDealsStripState extends ConsumerState<HomeDealsStrip> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${deal['price']} F',
+                          '${amountText(deal['price'])} F',
                           style: const TextStyle(
                             color: Color(0xFFE5322D),
                             fontWeight: FontWeight.w800,

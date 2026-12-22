@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/seller_repository.dart';
+import '../../../core/format/fcfa_text.dart';
 
 final sellerFinanceRepositoryProvider = Provider<SellerRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -128,7 +129,7 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
                     child: ListTile(
                       leading: const Icon(Icons.payments_outlined),
                       title: Text(
-                        '${row['amount']?.toString() ?? '0'} ${row['currency']?.toString() ?? 'XOF'}',
+                        fcfaText(row['amount']),
                       ),
                       subtitle: Text(
                         '${row['provider']?.toString() ?? '-'} • ${_payoutLabels[row['status']] ??
@@ -152,7 +153,7 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
                       '-'),
                   subtitle: Text(_date(row['created_at'])),
                   trailing: Text(
-                    '${row['amount']?.toString() ?? '0'} FCFA',
+                    fcfaText(row['amount']),
                   ),
                 ),
               ),
@@ -211,7 +212,7 @@ class _BalanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = breakdown;
-    String f(Object? v) => '${v ?? 0} FCFA';
+    String f(Object? v) => fcfaText(v);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -227,7 +228,7 @@ class _BalanceCard extends StatelessWidget {
             ),
             if (b != null) ...[
               const SizedBox(height: 8),
-              _line('En attente (fenêtre de retour en cours)', f(b['pending'])),
+              _line('En attente (commandes en cours ou en délai de retour)', f(b['pending'])),
               _line('Bloqué : cash à la livraison non remis', f(b['cod_pending_remittance'])),
               _line('Ventes', f(b['gross_sales'])),
               _line('Commissions', '− ${f(b['commissions'])}'),

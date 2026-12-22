@@ -4,6 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 
+/// La boutique choisie, ou la première si le choix n'existe plus.
+Map<String, dynamic> pickShop(List<Map<String, dynamic>> shops, String? id) {
+  for (final s in shops) {
+    if (s['id']?.toString() == id) return s;
+  }
+  return shops.first;
+}
+
 class SellerShopPage extends ConsumerStatefulWidget {
   const SellerShopPage({super.key});
 
@@ -15,6 +23,10 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
   late Future<Map<String, dynamic>?> _future;
   bool _locating = false;
   Map<String, dynamic>? _location;
+
+  /// Toutes les boutiques du fournisseur, et celle qu'il est en train de voir.
+  List<Map<String, dynamic>> _shops = const [];
+  String? _shopId;
 
   @override
   void initState() {
@@ -46,11 +58,12 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
           'id,name,description,phone,address,logo_url,cover_url,status,verification_status,handling_hours,created_at,updated_at',
         )
         .eq('seller_id', sellerId)
-        .order('created_at')
-        .limit(1);
+        .order('created_at');
 
-    if ((rows as List).isEmpty) return null;
-    final shop = Map<String, dynamic>.from(rows.first as Map);
+    _shops = [for (final r in rows as List) Map<String, dynamic>.from(r as Map)];
+    if (_shops.isEmpty) return null;
+    final shop = pickShop(_shops, _shopId);
+    _shopId = shop['id']?.toString();
     try {
       final loc = await client.rpc('seller_shop_location', params: {'p_shop_id': shop['id']});
       _location = loc is Map ? Map<String, dynamic>.from(loc) : null;
@@ -229,6 +242,34 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (_shops.length > 1) ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _shopId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Boutique',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final s in _shops)
+                      DropdownMenuItem(
+                        value: s['id']?.toString(),
+                        child: Text(
+                          s['name']?.toString() ?? 'Boutique',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (id) {
+                    if (id == null || id == _shopId) return;
+                    setState(() {
+                      _shopId = id;
+                      _future = _load();
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
               Card(
                 child: ListTile(
                   leading: const CircleAvatar(
