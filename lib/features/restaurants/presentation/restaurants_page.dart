@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/restaurant_repository.dart';
+import '../../../core/format/fcfa_text.dart';
 
 final restaurantRepositoryProvider = Provider<RestaurantRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -123,7 +124,7 @@ class _MenuSection extends StatelessWidget {
           ListTile(
             title: Text(item['name']?.toString() ?? 'Plat'),
             subtitle: Text(item['description']?.toString() ?? ''),
-            trailing: Text('${item['price']?.toString() ?? '0'} XOF'),
+            trailing: Text(fcfaText(item['price'])),
             // Fiche du plat : description, puis « Commander ce plat »
             // (nombre de plats et ingrédients).
             onTap: item['product_id'] == null

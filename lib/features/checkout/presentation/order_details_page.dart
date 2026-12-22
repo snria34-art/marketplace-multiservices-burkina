@@ -25,6 +25,7 @@ import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
 import '../../catalog/data/review_tags.dart';
 import '../../catalog/presentation/widgets/rating_summary.dart' show StarRatingPicker;
+import '../../../core/format/fcfa_text.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -393,7 +394,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             TextField(
               controller: amountController,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Montant (XOF)'),
+              decoration: const InputDecoration(labelText: 'Montant (FCFA)'),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -863,7 +864,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     '$displayStatus • ${frDateTime(order['created_at'])}',
                   ),
                   trailing: Text(
-                    '${order['total']?.toString() ?? '0'} ${order['currency']?.toString() ?? 'XOF'}',
+                    fcfaText(order['total']),
                   ),
                 ),
               ),
@@ -935,7 +936,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
               ),
-              DeliveryCodeCard(orderId: widget.orderId),
+              DeliveryCodeCard(orderId: widget.orderId, orderStatus: status),
               if (data.payment != null)
                 Card(
                   child: ListTile(
@@ -946,7 +947,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       data.payment!['status']?.toString(),
                     )),
                     trailing: Text(
-                      '${data.payment!['amount']?.toString() ?? '0'} ${data.payment!['currency']?.toString() ?? 'XOF'}',
+                      fcfaText(data.payment!['amount']),
                     ),
                   ),
                 ),
@@ -1024,7 +1025,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       ),
                     ),
                     subtitle: Text(
-                      '${shopGroupStatusLabel(group['status']?.toString(), cod: cod, fallback: _statusLabel)} • ${group['subtotal']?.toString() ?? '0'} XOF',
+                      '${shopGroupStatusLabel(group['status']?.toString(), cod: cod, fallback: _statusLabel)} • ${fcfaText(group['subtotal'])}',
                     ),
                     children: [
                       if ((group['shop_id']?.toString() ?? '').isNotEmpty)
@@ -1154,7 +1155,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   (row) => ListTile(
                     leading: const Icon(Icons.currency_exchange_outlined),
                     title: Text(
-                      '${row['amount']?.toString() ?? '0'} ${row['currency']?.toString() ?? 'XOF'}',
+                      fcfaText(row['amount']),
                     ),
                     subtitle: Text(
                       '${row['status']?.toString() ?? '-'} • ${row['reason']?.toString() ?? ''}',
@@ -1227,9 +1228,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               Text(item['product_name']?.toString() ?? 'Article',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
-              Text('Prix payé : ${item['unit_price'] ?? 0} FCFA l’unité'),
+              Text('Prix payé : ${fcfaText(item['unit_price'])} l’unité'),
               Text('Quantité : ${item['quantity'] ?? 0}'),
-              Text('Total : ${item['total_price'] ?? 0} FCFA'),
+              Text('Total : ${fcfaText(item['total_price'])}'),
               if (description.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(description),
@@ -1274,7 +1275,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         ),
         title: Text(item['product_name']?.toString() ?? 'Article'),
         subtitle: Text(
-          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${item['unit_price']?.toString() ?? '0'} FCFA l’unité • ${item['total_price']?.toString() ?? '0'} FCFA'
+          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${fcfaText(item['unit_price'])} l’unité • ${fcfaText(item['total_price'])}'
           '${orderItemDetails(item).isEmpty ? '' : '\n${orderItemDetails(item)}'}',
         ),
         trailing: delivered

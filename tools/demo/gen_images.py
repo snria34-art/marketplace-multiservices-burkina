@@ -67,8 +67,11 @@ def make(fname, name, main, extras, subtitle):
     f3 = ImageFont.truetype(BOLD, 24)
     label = "Photo d'exemple"
     tw = d.textlength(label, font=f3)
-    d.rounded_rectangle((24, 24, 24+tw+28, 66), radius=20, fill=(0,0,0,140))
-    d.text((38, 31), label, font=f3, fill=(255,255,255))
+    # en haut au centre : les coins restent libres pour les boutons de l'App
+    # (retour à gauche, favori et partage à droite).
+    x0 = (W - tw - 28) // 2
+    d.rounded_rectangle((x0, 24, x0+tw+28, 66), radius=20, fill=(0,0,0,140))
+    d.text((x0+14, 31), label, font=f3, fill=(255,255,255))
     img.convert('RGB').save(os.path.join(OUT, fname), 'JPEG', quality=86, optimize=True)
 
 PRODUCTS = [

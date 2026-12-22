@@ -33,7 +33,7 @@ void main() {
       ]);
       expect(
         menu.shopping.firstWhere((s) => s.$2 == 'Boutiques suivies').$3,
-        '/follows?onglet=boutiques',
+        '/mes-suivis?onglet=boutiques',
       );
     });
 
@@ -47,7 +47,7 @@ void main() {
         '/devis',
         '/mes-coupons',
         '/parrainage',
-        '/follows',
+        '/mes-suivis',
         '/vus-recemment',
         '/notifications',
         '/orders?etape=refund',
@@ -138,6 +138,35 @@ void main() {
       expect(find.text('Achat groupé'), findsOneWidget);
       expect(find.text('Mon portefeuille'), findsOneWidget);
       expect(find.text('Boutiques suivies'), findsOneWidget);
+      expect(find.text('Récompense du jour'), findsNothing);
+    });
+
+    testWidgets('« Plus de services » plié, ouvert par la flèche', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(393 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final previous = FlutterError.onError;
+      FlutterError.onError = (_) {};
+      addTearDown(() => FlutterError.onError = previous);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [supabaseProvider.overrideWithValue(null)],
+          child: const MaterialApp(home: AccountPage()),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Plus de services'), findsOneWidget);
+      expect(find.text('Devis en gros'), findsNothing);
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Devis en gros'), findsOneWidget);
+      expect(find.text('Devenir fournisseur'), findsOneWidget);
+      await tester.tap(find.text('Plus de services'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Devis en gros'), findsNothing);
+      FlutterError.onError = previous;
     });
   });
 }

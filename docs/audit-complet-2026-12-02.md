@@ -20,7 +20,7 @@ Ce document complète `audit-etape0-2026-12-02.md`, qui est en partie dépassé
 
 | Réf. | Défaut | Correction | Preuve | État en ligne |
 |---|---|---|---|---|
-| GB-01 | `join_group_buy` comptait un participant **sans paiement** et pouvait déclarer le groupe réussi | Achat groupé = commande payée (`checkout_group_buy`) ; compté à la confirmation du paiement ; groupe lancé invisible jusqu'au paiement de son créateur ; ancienne fonction fermée | `supabase/tests/manual/group_buy_paid_scenarios.sql` : 36/36 | Appliqué (migration `20261202191252`) |
+| GB-01 | `join_group_buy` comptait un participant **sans paiement** et pouvait déclarer le groupe réussi | Achat groupé = commande payée (`checkout_group_buy`) ; compté à la confirmation du paiement ; groupe lancé invisible jusqu'au paiement de son créateur ; ancienne fonction fermée | `supabase/manual_tests/group_buy_paid_scenarios.sql` : 36/36 | Appliqué (migration `20261202191252`) |
 | GB-02 | Aucun lien entre achat groupé, commande et paiement ; aucun remboursement si le groupe échoue | Trigger sur `orders` ; clôture toutes les 5 min ; demande de remboursement intégral pour chaque payé | idem | Appliqué |
 | GB-03 | Un vendeur pouvait préparer/expédier une commande groupée avant que le groupe soit complet | Garde sur `orders` et `order_groups` (`group_buy_not_complete`) | tests 13, 14, 23, 29 | Appliqué |
 | GB-04 | Pas de prix groupé par produit côté vendeur | `products.group_price / group_target / group_duration_hours` + `set_product_group_offer` (code personnel exigé) | tests 32–36 | Appliqué |

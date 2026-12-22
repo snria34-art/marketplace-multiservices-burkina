@@ -9,6 +9,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../seller/data/seller_products_repository.dart';
+import '../../courier/presentation/courier_labels.dart' show payoutLabel;
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -983,7 +984,37 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
     final client = ref.read(supabaseProvider);
     if (client == null) return const {};
     final r = await client.rpc('admin_cod_cash');
-    return r is Map ? Map<String, dynamic>.from(r) : const {};
+    final data = r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
+    try {
+      data['courier_earnings'] = await client.rpc('admin_courier_earnings');
+    } catch (_) {
+      data['courier_earnings'] = const [];
+    }
+    return data;
+  }
+
+  Future<void> _paid(Map<String, dynamic> c) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Livreur payé ?'),
+        content: Text('Confirmez avoir payé ${fcfa(c['amount'])} à ${c['name']} '
+            'pour ${c['deliveries']} livraison(s). Le livreur sera prévenu.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Payé')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await client.rpc('admin_mark_courier_earnings_paid', params: {'p_courier_id': c['courier_id']});
+      if (mounted) setState(() => _future = _load());
+    } catch (e) {
+      if (mounted) _snack(context, 'Erreur : $e');
+    }
   }
 
   Future<void> _settings(Map<String, dynamic> s) async {
@@ -1067,6 +1098,7 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
         final data = snap.data ?? const {};
         final settings = data['settings'] is Map ? Map<String, dynamic>.from(data['settings'] as Map) : <String, dynamic>{};
         final couriers = _maps(data['couriers']);
+        final earnings = _maps(data['courier_earnings']);
         return Scaffold(
           appBar: AppBar(
             title: const Text('Paiement à la livraison'),
@@ -1114,6 +1146,25 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
                           trailing: FilledButton(
                             onPressed: () => _remitted(c),
                             child: Text('Reçu ${fcfa(c['amount'])}'),
+                          ),
+                        ),
+                      ),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(4, 12, 4, 4),
+                      child: Text('Gains des livreurs à payer', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    ),
+                    if (earnings.isEmpty)
+                      const Padding(padding: EdgeInsets.all(16), child: Text('Aucun gain à payer.')),
+                    for (final c in earnings)
+                      Card(
+                        child: ListTile(
+                          title: Text('${c['name']}'),
+                          subtitle: Text('${c['deliveries']} livraison(s) terminée(s)\n'
+                              '${payoutLabel(c) ?? 'Numéro Mobile Money pas encore donné'}'),
+                          isThreeLine: true,
+                          trailing: FilledButton(
+                            onPressed: () => _paid(c),
+                            child: Text('Payé ${fcfa(c['amount'])}'),
                           ),
                         ),
                       ),

@@ -89,18 +89,19 @@ select ok(
 );
 
 select ok(
-  position('delivery_photo_required' in pg_get_functiondef('public.confirm_package_delivery(uuid,text)'::regprocedure)) > 0
-  and position('delivery_code_hash' in pg_get_functiondef('public.confirm_package_delivery(uuid,text)'::regprocedure)) > 0
-  and position('sync_after_package_delivery' in pg_get_functiondef('public.confirm_package_delivery(uuid,text)'::regprocedure)) > 0
+  position('courier_confirm_delivery_qr' in pg_get_functiondef('public.confirm_package_delivery(uuid,text)'::regprocedure)) > 0
+  and position('delivery_photo_required' in pg_get_functiondef('public.courier_confirm_delivery_qr(uuid,text)'::regprocedure)) > 0
+  and position('use_delivery_secret' in pg_get_functiondef('public.courier_confirm_delivery_qr(uuid,text)'::regprocedure)) > 0
+  and position('sync_after_package_delivery' in pg_get_functiondef('public.courier_confirm_delivery_qr(uuid,text)'::regprocedure)) > 0
   and not has_function_privilege('anon', 'public.confirm_package_delivery(uuid,text)', 'EXECUTE'),
-  'delivery confirmation requires delivery evidence, the hashed customer code and downstream order synchronization'
+  'delivery confirmation requires delivery evidence, the single-use customer QR code and downstream order synchronization'
 );
 
 select ok(
   has_function_privilege('service_role', 'public.complete_refund(uuid,text)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'public.complete_refund(uuid,text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.complete_refund(uuid,text)', 'EXECUTE')
-  and position('if v_refund.status=''COMPLETED'' then' in pg_get_functiondef('public.complete_refund(uuid,text)'::regprocedure)) > 0
+  and position('ifv_refund.status=''COMPLETED''then' in replace(pg_get_functiondef('public.complete_refund(uuid,text)'::regprocedure),' ','')) > 0
   and position('for update' in pg_get_functiondef('public.complete_refund(uuid,text)'::regprocedure)) > 0,
   'refund completion remains service-role-only, idempotent and row-locked'
 );

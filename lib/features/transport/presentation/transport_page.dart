@@ -3,6 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/transport_repository.dart';
+import '../../../core/format/fcfa_text.dart';
+import '../../delivery/qr_code_view.dart';
+import '../../transport_agents/data/transport_agent_repository.dart';
+import '../../transport_agents/presentation/bus_ticket_scan_page.dart' show busTicketQrPrefix;
+import '../../transport_agents/transport_agent_labels.dart';
 
 final transportRepositoryProvider = Provider<TransportRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -19,12 +24,57 @@ class TransportPage extends ConsumerStatefulWidget {
 class _TransportPageState extends ConsumerState<TransportPage> {
   late Future<List<Map<String, dynamic>>> _tripsFuture;
   late Future<List<Map<String, dynamic>>> _ticketsFuture;
+  late Future<List<Map<String, dynamic>>> _bookingsFuture;
 
   @override
   void initState() {
     super.initState();
     _tripsFuture = _loadTrips();
     _ticketsFuture = _loadTickets();
+    _bookingsFuture = _loadBookings();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadBookings() {
+    final repo = ref.read(transportRepositoryProvider);
+    if (repo == null || ref.read(supabaseProvider)?.auth.currentUser == null) {
+      return Future.value(const []);
+    }
+    return repo.myBookings();
+  }
+
+  Future<void> _cancelBooking(String id) async {
+    final repo = ref.read(transportAgentRepositoryProvider);
+    if (repo == null) return;
+    try {
+      await repo.cancelBusBooking(id);
+      if (!mounted) return;
+      setState(() => _bookingsFuture = _loadBookings());
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Réservation annulée.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(transportErrorMessage(error))));
+    }
+  }
+
+  void _showTicket(Map<String, dynamic> ticket) {
+    final id = '${ticket['id']}';
+    showDialog<void>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(ticket['passenger_name']?.toString() ?? 'Billet'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            QrCodeView(data: '$busTicketQrPrefix$id'),
+            const SizedBox(height: 8),
+            SelectableText(id, style: const TextStyle(fontSize: 11)),
+            const SizedBox(height: 4),
+            const Text('Montrez ce code à l’embarquement.'),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Fermer'))],
+      ),
+    );
   }
 
   Future<List<Map<String, dynamic>>> _loadTrips() {
@@ -85,12 +135,17 @@ class _TransportPageState extends ConsumerState<TransportPage> {
 
       if (!mounted) return;
 
-      setState(() => _ticketsFuture = _loadTickets());
+      setState(() {
+        _ticketsFuture = _loadTickets();
+        _bookingsFuture = _loadBookings();
+      });
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Réservation créée : $booking',
+            booking.isEmpty
+                ? 'Réservation créée.'
+                : 'Place réservée. Payez au guichet de la compagnie pour recevoir votre billet.',
           ),
         ),
       );
@@ -159,7 +214,7 @@ class _TransportPageState extends ConsumerState<TransportPage> {
                         '${departure['name']?.toString() ?? '?'} → ${arrival['name']?.toString() ?? '?'}',
                       ),
                       subtitle: Text(
-                        '${company['name']?.toString() ?? 'Compagnie'}\nDépart : ${trip['departure_at']?.toString() ?? ''}\nPrix : ${trip['price']?.toString() ?? '0'} XOF',
+                        '${company['name']?.toString() ?? 'Compagnie'}\nDépart : ${trip['departure_at']?.toString() ?? ''}\nPrix : ${fcfaText(trip['price'])}',
                       ),
                       trailing: FilledButton(
                         onPressed: () => _reserve(trip),
@@ -168,6 +223,37 @@ class _TransportPageState extends ConsumerState<TransportPage> {
                     ),
                   );
                 }).toList(),
+              );
+            },
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Mes réservations',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _bookingsFuture,
+            builder: (context, snapshot) {
+              final bookings = snapshot.data ?? const <Map<String, dynamic>>[];
+              if (bookings.isEmpty) return const Text('Aucune réservation.');
+              return Column(
+                children: [
+                  for (final b in bookings)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.event_seat_outlined),
+                        title: Text('${b['quantity']} place(s) • ${fcfaText(b['total_amount'])}'),
+                        subtitle: Text(transportStatusLabel(b['status']?.toString())),
+                        trailing: b['status'] == 'RESERVED'
+                            ? TextButton(
+                                onPressed: () => _cancelBooking('${b['id']}'),
+                                child: const Text('Annuler'),
+                              )
+                            : null,
+                      ),
+                    ),
+                ],
               );
             },
           ),
@@ -196,8 +282,10 @@ class _TransportPageState extends ConsumerState<TransportPage> {
                         ticket['passenger_name']?.toString() ?? 'Passager',
                       ),
                       subtitle: Text(
-                        'Billet : ${ticket['id']?.toString() ?? '-'}\nÉtat : ${ticket['status']?.toString() ?? '-'}',
+                        'État : ${transportStatusLabel(ticket['status']?.toString())}',
                       ),
+                      trailing: const Icon(Icons.qr_code_2),
+                      onTap: () => _showTicket(ticket),
                     ),
                   );
                 }).toList(),

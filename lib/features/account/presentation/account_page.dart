@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import '../../marketing/presentation/marketing_widgets.dart';
-import '../../growth/presentation/growth_pages.dart' show DailyRewardsCard;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -61,8 +60,8 @@ AccountMenu buildAccountMenu({
   return AccountMenu(
     shopping: const [
       (Icons.confirmation_number, 'Mes coupons', '/mes-coupons'),
-      (Icons.favorite, 'Favoris', '/follows'),
-      (Icons.storefront, 'Boutiques suivies', '/follows?onglet=boutiques'),
+      (Icons.favorite, 'Favoris', '/mes-suivis'),
+      (Icons.storefront, 'Boutiques suivies', '/mes-suivis?onglet=boutiques'),
       (Icons.history, 'Vus récemment', '/vus-recemment'),
       (Icons.currency_exchange, 'Retours et litiges', '/orders?etape=refund'),
     ],
@@ -349,18 +348,12 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                             iconSize: 30,
                           ),
                           const SizedBox(height: 8),
-                          // ---- Les autres services
-                          _ShortcutPanel(
-                            title: 'Plus de services',
-                            items: menu.more,
-                            color: _MoiColors.yellowText,
-                            iconSize: 26,
-                          ),
+                          // ---- Les autres services, pliés derrière une flèche
+                          _MoreServicesPanel(items: menu.more),
                         ],
                       );
                     },
                   ),
-                  const DailyRewardsCard(),
                   const CommunityCard(),
                 ],
               ),
@@ -567,13 +560,11 @@ class _ShortcutPanel extends StatelessWidget {
     required this.items,
     required this.color,
     this.iconSize = 28,
-    this.title,
   });
 
   final List<AccountShortcut> items;
   final Color color;
   final double iconSize;
-  final String? title;
 
   static const _perRow = 5;
 
@@ -587,16 +578,7 @@ class _ShortcutPanel extends StatelessWidget {
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (title != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Text(
-                title!,
-                style: const TextStyle(fontSize: 18, color: _MoiColors.ink),
-              ),
-            ),
           for (final row in rows)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -616,6 +598,62 @@ class _ShortcutPanel extends StatelessWidget {
                     const Expanded(child: SizedBox()),
                 ],
               ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// « Plus de services » : pliés par défaut, la flèche les déplie.
+class _MoreServicesPanel extends StatefulWidget {
+  const _MoreServicesPanel({required this.items});
+
+  final List<AccountShortcut> items;
+
+  @override
+  State<_MoreServicesPanel> createState() => _MoreServicesPanelState();
+}
+
+class _MoreServicesPanelState extends State<_MoreServicesPanel> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Plus de services',
+                      style: TextStyle(fontSize: 18, color: _MoiColors.ink),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 28,
+                      color: _MoiColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_open)
+            _ShortcutPanel(
+              items: widget.items,
+              color: _MoiColors.yellowText,
+              iconSize: 26,
             ),
         ],
       ),
