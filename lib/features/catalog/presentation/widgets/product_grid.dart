@@ -493,7 +493,7 @@ class _ProductThumbState extends ConsumerState<ProductThumb> {
           .eq('product_id', productId!)
           .order('sort_order')
           .limit(5);
-      if (rows is List && rows.isNotEmpty) {
+      if (rows != null && rows.isNotEmpty) {
         path = firstProductImagePath({'product_images': rows}) ?? '';
       }
     }
