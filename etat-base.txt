@@ -1,0 +1,8 @@
+                  id                  |  status   | code_utilise | remplace |                     metadata                     
+--------------------------------------+-----------+--------------+----------+--------------------------------------------------
+ 87881ffe-1217-4d57-b595-2f7d357eebc1 | DELIVERED | f            | t        | {"proof": "QR", "delivery_photo_required": true}
+ 87881ffe-1217-4d57-b595-2f7d357eebc1 | DELIVERED | f            | t        | {"proof": "QR", "delivery_photo_required": true}
+ 87881ffe-1217-4d57-b595-2f7d357eebc1 | DELIVERED | f            | t        | {"proof": "QR", "delivery_photo_required": true}
+ 87881ffe-1217-4d57-b595-2f7d357eebc1 | DELIVERED | t            | f        | {"proof": "QR", "delivery_photo_required": true}
+(4 rows)
+
