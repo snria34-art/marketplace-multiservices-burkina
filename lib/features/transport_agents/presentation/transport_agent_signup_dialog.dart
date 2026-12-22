@@ -129,7 +129,7 @@ class _TransportAgentSignupDialogState extends State<TransportAgentSignupDialog>
               ? () => Navigator.pop(
                     context,
                     TransportAgentSignup(
-                      kind: kind!,
+                      kind: kind,
                       displayName: _name.text.trim(),
                       zone: _zone.text.trim(),
                       phone: _phone.text.trim(),
