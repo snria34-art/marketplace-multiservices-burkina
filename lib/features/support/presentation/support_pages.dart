@@ -54,16 +54,38 @@ typedef HelpShortcut = (IconData icon, String label, String? route);
 
 /// Raccourcis du centre d'aide, à la façon du libre-service de Pinduoduo.
 /// Ils mènent aux actions qui existent déjà : la page de la commande porte
-/// le remboursement, le retour et le litige.
-List<HelpShortcut> helpShortcuts(String? orderId) {
-  final hasOrder = orderId != null && orderId.isNotEmpty;
+/// le remboursement, le retour et le litige (commandes livrées seulement) et
+/// le suivi (ni à payer, ni annulée, ni remboursée). Chaque raccourci ouvre
+/// donc une commande où son action existe : celle de l'encadré si elle
+/// convient, sinon la plus récente qui convient, sinon une liste.
+List<HelpShortcut> helpShortcuts(
+  List<Map<String, dynamic>> orders, {
+  Map<String, dynamic>? picked,
+}) {
+  String? pick(bool Function(String status) ok) {
+    for (final o in [?picked, ...orders]) {
+      final id = o['order_id']?.toString() ?? '';
+      if (id.isNotEmpty && ok(o['status']?.toString().toUpperCase() ?? '')) return id;
+    }
+    return null;
+  }
+
+  final refundable = pick(helpCanRefund);
+  final trackable = pick(helpCanTrack);
   return [
-    (Icons.currency_exchange, 'Rembourser', hasOrder ? '/orders/$orderId' : '/orders'),
-    (Icons.local_shipping_outlined, 'Suivre mon colis', hasOrder ? '/delivery/$orderId' : '/orders'),
+    (Icons.currency_exchange, 'Rembourser', refundable != null ? '/orders/$refundable' : '/orders?etape=review'),
+    (Icons.local_shipping_outlined, 'Suivre mon colis', trackable != null ? '/delivery/$trackable' : '/orders'),
     (Icons.gavel_outlined, 'Retours et litiges', '/orders?etape=refund'),
     (Icons.receipt_long_outlined, 'Mes commandes', '/orders'),
   ];
 }
+
+/// Remboursement, retour et litige : proposés seulement sur une commande livrée.
+bool helpCanRefund(String status) => status == 'DELIVERED';
+
+/// Suivi de livraison : pas pour une commande à payer, annulée ou remboursée.
+bool helpCanTrack(String status) =>
+    status.isNotEmpty && !const {'PENDING_PAYMENT', 'CANCELLED', 'REFUNDED'}.contains(status);
 
 /// Nom court d'une commande : sa référence, sinon le début de son numéro.
 String helpOrderTitle(Map<String, dynamic> order) {
@@ -250,7 +272,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _HelpShortcutGrid(
-                    shortcuts: helpShortcuts(order?['order_id']?.toString()),
+                    shortcuts: helpShortcuts(orders, picked: _picked),
                     onTap: _openShortcut,
                   ),
                   if (order != null)
