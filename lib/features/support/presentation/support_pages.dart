@@ -2,8 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/format/date_text.dart';
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../checkout/presentation/orders_page.dart';
 
 const supportCategories = <String, String>{
   'COMMANDE': 'Ma commande',
@@ -45,6 +48,30 @@ const supportFaq = <(String, String)>[
   ),
 ];
 
+/// Raccourci en haut de l'Aide. `route` nul : ouvre une demande au support.
+typedef HelpShortcut = (IconData icon, String label, String? route);
+
+/// Raccourcis du centre d'aide, à la façon du libre-service de Pinduoduo.
+/// Ils mènent aux actions qui existent déjà : la page de la commande porte
+/// le remboursement, le retour et le litige.
+List<HelpShortcut> helpShortcuts(String? orderId) {
+  final hasOrder = orderId != null && orderId.isNotEmpty;
+  return [
+    (Icons.currency_exchange, 'Remboursement ou retour', hasOrder ? '/orders/$orderId' : '/orders'),
+    (Icons.local_shipping_outlined, 'Suivre mon colis', hasOrder ? '/delivery/$orderId' : '/orders'),
+    (Icons.gavel_outlined, 'Retours et litiges', '/orders?etape=refund'),
+    (Icons.support_agent, 'Contacter le support', null),
+  ];
+}
+
+/// Nom court d'une commande : sa référence, sinon le début de son numéro.
+String helpOrderTitle(Map<String, dynamic> order) {
+  final ref = order['order_ref']?.toString();
+  if (ref != null && ref.isNotEmpty) return ref;
+  final id = order['order_id']?.toString() ?? '';
+  return 'Commande ${id.length > 8 ? id.substring(0, 8).toUpperCase() : id}';
+}
+
 /// Message clair pour les erreurs du centre d'aide.
 String supportErrorLabel(Object error) {
   final t = error.toString();
@@ -78,6 +105,57 @@ class HelpPage extends ConsumerStatefulWidget {
 
 class _HelpPageState extends ConsumerState<HelpPage> {
   late Future<List<Map<String, dynamic>>> _future = _load();
+  late final Future<List<Map<String, dynamic>>> _orders = _loadOrders();
+
+  /// Commande choisie dans l'encadré (la plus récente par défaut).
+  Map<String, dynamic>? _picked;
+
+  Future<List<Map<String, dynamic>>> _loadOrders() async {
+    final client = ref.read(supabaseProvider);
+    final repo = ref.read(checkoutRepositoryProvider);
+    if (client == null || client.auth.currentUser == null || repo == null) return const [];
+    try {
+      return await repo.orders(limit: 10);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _changeOrder(List<Map<String, dynamic>> orders) async {
+    final chosen = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Choisir une commande', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+            for (final o in orders)
+              ListTile(
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: Text(helpOrderTitle(o)),
+                subtitle: Text('${orderStatusLabel(o)} • ${frDateTime(o['created_at'])}'),
+                trailing: Text(fcfaText(o['total'])),
+                onTap: () => Navigator.pop(ctx, o),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen != null && mounted) setState(() => _picked = chosen);
+  }
+
+  void _openShortcut(HelpShortcut s) {
+    final route = s.$3;
+    if (route == null) {
+      _newTicket();
+    } else {
+      context.push(route);
+    }
+  }
 
   Future<List<Map<String, dynamic>>> _load() async {
     final client = ref.read(supabaseProvider);
@@ -85,7 +163,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
     return _rows(await client.rpc('my_support_tickets'));
   }
 
-  Future<void> _newTicket() async {
+  Future<void> _newTicket({Map<String, dynamic>? order}) async {
     final client = ref.read(supabaseProvider);
     if (client == null || client.auth.currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -93,7 +171,7 @@ class _HelpPageState extends ConsumerState<HelpPage> {
       );
       return;
     }
-    final subject = TextEditingController();
+    final subject = TextEditingController(text: order == null ? '' : 'Question sur ${helpOrderTitle(order)}');
     final body = TextEditingController();
     var category = 'COMMANDE';
     final send = await showDialog<bool>(
@@ -162,6 +240,30 @@ class _HelpPageState extends ConsumerState<HelpPage> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 90),
         children: [
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _orders,
+            builder: (context, snap) {
+              final orders = snap.data ?? const <Map<String, dynamic>>[];
+              final order = _picked ?? (orders.isEmpty ? null : orders.first);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _HelpShortcutGrid(
+                    shortcuts: helpShortcuts(order?['order_id']?.toString()),
+                    onTap: _openShortcut,
+                  ),
+                  if (order != null)
+                    _OrderQuestionCard(
+                      order: order,
+                      canChange: orders.length > 1,
+                      onChange: () => _changeOrder(orders),
+                      onOpen: () => context.push('/orders/${order['order_id']}'),
+                      onAsk: () => _newTicket(order: order),
+                    ),
+                ],
+              );
+            },
+          ),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text('Questions fréquentes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
@@ -204,6 +306,135 @@ class _HelpPageState extends ConsumerState<HelpPage> {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Rangée d'icônes en haut de l'Aide.
+class _HelpShortcutGrid extends StatelessWidget {
+  const _HelpShortcutGrid({required this.shortcuts, required this.onTap});
+
+  final List<HelpShortcut> shortcuts;
+  final void Function(HelpShortcut) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 16, 8, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final s in shortcuts)
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => onTap(s),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                  child: Column(
+                    children: [
+                      CircleAvatar(
+                        radius: 24,
+                        backgroundColor: AppColors.redSoft,
+                        child: Icon(s.$1, color: AppColors.red),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        s.$2,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Encadré « Une question sur cette commande ? ».
+class _OrderQuestionCard extends StatelessWidget {
+  const _OrderQuestionCard({
+    required this.order,
+    required this.canChange,
+    required this.onChange,
+    required this.onOpen,
+    required this.onAsk,
+  });
+
+  final Map<String, dynamic> order;
+  final bool canChange;
+  final VoidCallback onChange;
+  final VoidCallback onOpen;
+  final VoidCallback onAsk;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      color: AppColors.yellowSoft,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Une question sur cette commande ?',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (canChange)
+                  TextButton(onPressed: onChange, child: const Text('Changer de commande')),
+              ],
+            ),
+            Card(
+              margin: const EdgeInsets.only(top: 6, right: 6),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    InkWell(
+                      onTap: onOpen,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.receipt_long_outlined, size: 32),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(helpOrderTitle(order), style: const TextStyle(fontWeight: FontWeight.w700)),
+                                Text('${orderStatusLabel(order)} • ${frDateTime(order['created_at'])}',
+                                    style: const TextStyle(color: AppColors.textMuted)),
+                              ],
+                            ),
+                          ),
+                          Text(fcfaText(order['total']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          const Icon(Icons.chevron_right),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: onAsk,
+                      icon: const Icon(Icons.support_agent),
+                      label: const Text('Demander de l’aide sur cette commande'),
+                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.red),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
