@@ -453,4 +453,81 @@ class _Badge extends StatelessWidget {
   }
 }
 
+/// Petite vignette : photo du produit (première image) ou image donnée
+/// (logo de boutique) ; icône si aucune image n'est disponible.
+class ProductThumb extends ConsumerStatefulWidget {
+  const ProductThumb({
+    super.key,
+    this.productId,
+    this.imagePath,
+    required this.fallback,
+    this.size = 52,
+  });
 
+  final double size;
+
+  final String? productId;
+  final String? imagePath;
+  final IconData fallback;
+
+  @override
+  ConsumerState<ProductThumb> createState() => _ProductThumbState();
+}
+
+class _ProductThumbState extends ConsumerState<ProductThumb> {
+  late final Future<String?> _future = _url();
+
+  String? get productId => widget.productId;
+  String? get imagePath => widget.imagePath;
+  IconData get fallback => widget.fallback;
+
+  Future<String?> _url() async {
+    final catalog = ref.read(catalogRepositoryProvider);
+    if (catalog == null) return null;
+    var path = imagePath?.trim() ?? '';
+    if (path.isEmpty && productId != null) {
+      final rows = await ref
+          .read(supabaseProvider)
+          ?.from('product_images')
+          .select('storage_path,sort_order,image_role')
+          .eq('product_id', productId!)
+          .order('sort_order')
+          .limit(5);
+      if (rows is List && rows.isNotEmpty) {
+        path = firstProductImagePath({'product_images': rows}) ?? '';
+      }
+    }
+    if (path.isEmpty) return null;
+    return catalog.productImageUrl(path);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: FutureBuilder<String?>(
+          future: _future,
+          builder: (_, snap) {
+            final url = snap.data;
+            if (url == null) {
+              return Container(
+                color: AppColors.redSoft,
+                alignment: Alignment.center,
+                child: Icon(fallback, color: AppColors.red),
+              );
+            }
+            return Image.network(
+              url,
+              fit: BoxFit.cover,
+              cacheWidth: 156,
+              errorBuilder: (_, _, _) => Icon(fallback, color: AppColors.red),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

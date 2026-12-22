@@ -176,8 +176,11 @@ class _MyFollowsPageState extends ConsumerState<MyFollowsPage> {
                       if (_tab == 0) {
                         return Card(
                           child: ListTile(
-                            leading: const CircleAvatar(
-                              child: Icon(Icons.favorite),
+                            onTap: () => context.push(
+                                '/product/${item['product_id']}'),
+                            leading: ProductThumb(
+                              productId: item['product_id']?.toString(),
+                              fallback: Icons.favorite,
                             ),
                             title: Text(
                               item['name']?.toString() ?? 'Produit',
@@ -197,8 +200,11 @@ class _MyFollowsPageState extends ConsumerState<MyFollowsPage> {
 
                       return Card(
                         child: ListTile(
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.storefront_outlined),
+                          onTap: () =>
+                              context.push('/boutique/${item['shop_id']}'),
+                          leading: ProductThumb(
+                            imagePath: item['logo_url']?.toString(),
+                            fallback: Icons.storefront_outlined,
                           ),
                           title: Text(
                             item['name']?.toString() ?? 'Boutique',
