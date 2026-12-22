@@ -32,6 +32,9 @@ select product_id, shop_id, 'Produit groupé test', 'produit-groupe-test-' || le
 insert into public.products(id, shop_id, name, slug, price, status)
 select other_product_id, shop_id, 'Autre produit test', 'autre-produit-test-' || left(other_product_id::text, 8), 500, 'ACTIVE' from t;
 alter table public.products enable trigger user;
+insert into public.inventory(product_id, quantity)
+select product_id, 10 from t where not exists (select 1 from public.inventory i where i.product_id = t.product_id);
+update public.inventory set quantity = 10, reserved_quantity = 0 where product_id = (select product_id from t);
 insert into public.delivery_addresses(id, customer_id, recipient_name, phone, address_line, city)
 select address_id, '10000000-0000-4000-8000-000000000001', 'Client test', '70000001', 'Rue test', 'Ouagadougou' from t;
 -- Un panier ouvert ailleurs ne doit pas changer les frais de l'achat groupé.
