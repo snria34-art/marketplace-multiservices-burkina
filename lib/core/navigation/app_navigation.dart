@@ -19,6 +19,8 @@ String notificationRoute(Map<String, dynamic> data) {
 
   // Alertes du livreur (missions, décisions de l'équipe, gains) : espace livreur.
   if (type.startsWith('courier_')) return '/courier';
+  // Colis rapporté : la boutique le confirme depuis ses commandes.
+  if (type == 'package_returned') return '/seller/orders';
 
   if (deliveryOrderId != null) {
     return '/delivery/$deliveryOrderId';

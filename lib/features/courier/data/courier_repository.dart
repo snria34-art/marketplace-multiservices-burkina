@@ -157,6 +157,20 @@ class CourierRepository {
     return r is Map ? Map<String, dynamic>.from(r) : const {};
   }
 
+  /// Zone, téléphone, véhicule et numéro Mobile Money du livreur.
+  Future<Map<String, dynamic>> profile() async {
+    final r = await client.rpc('courier_my_profile');
+    return r is Map ? Map<String, dynamic>.from(r) : const {};
+  }
+
+  Future<void> setPayout({required String provider, required String phone}) async {
+    await client.rpc('courier_set_payout', params: {'p_provider': provider, 'p_phone': phone});
+  }
+
+  Future<void> updateContact({required String zone, required String phone}) async {
+    await client.rpc('courier_update_contact', params: {'p_zone': zone, 'p_phone': phone});
+  }
+
   /// Argent encaissé auprès des clients et pas encore remis à l'équipe.
   Future<Map<String, dynamic>> cashToRemit() async {
     final r = await client.rpc('courier_my_cash');
