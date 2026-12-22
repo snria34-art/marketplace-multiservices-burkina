@@ -32,17 +32,18 @@ grant select on t_ids to authenticated;
 
 insert into public.orders(id, customer_id, status, subtotal, total, delivery_fee, delivery_address)
 select o_far, '10000000-0000-4000-8000-000000000001'::uuid, 'PAID'::public.order_status, 1000, 2000, 1000,
-       '{"city":"Koudougou","sector":"Secteur 3"}'::jsonb from t_ids
-union all
-select o_near, '10000000-0000-4000-8000-000000000001', 'PAID', 1000, 2000, 1000,
-       '{"city":"Ouagadougou","sector":"Secteur 15"}'::jsonb from t_ids
-union all
-select o_cash1, '10000000-0000-4000-8000-000000000001', 'DELIVERED', 5000, 5000, 0, '{}'::jsonb from t_ids
-union all
-select o_cash2, '10000000-0000-4000-8000-000000000001', 'DELIVERED', 3000, 3000, 0, '{}'::jsonb from t_ids;
+       '{"city":"Koudougou","sector":"Secteur 3"}'::jsonb from t_ids;
+insert into public.orders(id, customer_id, status, subtotal, total, delivery_fee, delivery_address)
+select o_near, '10000000-0000-4000-8000-000000000001'::uuid, 'PAID'::public.order_status, 1000, 2000, 1000,
+       '{"city":"Ouagadougou","sector":"Secteur 15"}'::jsonb from t_ids;
+insert into public.orders(id, customer_id, status, subtotal, total, delivery_fee, delivery_address)
+select o_cash1, '10000000-0000-4000-8000-000000000001'::uuid, 'DELIVERED'::public.order_status, 5000, 5000, 0, '{}'::jsonb from t_ids;
+insert into public.orders(id, customer_id, status, subtotal, total, delivery_fee, delivery_address)
+select o_cash2, '10000000-0000-4000-8000-000000000001'::uuid, 'DELIVERED'::public.order_status, 3000, 3000, 0, '{}'::jsonb from t_ids;
 insert into public.order_groups(id, order_id, shop_id, status, subtotal)
-select g_far, o_far, shop_id, 'PAID', 1000 from t_ids
-union all select g_near, o_near, shop_id, 'PAID', 1000 from t_ids;
+select g_far, o_far, shop_id, 'PAID'::public.order_status, 1000 from t_ids;
+insert into public.order_groups(id, order_id, shop_id, status, subtotal)
+select g_near, o_near, shop_id, 'PAID'::public.order_status, 1000 from t_ids;
 insert into public.order_packages(id, order_group_id, status)
 select p_far, g_far, 'CREATED'::public.delivery_status from t_ids
 union all select p_near, g_near, 'CREATED' from t_ids;
@@ -103,9 +104,9 @@ select is(
 reset role;
 insert into public.payments(order_id, provider, status, amount, metadata, updated_at)
 select o_cash1, 'CASH_ON_DELIVERY', 'SUCCEEDED'::public.payment_status, 5000,
-       jsonb_build_object('collected_by', '10000000-0000-4000-8000-000000000003'), now() - interval '30 hours' from t_ids
-union all
-select o_cash2, 'CASH_ON_DELIVERY', 'SUCCEEDED', 3000,
+       jsonb_build_object('collected_by', '10000000-0000-4000-8000-000000000003'), now() - interval '30 hours' from t_ids;
+insert into public.payments(order_id, provider, status, amount, metadata, updated_at)
+select o_cash2, 'CASH_ON_DELIVERY', 'SUCCEEDED'::public.payment_status, 3000,
        jsonb_build_object('collected_by', '10000000-0000-4000-8000-000000000003', 'remitted_at', now()), now() from t_ids;
 select pg_temp.as_user('10000000-0000-4000-8000-000000000003');
 select is((public.courier_my_cash()->>'amount')::numeric, 5000::numeric, 'the courier sees the cash he still holds, not what he handed over');
