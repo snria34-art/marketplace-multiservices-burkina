@@ -16,6 +16,7 @@ import 'available_missions_sheet.dart';
 import 'address_photos_button.dart';
 import 'courier_company_section.dart';
 import 'courier_labels.dart';
+import 'delivery_scan_page.dart';
 import 'courier_map.dart';
 
 final courierRepositoryProvider = Provider<CourierRepository?>((ref) {
@@ -421,14 +422,13 @@ class _CourierPageState extends ConsumerState<CourierPage> {
             SnackBar(content: Text('Colis déposé au point relais ${relay['name']}. Le client est prévenu.')),
           );
         } else {
-        var confirmed = false;
-        while (!confirmed) {
-          final code = await _askCode('Code de livraison (donné par le client)', 6);
-          if (!mounted || code == null) return;
-          confirmed = await repo.confirmDelivery(packageId: packageId, deliveryCode: code);
-          if (!mounted) return;
-          if (!confirmed) _showWrongCode();
-        }
+          // Le client montre son code QR (à usage unique) : le livreur le scanne.
+          final delivered = await Navigator.of(context).push<bool>(
+            MaterialPageRoute(
+              builder: (_) => DeliveryScanPage(packageId: packageId),
+            ),
+          );
+          if (!mounted || delivered != true) return;
         }
       }
 
