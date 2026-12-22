@@ -356,7 +356,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/discussions/:id',
-        builder: (_, state) => ShopChatPage(conversationId: state.pathParameters['id']!),
+        builder: (_, state) => ShopChatPage(
+          conversationId: state.pathParameters['id']!,
+          productId: state.uri.queryParameters['produit'],
+        ),
       ),
       GoRoute(path: '/caisse/rapport', builder: (_, _) => const StaffReportPage()),
       GoRoute(
