@@ -6,8 +6,9 @@ import '../../../core/orders/order_receipt_dialog.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../disputes/presentation/dispute_pages.dart' show disputeStatusLabels;
+import '../../../core/format/fcfa_text.dart';
 
-String _f(Object? v) => '${(num.tryParse('$v') ?? 0).round()} FCFA';
+String _f(Object? v) => fcfaText(v);
 
 String _err(Object e) {
   final t = e.toString();

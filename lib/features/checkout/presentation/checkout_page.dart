@@ -823,7 +823,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       Expanded(
                         child: Text(
                           'Remise ${_couponPreview!['scope'] == 'PLATFORM' ? 'plateforme' : 'boutique'} : '
-                          '−${_couponPreview!['discount']} FCFA'
+                          '−${fcfaText(_couponPreview!['discount'])}'
                           '${_quote?['customer_fee'] == null ? '' : '\nÀ payer : ${(num.tryParse('${_couponPreview!['subtotal']}') ?? 0) + (num.tryParse('${_quote!['customer_fee']}') ?? 0) - (num.tryParse('${_couponPreview!['discount']}') ?? 0)} FCFA (livraison comprise)'}',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),

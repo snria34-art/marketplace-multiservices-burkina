@@ -51,17 +51,14 @@ void main() {
         '/vus-recemment',
         '/notifications',
         '/orders?etape=refund',
-        '/profil',
         '/mes-adresses',
         '/villes',
         '/entreprise-livraison',
-        '/modules',
         '/avantages',
         '/mes-echantillons',
         '/revendeur',
         '/aide',
         '/messages',
-        '/partenaire',
         '/parametres',
         '/admin',
       ];
@@ -76,12 +73,13 @@ void main() {
       expect(all.map((s) => s.$2).toSet(), hasLength(all.length));
     });
 
-    test('vendeur : espace vendeur ; sinon devenir fournisseur', () {
+    test('vendeur : espace vendeur ; acheteur : rien de vendeur ici', () {
       final seller = buildAccountMenu(isSeller: true).all.map((s) => s.$3);
       expect(seller, contains('/seller'));
       expect(seller, isNot(contains('/partenaire')));
+      // « Devenir fournisseur » est passé dans Paramètres.
       final buyer = buildAccountMenu().all.map((s) => s.$3);
-      expect(buyer, contains('/partenaire'));
+      expect(buyer, isNot(contains('/partenaire')));
       expect(buyer, isNot(contains('/seller')));
       expect(buyer, isNot(contains('/admin')));
     });
@@ -162,7 +160,10 @@ void main() {
       await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Devis en gros'), findsOneWidget);
-      expect(find.text('Devenir fournisseur'), findsOneWidget);
+      expect(find.text('Parrainage'), findsOneWidget);
+      expect(find.text('Devenir fournisseur'), findsNothing);
+      expect(find.text('Tous les modules'), findsNothing);
+      expect(find.text('Mon profil'), findsNothing);
       await tester.tap(find.text('Plus de services'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Devis en gros'), findsNothing);

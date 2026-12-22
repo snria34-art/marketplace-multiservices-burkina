@@ -9,6 +9,7 @@ import '../../follows/presentation/follows_page.dart'
     show followsRepositoryProvider;
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/fcfa_text.dart';
 
 /// Page publique d'une boutique : présentation, produits, suivre, écrire.
 /// Aucun numéro de téléphone n'est affiché : on écrit à la boutique par la
@@ -650,7 +651,7 @@ class _ShopOffers extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 13)),
-                            Text('${offer['price']} FCFA',
+                            Text(fcfaText(offer['price']),
                                 style: const TextStyle(
                                     color: red, fontWeight: FontWeight.w800, fontSize: 14)),
                           ],
