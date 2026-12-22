@@ -1722,30 +1722,24 @@ class _ShopCard extends StatelessWidget {
                             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              RatingSummary(
-                                rating: summary['rating_avg'],
-                                count: summary['reviews_count'],
-                                color: _C.red,
-                                size: 16,
-                                textStyle: const TextStyle(
-                                    color: Color(0xFF555555), fontSize: 14),
-                              ),
-                              const SizedBox(width: 6),
-                              const Text('|', style: TextStyle(color: Color(0xFFDDDDDD))),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  sold > 0
-                                      ? '${formatSoldCount(sold)} articles vendus'
-                                      : 'Nouvelle boutique',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Color(0xFF555555), fontSize: 14),
-                                ),
-                              ),
-                            ],
+                          // Note et ventes sur deux lignes : sur un écran de
+                          // 320 dp, les deux ne tiennent pas côte à côte.
+                          RatingSummary(
+                            rating: summary['rating_avg'],
+                            count: summary['reviews_count'],
+                            color: _C.red,
+                            size: 16,
+                            textStyle: const TextStyle(
+                                color: Color(0xFF555555), fontSize: 14),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            sold > 0
+                                ? '${formatSoldCount(sold)} articles vendus'
+                                : 'Nouvelle boutique',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFF555555), fontSize: 14),
                           ),
                         ],
                       ),

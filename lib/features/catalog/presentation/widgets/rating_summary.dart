@@ -79,11 +79,20 @@ class RatingSummary extends StatelessWidget {
     if (r == null) {
       return Text(noReviewsLabel, style: style, maxLines: 1);
     }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    // Wrap : sur un écran étroit, « 4,0 · 12 avis » passe sous les étoiles
+    // au lieu de déborder.
+    return Wrap(
+      spacing: 4,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        for (final icon in starIconsFor(r)) Icon(icon, size: size, color: color),
-        const SizedBox(width: 4),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final icon in starIconsFor(r))
+              Icon(icon, size: size, color: color),
+          ],
+        ),
         Text(ratingSummaryLabel(r, count), maxLines: 1, style: style),
       ],
     );
