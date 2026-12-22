@@ -8,6 +8,7 @@ import '../../account/presentation/kyc_page.dart' show kycIdTypes, kycStatusLabe
 import '../../../core/theme/app_colors.dart';
 import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../transport_agents/transport_agent_labels.dart';
+import '../../account/seller_request_view.dart';
 
 /// Validation des vendeurs (et de leurs boutiques) et des livreurs.
 class AdminPartnersPage extends ConsumerStatefulWidget {
@@ -145,6 +146,14 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
                       children: [
                         Text('${s['business_name']}',
                             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                        Text(
+                          'Demande : ${sellerRequestView(status: s['verification_status']?.toString(), shops: shops.length).label}'
+                          '${s['verification_status'] == 'REJECTED' ? ' (déjà refusée une fois)' : ''}',
+                          style: TextStyle(
+                            color: s['verification_status'] == 'REJECTED' ? AppColors.red : null,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         Text('Tél. ${s['business_phone'] ?? '—'}'),
                         Text('Boutiques : ${shops.isEmpty ? 'aucune' : shops.map((e) => e['name']).join(', ')}'),
                         Text('Pièces : ${docs.isEmpty ? 'aucune' : docs.map((e) => e['type']).join(', ')}'),
