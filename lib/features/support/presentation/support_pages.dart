@@ -48,7 +48,8 @@ const supportFaq = <(String, String)>[
   ),
 ];
 
-/// Raccourci en haut de l'Aide. `route` nul : ouvre une demande au support.
+/// Raccourci en haut de l'Aide. `route` nul : ouvre une demande au support
+/// (le bouton « Contacter le support » reste en bas de la page).
 typedef HelpShortcut = (IconData icon, String label, String? route);
 
 /// Raccourcis du centre d'aide, à la façon du libre-service de Pinduoduo.
@@ -57,10 +58,10 @@ typedef HelpShortcut = (IconData icon, String label, String? route);
 List<HelpShortcut> helpShortcuts(String? orderId) {
   final hasOrder = orderId != null && orderId.isNotEmpty;
   return [
-    (Icons.currency_exchange, 'Remboursement ou retour', hasOrder ? '/orders/$orderId' : '/orders'),
+    (Icons.currency_exchange, 'Rembourser', hasOrder ? '/orders/$orderId' : '/orders'),
     (Icons.local_shipping_outlined, 'Suivre mon colis', hasOrder ? '/delivery/$orderId' : '/orders'),
     (Icons.gavel_outlined, 'Retours et litiges', '/orders?etape=refund'),
-    (Icons.support_agent, 'Contacter le support', null),
+    (Icons.receipt_long_outlined, 'Mes commandes', '/orders'),
   ];
 }
 
@@ -412,12 +413,12 @@ class _OrderQuestionCard extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(helpOrderTitle(order), style: const TextStyle(fontWeight: FontWeight.w700)),
+                                Text(fcfaText(order['total']), style: const TextStyle(fontWeight: FontWeight.w700)),
                                 Text('${orderStatusLabel(order)} • ${frDateTime(order['created_at'])}',
                                     style: const TextStyle(color: AppColors.textMuted)),
                               ],
                             ),
                           ),
-                          Text(fcfaText(order['total']), style: const TextStyle(fontWeight: FontWeight.w700)),
                           const Icon(Icons.chevron_right),
                         ],
                       ),
@@ -427,7 +428,10 @@ class _OrderQuestionCard extends StatelessWidget {
                       onPressed: onAsk,
                       icon: const Icon(Icons.support_agent),
                       label: const Text('Demander de l’aide sur cette commande'),
-                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.red),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.red,
+                        side: const BorderSide(color: AppColors.red),
+                      ),
                     ),
                   ],
                 ),

@@ -6,15 +6,15 @@ void main() {
     test('les raccourcis mènent à la commande choisie', () {
       final s = helpShortcuts('abc-123');
       expect(s.map((e) => e.$2), [
-        'Remboursement ou retour',
+        'Rembourser',
         'Suivre mon colis',
         'Retours et litiges',
-        'Contacter le support',
+        'Mes commandes',
       ]);
       expect(s[0].$3, '/orders/abc-123');
       expect(s[1].$3, '/delivery/abc-123');
       expect(s[2].$3, '/orders?etape=refund');
-      expect(s[3].$3, isNull, reason: 'ouvre une demande au support');
+      expect(s[3].$3, '/orders');
     });
 
     test('sans commande, les raccourcis ouvrent « Mes commandes »', () {
