@@ -391,6 +391,7 @@ class _Shortcuts extends StatelessWidget {
 /// Cachée quand elle est vide.
 class PromoProductStrip extends ConsumerWidget {
   const PromoProductStrip({
+    super.key,
     required this.future,
     required this.title,
     required this.subtitle,
