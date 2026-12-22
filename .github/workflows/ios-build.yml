@@ -1,18 +1,28 @@
 name: Compilation iPhone (contrôle)
 
-# Vérifie que l'application compile pour iOS (sans signature Apple).
-# Lancé seulement sur la branche outil/ios ou à la main, car les machines
-# macOS coûtent plus de minutes GitHub.
+# Vérifie que l'application compile pour iOS, sans compte Apple ni signature.
+# Produit deux fichiers à télécharger dans l'onglet Actions :
+#  - « iphone-simulateur » : l'app pour le simulateur iPhone (Mac avec Xcode,
+#    ou un service en ligne de simulateur), connectée au vrai Supabase ;
+#  - « iphone-non-signee » : l'app iPhone non signée, preuve que la version
+#    de publication compile. Elle ne s'installe pas sur un iPhone sans
+#    signature Apple (compte Apple Developer).
+# Lancé seulement sur les branches outil/ios* ou à la main, car les machines
+# macOS consomment plus de minutes GitHub.
 on:
   push:
     branches:
       - 'outil/ios'
+      - 'outil/ios-*'
   workflow_dispatch:
 
 jobs:
   ios:
+    # Intel : la file d'attente des machines macOS arm64 était saturée.
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 75
+    env:
+      SUPABASE_URL: https://piojnvhpqbyvaijzhatm.supabase.co
     steps:
       - uses: actions/checkout@v4
       - name: Xcode le plus récent disponible
@@ -26,10 +36,55 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
-      - name: Compilation iOS sans signature
+      - name: Firebase iOS (GoogleService-Info.plist depuis le secret GitHub)
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > ios/Runner/GoogleService-Info.plist
+            plutil -lint ios/Runner/GoogleService-Info.plist
+          else
+            echo "::warning::Secret GOOGLE_SERVICE_INFO_PLIST absent : version iPhone sans notifications push."
+          fi
+      - name: Clés Supabase
+        env:
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_PUBLISHABLE_KEY" ] && [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Secret SUPABASE_PUBLISHABLE_KEY manquant"
+            exit 1
+          fi
+          {
+            echo "SUPABASE_URL=$SUPABASE_URL"
+            echo "SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
+            echo "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+          } > "$RUNNER_TEMP/defines.env"
+      - name: Compilation pour le simulateur iPhone
+        run: |
+          flutter build ios --simulator --debug \
+            --dart-define-from-file="$RUNNER_TEMP/defines.env" \
+            --build-number=${{ github.run_number }}
+          cd build/ios/iphonesimulator
+          ditto -c -k --sequesterRsrc --keepParent Runner.app "$GITHUB_WORKSPACE/marketplace-burkina-simulateur.zip"
+      - name: Compilation iPhone de publication, sans signature
         run: |
           flutter build ios --release --no-codesign \
-            --dart-define=SUPABASE_URL=https://piojnvhpqbyvaijzhatm.supabase.co \
+            --dart-define-from-file="$RUNNER_TEMP/defines.env" \
             --build-number=${{ github.run_number }}
-      - name: Taille de l'application
-        run: du -sh build/ios/iphoneos/Runner.app
+          du -sh build/ios/iphoneos/Runner.app
+          cd build/ios/iphoneos
+          ditto -c -k --sequesterRsrc --keepParent Runner.app "$GITHUB_WORKSPACE/marketplace-burkina-iphone-non-signee.zip"
+      - name: Effacer les clés temporaires
+        if: always()
+        run: rm -f "$RUNNER_TEMP/defines.env"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone-simulateur
+          path: marketplace-burkina-simulateur.zip
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone-non-signee
+          path: marketplace-burkina-iphone-non-signee.zip
+          retention-days: 30
