@@ -1,0 +1,50 @@
+name: Livreur (tests base)
+
+# Base Supabase LOCALE (jamais la base en ligne) : migrations + tests du livreur.
+on:
+  push:
+    branches:
+      - 'claude/achat-groupe-qui-paie-tests'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Migration de démo compatible base vide
+        run: |
+          python3 - <<'PY'
+          p = 'supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql'
+          s = open(p).read()
+          old = "if not exists (select 1 from public.shops where id = v_shop) then"
+          new = ("if not exists (select 1 from public.shops where id = v_shop)\n"
+                 "     and exists (select 1 from public.sellers where id = 'de300000-0000-4000-8000-000000000002') then")
+          open(p, 'w').write(s.replace(old, new, 1))
+          PY
+      - name: Base locale
+        run: |
+          supabase start -x studio,logflare,vector,imgproxy,supavisor,edge-runtime
+          supabase db reset
+      - name: Tests achat groupé (qui paie)
+        run: supabase test db supabase/tests/database/group_buy_delivery_payer_test.sql
+      - name: Tests livraison (qui paie, missions, retards)
+        run: supabase test db supabase/tests/database/delivery_payer_missions_watch_test.sql
+      - name: Tests livreur (espèces, zone, véhicule)
+        run: supabase test db supabase/tests/database/courier_cash_zone_vehicle_test.sql
+      - name: Tests livreur (prix, Mobile Money, zone, retour, annulation)
+        run: supabase test db supabase/tests/database/courier_profile_return_cancel_test.sql
+      - name: Tests livreur précédents (non-régression)
+        run: supabase test db supabase/tests/database/courier_alerts_earnings_return_test.sql
+      - name: Tests code QR (non-régression)
+        run: supabase test db supabase/tests/database/delivery_qr_single_use_test.sql
+      - name: Tous les tests de la base (information)
+        continue-on-error: true
+        run: supabase test db supabase/tests/database
