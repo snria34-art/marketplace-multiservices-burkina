@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
 import '../../ai/presentation/ai_pages.dart' show callAssistant, aiErrorMessage;
+import '../../../core/theme/app_colors.dart';
 
 /// Dernière question du client dans une discussion (messages qui ne sont pas
 /// les nôtres), ou null s'il n'y en a pas.
@@ -129,7 +130,7 @@ class _ShopConversationsPageState extends ConsumerState<ShopConversationsPage> {
                       fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.normal)),
                   subtitle: Text('${c['last_message'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: unread > 0
-                      ? CircleAvatar(radius: 11, backgroundColor: Colors.red,
+                      ? CircleAvatar(radius: 11, backgroundColor: AppColors.danger,
                           child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11)))
                       : null,
                   onTap: () async {
@@ -280,7 +281,7 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
                               padding: const EdgeInsets.all(10),
                               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
                               decoration: BoxDecoration(
-                                color: mine ? const Color(0xFFDCF8C6) : const Color(0xFFF1F1F1),
+                                color: mine ? AppColors.greenSoft : const Color(0xFFF1F1F1),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Column(

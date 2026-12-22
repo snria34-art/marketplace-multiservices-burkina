@@ -24,13 +24,14 @@ import '../data/review_tags.dart';
 import '../../shop/presentation/shop_logo.dart';
 import '../../samples/presentation/sample_pages.dart' show SampleRequestCard;
 import '../../resellers/presentation/reseller_pages.dart' show ResellerPickCard;
+import '../../../core/theme/app_colors.dart';
 
 class _C {
-  static const red = Color(0xFFE5322D);
-  static const redSoft = Color(0xFFF4A6A3);
-  static const green = Color(0xFF1FA83C);
-  static const yellow = Color(0xFFFFF6C9);
-  static const muted = Color(0xFF8C8C8C);
+  static const red = AppColors.red;
+  static const green = AppColors.green;
+  static const yellow = AppColors.yellow;
+  static const yellowSoft = AppColors.yellowSoft;
+  static const muted = AppColors.textMuted;
   static const page = Color(0xFFF4F4F4);
 }
 
@@ -765,13 +766,13 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF7EC),
+                            color: AppColors.greenSoft,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             'Anti-gaspi · à consommer avant le $expiry',
                             style: const TextStyle(
-                              color: Color(0xFF157A2B),
+                              color: AppColors.greenDark,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1111,13 +1112,13 @@ class _PriceBand extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.yellow,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         'Économie ${_xof(saving)} FCFA',
                         style: const TextStyle(
-                          color: _C.red,
+                          color: AppColors.onYellow,
                           fontWeight: FontWeight.w700,
                           fontSize: 14,
                         ),
@@ -1147,7 +1148,7 @@ class _PriceBand extends StatelessWidget {
           if (group != null || shopGroupSold > 0)
             Container(
               width: 120,
-              color: const Color(0xFFFFE14D),
+              color: AppColors.yellow,
               alignment: Alignment.center,
               padding: const EdgeInsets.all(8),
               child: Text(
@@ -1156,7 +1157,7 @@ class _PriceBand extends StatelessWidget {
                     : 'Achat groupé\nen cours',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Color(0xFF7A2E00),
+                  color: AppColors.onYellow,
                   fontWeight: FontWeight.w900,
                   fontSize: 15,
                 ),
@@ -1231,7 +1232,7 @@ class _GroupSection extends StatelessWidget {
                             ),
                             const TextSpan(
                               text: 'rejoignez vite',
-                              style: TextStyle(color: Color(0xFFFFE14D)),
+                              style: TextStyle(color: AppColors.yellow),
                             ),
                           ],
                         ),
@@ -1489,7 +1490,7 @@ class _ReviewTile extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 16,
-                backgroundColor: const Color(0xFFFFE3E2),
+                backgroundColor: AppColors.redSoft,
                 child: Text(
                   name.characters.first.toUpperCase(),
                   style: const TextStyle(color: _C.red, fontWeight: FontWeight.w700),
@@ -1503,7 +1504,7 @@ class _ReviewTile extends StatelessWidget {
                 Icon(
                   i <= rating ? Icons.star : Icons.star_border,
                   size: 15,
-                  color: const Color(0xFFF5A623),
+                  color: AppColors.star,
                 ),
             ],
           ),
@@ -1600,7 +1601,7 @@ class _ReviewsSection extends StatelessWidget {
               child: RatingSummary(
                 rating: rating,
                 count: count,
-                color: const Color(0xFFF5A623),
+                color: AppColors.star,
                 size: 17,
                 textStyle: const TextStyle(fontSize: 15, color: _C.muted),
               ),
@@ -1657,7 +1658,7 @@ class _ShopReviewTags extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: i == 0 ? const Color(0xFFE3F6E7) : const Color(0xFFFDEEEC),
+                    color: i == 0 ? AppColors.greenSoft : AppColors.redSoft,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Row(
@@ -1671,7 +1672,7 @@ class _ShopReviewTags extends StatelessWidget {
                         '${praiseTagLabel(tags[i]['code'])} (${tags[i]['count']})',
                         style: TextStyle(
                           fontSize: 15,
-                          color: i == 0 ? _C.green : const Color(0xFF6B4B45),
+                          color: i == 0 ? AppColors.greenDark : AppColors.redDark,
                         ),
                       ),
                     ],
@@ -1718,9 +1719,9 @@ class _ShopCard extends StatelessWidget {
                       clipBehavior: Clip.antiAlias,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF1E8),
+                        color: AppColors.yellowSoft,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFF3E2D6)),
+                        border: Border.all(color: AppColors.yellow),
                       ),
                       child: ShopLogoImage(
                         raw: logo,
@@ -1777,7 +1778,7 @@ class _ShopCard extends StatelessWidget {
                       '🏖 Boutique en pause ${vacationLabel(shopMap)}'
                       '${(shop['vacation_message'] ?? '').toString().isEmpty ? '' : ' · ${shop['vacation_message']}'}',
                       style: const TextStyle(
-                          color: Colors.deepOrange, fontWeight: FontWeight.w600),
+                          color: AppColors.red, fontWeight: FontWeight.w600),
                     ),
                   ),
                 const SizedBox(height: 12),
@@ -1831,13 +1832,13 @@ class _DeliveryBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1FA83C), Color(0xFF3CC05A)],
+          colors: [AppColors.greenDark, AppColors.green],
         ),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         children: [
-          const Icon(Icons.bolt, color: Color(0xFFFFE14D), size: 22),
+          const Icon(Icons.bolt, color: AppColors.yellow, size: 22),
           const SizedBox(width: 4),
           const Text('Livraison suivie',
               style: TextStyle(
@@ -1920,12 +1921,12 @@ class _SocialProofChips extends StatelessWidget {
         itemBuilder: (_, i) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFFE2C9A6)),
+            border: Border.all(color: AppColors.yellow),
             borderRadius: BorderRadius.circular(3),
           ),
           child: Text(
             chips[i],
-            style: const TextStyle(fontSize: 14, color: Color(0xFF8A5A2B)),
+            style: const TextStyle(fontSize: 14, color: AppColors.yellowText),
           ),
         ),
       ),
@@ -2020,7 +2021,7 @@ class _StickyStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: _C.yellow,
+      color: _C.yellowSoft,
       padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
       child: Row(
         children: [
@@ -2247,14 +2248,14 @@ class _BuyOptionsBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              const Icon(Icons.inventory_2_outlined, color: Color(0xFFFF6A00)),
+              const Icon(Icons.inventory_2_outlined, color: AppColors.yellowText),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(parts.join(' · '),
                     style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
-              const Text('Choisir', style: TextStyle(color: Color(0xFFFF6A00))),
-              const Icon(Icons.chevron_right, color: Color(0xFF8C8C8C)),
+              const Text('Choisir', style: TextStyle(color: AppColors.yellowText)),
+              const Icon(Icons.chevron_right, color: AppColors.textMuted),
             ],
           ),
         ),
@@ -2330,8 +2331,9 @@ class _BuyBar extends StatelessWidget {
           ),
         );
 
+    // Bouton principal rouge (texte blanc) ; bouton secondaire jaune (texte foncé).
     Widget big(Color color, String top, String bottom, VoidCallback onTap,
-            int flex) =>
+            int flex, {Color foreground = Colors.white}) =>
         Expanded(
           flex: flex,
           child: Material(
@@ -2346,8 +2348,8 @@ class _BuyBar extends StatelessWidget {
                     child: Text(
                       top,
                       maxLines: 1,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: foreground,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                       ),
@@ -2358,7 +2360,7 @@ class _BuyBar extends StatelessWidget {
                     child: Text(
                       bottom,
                       maxLines: 1,
-                      style: const TextStyle(color: Colors.white, fontSize: 15),
+                      style: TextStyle(color: foreground, fontSize: 15),
                     ),
                   ),
                 ],
@@ -2389,7 +2391,8 @@ class _BuyBar extends StatelessWidget {
                 big(_C.red, '${_xof(price)} F', 'Commander ce plat', onBuyAlone, 9)
               else if (groupPrice != null) ...[
               // Comme Pinduoduo : prix seul | prix groupé.
-              big(_C.redSoft, '${_xof(price)} F', 'Achat seul', onBuyAlone, 4),
+              big(_C.yellow, '${_xof(price)} F', 'Achat seul', onBuyAlone, 4,
+                  foreground: AppColors.onYellow),
               big(
                 _C.red,
                 '${_xof(groupPrice)} F',
@@ -2401,7 +2404,8 @@ class _BuyBar extends StatelessWidget {
               ),
               ] else ...[
               // Sans prix groupé : comme 1688 / Alibaba.
-              big(_C.redSoft, 'Ajouter', 'au panier', onAddToCart, 4),
+              big(_C.yellow, 'Ajouter', 'au panier', onAddToCart, 4,
+                  foreground: AppColors.onYellow),
               big(_C.red, '${_xof(price)} F', 'Acheter maintenant', onBuyAlone, 5),
               ],
             ],
@@ -2601,7 +2605,7 @@ class _QuestionTile extends StatelessWidget {
             children: [
               const Text('Q ',
                   style: TextStyle(
-                      color: Color(0xFFE5322D), fontWeight: FontWeight.w700)),
+                      color: AppColors.red, fontWeight: FontWeight.w700)),
               Expanded(
                 child: Text(
                   item['question']?.toString() ?? '',
@@ -2616,7 +2620,7 @@ class _QuestionTile extends StatelessWidget {
             children: [
               const Text('R ',
                   style: TextStyle(
-                      color: Color(0xFF1FA83C), fontWeight: FontWeight.w700)),
+                      color: AppColors.green, fontWeight: FontWeight.w700)),
               Expanded(
                 child: Text(
                   answer ??
@@ -2625,7 +2629,7 @@ class _QuestionTile extends StatelessWidget {
                           : 'En attente de réponse.'),
                   style: TextStyle(
                     color: answer == null
-                        ? const Color(0xFF999999)
+                        ? AppColors.textMuted
                         : const Color(0xFF444444),
                   ),
                 ),
@@ -2810,7 +2814,7 @@ class _SpecGrid extends StatelessWidget {
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Color(0xFF999999), fontSize: 15)),
+                          style: const TextStyle(color: AppColors.textMuted, fontSize: 15)),
                       const SizedBox(height: 4),
                       Text('${a['attribute_value']}',
                           textAlign: TextAlign.center,

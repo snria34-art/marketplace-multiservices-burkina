@@ -8,6 +8,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../delivery/delivery_qr.dart';
 import 'courier_labels.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Écran du livreur : scanne le code QR du client pour confirmer la remise du colis.
 /// Le serveur vérifie que c'est bien le livreur désigné, que le code est le bon,
@@ -212,8 +213,8 @@ class _DeliveryScanPageState extends ConsumerState<DeliveryScanPage> {
                     color: _message == null
                         ? const Color(0xFF44524A)
                         : _messageIsError
-                            ? const Color(0xFFB3261E)
-                            : const Color(0xFF1A7F37),
+                            ? AppColors.danger
+                            : AppColors.green,
                     fontWeight: _message == null ? FontWeight.normal : FontWeight.w700,
                   ),
                 ),

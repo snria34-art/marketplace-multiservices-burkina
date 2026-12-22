@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../notifications/push_notification_service.dart';
 import '../providers/repository_providers.dart';
+import '../theme/app_colors.dart';
 
 // =============================================================================
 // Code personnel des professionnels
@@ -171,7 +172,7 @@ class PersonalCodePadState extends State<PersonalCodePad> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: i < _code.length
-                        ? const Color(0xFFE5322D)
+                        ? AppColors.red
                         : const Color(0xFFDDDDDD),
                   ),
                 ),
@@ -190,7 +191,7 @@ class PersonalCodePadState extends State<PersonalCodePad> {
                 : Text(
                     widget.error ?? '',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xFFC62828), fontSize: 14),
+                    style: const TextStyle(color: AppColors.danger, fontSize: 14),
                   ),
           ),
         ),
@@ -476,7 +477,7 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Icon(Icons.nightlight_round,
-                          size: 56, color: Color(0xFFE5322D)),
+                          size: 56, color: AppColors.red),
                       const SizedBox(height: 16),
                       const Text(
                         'Journée terminée',
@@ -534,7 +535,7 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
                       child: Column(
                         children: [
                           const Icon(Icons.lock_outline,
-                              size: 44, color: Color(0xFFE5322D)),
+                              size: 44, color: AppColors.red),
                           const SizedBox(height: 12),
                           PersonalCodePad(
                             key: ValueKey(_mode),

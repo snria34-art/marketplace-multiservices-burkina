@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../data/delivery_repository.dart';
+import '../../../core/theme/app_colors.dart';
 
 final deliveryRepositoryProvider = Provider<DeliveryRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -301,9 +302,9 @@ class _MapBadge extends StatelessWidget {
 }
 
 class _TrackingColors {
-  static const green = Color(0xFF1FA83C);
-  static const red = Color(0xFFE5322D);
-  static const muted = Color(0xFF8C8C8C);
+  static const green = AppColors.green;
+  static const red = AppColors.red;
+  static const muted = AppColors.textMuted;
 }
 
 /// Étapes normales d'un colis, dans l'ordre.
@@ -669,7 +670,7 @@ class _TrackingMapState extends State<_TrackingMap> {
           markers: [
             if (widget.shop != null)
               _marker(widget.shop!, Icons.storefront, 'Boutique',
-                  const Color(0xFF1F6FEB)),
+                  AppColors.info),
             if (widget.dest != null)
               _marker(widget.dest!, Icons.location_on, 'Vous',
                   _TrackingColors.red),

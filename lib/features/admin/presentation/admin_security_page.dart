@@ -4,13 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/security/security_messages.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Couleur d'un niveau d'alerte.
 Color fraudSeverityColor(String? severity) => switch (severity) {
-      'CRITICAL' => const Color(0xFF8E0000),
-      'HIGH' => const Color(0xFFD32F2F),
-      'MEDIUM' => const Color(0xFFEF6C00),
-      _ => const Color(0xFF607D8B),
+      'CRITICAL' => AppColors.redDark,
+      'HIGH' => AppColors.danger,
+      'MEDIUM' => AppColors.warning,
+      _ => AppColors.info,
     };
 
 /// Résumé lisible des détails d'une alerte.
@@ -75,7 +76,7 @@ class _AdminSecurityPageState extends ConsumerState<AdminSecurityPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(d, controller.text.trim()),
             child: const Text('Suspendre'),
           ),
@@ -189,7 +190,7 @@ class _AdminSecurityPageState extends ConsumerState<AdminSecurityPage> {
             Text(e['email']?.toString() ?? 'Compte inconnu'),
             if (status != null && status != 'ACTIVE')
               Text('Compte : ${status == 'SUSPENDED' ? 'suspendu' : 'bloqué'}',
-                  style: const TextStyle(color: Colors.red)),
+                  style: const TextStyle(color: AppColors.danger)),
             if (details.isNotEmpty) Text(details, style: const TextStyle(fontSize: 13)),
             if (created != null)
               Text(
@@ -208,7 +209,7 @@ class _AdminSecurityPageState extends ConsumerState<AdminSecurityPage> {
                   ),
                   if (e['user_id'] != null && (status == null || status == 'ACTIVE'))
                     TextButton.icon(
-                      style: TextButton.styleFrom(foregroundColor: Colors.red),
+                      style: TextButton.styleFrom(foregroundColor: AppColors.danger),
                       onPressed: () => _suspend(e),
                       icon: const Icon(Icons.block),
                       label: const Text('Suspendre le compte'),

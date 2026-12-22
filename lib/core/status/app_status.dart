@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../providers/repository_providers.dart';
+import '../theme/app_colors.dart';
 
 /// État de secours de l'App, fixé par le propriétaire.
 class AppStatus {
@@ -66,7 +67,7 @@ class AppStatusBanner extends ConsumerWidget {
     return Column(
       children: [
         Material(
-          color: const Color(0xFFFFF3E0),
+          color: AppColors.yellowSoft,
           child: SafeArea(
             bottom: false,
             child: Padding(

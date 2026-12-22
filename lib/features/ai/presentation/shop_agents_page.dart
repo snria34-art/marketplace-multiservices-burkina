@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../seller/presentation/seller_products_page.dart'
     show sellerProductsRepositoryProvider;
+import '../../../core/theme/app_colors.dart';
 
 /// Une alerte ou une suggestion d'un agent de boutique.
 class AgentFinding {
@@ -296,7 +297,7 @@ class _FindingList extends StatelessWidget {
     if (findings.isEmpty) {
       return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(empty)));
     }
-    const colors = [Color(0xFF1FA83C), Color(0xFFE08A00), Color(0xFFE5322D)];
+    const colors = [AppColors.green, AppColors.warning, AppColors.red];
     return ListView.separated(
       padding: const EdgeInsets.all(12),
       itemCount: findings.length,

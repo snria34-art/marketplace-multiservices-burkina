@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 String codConfirmErrorLabel(Object e) {
   final s = e.toString();
@@ -67,7 +68,7 @@ class _CodConfirmCardState extends ConsumerState<CodConfirmCard> {
   Widget build(BuildContext context) {
     if (!_needed) return const SizedBox.shrink();
     return Card(
-      color: const Color(0xFFFFF4E5),
+      color: AppColors.yellowSoft,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(

@@ -7,13 +7,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../data/group_buy_repository.dart';
+import '../../../core/theme/app_colors.dart';
 
 final groupBuyRepositoryProvider = Provider<GroupBuyRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
   return client == null ? null : GroupBuyRepository(client);
 });
 
-const _red = Color(0xFFE5322D);
+const _red = AppColors.red;
 
 /// Achats groupés : ceux en cours sur la plateforme et les miens.
 /// Règles : 24 h, seuls les acheteurs payés comptent, remboursement intégral
@@ -239,7 +240,7 @@ class _OpenGroupCard extends StatelessWidget {
       child: ListTile(
         onTap: onOpen,
         leading: const CircleAvatar(
-          backgroundColor: Color(0xFFFFE9E8),
+          backgroundColor: AppColors.redSoft,
           child: Icon(Icons.groups_2, color: _red),
         ),
         title: Text(group['title']?.toString() ?? 'Achat groupé'),
@@ -290,10 +291,10 @@ class _MyGroupCard extends StatelessWidget {
     final mine = group['my_status']?.toString() ?? '';
     final open = status == 'OPEN';
     final color = switch (status) {
-      'SUCCESS' => const Color(0xFF1FA83C),
+      'SUCCESS' => AppColors.green,
       'OPEN' => _red,
-      'FAILED' || 'CANCELLED' => const Color(0xFF8C8C8C),
-      _ => const Color(0xFFE08A00),
+      'FAILED' || 'CANCELLED' => AppColors.textMuted,
+      _ => AppColors.warning,
     };
     return Card(
       child: Padding(
@@ -336,7 +337,7 @@ class _MyGroupCard extends StatelessWidget {
                 padding: EdgeInsets.only(top: 4),
                 child: Text(
                   'Vous avez lancé ce groupe : partagez-le pour le compléter.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF8C8C8C)),
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
               ),
             const SizedBox(height: 8),

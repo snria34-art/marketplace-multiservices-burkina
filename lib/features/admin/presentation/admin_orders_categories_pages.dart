@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/orders/order_receipt_dialog.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -121,10 +122,10 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
                 child: Row(
                   children: [
                     _count('Aujourd’hui', 'today', Colors.black87),
-                    _count('À préparer', 'to_prepare', Colors.orange),
-                    _count('Attente livreur', 'waiting_courier', Colors.blue),
-                    _count('En livraison', 'in_transit', Colors.green),
-                    _count('Litiges', 'disputed', Colors.red),
+                    _count('À préparer', 'to_prepare', AppColors.warning),
+                    _count('Attente livreur', 'waiting_courier', AppColors.info),
+                    _count('En livraison', 'in_transit', AppColors.green),
+                    _count('Litiges', 'disputed', AppColors.danger),
                   ],
                 ),
               ),

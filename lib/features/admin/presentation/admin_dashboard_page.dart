@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 
 class AdminDashboardPage extends ConsumerStatefulWidget {
@@ -348,13 +349,13 @@ class _AdminDashboardPageState
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  _Metric('Utilisateurs', metrics['users']),
-                  _Metric('Vendeurs', metrics['sellers']),
-                  _Metric('Boutiques', metrics['shops']),
-                  _Metric('Produits actifs', metrics['active_products']),
-                  _Metric('Commandes', metrics['orders']),
-                  _Metric('Support ouvert', metrics['open_support']),
-                  _Metric('Fraudes à traiter', metrics['fraud_reports']),
+                  _Metric('Utilisateurs', metrics['users'], color: AppColors.greenSoft),
+                  _Metric('Vendeurs', metrics['sellers'], color: AppColors.yellowSoft),
+                  _Metric('Boutiques', metrics['shops'], color: AppColors.yellowSoft),
+                  _Metric('Produits actifs', metrics['active_products'], color: AppColors.greenSoft),
+                  _Metric('Commandes', metrics['orders'], color: AppColors.yellowSoft),
+                  _Metric('Support ouvert', metrics['open_support'], color: AppColors.redSoft),
+                  _Metric('Fraudes à traiter', metrics['fraud_reports'], color: AppColors.redSoft),
                 ],
               ),
               const SizedBox(height: 20),
@@ -598,10 +599,13 @@ class _AdminSnapshot {
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric(this.label, this.value);
+  const _Metric(this.label, this.value, {this.color});
 
   final String label;
   final dynamic value;
+
+  /// Fond pâle (rouge, jaune ou vert) ; texte foncé dessus.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -610,7 +614,7 @@ class _Metric extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        color: color ?? Theme.of(context).colorScheme.surfaceContainerHighest,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

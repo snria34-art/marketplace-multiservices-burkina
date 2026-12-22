@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import '../theme/app_colors.dart';
 
 /// Onglets de la barre principale : Accueil · Suivis · BONS · Messages · Moi.
 enum MainTab { home, follows, deals, messages, account }
@@ -10,7 +11,7 @@ class MainBottomBar extends StatelessWidget {
 
   final MainTab current;
 
-  static const red = Color(0xFFE5322D);
+  static const red = AppColors.red;
   static const _grey = Color(0xFF555555);
 
   void _go(BuildContext context, MainTab tab) {
@@ -58,7 +59,12 @@ class MainBottomBar extends StatelessWidget {
     return Material(
       color: Colors.white,
       elevation: 8,
-      child: SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Liseré rouge, jaune, vert au-dessus des onglets.
+          const FasoStripe(height: 3),
+          SafeArea(
         top: false,
         child: SizedBox(
           height: 62,
@@ -103,6 +109,8 @@ class MainBottomBar extends StatelessWidget {
             ],
           ),
         ),
+      ),
+        ],
       ),
     );
   }

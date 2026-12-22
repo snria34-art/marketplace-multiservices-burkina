@@ -25,6 +25,7 @@ import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
 import '../../catalog/data/review_tags.dart';
 import '../../catalog/presentation/widgets/rating_summary.dart' show StarRatingPicker;
+import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
@@ -901,7 +902,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Row(
                             children: [
-                              const Icon(Icons.schedule, size: 18, color: Color(0xFF1A9A3C)),
+                              const Icon(Icons.schedule, size: 18, color: AppColors.green),
                               const SizedBox(width: 6),
                               const Expanded(child: Text('Livraison souhaitée')),
                               Text(
@@ -1214,7 +1215,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               const Text(
                 'Cette fiche est conservée telle qu’elle était au moment de votre achat. '
                 'Elle sert de preuve en cas de litige.',
-                style: TextStyle(color: Color(0xFF8C8C8C)),
+                style: TextStyle(color: AppColors.textMuted),
               ),
               const SizedBox(height: 12),
               Center(
@@ -1639,7 +1640,7 @@ class _SnapshotImage extends StatelessWidget {
           width: size,
           height: size,
           color: const Color(0xFFEFEFEF),
-          child: const Icon(Icons.image_outlined, color: Color(0xFF8C8C8C)),
+          child: const Icon(Icons.image_outlined, color: AppColors.textMuted),
         );
     if (path == null || path!.isEmpty) return placeholder();
     return ClipRRect(
@@ -1662,6 +1663,26 @@ class _SnapshotImage extends StatelessWidget {
 }
 
 /// Bandeau d'état en haut de la commande (livrée, en route, annulée…).
+/// Couleurs du bandeau d'état d'une commande, comme un feu tricolore :
+/// vert = livrée, jaune = en attente, rouge = problème ; gris foncé = en route.
+/// Le texte est toujours lisible sur le fond (blanc, ou foncé sur le jaune).
+({Color background, Color foreground, IconData icon}) orderBannerLook(String status) {
+  switch (status) {
+    case 'DELIVERED':
+    case 'COMPLETED':
+      return (background: AppColors.green, foreground: Colors.white, icon: Icons.check_circle);
+    case 'IN_TRANSIT':
+    case 'PARTIALLY_FULFILLED':
+      return (background: AppColors.info, foreground: Colors.white, icon: Icons.local_shipping);
+    case 'CANCELLED':
+    case 'REFUNDED':
+    case 'DISPUTED':
+      return (background: AppColors.red, foreground: Colors.white, icon: Icons.error);
+    default:
+      return (background: AppColors.yellow, foreground: AppColors.onYellow, icon: Icons.schedule);
+  }
+}
+
 class _StatusBanner extends StatelessWidget {
   const _StatusBanner({required this.status, required this.label, this.address});
 
@@ -1669,48 +1690,31 @@ class _StatusBanner extends StatelessWidget {
   final String label;
   final String? address;
 
-  static ({Color color, IconData icon}) style(String status) {
-    switch (status) {
-      case 'DELIVERED':
-      case 'COMPLETED':
-        return (color: const Color(0xFF1A9A3C), icon: Icons.check_circle);
-      case 'IN_TRANSIT':
-      case 'PARTIALLY_FULFILLED':
-        return (color: const Color(0xFF1F6FEB), icon: Icons.local_shipping);
-      case 'CANCELLED':
-      case 'REFUNDED':
-      case 'DISPUTED':
-        return (color: const Color(0xFFE5322D), icon: Icons.error);
-      default:
-        return (color: const Color(0xFFE08A00), icon: Icons.schedule);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final look = style(status);
+    final look = orderBannerLook(status);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: look.color,
+        color: look.background,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          Icon(look.icon, color: Colors.white, size: 30),
+          Icon(look.icon, color: look.foreground, size: 30),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label,
-                    style: const TextStyle(
-                        color: Colors.white,
+                    style: TextStyle(
+                        color: look.foreground,
                         fontSize: 18,
                         fontWeight: FontWeight.w700)),
                 if ((address ?? '').isNotEmpty)
                   Text(address!,
-                      style: const TextStyle(color: Colors.white70),
+                      style: TextStyle(color: look.foreground),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis),
               ],

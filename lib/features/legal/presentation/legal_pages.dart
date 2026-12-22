@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
+import '../../../core/theme/app_colors.dart';
 
 class LegalTextPage extends StatelessWidget {
   const LegalTextPage({super.key, required this.title, required this.text});
@@ -64,7 +65,7 @@ class _PrivacySettingsPageState extends ConsumerState<PrivacySettingsPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(d, true),
             child: const Text('Demander la suppression'),
           ),
@@ -128,15 +129,15 @@ class _PrivacySettingsPageState extends ConsumerState<PrivacySettingsPage> {
               final r = snap.data;
               if (r != null && r['status'] == 'PENDING') {
                 return ListTile(
-                  leading: const Icon(Icons.hourglass_top, color: Colors.orange),
+                  leading: const Icon(Icons.hourglass_top, color: AppColors.warning),
                   title: const Text('Suppression demandée'),
                   subtitle: const Text('Votre demande est en cours de traitement.'),
                   trailing: TextButton(onPressed: _cancel, child: const Text('Annuler')),
                 );
               }
               return ListTile(
-                leading: const Icon(Icons.delete_forever_outlined, color: Colors.red),
-                title: const Text('Supprimer mon compte', style: TextStyle(color: Colors.red)),
+                leading: const Icon(Icons.delete_forever_outlined, color: AppColors.danger),
+                title: const Text('Supprimer mon compte', style: TextStyle(color: AppColors.danger)),
                 subtitle: r != null && r['status'] == 'REFUSED'
                     ? Text('Demande précédente reportée : ${r['admin_note'] ?? ''}')
                     : null,
@@ -238,7 +239,7 @@ class _AdminAccountDeletionsPageState extends ConsumerState<AdminAccountDeletion
                             style: const TextStyle(fontWeight: FontWeight.w700)),
                         if (r['reason'] != null) Text('Motif : ${r['reason']}'),
                         for (final b in (r['blockers'] as List? ?? const []))
-                          Text('• $b', style: const TextStyle(color: Colors.red)),
+                          Text('• $b', style: const TextStyle(color: AppColors.danger)),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [

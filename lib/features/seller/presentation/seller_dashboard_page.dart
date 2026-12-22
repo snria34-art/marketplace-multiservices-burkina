@@ -6,6 +6,7 @@ import '../../../core/security/personal_code.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/seller_repository.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 
 final sellerRepositoryProvider = Provider<SellerRepository?>((ref) {
@@ -219,18 +220,22 @@ class _SellerDashboardPageState
                             children: [
                               _Metric(
                                 label: 'Produits actifs',
+                                color: AppColors.yellowSoft,
                                 value: shop['active_products'],
                               ),
                               _Metric(
                                 label: 'Commandes en cours',
+                                color: AppColors.redSoft,
                                 value: shop['pending_orders'],
                               ),
                               _Metric(
                                 label: 'Commandes livrées',
+                                color: AppColors.greenSoft,
                                 value: shop['delivered_orders'],
                               ),
                               _Metric(
                                 label: 'Ventes',
+                                color: AppColors.yellowSoft,
                                 value: fcfaText(shop['gross_sales']),
                               ),
                             ],
@@ -257,10 +262,14 @@ class _Metric extends StatelessWidget {
   const _Metric({
     required this.label,
     required this.value,
+    this.color,
   });
 
   final String label;
   final dynamic value;
+
+  /// Fond pâle (rouge, jaune ou vert) ; texte foncé dessus.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -269,7 +278,7 @@ class _Metric extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        color: color ?? Theme.of(context).colorScheme.surfaceContainerHighest,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/widgets/account_session_action_button.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Paramètres du compte. La déconnexion est ici, en bas de page.
 class SettingsPage extends ConsumerWidget {
@@ -128,7 +129,7 @@ class _EndDayTileState extends ConsumerState<_EndDayTile> {
         return Material(
           color: Colors.white,
           child: ListTile(
-            leading: const Icon(Icons.logout, color: Color(0xFFE5322D)),
+            leading: const Icon(Icons.logout, color: AppColors.red),
             title: const Text('Terminer ma journée'),
             subtitle: const Text('Enregistre votre heure de départ'),
             onTap: _endDay,

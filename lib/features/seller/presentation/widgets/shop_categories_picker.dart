@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_colors.dart';
 
 /// Écran où la boutique choisit les catégories dans lesquelles elle vend.
 /// Rend l'ensemble choisi, ou null si la personne ferme sans enregistrer.
@@ -217,20 +218,20 @@ class ExactWeightWarning extends StatelessWidget {
       margin: margin,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF4E5),
-        border: Border.all(color: const Color(0xFFF5A623)),
+        color: AppColors.yellowSoft,
+        border: Border.all(color: AppColors.star),
         borderRadius: BorderRadius.circular(8),
       ),
       child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.scale_outlined, color: Color(0xFFB26A00)),
+          Icon(Icons.scale_outlined, color: AppColors.yellowText),
           SizedBox(width: 10),
           Expanded(
             child: Text(
               'Poids exact obligatoire : pesez l’article et indiquez son poids réel. '
               'Un poids faux trompe le client, et l’équipe peut retirer l’article.',
-              style: TextStyle(color: Color(0xFF6B4100)),
+              style: TextStyle(color: AppColors.yellowText),
             ),
           ),
         ],

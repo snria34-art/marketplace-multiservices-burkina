@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../data/transport_agent_repository.dart';
 import '../transport_agent_labels.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Côté client : mes courses de taxi, mon fret, mes colis et mes locations,
 /// avec l'agent, sa position, les devis, l'annulation et la note.
@@ -221,7 +222,7 @@ class _RatingDialogState extends State<_RatingDialog> {
               for (var i = 1; i <= 5; i++)
                 IconButton(
                   onPressed: () => setState(() => _rating = i),
-                  icon: Icon(i <= _rating ? Icons.star : Icons.star_border, color: const Color(0xFFF5B800)),
+                  icon: Icon(i <= _rating ? Icons.star : Icons.star_border, color: AppColors.star),
                 ),
             ],
           ),

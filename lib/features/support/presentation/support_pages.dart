@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 const supportCategories = <String, String>{
   'COMMANDE': 'Ma commande',
@@ -298,7 +299,7 @@ class _SupportThreadPageState extends ConsumerState<SupportThreadPage> {
                           padding: const EdgeInsets.all(10),
                           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
                           decoration: BoxDecoration(
-                            color: m['author'] == 'Support' ? const Color(0xFFFFF3CD) : const Color(0xFFDCF8C6),
+                            color: m['author'] == 'Support' ? AppColors.yellowSoft : AppColors.greenSoft,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(

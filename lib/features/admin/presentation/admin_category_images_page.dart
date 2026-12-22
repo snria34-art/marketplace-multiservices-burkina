@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/category_visuals.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Administration → Photos des catégories : une photo par rayon (onglet
 /// « Recommandés ») et par catégorie (grille de chaque rayon), comme sur
@@ -69,7 +70,7 @@ class _AdminCategoryImagesPageState
             ),
             if (hasImage)
               ListTile(
-                leading: const Icon(Icons.delete_outline, color: Colors.red),
+                leading: const Icon(Icons.delete_outline, color: AppColors.danger),
                 title: const Text('Retirer la photo'),
                 onTap: () => Navigator.pop(sheetContext, 'remove'),
               ),
@@ -157,7 +158,7 @@ class _AdminCategoryImagesPageState
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: hasImage
-                        ? const Color(0xFF1FA83C)
+                        ? AppColors.green
                         : const Color(0xFFDDDDDD),
                   ),
                 ),
@@ -211,7 +212,7 @@ class _AdminCategoryImagesPageState
             padding: const EdgeInsets.all(12),
             children: [
               Card(
-                color: const Color(0xFFFFF8E1),
+                color: AppColors.yellowSoft,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(

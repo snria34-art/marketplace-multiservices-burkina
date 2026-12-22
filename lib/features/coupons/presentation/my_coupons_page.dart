@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Mes coupons : coupons reçus (privés) et coupons de la plateforme.
 /// Un appui copie le code, à saisir au paiement.
@@ -99,7 +100,7 @@ class _MyCouponsPageState extends ConsumerState<MyCouponsPage> {
                           Container(
                             width: 104,
                             height: 96,
-                            color: const Color(0xFFE5322D),
+                            color: AppColors.red,
                             alignment: Alignment.center,
                             child: Text(
                               _amount(c),
@@ -134,7 +135,7 @@ class _MyCouponsPageState extends ConsumerState<MyCouponsPage> {
                           if (usable)
                             const Padding(
                               padding: EdgeInsets.only(right: 12),
-                              child: Icon(Icons.copy, color: Color(0xFFE5322D)),
+                              child: Icon(Icons.copy, color: AppColors.red),
                             ),
                         ],
                       ),

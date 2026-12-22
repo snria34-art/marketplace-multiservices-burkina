@@ -4,6 +4,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_colors.dart';
 
 /// Texte affiché quand personne n'a encore noté.
 const String noReviewsLabel = 'Pas encore d’avis';
@@ -60,7 +61,7 @@ class RatingSummary extends StatelessWidget {
     super.key,
     required this.rating,
     required this.count,
-    this.color = const Color(0xFFE5322D),
+    this.color = AppColors.red,
     this.size = 15,
     this.textStyle,
   });
@@ -117,7 +118,7 @@ class StarRatingPicker extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.size = 34,
-    this.color = const Color(0xFFF5A623),
+    this.color = AppColors.star,
   });
 
   final int? value;

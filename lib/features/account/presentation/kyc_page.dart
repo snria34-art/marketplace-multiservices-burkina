@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Les trois photos demandées, toujours prises avec l'appareil photo du
 /// téléphone (pas d'import depuis la galerie) : recto, verso, visage.
@@ -157,7 +158,7 @@ class _KycPageState extends ConsumerState<KycPage> {
               children: [
                 Card(
                   child: ListTile(
-                    leading: const Icon(Icons.verified_user_outlined, color: Color(0xFFE5322D)),
+                    leading: const Icon(Icons.verified_user_outlined, color: AppColors.red),
                     title: Text(kycStatusLabel(status)),
                     subtitle: Text(_current?['reason'] != null
                         ? 'Motif : ${_current!['reason']}'
@@ -259,7 +260,7 @@ class _ShotTile extends StatelessWidget {
                 ),
               ),
               Icon(taken ? Icons.check_circle : Icons.photo_camera,
-                  color: taken ? const Color(0xFF1FA83C) : const Color(0xFFE5322D)),
+                  color: taken ? AppColors.green : AppColors.red),
             ],
           ),
         ),

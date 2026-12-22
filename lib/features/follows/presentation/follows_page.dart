@@ -9,6 +9,7 @@ import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/follows_repository.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/theme/app_colors.dart';
 
 final followsRepositoryProvider = Provider<FollowsRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -236,7 +237,7 @@ class FollowsPage extends ConsumerStatefulWidget {
 }
 
 class _FollowsPageState extends ConsumerState<FollowsPage> {
-  static const _red = Color(0xFFE5322D);
+  static const _red = AppColors.red;
   late Future<List<ShopShowcase>> _future = _load();
   final Set<String> _followed = {};
   final Set<String> _busy = {};
@@ -400,7 +401,7 @@ class _ShopShowcaseCard extends ConsumerWidget {
   final bool busy;
   final VoidCallback onFollow;
 
-  static const _red = Color(0xFFE5322D);
+  static const _red = AppColors.red;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -425,7 +426,7 @@ class _ShopShowcaseCard extends ConsumerWidget {
                   clipBehavior: Clip.antiAlias,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFEDEC),
+                    color: AppColors.redSoft,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: const Color(0xFFEEEEEE)),
                   ),
@@ -516,14 +517,14 @@ class _ShopShowcaseCard extends ConsumerWidget {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: i < 3 ? const Color(0xFFFFD54F) : const Color(0xFFE0E0E0),
+                                color: i < 3 ? AppColors.yellow : const Color(0xFFE0E0E0),
                                 borderRadius: const BorderRadius.vertical(
                                     bottom: Radius.circular(6)),
                               ),
                               child: Text('${i + 1}',
                                   style: TextStyle(
                                       fontWeight: FontWeight.w800,
-                                      color: i < 3 ? const Color(0xFF8D6E00) : const Color(0xFF616161))),
+                                      color: i < 3 ? AppColors.yellowText : const Color(0xFF616161))),
                             ),
                           ),
                         ],

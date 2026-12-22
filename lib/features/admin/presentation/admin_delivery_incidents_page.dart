@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../courier/presentation/courier_labels.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Décisions possibles de l'équipe pour une livraison impossible.
 const incidentResolutions = {
@@ -158,7 +159,7 @@ class _AdminDeliveryIncidentsPageState
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
-                            color: open ? const Color(0xFFE5322D) : null,
+                            color: open ? AppColors.red : null,
                           ),
                         ),
                         Text(
@@ -203,7 +204,7 @@ class _AdminDeliveryIncidentsPageState
                           Text(
                             'Traité : ${incidentResolutions[r['resolution']] ?? r['resolution']} · ${courierDate(r['handled_at'])}'
                             '${(r['handled_note']?.toString() ?? '').isEmpty ? '' : '\n${r['handled_note']}'}',
-                            style: const TextStyle(color: Color(0xFF1A9A3C)),
+                            style: const TextStyle(color: AppColors.green),
                           ),
                       ],
                     ),

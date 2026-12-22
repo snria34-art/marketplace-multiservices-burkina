@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
+import '../../../../core/theme/app_colors.dart';
 
 /// Colis non livrés que le livreur a rapportés : la boutique confirme les avoir reçus.
 class ReturnedPackagesCard extends ConsumerStatefulWidget {
@@ -72,7 +73,7 @@ class _ReturnedPackagesCardState extends ConsumerState<ReturnedPackagesCard> {
         final rows = snapshot.data ?? const <Map<String, dynamic>>[];
         if (rows.isEmpty) return const SizedBox.shrink();
         return Card(
-          color: const Color(0xFFFDECEA),
+          color: AppColors.dangerSoft,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(

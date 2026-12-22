@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 const disputeStatusLabels = {
   'OPEN': 'Ouvert',
@@ -145,9 +146,9 @@ class _DisputeThreadPageState extends ConsumerState<DisputeThreadPage> {
                           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
                           decoration: BoxDecoration(
                             color: author(m) == 'Administration'
-                                ? const Color(0xFFFFF3CD)
+                                ? AppColors.yellowSoft
                                 : m['sender_id'] == me
-                                    ? const Color(0xFFDCF8C6)
+                                    ? AppColors.greenSoft
                                     : const Color(0xFFF1F1F1),
                             borderRadius: BorderRadius.circular(12),
                           ),

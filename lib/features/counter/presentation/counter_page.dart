@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
+import '../../../core/theme/app_colors.dart';
 
 String _f(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -234,7 +235,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () => Navigator.pop(sheet, 'OUT'),
-                        icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                        icon: const Icon(Icons.remove_circle_outline, color: AppColors.danger),
                         label: const Text('Sortie'),
                       ),
                     ),
@@ -242,7 +243,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () => Navigator.pop(sheet, 'IN'),
-                        icon: const Icon(Icons.add_circle_outline, color: Colors.green),
+                        icon: const Icon(Icons.add_circle_outline, color: AppColors.green),
                         label: const Text('Entrée'),
                       ),
                     ),
@@ -264,7 +265,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                           dense: true,
                           leading: Icon(
                             m['kind'] == 'IN' ? Icons.south_west : Icons.north_east,
-                            color: m['kind'] == 'IN' ? Colors.green : Colors.red,
+                            color: m['kind'] == 'IN' ? AppColors.green : AppColors.danger,
                           ),
                           title: Text('${m['reason']}'),
                           trailing: Text(
@@ -468,7 +469,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
             if (canVoid)
               TextButton(
                 onPressed: () => Navigator.pop(d, 'void'),
-                child: const Text('Annuler la vente', style: TextStyle(color: Colors.red)),
+                child: const Text('Annuler la vente', style: TextStyle(color: AppColors.danger)),
               ),
             TextButton(onPressed: () => Navigator.pop(d, 'copy'), child: const Text('Copier')),
             FilledButton(onPressed: () => Navigator.pop(d), child: const Text('Fermer')),
@@ -572,7 +573,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                       Column(
                         children: [
                           Material(
-                            color: session == null ? const Color(0xFFFFF3E0) : const Color(0xFFE8F5E9),
+                            color: session == null ? AppColors.yellowSoft : AppColors.greenSoft,
                             child: ListTile(
                               leading: Icon(session == null ? Icons.lock_outline : Icons.point_of_sale),
                               title: Text(session == null
@@ -760,7 +761,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                                   ' · ${DateTime.tryParse('${s['created_at']}')?.toLocal().toString().substring(11, 16) ?? ''}',
                                 ),
                                 trailing: s['status'] == 'VOIDED'
-                                    ? const Text('Annulée', style: TextStyle(color: Colors.red))
+                                    ? const Text('Annulée', style: TextStyle(color: AppColors.danger))
                                     : const Icon(Icons.receipt_long_outlined),
                                 onTap: () => _openSale(s),
                               ),

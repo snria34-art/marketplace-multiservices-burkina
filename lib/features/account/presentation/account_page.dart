@@ -10,17 +10,18 @@ import '../../../core/widgets/main_bottom_bar.dart';
 import '../../../core/status/feature_flags.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../checkout/presentation/orders_page.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Couleurs de l'écran « Moi » : rouge, jaune et vert (mêmes valeurs que la
 /// palette de l'App en préparation, pour passer sur `AppColors` sans rien
 /// changer à l'écran).
 abstract final class _MoiColors {
-  static const red = Color(0xFFCE1126);
-  static const redSoft = Color(0xFFFDECEE);
-  static const green = Color(0xFF00843D);
-  static const yellowText = Color(0xFF8A6500);
-  static const ink = Color(0xFF1A1A1A);
-  static const muted = Color(0xFF6B6B6B);
+  static const red = AppColors.red;
+  static const redSoft = AppColors.redSoft;
+  static const green = AppColors.green;
+  static const yellowText = AppColors.yellowText;
+  static const ink = AppColors.ink;
+  static const muted = AppColors.textMuted;
   static const background = Color(0xFFF4F4F4);
 }
 
@@ -797,7 +798,7 @@ class _StaffInvitationCardState extends ConsumerState<_StaffInvitationCard> {
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: Card(
-        color: const Color(0xFFEAF7EC),
+        color: AppColors.greenSoft,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -869,10 +870,10 @@ class _AgentEntryState extends ConsumerState<_AgentEntry> {
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: Material(
-            color: const Color(0xFFEAF1FD),
+            color: AppColors.greenSoft,
             borderRadius: BorderRadius.circular(12),
             child: ListTile(
-              leading: const Icon(Icons.badge, color: Color(0xFF1E6FD9)),
+              leading: const Icon(Icons.badge, color: AppColors.green),
               title: Text('Espace agent · ${ctx['seller_name']}'),
               subtitle: Text('$role · commandes et stock'),
               trailing: const Icon(Icons.chevron_right),

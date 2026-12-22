@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Coupons plateforme : la remise est payée par la plateforme (charge),
 /// utilisable dans toutes les boutiques.
@@ -312,7 +313,7 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
               children: [
                 const Card(
-                  color: Color(0xFFFFF7E0),
+                  color: AppColors.yellowSoft,
                   child: Padding(
                     padding: EdgeInsets.all(12),
                     child: Text(
@@ -496,7 +497,7 @@ class _CouponFormState extends State<_CouponForm> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
               ),
             const SizedBox(height: 12),
             const Text('Chaque client ne peut utiliser un coupon qu’une fois.',

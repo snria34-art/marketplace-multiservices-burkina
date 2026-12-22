@@ -8,6 +8,7 @@ import '../../catalog/presentation/widgets/rating_summary.dart';
 import '../../follows/presentation/follows_page.dart'
     show followsRepositoryProvider;
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
+import '../../../core/theme/app_colors.dart';
 
 /// Page publique d'une boutique : présentation, produits, suivre, écrire.
 /// Aucun numéro de téléphone n'est affiché : on écrit à la boutique par la
@@ -420,7 +421,7 @@ class _ShopHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const red = Color(0xFFE5322D);
+    const red = AppColors.red;
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
@@ -457,7 +458,7 @@ class _ShopHeader extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          fontSize: 12.5, color: Color(0xFF8A5A2B)),
+                          fontSize: 12.5, color: AppColors.yellowText),
                     ),
                     const SizedBox(height: 3),
                     RatingSummary(
@@ -512,7 +513,7 @@ class _ShopHeader extends StatelessWidget {
               children: [
                 Icon(verified ? Icons.verified_user : Icons.storefront_outlined,
                     size: 18,
-                    color: verified ? const Color(0xFF1FA83C) : const Color(0xFF8C8C8C)),
+                    color: verified ? AppColors.green : AppColors.textMuted),
                 const SizedBox(width: 6),
                 Text(verified ? 'Boutique vérifiée' : 'Boutique',
                     style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -540,7 +541,7 @@ class _ShopHeader extends StatelessWidget {
                         color: const Color(0xFFEAF6EC),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text(t, style: const TextStyle(fontSize: 11.5, color: Color(0xFF1B6B2D))),
+                      child: Text(t, style: const TextStyle(fontSize: 11.5, color: AppColors.greenDark)),
                     ),
                 ],
               ),
@@ -551,7 +552,7 @@ class _ShopHeader extends StatelessWidget {
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF4D6),
+                color: AppColors.yellowSoft,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text('🌴 $vacation', style: const TextStyle(fontSize: 12.5)),
@@ -590,10 +591,10 @@ class _ShopOffers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const red = Color(0xFFE5322D);
+    const red = AppColors.red;
     return Container(
       margin: const EdgeInsets.only(top: 8),
-      color: const Color(0xFFFFF1F1),
+      color: AppColors.redSoft,
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -707,13 +708,13 @@ class _ShopTabs extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: active ? FontWeight.w800 : FontWeight.w400,
-                        color: active ? const Color(0xFFE5322D) : const Color(0xFF222222),
+                        color: active ? AppColors.red : const Color(0xFF222222),
                       )),
                   const SizedBox(height: 4),
                   Container(
                     height: 3,
                     width: active ? 26 : 0,
-                    color: const Color(0xFFE5322D),
+                    color: AppColors.red,
                   ),
                 ],
               ),
@@ -758,7 +759,7 @@ class _ShopReviews extends StatelessWidget {
                     children: [
                       for (var i = 0; i < 5; i++)
                         Icon(i < _n(r['rating']).round() ? Icons.star : Icons.star_border,
-                            size: 15, color: const Color(0xFFE5322D)),
+                            size: 15, color: AppColors.red),
                     ],
                   ),
                   subtitle: Text('${r['body'] ?? ''}'),

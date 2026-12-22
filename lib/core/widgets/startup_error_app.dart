@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 /// Écran affiché si l'App ne peut pas démarrer (configuration absente,
 /// initialisation impossible). Remplace une fermeture brutale.
@@ -20,7 +21,7 @@ class StartupErrorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.green),
+      theme: AppTheme.light(),
       home: Scaffold(
         body: SafeArea(
           child: Center(

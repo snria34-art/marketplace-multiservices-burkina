@@ -6,8 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../delivery/delivery_qr.dart';
 import '../../delivery/qr_code_view.dart';
+import '../../../core/theme/app_colors.dart';
 
-const _green = Color(0xFF1FA83C);
+const _green = AppColors.green;
 
 /// Code QR de livraison du client : apparaît quand le colis est en route avec un
 /// livreur (ou arrivé au point relais). Il change toutes les 10 minutes, ne sert
@@ -229,7 +230,7 @@ class DeliveryQrTicketCard extends StatelessWidget {
     final expired = remaining == Duration.zero;
     final who = ticket.atRelay ? 'au point relais' : 'au livreur';
     return Card(
-      color: const Color(0xFFEAF7EE),
+      color: AppColors.greenSoft,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
         child: Column(
@@ -265,7 +266,7 @@ class DeliveryQrTicketCard extends StatelessWidget {
                   ? 'Code expiré : actualisez pour en avoir un nouveau.'
                   : 'Valable encore ${formatDeliveryQrRemaining(remaining)}, il se renouvelle tout seul',
               style: TextStyle(
-                color: expired ? const Color(0xFFB3261E) : const Color(0xFF44524A),
+                color: expired ? AppColors.danger : const Color(0xFF44524A),
                 fontSize: 13,
               ),
               textAlign: TextAlign.center,

@@ -11,6 +11,7 @@ import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../transport_agents/presentation/transport_agent_signup_dialog.dart';
 import '../../transport_agents/transport_agent_labels.dart';
 import 'kyc_page.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Devenir fournisseur ou livreur : demande + pièce d'identité, puis validation
 /// par l'administration. Les vendeurs sont ajoutés par le fournisseur lui-même.
@@ -47,7 +48,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
       contentPadding: EdgeInsets.zero,
       leading: Icon(
         status == 'APPROVED' ? Icons.verified : Icons.badge_outlined,
-        color: status == 'APPROVED' ? const Color(0xFF1FA83C) : const Color(0xFFE5322D),
+        color: status == 'APPROVED' ? AppColors.green : AppColors.red,
       ),
       title: Text('Pièce d’identité : ${kycStatusLabel(status)}'),
       subtitle: done ? null : const Text('Obligatoire : recto, verso et photo du visage.'),
@@ -193,7 +194,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
           children: [
             const ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.local_taxi, color: Color(0xFFE5322D)),
+              leading: Icon(Icons.local_taxi, color: AppColors.red),
               title: Text('Transport et dépannage', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text('Taxi, compagnie de bus, fret, colis, location de véhicules ou mécanicien. '
                   'Les clients vous paient directement.'),
@@ -235,7 +236,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
       contentPadding: EdgeInsets.zero,
       leading: Icon(
         done ? Icons.two_wheeler : Icons.add_a_photo_outlined,
-        color: done ? const Color(0xFF1FA83C) : const Color(0xFFE5322D),
+        color: done ? AppColors.green : AppColors.red,
       ),
       title: Text(done ? 'Véhicule : $plate' : 'Véhicule : à compléter'),
       subtitle: done ? null : const Text('Obligatoire : numéro de plaque et photo du véhicule.'),
@@ -283,7 +284,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                     children: [
                       const ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.storefront, color: Color(0xFFE5322D)),
+                        leading: Icon(Icons.storefront, color: AppColors.red),
                         title: Text('Devenir fournisseur',
                             style: TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text('Votre boutique, vos produits, l’encaissement Mobile Money. '
@@ -335,7 +336,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                     children: [
                       const ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.delivery_dining, color: Color(0xFFE5322D)),
+                        leading: Icon(Icons.delivery_dining, color: AppColors.red),
                         title: Text('Livrer des colis',
                             style: TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text('Prenez des missions près de chez vous, payé par livraison.'),
@@ -516,7 +517,7 @@ class _VehicleDialogState extends State<_VehicleDialog> {
             OutlinedButton.icon(
               onPressed: _take,
               icon: Icon(_photo == null ? Icons.photo_camera_outlined : Icons.check_circle,
-                  color: _photo == null ? null : const Color(0xFF1FA83C)),
+                  color: _photo == null ? null : AppColors.green),
               label: Text(_photo == null
                   ? 'Photo du véhicule (plaque visible)'
                   : 'Photo prise : la reprendre'),

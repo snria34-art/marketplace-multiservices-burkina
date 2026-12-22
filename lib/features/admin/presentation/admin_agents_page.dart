@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Titre lisible d'une anomalie : « 3 · Commandes payées sans paiement réussi ».
 String agentFindingLine(Map<String, dynamic> finding) =>
@@ -121,7 +122,7 @@ class _AdminAgentsPageState extends ConsumerState<AdminAgentsPage> {
                       : status == 'ALERT'
                           ? Icons.warning_amber_rounded
                           : Icons.verified_outlined,
-                  color: status == 'ALERT' ? const Color(0xFFE5322D) : null,
+                  color: status == 'ALERT' ? AppColors.red : null,
                 ),
                 const SizedBox(width: 8),
                 Expanded(

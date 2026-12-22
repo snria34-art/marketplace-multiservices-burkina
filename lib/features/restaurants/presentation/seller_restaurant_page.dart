@@ -6,6 +6,7 @@ import '../../../core/providers/repository_providers.dart';
 import 'option_editor.dart';
 
 import 'restaurants_page.dart' show restaurantRepositoryProvider;
+import '../../../core/theme/app_colors.dart';
 
 /// Espace restaurant du vendeur : restaurant, menus, plats et ingrédients.
 /// Chaque plat est un produit de la boutique (prix, photos, description) ;
@@ -462,7 +463,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                 TextSpan(
                   text: selectionBadge('${group['selection_type']}', int.tryParse('${group['min']}') ?? 0,
                       int.tryParse('${group['max']}') ?? 1),
-                  style: const TextStyle(color: Color(0xFFE5322D), fontSize: 12),
+                  style: const TextStyle(color: AppColors.red, fontSize: 12),
                 ),
               ])),
             ),
@@ -558,7 +559,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                     avatar: Text(foodEmoji(n)),
                     label: Text(byName[n]! ? '$n · épuisé' : n),
                     selected: byName[n]!,
-                    selectedColor: const Color(0xFFFFE0E0),
+                    selectedColor: AppColors.redSoft,
                     onSelected: _busy ? null : (v) => _setSoldOut(n, v),
                   ),
               ],
@@ -748,15 +749,15 @@ class IngredientTile extends StatelessWidget {
         child: Container(
           width: 84,
           decoration: BoxDecoration(
-            border: Border.all(color: isAdd ? const Color(0xFFE5322D) : const Color(0xFFE6E6E6)),
+            border: Border.all(color: isAdd ? AppColors.red : const Color(0xFFE6E6E6)),
             borderRadius: BorderRadius.circular(10),
             color: soldOut ? const Color(0xFFF2F2F2) : Colors.white,
           ),
           child: isAdd
               ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.add_a_photo_outlined, color: Color(0xFFE5322D)),
+                  Icon(Icons.add_a_photo_outlined, color: AppColors.red),
                   SizedBox(height: 4),
-                  Text('Ajouter', style: TextStyle(color: Color(0xFFE5322D), fontSize: 12)),
+                  Text('Ajouter', style: TextStyle(color: AppColors.red, fontSize: 12)),
                 ])
               : Column(children: [
                   Expanded(
@@ -780,7 +781,7 @@ class IngredientTile extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: soldOut ? Colors.black45 : const Color(0xFFE5322D),
+                          color: soldOut ? Colors.black45 : AppColors.red,
                         ),
                       ),
                     ]),

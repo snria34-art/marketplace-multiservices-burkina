@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Statistiques : ventes, commandes, nouveaux clients et commissions par jour.
 class AdminStatsPage extends ConsumerStatefulWidget {
@@ -124,7 +125,7 @@ class _AdminStatsPageState extends ConsumerState<AdminStatsPage> {
                               margin: const EdgeInsets.symmetric(horizontal: 1),
                               height: maxV == 0 ? 2 : 2 + 170 * values[i] / maxV,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2E7D32),
+                                color: AppColors.green,
                                 borderRadius: BorderRadius.circular(2),
                               ),
                             ),

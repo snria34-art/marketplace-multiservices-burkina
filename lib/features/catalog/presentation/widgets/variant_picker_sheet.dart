@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
+import '../../../../core/theme/app_colors.dart';
 
-const _red = Color(0xFFE5322D);
-const _orange = Color(0xFFFF6A00);
+const _red = AppColors.red;
+const _accent = AppColors.red;
 
 String _fcfa(num v) {
   final s = v.round().toString();
@@ -203,7 +204,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
         height: size,
         color: const Color(0xFFF4F4F4),
         child: url == null
-            ? const Icon(Icons.inventory_2_outlined, color: Color(0xFF8C8C8C))
+            ? const Icon(Icons.inventory_2_outlined, color: AppColors.textMuted)
             : Image.network(url, fit: BoxFit.cover,
                 // Dans la grille, la taille est « infinie » (toute la case) :
                 // pas de taille de cache, sinon (infini × 4).round() fait planter.
@@ -251,7 +252,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                       ),
                     ),
                     Text('$_minOrder minimum',
-                        style: const TextStyle(color: Color(0xFF8C8C8C))),
+                        style: const TextStyle(color: AppColors.textMuted)),
                   ],
                 ),
               ),
@@ -275,7 +276,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: _totalQty >= (int.tryParse('${t['min_qty']}') ?? 0)
-                          ? const Color(0xFFFFE9E8)
+                          ? AppColors.redSoft
                           : const Color(0xFFF4F4F4),
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -335,7 +336,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
             decoration: BoxDecoration(
               color: const Color(0xFFF7F7F7),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: isSel ? _orange : Colors.transparent, width: 2),
+              border: Border.all(color: isSel ? _accent : Colors.transparent, width: 2),
             ),
             child: Column(
               children: [
@@ -394,8 +395,8 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       decoration: const BoxDecoration(
-        color: Color(0xFFFFF7F2),
-        border: Border(left: BorderSide(color: _orange, width: 4)),
+        color: AppColors.yellowSoft,
+        border: Border(left: BorderSide(color: _accent, width: 4)),
       ),
       child: _row(v, withImage: false),
     );
@@ -420,7 +421,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 Text(
                   '${_fcfa(_unit(v))}${stock == null ? '' : '  •  Stock $stock'}',
-                  style: const TextStyle(color: Color(0xFF8C8C8C), fontSize: 13),
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
                 ),
               ],
             ),
@@ -473,14 +474,14 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                   Text(
                     '$_totalQty choisi(s)${pct > 0 ? ' • remise −$pct %' : ''}'
                     '${_totalQty > 0 && _totalQty < _minOrder ? ' • minimum $_minOrder' : ''}',
-                    style: const TextStyle(color: Color(0xFF8C8C8C), fontSize: 12),
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                   ),
                 ],
               ),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: _orange,
+                backgroundColor: _accent,
                 padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
               ),
               onPressed: _busy || _totalQty == 0 ? null : _submit,

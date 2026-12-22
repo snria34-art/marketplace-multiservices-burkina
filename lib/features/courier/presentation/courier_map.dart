@@ -1,6 +1,7 @@
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Nature d'un point sur la carte du livreur.
 enum CourierPointKind { shop, client }
@@ -71,9 +72,9 @@ String distanceLabel(LatLng from, LatLng to) {
   return '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
 }
 
-const _shopColor = Color(0xFFEF6C00);
-const _clientColor = Color(0xFFD32F2F);
-const _meColor = Color(0xFF1565C0);
+const _shopColor = AppColors.warning;
+const _clientColor = AppColors.danger;
+const _meColor = AppColors.green;
 
 /// Carte des missions : livreur en bleu, boutiques en orange, clients en rouge.
 class CourierMapCard extends StatefulWidget {

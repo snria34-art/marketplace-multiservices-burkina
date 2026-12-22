@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../account/presentation/kyc_page.dart' show kycIdTypes, kycStatusLabel;
+import '../../../core/theme/app_colors.dart';
 import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../transport_agents/transport_agent_labels.dart';
 
@@ -216,7 +217,7 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
                       ),
                       IconButton(
                         tooltip: 'Valider',
-                        icon: const Icon(Icons.check, color: Color(0xFF1FA83C)),
+                        icon: const Icon(Icons.check, color: AppColors.green),
                         onPressed: () => _decide(
                           fn: 'admin_review_courier',
                           params: {'p_user_id': c['user_id']},
@@ -265,7 +266,7 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
                       ),
                       IconButton(
                         tooltip: 'Valider',
-                        icon: const Icon(Icons.check, color: Color(0xFF1FA83C)),
+                        icon: const Icon(Icons.check, color: AppColors.green),
                         onPressed: () => _decide(
                           fn: 'admin_review_transport_agent',
                           params: {'p_application_id': a['id']},

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
 import '../../../../core/security/personal_code.dart';
+import '../../../../core/theme/app_colors.dart';
 
 /// Boutons d'avancement d'une sous-commande (propriétaire ou agent).
 /// Le serveur décide qui a le droit : un agent sans droit reçoit un refus clair.
@@ -115,13 +116,13 @@ class _OrderGroupActionsState extends ConsumerState<OrderGroupActions> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: _busy
-          ? const LinearProgressIndicator(color: Color(0xFFE5322D))
+          ? const LinearProgressIndicator(color: AppColors.red)
           : Wrap(spacing: 8, runSpacing: 8, children: buttons),
     );
   }
 
   Widget _primary(String label, VoidCallback onTap) => FilledButton(
-        style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE5322D)),
+        style: FilledButton.styleFrom(backgroundColor: AppColors.red),
         onPressed: onTap,
         child: Text(label),
       );

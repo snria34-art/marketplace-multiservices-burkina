@@ -8,6 +8,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Page « BONS » : raccourcis, coupons du client, classement des baisses de
 /// prix, ventes flash, réductions des boutiques, puis fil de produits.
@@ -110,14 +111,14 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
         },
         child: CustomScrollView(
           slivers: [
-            // ---- En-tête rose
+            // ---- En-tête rouge (texte blanc et jaune)
             SliverToBoxAdapter(
               child: Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFFE5322D), Color(0xFFB71C1C)],
+                    colors: [AppColors.red, AppColors.redDark],
                   ),
                 ),
                 padding: EdgeInsets.fromLTRB(
@@ -128,7 +129,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                     Text(
                       'Réductions du jour',
                       style: TextStyle(
-                        color: Color(0xFFFFE082),
+                        color: AppColors.yellow,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                       ),
@@ -147,7 +148,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                     SizedBox(height: 6),
                     Text(
                       'Coupons, ventes flash et baisses de prix des boutiques.',
-                      style: TextStyle(color: Color(0xFFFFEBEE)),
+                      style: TextStyle(color: Colors.white),
                     ),
                   ],
                 ),
@@ -201,7 +202,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                         const Text(
                           'Bons des boutiques',
                           style: TextStyle(
-                            color: Color(0xFFE5322D),
+                            color: AppColors.red,
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                           ),
@@ -222,9 +223,9 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                                 width: 150,
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF4E5),
+                                  color: AppColors.yellowSoft,
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFFF5D7A8)),
+                                  border: Border.all(color: AppColors.yellow),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,7 +235,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                                       style: const TextStyle(
                                         fontSize: 26,
                                         fontWeight: FontWeight.w900,
-                                        color: Color(0xFFE5322D),
+                                        color: AppColors.red,
                                       ),
                                     ),
                                     Text(
@@ -253,7 +254,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
                                     Text(
                                       _until(p['ends_at']),
                                       style: const TextStyle(
-                                          fontSize: 12, color: Color(0xFFE5322D)),
+                                          fontSize: 12, color: AppColors.red),
                                     ),
                                   ],
                                 ),
@@ -292,7 +293,7 @@ class _Shortcuts extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 3),
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF8E1),
+              color: AppColors.yellowSoft,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
@@ -300,19 +301,19 @@ class _Shortcuts extends StatelessWidget {
               children: [
                 Text(big,
                     style: const TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFFE5322D))),
+                        fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.red)),
                 const SizedBox(height: 4),
                 Text(label,
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontSize: 11.5, height: 1.15, fontWeight: FontWeight.w700, color: Color(0xFF8A1C14))),
+                        fontSize: 11.5, height: 1.15, fontWeight: FontWeight.w700, color: AppColors.redDark)),
                 if (badge != null)
                   Container(
                     margin: const EdgeInsets.only(top: 4),
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE5322D),
+                      color: AppColors.red,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(badge,
@@ -366,7 +367,7 @@ class _ProductStrip extends ConsumerWidget {
   final String subtitle;
   final bool ranked;
 
-  static const _red = Color(0xFFE5322D);
+  static const _red = AppColors.red;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -446,7 +447,7 @@ class _ProductStrip extends ConsumerWidget {
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                                       decoration: const BoxDecoration(
-                                        color: Color(0xFFFFD54F),
+                                        color: AppColors.yellow,
                                         borderRadius: BorderRadius.only(
                                           topRight: Radius.circular(8),
                                           bottomLeft: Radius.circular(8),
@@ -455,7 +456,7 @@ class _ProductStrip extends ConsumerWidget {
                                       child: Text(rankLabel(i + 1),
                                           style: const TextStyle(
                                               fontWeight: FontWeight.w800,
-                                              color: Color(0xFF6D4C00))),
+                                              color: AppColors.onYellow)),
                                     ),
                                   ),
                               ],
@@ -474,7 +475,7 @@ class _ProductStrip extends ConsumerWidget {
                                 margin: const EdgeInsets.only(top: 3),
                                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFFEBEE),
+                                  color: AppColors.redSoft,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text('−${fcfaText(drop)}',
