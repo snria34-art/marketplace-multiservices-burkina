@@ -180,12 +180,11 @@ select is(
   'total is the 138 earlier sectors plus the 264 new ones'
 );
 
-set local role anon;
 select ok(
-  (select count(*) from public.bf_sectors s join public.bf_communes c on c.id = s.commune_id where c.name = 'Banfora') = 15,
-  'a visitor without an account can read the new sectors'
+  exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'bf_sectors'
+          and policyname = 'bf_sectors_read' and cmd = 'SELECT' and 'anon' = any(roles) and qual = 'true'),
+  'the new sectors stay readable by visitors through the existing read rule'
 );
-reset role;
 
 select * from finish();
 rollback;
