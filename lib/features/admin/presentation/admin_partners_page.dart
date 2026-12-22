@@ -60,8 +60,36 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('$error'.contains('kyc_missing')
               ? 'Impossible de valider : la pièce d’identité n’a pas encore été envoyée.'
-              : 'Décision impossible : $error')));
+              : '$error'.contains('vehicle_details_missing')
+                  ? 'Impossible de valider : la plaque et la photo du véhicule manquent.'
+                  : 'Décision impossible : $error')));
     }
+  }
+
+  Future<void> _showVehiclePhoto(String path) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    String url;
+    try {
+      url = await client.storage.from('kyc').createSignedUrl(path, 600);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Photo indisponible : $e')));
+      }
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Photo du véhicule'),
+        content: Image.network(url, fit: BoxFit.contain),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Fermer')),
+        ],
+      ),
+    );
   }
 
   @override
@@ -137,10 +165,19 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
                 child: ListTile(
                   onTap: () => showPartnerIdentity(context, ref, '${c['user_id']}'),
                   title: Text('${c['display_name']}'),
-                  subtitle: Text('${c['vehicle_type']} • ${c['zone']} • ${c['phone']}'),
+                  subtitle: Text('${c['vehicle_type']} • ${c['zone']} • ${c['phone']}'
+                      '${c['vehicle_needed'] == true ? '\nPlaque : ${c['plate_number'] ?? 'manquante'}'
+                          '${c['vehicle_photo_path'] == null ? ' • photo manquante' : ''}' : ''}'),
+                  isThreeLine: c['vehicle_needed'] == true,
                   trailing: Wrap(
                     spacing: 4,
                     children: [
+                      if (c['vehicle_photo_path'] != null)
+                        IconButton(
+                          tooltip: 'Photo du véhicule',
+                          icon: const Icon(Icons.two_wheeler),
+                          onPressed: () => _showVehiclePhoto('${c['vehicle_photo_path']}'),
+                        ),
                       IconButton(
                         tooltip: 'Refuser',
                         icon: const Icon(Icons.close),

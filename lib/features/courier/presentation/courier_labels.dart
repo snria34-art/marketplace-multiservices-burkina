@@ -212,3 +212,20 @@ bool missionReturnOrdered(Map<String, dynamic> row) =>
 bool missionReleasable(String? status) =>
     status == 'ASSIGNED' || status == 'ACCEPTED';
 
+/// « Dans votre secteur » / « Dans votre ville » d'après le rang de zone (null ailleurs).
+String? zoneRankLabel(Object? rank) => switch (int.tryParse('$rank') ?? 0) {
+      2 => 'Dans votre secteur',
+      1 => 'Dans votre ville',
+      _ => null,
+    };
+
+/// Argent encaissé auprès des clients et pas encore remis (null s'il n'y a rien).
+String? cashToRemitText(Map<String, dynamic> row) {
+  final amount = num.tryParse('${row['amount']}') ?? 0;
+  if (amount <= 0) return null;
+  final orders = int.tryParse('${row['orders']}') ?? 0;
+  final base = 'À remettre à l’équipe : ${fcfaText(amount)} '
+      '($orders commande${orders > 1 ? 's' : ''} payée${orders > 1 ? 's' : ''} en espèces)';
+  return row['overdue'] == true ? '$base. Encaissé il y a plus de 24 h : remettez-le vite.' : '$base.';
+}
+

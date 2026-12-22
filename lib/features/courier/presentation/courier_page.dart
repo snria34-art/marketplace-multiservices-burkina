@@ -775,6 +775,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                 const _AvailabilityCard(),
                 const _CourierRatingCard(),
                 const _EarningsCard(),
+                const _CashCard(),
                 const CourierCompanySection(),
                 const SizedBox(height: 24),
                 const Center(child: Text('Aucune livraison en cours.')),
@@ -809,6 +810,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                     const _AvailabilityCard(),
                     const _CourierRatingCard(),
                     const _EarningsCard(),
+                    const _CashCard(),
                     const CourierCompanySection(),
                     const SizedBox(height: 8),
                     CourierMapCard(
@@ -1192,6 +1194,50 @@ class _EarningsCardState extends ConsumerState<_EarningsCard> {
             isThreeLine: true,
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _openDetails(data),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Argent encaissé auprès des clients (paiement à la livraison) et pas encore remis.
+class _CashCard extends ConsumerStatefulWidget {
+  const _CashCard();
+
+  @override
+  ConsumerState<_CashCard> createState() => _CashCardState();
+}
+
+class _CashCardState extends ConsumerState<_CashCard> {
+  late final Future<Map<String, dynamic>?> _future = _load();
+
+  Future<Map<String, dynamic>?> _load() async {
+    final repo = ref.read(courierRepositoryProvider);
+    if (repo == null) return null;
+    try {
+      return await repo.cashToRemit();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        final text = data == null ? null : cashToRemitText(data);
+        if (text == null) return const SizedBox.shrink();
+        final late = data!['overdue'] == true;
+        return Card(
+          color: late ? const Color(0xFFFDECEA) : const Color(0xFFFFF8E1),
+          child: ListTile(
+            leading: Icon(Icons.payments_outlined,
+                color: late ? const Color(0xFFE5322D) : null),
+            title: const Text('Argent à remettre'),
+            subtitle: Text(text),
           ),
         );
       },

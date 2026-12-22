@@ -157,6 +157,12 @@ class CourierRepository {
     return r is Map ? Map<String, dynamic>.from(r) : const {};
   }
 
+  /// Argent encaissé auprès des clients et pas encore remis à l'équipe.
+  Future<Map<String, dynamic>> cashToRemit() async {
+    final r = await client.rpc('courier_my_cash');
+    return r is Map ? Map<String, dynamic>.from(r) : const {};
+  }
+
   /// Nombre de téléphones où les alertes de ce compte arrivent.
   Future<int> activePushDevices() async {
     final r = await client.rpc('my_push_status');
