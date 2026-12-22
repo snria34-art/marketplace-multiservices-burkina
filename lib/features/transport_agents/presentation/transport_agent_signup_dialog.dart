@@ -1,0 +1,146 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../transport_agent_labels.dart';
+
+/// Ce que l'agent remplit pour s'inscrire.
+class TransportAgentSignup {
+  const TransportAgentSignup({
+    required this.kind,
+    required this.displayName,
+    required this.zone,
+    required this.phone,
+    this.vehicleType,
+    this.seatCount,
+  });
+
+  final String kind;
+  final String displayName;
+  final String zone;
+  final String phone;
+  final String? vehicleType;
+  final int? seatCount;
+}
+
+/// Inscription d'un agent de transport : type, nom, zone, téléphone, véhicule.
+class TransportAgentSignupDialog extends StatefulWidget {
+  const TransportAgentSignupDialog({super.key, this.initialKind});
+
+  final String? initialKind;
+
+  @override
+  State<TransportAgentSignupDialog> createState() => _TransportAgentSignupDialogState();
+}
+
+class _TransportAgentSignupDialogState extends State<TransportAgentSignupDialog> {
+  late String? _kind = widget.initialKind;
+  String? _vehicle;
+  final _name = TextEditingController();
+  final _zone = TextEditingController();
+  final _phone = TextEditingController();
+  final _seats = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _zone.dispose();
+    _phone.dispose();
+    _seats.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = _kind;
+    final vehicles = kind == null ? const <String, String>{} : transportVehicleChoices(kind);
+    final seats = int.tryParse(_seats.text.trim());
+    final ready = kind != null &&
+        _name.text.trim().length >= 2 &&
+        _zone.text.trim().length >= 2 &&
+        _phone.text.trim().length >= 8 &&
+        (vehicles.isEmpty || _vehicle != null) &&
+        (kind != 'BUS' || (seats != null && seats >= 1 && seats <= 100));
+    return AlertDialog(
+      title: const Text('Devenir agent de transport'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: _kind,
+              decoration: const InputDecoration(labelText: 'Votre activité'),
+              items: [
+                for (final e in transportAgentKinds.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              onChanged: (v) => setState(() {
+                _kind = v;
+                _vehicle = null;
+              }),
+            ),
+            TextField(
+              controller: _name,
+              decoration: InputDecoration(
+                labelText: kind == 'BUS' || kind == 'RENTAL' || kind == 'MECHANIC'
+                    ? 'Nom de la compagnie ou du garage'
+                    : 'Votre nom',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _zone,
+              decoration: const InputDecoration(labelText: 'Zone (ville, quartiers)'),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Téléphone'),
+              onChanged: (_) => setState(() {}),
+            ),
+            if (vehicles.isNotEmpty)
+              DropdownButtonFormField<String>(
+                key: ValueKey(kind),
+                initialValue: _vehicle,
+                decoration: const InputDecoration(labelText: 'Véhicule'),
+                items: [
+                  for (final e in vehicles.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
+                ],
+                onChanged: (v) => setState(() => _vehicle = v),
+              ),
+            if (kind == 'BUS')
+              TextField(
+                controller: _seats,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Nombre de places du car'),
+                onChanged: (_) => setState(() {}),
+              ),
+            const SizedBox(height: 8),
+            const Text(
+              'Ensuite : la pièce d’identité et, si vous avez un véhicule à moteur, sa plaque et sa photo. '
+              'L’équipe vérifie avant d’ouvrir votre espace.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(
+          onPressed: ready
+              ? () => Navigator.pop(
+                    context,
+                    TransportAgentSignup(
+                      kind: kind!,
+                      displayName: _name.text.trim(),
+                      zone: _zone.text.trim(),
+                      phone: _phone.text.trim(),
+                      vehicleType: _vehicle,
+                      seatCount: kind == 'BUS' ? seats : null,
+                    ),
+                  )
+              : null,
+          child: const Text('Envoyer'),
+        ),
+      ],
+    );
+  }
+}

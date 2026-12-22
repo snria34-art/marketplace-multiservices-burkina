@@ -7,6 +7,8 @@ import '../../features/admin/presentation/admin_agents_page.dart';
 import '../../features/admin/presentation/admin_delivery_companies_page.dart';
 import '../../features/delivery_company/delivery_company_page.dart';
 import '../../features/shop/presentation/shop_page.dart';
+import '../../features/transport_agents/presentation/my_transport_page.dart';
+import '../../features/transport_agents/presentation/transport_agent_page.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -479,6 +481,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/mechanics',
         builder: (_, _) => const MechanicsPage(),
+      ),
+      GoRoute(
+        path: '/agent-transport',
+        builder: (_, _) => const TransportAgentPage(),
+      ),
+      GoRoute(
+        path: '/mes-transports',
+        builder: (_, _) => const MyTransportPage(),
       ),
       GoRoute(
         path: '/expiry',
