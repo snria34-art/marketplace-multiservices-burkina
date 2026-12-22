@@ -1,5 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/format/fcfa_text.dart';
+
 /// Libellé français de l'état d'une livraison côté livreur.
 String courierStatusLabel(String? status) => switch (status) {
       'ASSIGNED' => 'À accepter',
@@ -83,9 +85,33 @@ String courierActionError(Object error) {
   if (text.contains('code_attempts_locked')) {
     return 'Trop d’essais faux : ce code est bloqué 30 minutes. L’administration est prévenue.';
   }
+  if (text.contains('delivery_qr_wrong_package')) {
+    return 'Ce code QR est celui d’une autre commande.';
+  }
+  if (text.contains('delivery_qr_expired')) {
+    return 'Ce code QR a expiré ou a été remplacé. Demandez au client d’actualiser son code QR.';
+  }
+  if (text.contains('delivery_already_done')) {
+    return 'Ce colis est déjà livré : ce code a déjà servi.';
+  }
+  if (text.contains('delivery_code_invalid')) {
+    return 'Ce n’est pas un code de livraison valable.';
+  }
+  if (text.contains('delivery_not_authorized_or_code_invalid')) {
+    return 'Seul le livreur désigné, en cours de livraison de ce colis, peut valider la remise.';
+  }
   if (text.contains('pickup_photo_required') ||
       text.contains('delivery_photo_required')) {
     return 'La photo du colis est obligatoire avant le code.';
+  }
+  if (text.contains('assignment_not_releasable')) {
+    return 'Cette mission ne peut plus être rendue : le colis a déjà été pris.';
+  }
+  if (text.contains('return_not_ordered')) {
+    return 'L’équipe n’a pas demandé le retour de ce colis à la boutique.';
+  }
+  if (text.contains('return_photo_required')) {
+    return 'La photo du colis rendu à la boutique est obligatoire.';
   }
   final lower = text.toLowerCase();
   if (lower.contains('socketexception') ||
@@ -144,3 +170,95 @@ String deliveriesSummaryLine(Map<String, dynamic> row) {
   return 'Aujourd’hui : ${course(n('today_count'))}\n'
       'Ce mois : ${course(n('month_count'))}';
 }
+
+/// Ligne de gains : « 2 courses · 2 000 FCFA ».
+String earningsLine(Object? count, Object? amount) {
+  final c = int.tryParse('$count') ?? 0;
+  return '$c course${c > 1 ? 's' : ''} · ${fcfaText(amount)}';
+}
+
+/// Résumé des gains du livreur (marketplace), sur trois lignes.
+String earningsSummaryText(Map<String, dynamic> row) =>
+    'Aujourd’hui : ${earningsLine(row['today_count'], row['today_amount'])}\n'
+    'Ce mois : ${earningsLine(row['month_count'], row['month_amount'])}\n'
+    'À recevoir : ${fcfaText(row['pending_amount'])}';
+
+/// État d'un gain : « À recevoir » ou « Payé le 22/12/2026 10:15 ».
+String earningStatusLabel(Map<String, dynamic> row) => row['status'] == 'PAID'
+    ? 'Payé${courierDate(row['paid_at']).isEmpty ? '' : ' le ${courierDate(row['paid_at'])}'}'
+    : 'À recevoir';
+
+/// Ce que le livreur doit faire après un problème signalé (null = aucun problème).
+String? missionIssueLabel(Map<String, dynamic> row) {
+  final reason = row['issue_reason']?.toString();
+  if (reason == null || reason.isEmpty) return null;
+  final label = deliveryIssueReasons[reason] ?? 'Problème';
+  return switch (row['issue_resolution']?.toString()) {
+    null || '' => 'Problème signalé ($label) : l’équipe décide de la suite. '
+        'Gardez le colis et restez joignable.',
+    'REDELIVER' => 'Décision de l’équipe : livrez de nouveau ce colis.',
+    'RETURN_TO_SHOP' => 'Décision de l’équipe : rapportez ce colis à la boutique.',
+    'CUSTOMER_CONTACTED' =>
+      'Le service client a joint le client. Appelez-le avant de repasser.',
+    _ => 'Le problème signalé est clos.',
+  };
+}
+
+/// L'équipe a demandé de rapporter ce colis à la boutique.
+bool missionReturnOrdered(Map<String, dynamic> row) =>
+    row['issue_resolution']?.toString() == 'RETURN_TO_SHOP';
+
+/// La mission peut encore être rendue (colis pas encore pris à la boutique).
+bool missionReleasable(String? status) =>
+    status == 'ASSIGNED' || status == 'ACCEPTED';
+
+/// « Dans votre secteur » / « Dans votre ville » d'après le rang de zone (null ailleurs).
+String? zoneRankLabel(Object? rank) => switch (int.tryParse('$rank') ?? 0) {
+      2 => 'Dans votre secteur',
+      1 => 'Dans votre ville',
+      _ => null,
+    };
+
+/// Argent encaissé auprès des clients et pas encore remis (null s'il n'y a rien).
+String? cashToRemitText(Map<String, dynamic> row) {
+  final amount = num.tryParse('${row['amount']}') ?? 0;
+  if (amount <= 0) return null;
+  final orders = int.tryParse('${row['orders']}') ?? 0;
+  final base = 'À remettre à l’équipe : ${fcfaText(amount)} '
+      '($orders commande${orders > 1 ? 's' : ''} payée${orders > 1 ? 's' : ''} en espèces)';
+  return row['overdue'] == true ? '$base. Encaissé il y a plus de 24 h : remettez-le vite.' : '$base.';
+}
+
+/// « Gain : 500 FCFA » pour une mission (null si inconnu).
+String? courierGainLabel(Map<String, dynamic> row) {
+  final gain = num.tryParse('${row['courier_gain']}');
+  if (gain == null) return null;
+  return 'Gain : ${fcfaText(gain)}';
+}
+
+/// Moyens Mobile Money proposés pour recevoir les gains.
+const payoutProviders = {
+  'ORANGE_MONEY': 'Orange Money',
+  'MOOV_MONEY': 'Moov Money',
+  'WAVE': 'Wave',
+  'CORIS_MONEY': 'Coris Money',
+};
+
+/// « Orange Money · 70 00 00 00 » ou null si aucun numéro.
+String? payoutLabel(Map<String, dynamic> row) {
+  final phone = row['payout_phone']?.toString() ?? '';
+  if (phone.isEmpty) return null;
+  final name = payoutProviders[row['payout_provider']?.toString()] ?? 'Mobile Money';
+  return '$name · $phone';
+}
+
+/// Message lisible pour une erreur de profil livreur.
+String courierProfileError(Object error) {
+  final text = error.toString();
+  if (text.contains('phone_invalid')) return 'Numéro de téléphone invalide.';
+  if (text.contains('zone_required')) return 'Indiquez votre zone (ville, secteur ou quartier).';
+  if (text.contains('payout_provider_invalid')) return 'Choisissez un moyen Mobile Money.';
+  if (text.contains('application_not_found')) return 'Envoyez d’abord votre demande de livreur.';
+  return 'Enregistrement impossible pour le moment.';
+}
+

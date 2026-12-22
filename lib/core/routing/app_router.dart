@@ -7,6 +7,8 @@ import '../../features/admin/presentation/admin_agents_page.dart';
 import '../../features/admin/presentation/admin_delivery_companies_page.dart';
 import '../../features/delivery_company/delivery_company_page.dart';
 import '../../features/shop/presentation/shop_page.dart';
+import '../../features/transport_agents/presentation/my_transport_page.dart';
+import '../../features/transport_agents/presentation/transport_agent_page.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +37,7 @@ import '../../features/checkout/presentation/orders_page.dart';
 import '../../features/checkout/presentation/order_details_page.dart';
 import '../../features/common/presentation/module_placeholder_page.dart';
 import '../../features/courier/presentation/courier_page.dart';
+import '../../features/courier/presentation/delivery_scan_page.dart';
 import '../../features/delivery/presentation/delivery_tracking_page.dart';
 import '../../features/expiry/presentation/expiry_page.dart';
 import '../../features/follows/presentation/follows_page.dart';
@@ -458,6 +461,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/courier', builder: (_, _) => const CourierPage()),
       GoRoute(
+        path: '/courier/livraison/:packageId',
+        builder: (_, state) => DeliveryScanPage(
+          packageId: state.pathParameters['packageId'] ?? '',
+        ),
+      ),
+      GoRoute(
         path: '/entreprise-livraison',
         builder: (_, _) => const DeliveryCompanyPage(),
       ),
@@ -474,12 +483,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const MechanicsPage(),
       ),
       GoRoute(
+        path: '/agent-transport',
+        builder: (_, _) => const TransportAgentPage(),
+      ),
+      GoRoute(
+        path: '/mes-transports',
+        builder: (_, _) => const MyTransportPage(),
+      ),
+      GoRoute(
         path: '/expiry',
         builder: (_, _) => const ExpiryPage(),
       ),
       GoRoute(
         path: '/follows',
         builder: (_, _) => const FollowsPage(),
+      ),
+      GoRoute(
+        path: '/mes-suivis',
+        builder: (_, _) => const MyFollowsPage(),
       ),
       GoRoute(
         path: '/group-buy',

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/status/app_status.dart';
+import 'delivery_fee_mode.dart';
 
 /// Message clair pour les erreurs de la base sur cette page.
 String appStatusErrorLabel(Object error) {
@@ -89,12 +90,8 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: Text(mode == 'FREE'
-            ? 'Livraison gratuite à la commande ?'
-            : 'Appliquer les tarifs de livraison ?'),
-        content: Text(mode == 'FREE'
-            ? 'Le client ne paie aucun frais de livraison à la commande. Le prix est fixé par le livreur.'
-            : 'Le client paie les frais calculés avec les règles de prix de livraison.'),
+        title: Text('${deliveryFeeModeTitle(mode)} ?'),
+        content: Text(deliveryFeeModeDetail(mode)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Non')),
           FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Confirmer')),
@@ -171,24 +168,19 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Frais de livraison à la commande',
+                        const Text('Qui paie la livraison',
                             style: TextStyle(fontWeight: FontWeight.w800)),
                         const SizedBox(height: 4),
-                        Text(_feeMode == 'FREE'
-                            ? 'Actuellement : gratuit (le livreur fixe son prix).'
-                            : 'Actuellement : tarifs calculés par les règles de prix.'),
+                        Text('Actuellement : ${deliveryFeeModeTitle(_feeMode).toLowerCase()}.'),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
                           children: [
-                            OutlinedButton(
-                              onPressed: _feeMode == 'FREE' ? null : () => _setFee('FREE'),
-                              child: const Text('Gratuit'),
-                            ),
-                            OutlinedButton(
-                              onPressed: _feeMode == 'RULES' ? null : () => _setFee('RULES'),
-                              child: const Text('Appliquer les tarifs'),
-                            ),
+                            for (final m in deliveryFeeModes)
+                              OutlinedButton(
+                                onPressed: _feeMode == m ? null : () => _setFee(m),
+                                child: Text(deliveryFeeModeTitle(m)),
+                              ),
                           ],
                         ),
                       ],

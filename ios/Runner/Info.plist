@@ -27,7 +27,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>La caméra sert à photographier les colis et les preuves des avis.</string>
+	<string>La caméra sert à photographier les colis et les preuves des avis, et à scanner le code QR de livraison du client.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Le microphone sert uniquement à enregistrer les courtes vidéos de preuve et d’avis.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -9,6 +9,9 @@ void main() {
     expect(securityErrorMessage('too_many_unpaid_orders'), contains('impayées'));
     expect(securityErrorMessage('kyc_id_already_used'), contains('autre compte'));
     expect(securityErrorMessage('rate_limited'), contains('Patientez'));
+    expect(securityErrorMessage('owner_account_protected'), contains('propriétaire'));
+    expect(securityErrorMessage('personal_code_required'), contains('code personnel'));
+    expect(securityErrorMessage('booking_status_locked'), contains('prestataire'));
     expect(securityErrorMessage('insufficient_inventory'), isNull);
   });
 

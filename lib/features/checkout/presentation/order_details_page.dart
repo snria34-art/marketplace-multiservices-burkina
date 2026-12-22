@@ -25,6 +25,7 @@ import 'package:flutter/services.dart';
 import '../../cart/domain/cart_line.dart';
 import '../../catalog/data/review_tags.dart';
 import '../../catalog/presentation/widgets/rating_summary.dart' show StarRatingPicker;
+import '../../../core/format/fcfa_text.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -38,6 +39,8 @@ class OrderDetailsPage extends ConsumerStatefulWidget {
 class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   late Future<_OrderDetails> _future;
   RealtimeChannel? _orderChannel;
+  // Client du canal temps réel, gardé ici : `ref` n'est plus utilisable dans dispose().
+  SupabaseClient? _channelClient;
 
   @override
   void initState() {
@@ -133,6 +136,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         );
       }
 
+      _channelClient = client;
       _orderChannel = channel.subscribe();
     } catch (error) {
       if (!mounted) return;
@@ -159,7 +163,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
 
   @override
   void dispose() {
-    final client = ref.read(supabaseProvider);
+    final client = _channelClient;
     final channel = _orderChannel;
     _orderChannel = null;
     if (client != null && channel != null) {
@@ -390,7 +394,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             TextField(
               controller: amountController,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Montant (XOF)'),
+              decoration: const InputDecoration(labelText: 'Montant (FCFA)'),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -827,6 +831,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           final reviewDeadline = DateTime.tryParse(order['review_deadline_at']?.toString() ?? '');
           final reviewOpen = delivered && reviewDeadline != null && DateTime.now().isBefore(reviewDeadline);
           final cod = data.payment?['provider']?.toString() == 'CASH_ON_DELIVERY';
+          final totalLabel = orderTotalLabel(data.payment?['status']?.toString());
           final displayStatus = order['completed_at'] != null
               ? 'Commande terminée'
               : cod && status == 'PAID'
@@ -850,12 +855,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   leading: const CircleAvatar(
                     child: Icon(Icons.receipt_long_outlined),
                   ),
-                  title: Text(widget.orderId),
+                  title: Text(
+                    formatOrderRef(order['order_number']).isNotEmpty
+                        ? formatOrderRef(order['order_number'])
+                        : 'Commande',
+                  ),
                   subtitle: Text(
                     '$displayStatus • ${frDateTime(order['created_at'])}',
                   ),
                   trailing: Text(
-                    '${order['total']?.toString() ?? '0'} ${order['currency']?.toString() ?? 'XOF'}',
+                    fcfaText(order['total']),
                   ),
                 ),
               ),
@@ -907,7 +916,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                         ('Livraison', order['delivery_fee']),
                         if ((num.tryParse('${order['discount_total']}') ?? 0) > 0)
                           ('Remise coupon', '−${order['discount_total']}'),
-                        ('Total payé', order['total']),
+                        (totalLabel, order['total']),
                       ])
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
@@ -916,7 +925,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                               Expanded(child: Text(line.$1)),
                               Text('${line.$2 ?? 0} FCFA',
                                   style: TextStyle(
-                                    fontWeight: line.$1 == 'Total payé'
+                                    fontWeight: line.$1 == totalLabel
                                         ? FontWeight.w700
                                         : FontWeight.normal,
                                   )),
@@ -927,7 +936,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
               ),
-              DeliveryCodeCard(orderId: widget.orderId),
+              DeliveryCodeCard(orderId: widget.orderId, orderStatus: status),
               if (data.payment != null)
                 Card(
                   child: ListTile(
@@ -938,7 +947,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       data.payment!['status']?.toString(),
                     )),
                     trailing: Text(
-                      '${data.payment!['amount']?.toString() ?? '0'} ${data.payment!['currency']?.toString() ?? 'XOF'}',
+                      fcfaText(data.payment!['amount']),
                     ),
                   ),
                 ),
@@ -1016,7 +1025,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       ),
                     ),
                     subtitle: Text(
-                      '${_statusLabel(group['status']?.toString())} • ${group['subtotal']?.toString() ?? '0'} XOF',
+                      '${shopGroupStatusLabel(group['status']?.toString(), cod: cod, fallback: _statusLabel)} • ${fcfaText(group['subtotal'])}',
                     ),
                     children: [
                       if ((group['shop_id']?.toString() ?? '').isNotEmpty)
@@ -1146,7 +1155,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   (row) => ListTile(
                     leading: const Icon(Icons.currency_exchange_outlined),
                     title: Text(
-                      '${row['amount']?.toString() ?? '0'} ${row['currency']?.toString() ?? 'XOF'}',
+                      fcfaText(row['amount']),
                     ),
                     subtitle: Text(
                       '${row['status']?.toString() ?? '-'} • ${row['reason']?.toString() ?? ''}',
@@ -1219,9 +1228,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               Text(item['product_name']?.toString() ?? 'Article',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
-              Text('Prix payé : ${item['unit_price'] ?? 0} FCFA l’unité'),
+              Text('Prix payé : ${fcfaText(item['unit_price'])} l’unité'),
               Text('Quantité : ${item['quantity'] ?? 0}'),
-              Text('Total : ${item['total_price'] ?? 0} FCFA'),
+              Text('Total : ${fcfaText(item['total_price'])}'),
               if (description.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(description),
@@ -1266,7 +1275,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         ),
         title: Text(item['product_name']?.toString() ?? 'Article'),
         subtitle: Text(
-          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${item['unit_price']?.toString() ?? '0'} FCFA l’unité • ${item['total_price']?.toString() ?? '0'} FCFA'
+          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${fcfaText(item['unit_price'])} l’unité • ${fcfaText(item['total_price'])}'
           '${orderItemDetails(item).isEmpty ? '' : '\n${orderItemDetails(item)}'}',
         ),
         trailing: delivered
@@ -1840,4 +1849,21 @@ String returnErrorLabel(Object error) {
   if (t.contains('delivered_item_not_found')) return 'Cet article n’a pas encore été livré.';
   if (t.contains('reason_required')) return 'Indiquez le motif du retour.';
   return 'Retour impossible pour le moment. Réessayez ou contactez l’assistance.';
+}
+
+/// Titre du montant total : « payé » seulement quand le paiement a réussi.
+String orderTotalLabel(String? paymentStatus) => switch (paymentStatus) {
+      'SUCCEEDED' || 'REFUNDED' || 'PARTIALLY_REFUNDED' => 'Total payé',
+      _ => 'Total à payer',
+    };
+
+/// État d'un colis de boutique. Avec le paiement à la livraison, l'état PAID
+/// veut dire « commande acceptée, à payer au livreur », pas « payée ».
+String shopGroupStatusLabel(
+  String? status, {
+  required bool cod,
+  required String Function(String?) fallback,
+}) {
+  if (cod && status == 'PAID') return 'À payer à la livraison';
+  return fallback(status);
 }

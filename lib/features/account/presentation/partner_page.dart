@@ -1,8 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../../../core/providers/repository_providers.dart';
+import '../../transport_agents/data/transport_agent_repository.dart';
+import '../../transport_agents/presentation/transport_agent_signup_dialog.dart';
+import '../../transport_agents/transport_agent_labels.dart';
 import 'kyc_page.dart';
 
 /// Devenir fournisseur ou livreur : demande + pièce d'identité, puis validation
@@ -26,6 +33,9 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     try {
       final kyc = await client.rpc('my_kyc');
       if (kyc is Map) data['kyc'] = Map<String, dynamic>.from(kyc);
+    } catch (_) {}
+    try {
+      data['transport'] = await TransportAgentRepository(client).myAgents();
     } catch (_) {}
     return data;
   }
@@ -56,6 +66,9 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     'business_phone_invalid': 'Numéro de téléphone invalide.',
     'phone_invalid': 'Numéro de téléphone invalide.',
     'zone_required': 'Indiquez votre zone (ville ou quartiers).',
+    'plate_invalid': 'Numéro de plaque invalide (4 à 20 caractères).',
+    'vehicle_photo_missing': 'La photo du véhicule n’a pas été reçue. Réessayez.',
+    'application_not_found': 'Envoyez d’abord votre demande de livreur.',
   };
 
   Future<void> _run(Future<void> Function() action, String success) async {
@@ -117,6 +130,118 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
       }),
       'Demande envoyée. Vous serez prévenu après la vérification.',
     );
+    if (mounted && courierVehicleNeedsPlate(values[2])) await _addVehicle();
+  }
+
+  /// Plaque et photo du véhicule (moto, tricycle, voiture), en privé.
+  /// Avec [transportKind] : véhicule d'un agent de transport (taxi, car, camion…).
+  Future<void> _addVehicle({String? transportKind}) async {
+    final result = await showDialog<(String, List<int>)>(
+      context: context,
+      builder: (_) => const _VehicleDialog(),
+    );
+    if (result == null || !mounted) return;
+    await _run(() async {
+      final client = ref.read(supabaseProvider)!;
+      final user = client.auth.currentUser;
+      if (user == null) throw StateError('not_authenticated');
+      final path = '${user.id}/vehicle-${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await client.storage.from('kyc').uploadBinary(path, Uint8List.fromList(result.$2),
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
+      if (transportKind != null) {
+        await TransportAgentRepository(client).setVehicle(transportKind, result.$1, path);
+      } else {
+        await client.rpc('courier_set_vehicle', params: {
+          'p_plate_number': result.$1,
+          'p_vehicle_photo_path': path,
+        });
+      }
+    }, 'Véhicule enregistré.');
+  }
+
+  Future<void> _askTransportAgent([String? kind]) async {
+    final signup = await showDialog<TransportAgentSignup>(
+      context: context,
+      builder: (_) => TransportAgentSignupDialog(initialKind: kind),
+    );
+    if (signup == null || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    await _run(
+      () => TransportAgentRepository(client).requestAgent(
+        kind: signup.kind,
+        displayName: signup.displayName,
+        zone: signup.zone,
+        phone: signup.phone,
+        vehicleType: signup.vehicleType,
+        seatCount: signup.seatCount,
+      ),
+      'Demande envoyée. Envoyez maintenant votre pièce d’identité.',
+    );
+    if (mounted && transportAgentNeedsVehicle(signup.kind, signup.vehicleType)) {
+      await _addVehicle(transportKind: signup.kind);
+    }
+  }
+
+  Widget _transportCard(List<Map<String, dynamic>> agents, Map<String, dynamic>? kyc) {
+    final approved = agents.any((a) => a['status'] == 'APPROVED');
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.local_taxi, color: Color(0xFFE5322D)),
+              title: Text('Transport et dépannage', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('Taxi, compagnie de bus, fret, colis, location de véhicules ou mécanicien. '
+                  'Les clients vous paient directement.'),
+            ),
+            for (final a in agents) ...[
+              Text('${transportKindLabel('${a['kind']}')} : ${a['display_name']} • '
+                  '${_statusLabels[a['status']] ?? a['status']}'),
+              if (a['vehicle_needed'] == true) _vehicleRow(a, transportKind: '${a['kind']}'),
+              if (a['note'] != null) Text('Motif : ${a['note']}'),
+              if (a['status'] == 'REJECTED')
+                TextButton(
+                  onPressed: _busy ? null : () => _askTransportAgent('${a['kind']}'),
+                  child: const Text('Renvoyer ma demande'),
+                ),
+            ],
+            if (agents.isNotEmpty) _kycRow(kyc),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, children: [
+              if (approved)
+                FilledButton(
+                  onPressed: () => context.push('/agent-transport'),
+                  child: const Text('Espace transport'),
+                ),
+              OutlinedButton(
+                onPressed: _busy ? null : () => _askTransportAgent(),
+                child: Text(agents.isEmpty ? 'Devenir agent de transport' : 'Ajouter une activité'),
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _vehicleRow(Map<String, dynamic> courier, {String? transportKind}) {
+    final plate = courier['plate_number']?.toString() ?? '';
+    final done = plate.isNotEmpty && courier['has_vehicle_photo'] == true;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        done ? Icons.two_wheeler : Icons.add_a_photo_outlined,
+        color: done ? const Color(0xFF1FA83C) : const Color(0xFFE5322D),
+      ),
+      title: Text(done ? 'Véhicule : $plate' : 'Véhicule : à compléter'),
+      subtitle: done ? null : const Text('Obligatoire : numéro de plaque et photo du véhicule.'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: _busy ? null : () => _addVehicle(transportKind: transportKind),
+    );
   }
 
   static const _statusLabels = {
@@ -144,6 +269,9 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
           final seller = data['seller'] is Map ? Map<String, dynamic>.from(data['seller'] as Map) : null;
           final courier = data['courier'] is Map ? Map<String, dynamic>.from(data['courier'] as Map) : null;
           final kyc = data['kyc'] is Map ? Map<String, dynamic>.from(data['kyc'] as Map) : null;
+          final transport = data['transport'] is List
+              ? (data['transport'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+              : const <Map<String, dynamic>>[];
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
@@ -221,6 +349,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                         Text('${courier['zone']} • '
                             '${_statusLabels[courier['status']] ?? courier['status']}'),
                         _kycRow(kyc),
+                        if (courier['vehicle_needed'] == true) _vehicleRow(courier),
                         if (courier['note'] != null) Text('Motif : ${courier['note']}'),
                         const SizedBox(height: 8),
                         if (courier['status'] == 'APPROVED')
@@ -238,6 +367,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                   ),
                 ),
               ),
+              _transportCard(transport, kyc),
               ListTile(
                 leading: const Icon(Icons.gavel_outlined),
                 title: const Text('Règlement des partenaires'),
@@ -333,3 +463,80 @@ class _FormDialogState extends State<_FormDialog> {
     );
   }
 }
+
+/// Véhicules qui demandent une plaque et une photo.
+bool courierVehicleNeedsPlate(String? vehicleType) =>
+    const {'MOTO', 'TRICYCLE', 'VOITURE'}.contains(vehicleType?.toUpperCase());
+
+class _VehicleDialog extends StatefulWidget {
+  const _VehicleDialog();
+
+  @override
+  State<_VehicleDialog> createState() => _VehicleDialogState();
+}
+
+class _VehicleDialogState extends State<_VehicleDialog> {
+  final _plate = TextEditingController();
+  List<int>? _photo;
+
+  @override
+  void dispose() {
+    _plate.dispose();
+    super.dispose();
+  }
+
+  Future<void> _take() async {
+    final photo = await ImagePicker().pickImage(
+      source: ImageSource.camera,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (photo == null) return;
+    final bytes = await photo.readAsBytes();
+    if (mounted) setState(() => _photo = bytes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _plate.text.trim().length >= 4 && _photo != null;
+    return AlertDialog(
+      title: const Text('Votre véhicule'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _plate,
+              textCapitalization: TextCapitalization.characters,
+              maxLength: 20,
+              decoration: const InputDecoration(labelText: 'Numéro de plaque'),
+              onChanged: (_) => setState(() {}),
+            ),
+            OutlinedButton.icon(
+              onPressed: _take,
+              icon: Icon(_photo == null ? Icons.photo_camera_outlined : Icons.check_circle,
+                  color: _photo == null ? null : const Color(0xFF1FA83C)),
+              label: Text(_photo == null
+                  ? 'Photo du véhicule (plaque visible)'
+                  : 'Photo prise : la reprendre'),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'La photo reste privée : seule l’administration la voit pour valider votre compte.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(
+          onPressed: ready ? () => Navigator.pop(context, (_plate.text.trim(), _photo!)) : null,
+          child: const Text('Enregistrer'),
+        ),
+      ],
+    );
+  }
+}
+

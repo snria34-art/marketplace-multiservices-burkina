@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../account/presentation/kyc_page.dart' show kycIdTypes, kycStatusLabel;
+import '../../transport_agents/data/transport_agent_repository.dart';
+import '../../transport_agents/transport_agent_labels.dart';
 
 /// Validation des vendeurs (et de leurs boutiques) et des livreurs.
 class AdminPartnersPage extends ConsumerStatefulWidget {
@@ -17,6 +19,7 @@ class AdminPartnersPage extends ConsumerStatefulWidget {
 class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
   late Future<List<Map<String, dynamic>>> _sellers = _load('admin_pending_sellers');
   late Future<List<Map<String, dynamic>>> _couriers = _load('admin_pending_couriers');
+  late Future<List<Map<String, dynamic>>> _transport = _load('admin_pending_transport_agents');
 
   Future<List<Map<String, dynamic>>> _load(String fn) async {
     final client = ref.read(supabaseProvider);
@@ -29,7 +32,23 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
   void _reload() => setState(() {
         _sellers = _load('admin_pending_sellers');
         _couriers = _load('admin_pending_couriers');
+        _transport = _load('admin_pending_transport_agents');
       });
+
+  Future<void> _editFares() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final repo = TransportAgentRepository(client);
+    List<Map<String, dynamic>> rows;
+    try {
+      rows = await repo.fares();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(transportErrorMessage(e))));
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(context: context, builder: (_) => _FaresDialog(repo: repo, rows: rows));
+  }
 
   Future<void> _decide({
     required String fn,
@@ -60,19 +79,54 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('$error'.contains('kyc_missing')
               ? 'Impossible de valider : la pièce d’identité n’a pas encore été envoyée.'
-              : 'Décision impossible : $error')));
+              : '$error'.contains('vehicle_details_missing')
+                  ? 'Impossible de valider : la plaque et la photo du véhicule manquent.'
+                  : transportErrorMessage(error))));
     }
+  }
+
+  Future<void> _showVehiclePhoto(String path) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    String url;
+    try {
+      url = await client.storage.from('kyc').createSignedUrl(path, 600);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Photo indisponible : $e')));
+      }
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Photo du véhicule'),
+        content: Image.network(url, fit: BoxFit.contain),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Fermer')),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Valider les partenaires'),
-          bottom: const TabBar(tabs: [Tab(text: 'Fournisseurs'), Tab(text: 'Livreurs')]),
-          actions: [IconButton(onPressed: _reload, icon: const Icon(Icons.refresh))],
+          bottom: const TabBar(tabs: [Tab(text: 'Fournisseurs'), Tab(text: 'Livreurs'), Tab(text: 'Transport')]),
+          actions: [
+            IconButton(
+              onPressed: _editFares,
+              icon: const Icon(Icons.price_change_outlined),
+              tooltip: 'Prix du taxi et des colis',
+            ),
+            IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
+          ],
         ),
         body: TabBarView(
           children: [
@@ -137,10 +191,19 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
                 child: ListTile(
                   onTap: () => showPartnerIdentity(context, ref, '${c['user_id']}'),
                   title: Text('${c['display_name']}'),
-                  subtitle: Text('${c['vehicle_type']} • ${c['zone']} • ${c['phone']}'),
+                  subtitle: Text('${c['vehicle_type']} • ${c['zone']} • ${c['phone']}'
+                      '${c['vehicle_needed'] == true ? '\nPlaque : ${c['plate_number'] ?? 'manquante'}'
+                          '${c['vehicle_photo_path'] == null ? ' • photo manquante' : ''}' : ''}'),
+                  isThreeLine: c['vehicle_needed'] == true,
                   trailing: Wrap(
                     spacing: 4,
                     children: [
+                      if (c['vehicle_photo_path'] != null)
+                        IconButton(
+                          tooltip: 'Photo du véhicule',
+                          icon: const Icon(Icons.two_wheeler),
+                          onPressed: () => _showVehiclePhoto('${c['vehicle_photo_path']}'),
+                        ),
                       IconButton(
                         tooltip: 'Refuser',
                         icon: const Icon(Icons.close),
@@ -166,9 +229,138 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
                 ),
               ),
             ),
+            _List(
+              future: _transport,
+              empty: 'Aucune demande d’agent de transport.',
+              builder: (a) => Card(
+                child: ListTile(
+                  onTap: () => showPartnerIdentity(context, ref, '${a['user_id']}'),
+                  title: Text('${a['display_name']} • ${transportKindLabel('${a['kind']}')}'),
+                  subtitle: Text([
+                    '${a['zone']} • ${a['phone']}',
+                    if (a['vehicle_type'] != null) '${a['vehicle_type']}',
+                    if (a['seat_count'] != null) '${a['seat_count']} places',
+                    if (a['vehicle_needed'] == true)
+                      'Plaque : ${a['plate_number'] ?? 'manquante'}${a['vehicle_photo_path'] == null ? ' • photo manquante' : ''}',
+                  ].join('\n')),
+                  isThreeLine: true,
+                  trailing: Wrap(
+                    spacing: 4,
+                    children: [
+                      if (a['vehicle_photo_path'] != null)
+                        IconButton(
+                          tooltip: 'Photo du véhicule',
+                          icon: const Icon(Icons.directions_car),
+                          onPressed: () => _showVehiclePhoto('${a['vehicle_photo_path']}'),
+                        ),
+                      IconButton(
+                        tooltip: 'Refuser',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => _decide(
+                          fn: 'admin_review_transport_agent',
+                          params: {'p_application_id': a['id']},
+                          approve: false,
+                          label: 'Refuser cet agent',
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Valider',
+                        icon: const Icon(Icons.check, color: Color(0xFF1FA83C)),
+                        onPressed: () => _decide(
+                          fn: 'admin_review_transport_agent',
+                          params: {'p_application_id': a['id']},
+                          approve: true,
+                          label: 'Valider cet agent',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Prix du taxi et des colis : base + par km (+ par kg pour les colis), minimum.
+class _FaresDialog extends StatefulWidget {
+  const _FaresDialog({required this.repo, required this.rows});
+
+  final TransportAgentRepository repo;
+  final List<Map<String, dynamic>> rows;
+
+  @override
+  State<_FaresDialog> createState() => _FaresDialogState();
+}
+
+class _FaresDialogState extends State<_FaresDialog> {
+  static const _fields = ['base_fee', 'per_km_fee', 'per_kg_fee', 'min_fee'];
+  static const _labels = ['Prise en charge', 'Par km', 'Par kg', 'Minimum'];
+  late final Map<String, List<TextEditingController>> _c = {
+    for (final r in widget.rows)
+      '${r['kind']}': [for (final f in _fields) TextEditingController(text: '${num.tryParse('${r[f]}')?.round() ?? 0}')],
+  };
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final list in _c.values) {
+      for (final c in list) {
+        c.dispose();
+      }
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      for (final e in _c.entries) {
+        final v = [for (final c in e.value) num.tryParse(c.text.replaceAll(' ', '')) ?? -1];
+        await widget.repo.setFares(e.key, v[0], v[1], v[2], v[3]);
+      }
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prix enregistrés.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(transportErrorMessage(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Prix du taxi et des colis'),
+      content: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('En FCFA. Le prix est arrondi aux 50 F supérieurs.', style: TextStyle(fontSize: 12)),
+            for (final e in _c.entries) ...[
+              const SizedBox(height: 8),
+              Text(e.key == 'TAXI' ? 'Taxi' : 'Colis', style: const TextStyle(fontWeight: FontWeight.w700)),
+              for (var i = 0; i < _fields.length; i++)
+                if (e.key == 'PARCEL' || _fields[i] != 'per_kg_fee')
+                  TextField(
+                    controller: e.value[i],
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: _labels[i]),
+                  ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(onPressed: _busy ? null : _save, child: const Text('Enregistrer')),
+      ],
     );
   }
 }
