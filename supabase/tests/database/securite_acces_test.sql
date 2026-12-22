@@ -31,7 +31,7 @@ select ok(
 select ok(
   (select count(*) from pg_trigger
    where not tgisinternal and tgname in (
-     'trg_refunds_require_code', 'trg_seller_payouts_require_code',
+     'refunds_decision_requires_code', 'trg_seller_payouts_require_code',
      'trg_profiles_status_requires_code', 'trg_service_bookings_guard')) = 4,
   'refunds, payouts, account status and service bookings are guarded by triggers'
 );

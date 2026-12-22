@@ -1,6 +1,7 @@
 -- Sécurité des accès (audit du 19 déc. 2026).
--- 1. Remboursements et versements vendeurs : le code personnel est exigé côté
---    serveur (l'écran le demandait déjà, mais le serveur ne le vérifiait pas).
+-- 1. Versements vendeurs : le code personnel est exigé côté serveur quand un
+--    administrateur les marque payés ou échoués (les remboursements l'exigent
+--    déjà via refunds_decision_requires_code).
 -- 2. Suspension / blocage de compte : code personnel exigé, et seul le
 --    propriétaire peut toucher au statut d'un compte propriétaire.
 -- 3. Réservations de services : un client ne peut plus fixer lui-même le
@@ -10,7 +11,7 @@
 -- Les traitements automatiques (webhooks, tâches planifiées) n'ont pas
 -- d'utilisateur connecté (auth.uid() nul) et ne sont pas concernés.
 
--- 1. Remboursements et versements -------------------------------------------
+-- 1. Versements -------------------------------------------------------------
 create or replace function private.guard_money_decision()
 returns trigger
 language plpgsql
@@ -29,11 +30,6 @@ end;
 $$;
 
 revoke all on function private.guard_money_decision() from public, anon, authenticated;
-
-drop trigger if exists trg_refunds_require_code on public.refunds;
-create trigger trg_refunds_require_code
-  before update on public.refunds
-  for each row execute function private.guard_money_decision();
 
 drop trigger if exists trg_seller_payouts_require_code on public.seller_payouts;
 create trigger trg_seller_payouts_require_code
