@@ -52,7 +52,9 @@ class _SampleRequestCardState extends ConsumerState<SampleRequestCard> {
 
   Future<void> _load() async {
     final client = ref.read(supabaseProvider);
-    if (client == null) return;
+    // Visiteur non connecté : la base refuse l'appel (erreur 401 à chaque
+    // fiche ouverte). L'échantillon se demande de toute façon connecté.
+    if (client == null || client.auth.currentUser == null) return;
     try {
       final r = await client.rpc('product_sample_info', params: {'p_product_id': widget.productId});
       if (r is Map && r['price'] is num && mounted) setState(() => _price = r['price'] as num);
