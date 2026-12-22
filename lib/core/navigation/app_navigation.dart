@@ -21,6 +21,8 @@ String notificationRoute(Map<String, dynamic> data) {
   if (type.startsWith('courier_')) return '/courier';
   // Colis rapporté : la boutique le confirme depuis ses commandes.
   if (type == 'package_returned') return '/seller/orders';
+  // Missions en retard ou pas acceptées : l'équipe les suit dans les livraisons.
+  if (type.startsWith('admin_mission_')) return '/admin/livraisons';
 
   if (deliveryOrderId != null) {
     return '/delivery/$deliveryOrderId';

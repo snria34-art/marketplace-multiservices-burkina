@@ -366,6 +366,7 @@ String? notificationRouteFor(Map<String, dynamic> item) {
   if (type == 'ifu_verified' || type == 'ifu_rejected') return '/seller/fiscal';
   if (type == 'admin_fraud_alert') return '/admin/securite';
   if (type == 'package_returned') return '/seller/orders';
+  if (type.startsWith('admin_mission_')) return '/admin/livraisons';
   if (type.startsWith('courier_') || type == 'company_order_assigned' ||
       type == 'company_courier_invitation') {
     return '/courier';
