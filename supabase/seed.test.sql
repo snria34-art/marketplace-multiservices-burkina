@@ -116,4 +116,10 @@ from public.admin_roles
 where name='LOCAL_TEST_ADMIN'
 on conflict (user_id) do nothing;
 
+-- Boutiques démo : toutes les catégories actives, pour pouvoir publier en local.
+insert into public.shop_categories(shop_id, category_id)
+select s.id, c.id from public.shops s cross join public.categories c
+where c.is_active
+on conflict do nothing;
+
 commit;

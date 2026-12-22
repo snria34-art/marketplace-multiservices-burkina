@@ -125,7 +125,7 @@ class CatalogRepository {
         .from('products')
         .select(
           'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
-          'group_price,group_target,status,is_expirable,expiry_date,created_at,'
+          'group_price,group_target,status,is_expirable,expiry_date,weight_grams,created_at,'
           'shops(id,name,status,logo_url,handling_hours,vacation_until,vacation_message),product_images(storage_path,sort_order,alt_text,image_role)',
         )
         .eq('id', productId)

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'widgets/product_grid.dart';
 import 'widgets/rating_summary.dart';
@@ -622,6 +623,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         : const <String, dynamic>{};
     final description = p['description']?.toString().trim() ?? '';
     final expiry = p['is_expirable'] == true ? p['expiry_date']?.toString() : null;
+    final weightGrams = int.tryParse('${p['weight_grams']}');
     final name = p['name']?.toString() ?? 'Produit';
     final handling = _handlingText(shop['handling_hours']);
     final topInset = MediaQuery.paddingOf(context).top;
@@ -772,6 +774,23 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                               color: Color(0xFF157A2B),
                               fontWeight: FontWeight.w700,
                             ),
+                          ),
+                        ),
+                      if (weightGrams != null && weightGrams > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, left: 4),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.scale_outlined, size: 18, color: Colors.black54),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Poids : ${formatWeight(weightGrams)}',
+                                style: const TextStyle(
+                                  color: Colors.black87,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       const SizedBox(height: 10),
