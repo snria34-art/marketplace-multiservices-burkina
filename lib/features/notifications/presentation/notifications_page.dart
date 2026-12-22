@@ -97,9 +97,9 @@ class _NotificationsPageState
         .order('created_at', ascending: false)
         .limit(100);
 
-    final all = (rows as List)
+    final all = orderStepsInOrder((rows as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
+        .toList());
     final category = widget.category;
     if (inboxCategoryByKey(category) == null) return all;
     return all.where((n) {
@@ -250,6 +250,110 @@ class _NotificationsPageState
   }
 }
 
+/// Rang de chaque étape d'une commande, de la création à la livraison.
+const _orderStepRank = {
+  'order_created': 1,
+  'delivery_update': 2,
+  'order_paid': 3,
+  'order_confirmed': 4,
+  'order_preparing': 5,
+  'order_ready': 6,
+  'order_in_transit': 7,
+  'order_delivered': 8,
+};
+
+/// Rang d'une notification ; pour le colis, selon son état réel.
+num _stepRank(String type, Map<String, dynamic> n) {
+  if (type == 'delivery_update') {
+    final data = n['data'];
+    final status = data is Map ? data['status']?.toString() : null;
+    switch (status) {
+      case 'READY_FOR_PICKUP':
+        return 6;
+      case 'ASSIGNED':
+      case 'ACCEPTED':
+      case 'PICKED_UP':
+        return 6.5;
+      case 'IN_TRANSIT':
+        return 7;
+      case 'DELIVERED':
+        return 8;
+      case 'RETURNED':
+      case 'DAMAGED':
+      case 'LOST':
+      case 'CANCELLED':
+        return 99;
+    }
+  }
+  return _orderStepRank[type] ?? 99;
+}
+
+/// Remet les notifications d'une même commande dans l'ordre des étapes
+/// (créée, colis enregistré, confirmée… livrée), la commande la plus récente
+/// en haut. Les autres notifications gardent leur place, de la plus récente à
+/// la plus ancienne. [items] arrive de la plus récente à la plus ancienne.
+List<Map<String, dynamic>> orderStepsInOrder(List<Map<String, dynamic>> items) {
+  DateTime at(Map<String, dynamic> n) =>
+      DateTime.tryParse('${n['created_at']}') ?? DateTime(1970);
+  String? orderOf(Map<String, dynamic> n) {
+    final data = n['data'];
+    final id = data is Map ? data['order_id']?.toString() : null;
+    return (id == null || id.isEmpty) ? null : id;
+  }
+
+  final type = <Map<String, dynamic>, String>{
+    for (final n in items) n: n['type']?.toString() ?? '',
+  };
+  // Le colis est enregistré dans la même opération que la commande : on le
+  // rattache à la notification de commande la plus proche dans le temps.
+  final keys = <Map<String, dynamic>, String?>{};
+  for (final n in items) {
+    var key = orderOf(n);
+    if (key == null && type[n] == 'delivery_update') {
+      Duration? best;
+      for (final o in items) {
+        final id = orderOf(o);
+        if (id == null || !_orderStepRank.containsKey(type[o])) continue;
+        final gap = at(o).difference(at(n)).abs();
+        if (gap <= const Duration(minutes: 2) && (best == null || gap < best)) {
+          best = gap;
+          key = id;
+        }
+      }
+    }
+    keys[n] = key;
+  }
+
+  final groups = <String, List<Map<String, dynamic>>>{};
+  final out = <List<Map<String, dynamic>>>[];
+  for (final n in items) {
+    final key = keys[n];
+    if (key == null) {
+      out.add([n]);
+    } else {
+      groups.putIfAbsent(key, () {
+        final g = <Map<String, dynamic>>[];
+        out.add(g);
+        return g;
+      }).add(n);
+    }
+  }
+  for (final g in groups.values) {
+    g.sort((a, b) {
+      final ra = _stepRank(type[a]!, a);
+      final rb = _stepRank(type[b]!, b);
+      if (ra != rb) return ra.compareTo(rb);
+      final t = at(a).compareTo(at(b));
+      if (t != 0) return t;
+      // Même étape, même instant : la commande avant son colis.
+      final ca = type[a] == 'delivery_update' ? 1 : 0;
+      final cb = type[b] == 'delivery_update' ? 1 : 0;
+      return ca.compareTo(cb);
+    });
+  }
+  return [for (final g in out) ...g];
+}
+
 /// Écran à ouvrir pour une notification (null = rester ici).
 String? notificationRouteFor(Map<String, dynamic> item) {
   final type = item['type']?.toString() ?? '';
@@ -261,7 +365,9 @@ String? notificationRouteFor(Map<String, dynamic> item) {
   if (type == 'order_expired' && orderId != null) return '/orders/$orderId';
   if (type == 'ifu_verified' || type == 'ifu_rejected') return '/seller/fiscal';
   if (type == 'admin_fraud_alert') return '/admin/securite';
-  if (type == 'courier_new_mission' || type == 'company_order_assigned' ||
+  if (type == 'package_returned') return '/seller/orders';
+  if (type.startsWith('admin_mission_')) return '/admin/livraisons';
+  if (type.startsWith('courier_') || type == 'company_order_assigned' ||
       type == 'company_courier_invitation') {
     return '/courier';
   }

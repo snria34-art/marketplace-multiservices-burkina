@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import '../../marketing/presentation/marketing_widgets.dart';
-import '../../growth/presentation/growth_pages.dart' show DailyRewardsCard;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -273,7 +272,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       (Icons.request_quote_outlined, 'Devis en gros', '/devis'),
                       (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
                       (Icons.card_giftcard, 'Parrainage', '/parrainage'),
-                      (Icons.favorite_border, 'Favoris', '/follows'),
+                      (Icons.favorite_border, 'Favoris', '/mes-suivis'),
                       (Icons.history, 'Vus récemment', '/vus-recemment'),
                       (Icons.notifications_none, 'Notifications',
                           '/notifications'),
@@ -281,25 +280,19 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                           '/portefeuille'),
                       (Icons.currency_exchange, 'Remboursements',
                           '/orders?etape=refund'),
-                      (Icons.person_outline, 'Mon profil', '/profil'),
                       (Icons.place_outlined, 'Mes adresses', '/mes-adresses'),
                       (Icons.location_city_outlined, 'Villes et secteurs',
                           '/villes'),
                       (Icons.local_shipping_outlined, 'Chef des livreurs',
                           '/entreprise-livraison'),
-                      (Icons.apps, 'Tous les modules', '/modules'),
                       (Icons.card_giftcard, 'Mes avantages', '/avantages'),
                       if (acctFlags.isOn('samples'))
                         (Icons.inventory_2_outlined, 'Mes échantillons', '/mes-echantillons'),
                       if (acctFlags.isOn('resellers'))
                         (Icons.sell_outlined, 'Ma sélection de revendeur', '/revendeur'),
-                      (Icons.help_outline, 'Aide et support', '/aide'),
                       (Icons.support_agent, 'Service client', '/messages'),
                       if (isSeller)
-                        (Icons.storefront_outlined, 'Espace vendeur', '/seller')
-                      else
-                        (Icons.handshake_outlined, 'Devenir fournisseur',
-                            '/partenaire'),
+                        (Icons.storefront_outlined, 'Espace vendeur', '/seller'),
                       (Icons.settings_outlined, 'Paramètres', '/parametres'),
                       if (isAdmin)
                         (Icons.admin_panel_settings_outlined, 'Administration',
@@ -308,7 +301,6 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   );
                 },
               ),
-              const DailyRewardsCard(),
               const CommunityCard(),
             ],
               ),

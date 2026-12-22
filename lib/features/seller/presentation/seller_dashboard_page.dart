@@ -7,6 +7,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/seller_repository.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/fcfa_text.dart';
 
 final sellerRepositoryProvider = Provider<SellerRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -165,7 +166,7 @@ class _SellerDashboardPageState
                   ),
                   title: const Text('Solde vendeur disponible'),
                   subtitle: Text(
-                    '${balance.toStringAsFixed(0)} XOF',
+                    fcfaText(balance),
                   ),
                   trailing: FilledButton.tonal(
                     onPressed: _requestPayout,
@@ -235,8 +236,7 @@ class _SellerDashboardPageState
                               _Metric(
                                 label: 'Ventes',
                                 color: AppColors.yellowSoft,
-                                value: '${shop['gross_sales']?.toString() ??
-                                        '0'} XOF',
+                                value: fcfaText(shop['gross_sales']),
                               ),
                             ],
                           ),
@@ -321,7 +321,7 @@ class _PayoutDialogState extends State<_PayoutDialog> {
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
               labelText: 'Montant',
-              suffixText: 'XOF',
+              suffixText: 'FCFA',
             ),
           ),
           const SizedBox(height: 12),
