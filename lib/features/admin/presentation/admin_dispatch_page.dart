@@ -189,7 +189,7 @@ class _MissionCard extends StatelessWidget {
     final lines = <String>[
       '${mission['courier_name'] ?? 'Livreur'}${mission['courier_phone'] == null ? '' : ' • ${mission['courier_phone']}'}',
       adminMissionStatusLabel(mission['status']?.toString()),
-      if (late != null) late,
+      ?late,
     ];
     return Card(
       child: ListTile(
