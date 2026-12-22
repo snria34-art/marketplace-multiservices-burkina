@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(20);
 
 -- Client démo (…0001) et vendeur démo (…0002).
 update public.profiles set status = 'ACTIVE'::public.account_status
@@ -85,6 +85,26 @@ select lives_ok(format($$select public.seller_set_shop_categories(%L, array[%L, 
 select lives_ok(format($$select public.create_seller_product(%L, 'Billet concert', 3000, %L)$$,
   pg_temp.shop(), pg_temp.cat('produits-numeriques--billets-electroniques')),
   'a digital item needs no weight');
+
+-- 7b. Une catégorie qui a encore des articles ne peut pas être décochée.
+select throws_ok(format($$select public.seller_set_shop_categories(%L, array[%L]::uuid[])$$, pg_temp.shop(),
+  pg_temp.cat('produits-numeriques--billets-electroniques')),
+  '22023', 'category_in_use', 'a category with items cannot be removed');
+
+-- 7c. Un ancien article sans poids ne part pas en validation.
+select set_config('request.jwt.claims', '', true);
+alter table public.products disable trigger user;
+insert into public.products(id, shop_id, category_id, name, slug, price, status)
+values ('20000000-0000-4000-8000-0000000000aa', pg_temp.shop(), pg_temp.cat('beaute-hygiene-et-soins--cosmetiques'),
+        'Ancien savon', 'ancien-savon-test', 500, 'DRAFT');
+alter table public.products enable trigger user;
+alter table public.product_images disable trigger user;
+insert into public.product_images(product_id, storage_path, image_role)
+values ('20000000-0000-4000-8000-0000000000aa', 'test/ancien-savon.jpg', 'PRODUCT');
+alter table public.product_images enable trigger user;
+select pg_temp.as_user('10000000-0000-4000-8000-000000000002');
+select throws_ok($$select public.submit_seller_product_for_review('20000000-0000-4000-8000-0000000000aa')$$,
+  '22023', 'weight_required', 'an old item without weight cannot be sent for review');
 
 -- 8. Un autre compte ne peut pas changer les catégories de la boutique.
 select pg_temp.as_user('10000000-0000-4000-8000-000000000001');

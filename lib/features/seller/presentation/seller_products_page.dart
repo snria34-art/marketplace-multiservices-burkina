@@ -500,6 +500,10 @@ class _SellerProductsPageState
       setState(() => _future = _loadProducts());
       _show(message);
     } catch (error) {
+      if ('$error'.contains('weight_required')) {
+        _show('Indiquez d’abord le poids de l’article (bouton Poids), puis réessayez.');
+        return;
+      }
       _show('Ajout des photos impossible. Vérifiez le format et la taille des images, puis réessayez.');
     }
   }

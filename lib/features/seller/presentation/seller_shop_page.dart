@@ -187,9 +187,11 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
       messenger.showSnackBar(SnackBar(
         content: Text('Catégories enregistrées (${picked.length}).'),
       ));
-    } catch (_) {
-      messenger.showSnackBar(const SnackBar(
-        content: Text('Enregistrement des catégories impossible. Réessayez.'),
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(
+        content: Text('$error'.contains('category_in_use')
+            ? 'Une catégorie décochée a encore des articles : archivez-les d’abord.'
+            : 'Enregistrement des catégories impossible. Réessayez.'),
       ));
     }
   }
