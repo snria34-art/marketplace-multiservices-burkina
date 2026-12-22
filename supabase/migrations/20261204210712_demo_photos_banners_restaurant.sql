@@ -32,7 +32,9 @@ begin
   end if;
 
   -- ---------------------------------------------------- Restaurant de démonstration
-  if not exists (select 1 from public.shops where id = v_shop) then
+  -- Base de test vide : pas de vendeur démo, donc pas de restaurant démo.
+  if not exists (select 1 from public.shops where id = v_shop)
+     and exists (select 1 from public.sellers where id = 'de300000-0000-4000-8000-000000000002') then
     insert into public.shops(id, seller_id, name, normalized_name, description, phone, address,
                              status, verification_status, handling_hours)
     values (v_shop, 'de300000-0000-4000-8000-000000000002', 'Maquis Démo Ouaga', 'maquis démo ouaga',

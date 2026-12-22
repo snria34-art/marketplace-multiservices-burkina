@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
+import '../../../core/security/security_messages.dart';
 
 class AdminAccountsPage extends ConsumerStatefulWidget {
   const AdminAccountsPage({super.key});
@@ -78,6 +80,9 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
     );
     reasonController.dispose();
     if (!mounted || reason == null) return;
+    // Le serveur exige aussi le code personnel pour changer un statut de compte.
+    final codeOk = await confirmWithPersonalCode(context, ref, reason: 'Confirmez ce changement de compte avec votre code.');
+    if (!mounted || !codeOk) return;
 
     try {
       final client = ref.read(supabaseProvider);
@@ -97,7 +102,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Modification refusée : $error')),
+        SnackBar(content: Text(securityErrorMessage(error) ?? 'Modification refusée : $error')),
       );
     }
   }
