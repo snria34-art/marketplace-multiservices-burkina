@@ -62,7 +62,10 @@ class _AdminAssistantPageState extends ConsumerState<AdminAssistantPage> {
       if (!mounted) return;
       setState(() => _messages.add({
         'role': 'assistant',
-        'text': 'Je ne peux pas répondre pour le moment : $error',
+        'text': error.toString().contains('ai_provider')
+            ? 'Je ne peux pas répondre : le service d’intelligence artificielle refuse la clé '
+                'enregistrée. Il faut enregistrer une nouvelle clé OpenAI.'
+            : 'Je ne peux pas répondre pour le moment. Réessayez dans quelques minutes.',
       }));
     } finally {
       if (mounted) {

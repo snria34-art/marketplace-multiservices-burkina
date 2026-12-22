@@ -51,6 +51,23 @@ enum OrderBucket {
   }
 }
 
+/// Marque « à payer à la livraison » les commandes renvoyées par
+/// `my_cod_pending_orders`. Utilisé par la liste « Mes commandes » ET par les
+/// compteurs de l'écran Moi, pour qu'ils rangent les commandes de la même façon.
+List<Map<String, dynamic>> markAwaitingCash(
+  List<Map<String, dynamic>> rows,
+  Object? codPendingIds,
+) {
+  final ids = codPendingIds is List
+      ? codPendingIds.map((e) => e.toString()).toSet()
+      : <String>{};
+  if (ids.isEmpty) return rows;
+  return [
+    for (final o in rows)
+      ids.contains(o['order_id']?.toString()) ? {...o, 'awaiting_cash': true} : o,
+  ];
+}
+
 /// Libellé affiché pour une commande ; « en attente de paiement » tant que
 /// l'argent n'est pas encaissé, y compris à la livraison.
 String orderStatusLabel(Map<String, dynamic> order) {
@@ -101,12 +118,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     final rows = await repo.orders(limit: 50);
     try {
       final r = await ref.read(supabaseProvider)?.rpc('my_cod_pending_orders');
-      final ids = r is List ? r.map((e) => e.toString()).toSet() : <String>{};
-      if (ids.isEmpty) return rows;
-      return [
-        for (final o in rows)
-          ids.contains(o['order_id']?.toString()) ? {...o, 'awaiting_cash': true} : o,
-      ];
+      return markAwaitingCash(rows, r);
     } catch (_) {
       return rows;
     }

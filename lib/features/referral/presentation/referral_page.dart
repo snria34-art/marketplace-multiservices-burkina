@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/fcfa_text.dart';
 
 /// Parrainage : mon code à partager, et saisie du code d'un parrain.
 class ReferralPage extends ConsumerStatefulWidget {
@@ -69,7 +70,7 @@ class _ReferralPageState extends ConsumerState<ReferralPage> {
     }
   }
 
-  String _f(Object? v) => '${(num.tryParse('$v') ?? 0).round()} FCFA';
+  String _f(Object? v) => fcfaText(v);
 
   @override
   Widget build(BuildContext context) {
