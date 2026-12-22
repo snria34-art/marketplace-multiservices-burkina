@@ -188,6 +188,8 @@ const _entryLabels = {
   'PAYOUT': 'Versement demandé',
   'PAYOUT_REVERSAL': 'Versement échoué (recrédité)',
   'ADJUSTMENT': 'Ajustement',
+  'COUPON': 'Coupon de la boutique',
+  'DELIVERY': 'Livraison payée par la boutique',
 };
 
 const _payoutLabels = {
@@ -234,6 +236,8 @@ class _BalanceCard extends StatelessWidget {
               _line('Commissions', '− ${f(b['commissions'])}'),
               _line('Remboursements', '− ${f(b['refunds'])}'),
               _line('Coupons de la boutique', '− ${f(b['coupons'])}'),
+              if (b['delivery_paid_by_seller'] == true || ((b['deliveries'] as num?) ?? 0) > 0)
+                _line('Livraisons payées par la boutique', '− ${f(b['deliveries'])}'),
               _line('Déjà versé', '− ${f(b['paid_out'])}'),
             ],
           ],
