@@ -35,6 +35,8 @@ jobs:
           supabase db reset
       - name: Tests livreur (espèces, zone, véhicule)
         run: supabase test db supabase/tests/database/courier_cash_zone_vehicle_test.sql
+      - name: Tests livreur (prix, Mobile Money, zone, retour, annulation)
+        run: supabase test db supabase/tests/database/courier_profile_return_cancel_test.sql
       - name: Tests livreur précédents (non-régression)
         run: supabase test db supabase/tests/database/courier_alerts_earnings_return_test.sql
       - name: Tests code QR (non-régression)
