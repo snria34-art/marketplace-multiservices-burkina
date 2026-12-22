@@ -351,7 +351,7 @@ class _CouponDialogState extends State<_CouponDialog> {
                 decimal: true,
               ),
               decoration: const InputDecoration(
-                labelText: 'Commande minimale (XOF)',
+                labelText: 'Commande minimale (FCFA)',
               ),
             ),
             const SizedBox(height: 8),

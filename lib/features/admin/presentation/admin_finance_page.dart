@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/fcfa_text.dart';
 
 /// Finances plateforme : soldes du grand livre, rapprochement, taux de commission.
 class AdminFinancePage extends ConsumerStatefulWidget {
@@ -167,7 +168,7 @@ class _AdminFinancePageState extends ConsumerState<AdminFinancePage> {
                         title: Text(r['account_name']?.toString() ?? ''),
                         subtitle: Text(r['account_code']?.toString() ?? ''),
                         trailing: Text(
-                          '${r['balance'] ?? 0} FCFA',
+                          fcfaText(r['balance']),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),

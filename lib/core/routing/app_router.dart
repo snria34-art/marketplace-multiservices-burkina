@@ -35,6 +35,7 @@ import '../../features/checkout/presentation/orders_page.dart';
 import '../../features/checkout/presentation/order_details_page.dart';
 import '../../features/common/presentation/module_placeholder_page.dart';
 import '../../features/courier/presentation/courier_page.dart';
+import '../../features/courier/presentation/delivery_scan_page.dart';
 import '../../features/delivery/presentation/delivery_tracking_page.dart';
 import '../../features/expiry/presentation/expiry_page.dart';
 import '../../features/follows/presentation/follows_page.dart';
@@ -458,6 +459,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/courier', builder: (_, _) => const CourierPage()),
       GoRoute(
+        path: '/courier/livraison/:packageId',
+        builder: (_, state) => DeliveryScanPage(
+          packageId: state.pathParameters['packageId'] ?? '',
+        ),
+      ),
+      GoRoute(
         path: '/entreprise-livraison',
         builder: (_, _) => const DeliveryCompanyPage(),
       ),
@@ -480,6 +487,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/follows',
         builder: (_, _) => const FollowsPage(),
+      ),
+      GoRoute(
+        path: '/mes-suivis',
+        builder: (_, _) => const MyFollowsPage(),
       ),
       GoRoute(
         path: '/group-buy',

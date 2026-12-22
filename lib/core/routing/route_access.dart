@@ -11,7 +11,7 @@ bool isModerationRoute(String path) {
 
 bool isSellerRoute(String path) => _matchesRoute(path, '/seller');
 
-bool isCourierRoute(String path) => path == '/courier';
+bool isCourierRoute(String path) => _matchesRoute(path, '/courier');
 
 bool routeRequiresAuthentication(String path) {
   return _matchesRoute(path, '/cart') ||
@@ -35,6 +35,7 @@ bool routeRequiresAuthentication(String path) {
       _matchesRoute(path, '/orders') ||
       _matchesRoute(path, '/delivery') ||
       _matchesRoute(path, '/follows') ||
+      _matchesRoute(path, '/mes-suivis') ||
       _matchesRoute(path, '/portefeuille') ||
       _matchesRoute(path, '/mes-adresses') ||
       _matchesRoute(path, '/profil') ||

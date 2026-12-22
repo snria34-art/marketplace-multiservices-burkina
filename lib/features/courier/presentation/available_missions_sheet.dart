@@ -158,6 +158,8 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
                       leading: const Icon(Icons.storefront_outlined),
                       title: Text(r['shop_name']?.toString() ?? 'Boutique'),
                       subtitle: Text(
+                        '${courierGainLabel(r) == null ? '' : '${courierGainLabel(r)}\n'}'
+                        '${zoneRankLabel(r['zone_rank']) == null ? '' : '${zoneRankLabel(r['zone_rank'])}\n'}'
                         'Retrait : ${pickupPlaceLabel(r)}\n'
                         'Livraison : ${deliveryPlaceLabel(r)}'
                         '${distanceFromMeLabel(_me, r) == null ? '' : '\n${distanceFromMeLabel(_me, r)}'}'

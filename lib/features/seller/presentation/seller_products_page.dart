@@ -716,7 +716,7 @@ class _NewProductDialogState extends State<_NewProductDialog> {
             TextField(
               controller: _price,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Prix XOF'),
+              decoration: const InputDecoration(labelText: 'Prix (FCFA)'),
             ),
             TextField(
               controller: _stock,

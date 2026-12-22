@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../../../core/providers/repository_providers.dart';
 import 'kyc_page.dart';
@@ -57,6 +61,9 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     'business_phone_invalid': 'Numéro de téléphone invalide.',
     'phone_invalid': 'Numéro de téléphone invalide.',
     'zone_required': 'Indiquez votre zone (ville ou quartiers).',
+    'plate_invalid': 'Numéro de plaque invalide (4 à 20 caractères).',
+    'vehicle_photo_missing': 'La photo du véhicule n’a pas été reçue. Réessayez.',
+    'application_not_found': 'Envoyez d’abord votre demande de livreur.',
   };
 
   Future<void> _run(Future<void> Function() action, String success) async {
@@ -117,6 +124,44 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
         'p_vehicle_type': values[2],
       }),
       'Demande envoyée. Vous serez prévenu après la vérification.',
+    );
+    if (mounted && courierVehicleNeedsPlate(values[2])) await _addVehicle();
+  }
+
+  /// Plaque et photo du véhicule (moto, tricycle, voiture), en privé.
+  Future<void> _addVehicle() async {
+    final result = await showDialog<(String, List<int>)>(
+      context: context,
+      builder: (_) => const _VehicleDialog(),
+    );
+    if (result == null || !mounted) return;
+    await _run(() async {
+      final client = ref.read(supabaseProvider)!;
+      final user = client.auth.currentUser;
+      if (user == null) throw StateError('not_authenticated');
+      final path = '${user.id}/vehicle-${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await client.storage.from('kyc').uploadBinary(path, Uint8List.fromList(result.$2),
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
+      await client.rpc('courier_set_vehicle', params: {
+        'p_plate_number': result.$1,
+        'p_vehicle_photo_path': path,
+      });
+    }, 'Véhicule enregistré.');
+  }
+
+  Widget _vehicleRow(Map<String, dynamic> courier) {
+    final plate = courier['plate_number']?.toString() ?? '';
+    final done = plate.isNotEmpty && courier['has_vehicle_photo'] == true;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        done ? Icons.two_wheeler : Icons.add_a_photo_outlined,
+        color: done ? AppColors.green : AppColors.red,
+      ),
+      title: Text(done ? 'Véhicule : $plate' : 'Véhicule : à compléter'),
+      subtitle: done ? null : const Text('Obligatoire : numéro de plaque et photo du véhicule.'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: _busy ? null : _addVehicle,
     );
   }
 
@@ -222,6 +267,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                         Text('${courier['zone']} • '
                             '${_statusLabels[courier['status']] ?? courier['status']}'),
                         _kycRow(kyc),
+                        if (courier['vehicle_needed'] == true) _vehicleRow(courier),
                         if (courier['note'] != null) Text('Motif : ${courier['note']}'),
                         const SizedBox(height: 8),
                         if (courier['status'] == 'APPROVED')
@@ -334,3 +380,80 @@ class _FormDialogState extends State<_FormDialog> {
     );
   }
 }
+
+/// Véhicules qui demandent une plaque et une photo.
+bool courierVehicleNeedsPlate(String? vehicleType) =>
+    const {'MOTO', 'TRICYCLE', 'VOITURE'}.contains(vehicleType?.toUpperCase());
+
+class _VehicleDialog extends StatefulWidget {
+  const _VehicleDialog();
+
+  @override
+  State<_VehicleDialog> createState() => _VehicleDialogState();
+}
+
+class _VehicleDialogState extends State<_VehicleDialog> {
+  final _plate = TextEditingController();
+  List<int>? _photo;
+
+  @override
+  void dispose() {
+    _plate.dispose();
+    super.dispose();
+  }
+
+  Future<void> _take() async {
+    final photo = await ImagePicker().pickImage(
+      source: ImageSource.camera,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (photo == null) return;
+    final bytes = await photo.readAsBytes();
+    if (mounted) setState(() => _photo = bytes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _plate.text.trim().length >= 4 && _photo != null;
+    return AlertDialog(
+      title: const Text('Votre véhicule'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _plate,
+              textCapitalization: TextCapitalization.characters,
+              maxLength: 20,
+              decoration: const InputDecoration(labelText: 'Numéro de plaque'),
+              onChanged: (_) => setState(() {}),
+            ),
+            OutlinedButton.icon(
+              onPressed: _take,
+              icon: Icon(_photo == null ? Icons.photo_camera_outlined : Icons.check_circle,
+                  color: _photo == null ? null : AppColors.green),
+              label: Text(_photo == null
+                  ? 'Photo du véhicule (plaque visible)'
+                  : 'Photo prise : la reprendre'),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'La photo reste privée : seule l’administration la voit pour valider votre compte.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(
+          onPressed: ready ? () => Navigator.pop(context, (_plate.text.trim(), _photo!)) : null,
+          child: const Text('Enregistrer'),
+        ),
+      ],
+    );
+  }
+}
+
