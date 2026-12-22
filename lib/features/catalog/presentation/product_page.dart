@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'widgets/product_grid.dart';
 import 'widgets/rating_summary.dart';
@@ -623,6 +624,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         : const <String, dynamic>{};
     final description = p['description']?.toString().trim() ?? '';
     final expiry = p['is_expirable'] == true ? p['expiry_date']?.toString() : null;
+    final weightGrams = int.tryParse('${p['weight_grams']}');
     final name = p['name']?.toString() ?? 'Produit';
     final handling = _handlingText(shop['handling_hours']);
     final topInset = MediaQuery.paddingOf(context).top;
@@ -773,6 +775,23 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                               color: AppColors.greenDark,
                               fontWeight: FontWeight.w700,
                             ),
+                          ),
+                        ),
+                      if (weightGrams != null && weightGrams > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, left: 4),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.scale_outlined, size: 18, color: Colors.black54),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Poids : ${formatWeight(weightGrams)}',
+                                style: const TextStyle(
+                                  color: Colors.black87,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       const SizedBox(height: 10),
@@ -1723,30 +1742,24 @@ class _ShopCard extends StatelessWidget {
                             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              RatingSummary(
-                                rating: summary['rating_avg'],
-                                count: summary['reviews_count'],
-                                color: _C.red,
-                                size: 16,
-                                textStyle: const TextStyle(
-                                    color: Color(0xFF555555), fontSize: 14),
-                              ),
-                              const SizedBox(width: 6),
-                              const Text('|', style: TextStyle(color: Color(0xFFDDDDDD))),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  sold > 0
-                                      ? '${formatSoldCount(sold)} articles vendus'
-                                      : 'Nouvelle boutique',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Color(0xFF555555), fontSize: 14),
-                                ),
-                              ),
-                            ],
+                          // Note et ventes sur deux lignes : sur un écran de
+                          // 320 dp, les deux ne tiennent pas côte à côte.
+                          RatingSummary(
+                            rating: summary['rating_avg'],
+                            count: summary['reviews_count'],
+                            color: _C.red,
+                            size: 16,
+                            textStyle: const TextStyle(
+                                color: Color(0xFF555555), fontSize: 14),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            sold > 0
+                                ? '${formatSoldCount(sold)} articles vendus'
+                                : 'Nouvelle boutique',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFF555555), fontSize: 14),
                           ),
                         ],
                       ),

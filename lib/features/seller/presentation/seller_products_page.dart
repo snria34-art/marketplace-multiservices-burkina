@@ -1,8 +1,10 @@
+import 'widgets/shop_categories_picker.dart';
 import 'widgets/stock_adjust_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/format/weight_text.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../data/seller_products_repository.dart';
@@ -51,9 +53,14 @@ class _SellerProductsPageState
 
     late final List<Map<String, dynamic>> shops;
     late final List<Map<String, dynamic>> categories;
+    final shopCategories = <String, Set<String>>{};
     try {
       shops = await _shopsFuture;
       categories = await repo.categories();
+      for (final shop in shops) {
+        final id = shop['id'].toString();
+        shopCategories[id] = await repo.shopCategoryIds(id);
+      }
     } catch (_) {
       _show('Impossible de charger les boutiques et catégories. Réessayez.');
       return;
@@ -66,11 +73,17 @@ class _SellerProductsPageState
       return;
     }
 
+    if (shopCategories.values.every((ids) => ids.isEmpty)) {
+      _show('Choisissez d’abord les catégories de votre boutique : Ma boutique › Catégories.');
+      return;
+    }
+
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _NewProductDialog(
         shops: shops,
         categories: categories,
+        shopCategories: shopCategories,
       ),
     );
 
@@ -88,6 +101,7 @@ class _SellerProductsPageState
             int.tryParse(result['initial_stock'].toString()) ?? 0,
         isExpirable: result['is_expirable'] == true,
         expiryDate: result['expiry_date'] as DateTime?,
+        weightGrams: result['weight_grams'] as int?,
       );
       createdProductId = id;
       if (id.trim().isEmpty || id.toLowerCase() == 'null') {
@@ -159,8 +173,13 @@ class _SellerProductsPageState
       setState(() => _future = _loadProducts());
       _show(submissionMessage);
     } catch (error) {
+      final code = error.toString();
       final message = createdProductId == null
-          ? 'Création impossible. Vérifiez les informations et réessayez.'
+          ? code.contains('category_not_allowed_for_shop')
+              ? 'Cette catégorie n’est pas dans les catégories de votre boutique.'
+              : code.contains('weight_required') || code.contains('weight_invalid')
+                  ? 'Indiquez le poids exact de l’article.'
+                  : 'Création impossible. Vérifiez les informations et réessayez.'
           : 'Produit créé en brouillon, mais les photos ou la validation ont échoué. Ne recréez pas ce produit : réessayez d’ajouter les photos depuis la liste.';
       _show(message);
     }
@@ -486,6 +505,26 @@ class _SellerProductsPageState
     }
   }
 
+  Future<void> _editWeight(Map<String, dynamic> product) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    final grams = await showDialog<int>(
+      context: context,
+      builder: (_) => _WeightDialog(
+        initialGrams: int.tryParse('${product['weight_grams']}'),
+      ),
+    );
+    if (grams == null || !mounted) return;
+    try {
+      await repo.setProductWeight(product['id'].toString(), grams);
+      if (!mounted) return;
+      setState(() => _future = _loadProducts());
+      _show('Poids enregistré : ${formatWeight(grams)}.');
+    } catch (_) {
+      _show('Enregistrement du poids impossible. Réessayez.');
+    }
+  }
+
   void _show(String text) {
     if (!mounted) return;
 
@@ -577,7 +616,7 @@ class _SellerProductsPageState
                       product['name']?.toString() ?? 'Produit',
                     ),
                     subtitle: Text(
-                      '${shop['name']?.toString() ?? 'Boutique'}\nStatut : ${product['status']?.toString() ?? '-'}\nStock : ${inventory['quantity']?.toString() ?? '0'} • Réservé : ${inventory['reserved_quantity']?.toString() ??
+                      '${shop['name']?.toString() ?? 'Boutique'}\nStatut : ${product['status']?.toString() ?? '-'} • Poids : ${formatWeight(product['weight_grams'])}\nStock : ${inventory['quantity']?.toString() ?? '0'} • Réservé : ${inventory['reserved_quantity']?.toString() ??
                               '0'}',
                     ),
                     trailing: Wrap(
@@ -589,6 +628,11 @@ class _SellerProductsPageState
                             icon: const Icon(Icons.add_a_photo_outlined),
                             tooltip: 'Ajouter des photos et soumettre',
                           ),
+                        IconButton(
+                          onPressed: () => _editWeight(product),
+                          icon: const Icon(Icons.scale_outlined),
+                          tooltip: 'Poids',
+                        ),
                         IconButton(
                           onPressed: () => _editStock(product),
                           icon: const Icon(Icons.edit_outlined),
@@ -639,10 +683,14 @@ class _NewProductDialog extends StatefulWidget {
   const _NewProductDialog({
     required this.shops,
     required this.categories,
+    required this.shopCategories,
   });
 
   final List<Map<String, dynamic>> shops;
   final List<Map<String, dynamic>> categories;
+
+  /// Catégories choisies par chaque boutique.
+  final Map<String, Set<String>> shopCategories;
 
   @override
   State<_NewProductDialog> createState() => _NewProductDialogState();
@@ -653,20 +701,40 @@ class _NewProductDialogState extends State<_NewProductDialog> {
   final _price = TextEditingController();
   final _stock = TextEditingController(text: '0');
   final _description = TextEditingController();
+  final _weight = TextEditingController();
 
   late String _shopId;
   String? _categoryId;
   bool _expirable = false;
   DateTime? _expiryDate;
+  bool _kilos = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _shopId = widget.shops.first['id'].toString();
+    final withCategories = widget.shops.where((s) =>
+        (widget.shopCategories[s['id'].toString()] ?? const {}).isNotEmpty);
+    _shopId = (withCategories.isNotEmpty ? withCategories.first : widget.shops.first)['id']
+        .toString();
+  }
+
+  /// Catégories de la boutique choisie.
+  List<Map<String, dynamic>> get _allowed {
+    final ids = widget.shopCategories[_shopId] ?? const <String>{};
+    return widget.categories.where((c) => ids.contains(c['id'].toString())).toList();
+  }
+
+  Map<String, dynamic>? get _category {
+    for (final c in widget.categories) {
+      if (c['id'].toString() == _categoryId) return c;
+    }
+    return null;
   }
 
   @override
   void dispose() {
+    _weight.dispose();
     _name.dispose();
     _price.dispose();
     _stock.dispose();
@@ -706,7 +774,13 @@ class _NewProductDialogState extends State<_NewProductDialog> {
                   )
                   .toList(),
               onChanged: (value) {
-                if (value != null) setState(() => _shopId = value);
+                if (value == null) return;
+                setState(() {
+                  _shopId = value;
+                  if (!_allowed.any((c) => c['id'].toString() == _categoryId)) {
+                    _categoryId = null;
+                  }
+                });
               },
             ),
             TextField(
@@ -725,16 +799,21 @@ class _NewProductDialogState extends State<_NewProductDialog> {
                 labelText: 'Stock initial',
               ),
             ),
+            if (_allowed.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'Cette boutique n’a pas encore de catégories : choisissez-les dans Ma boutique › Catégories.',
+                ),
+              )
+            else
             DropdownButtonFormField<String?>(
+              key: ValueKey('categorie-$_shopId'),
               isExpanded: true,
               initialValue: _categoryId,
               decoration: const InputDecoration(labelText: 'Catégorie'),
               items: [
-                const DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text('Sans catégorie'),
-                ),
-                ...widget.categories.map(
+                ..._allowed.map(
                   (category) => DropdownMenuItem<String?>(
                     value: category['id'].toString(),
                     child: Text(
@@ -749,6 +828,30 @@ class _NewProductDialogState extends State<_NewProductDialog> {
               onChanged: (value) =>
                   setState(() => _categoryId = value),
             ),
+            if (_category?['needs_weight'] != false)
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _weight,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'Poids'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  DropdownButton<bool>(
+                    value: _kilos,
+                    items: const [
+                      DropdownMenuItem(value: false, child: Text('g')),
+                      DropdownMenuItem(value: true, child: Text('kg')),
+                    ],
+                    onChanged: (v) => setState(() => _kilos = v ?? false),
+                  ),
+                ],
+              ),
+            if (_category?['weight_must_be_exact'] == true)
+              const ExactWeightWarning(margin: EdgeInsets.only(top: 8)),
             TextField(
               controller: _description,
               maxLines: 3,
@@ -777,6 +880,14 @@ class _NewProductDialogState extends State<_NewProductDialog> {
                 trailing: const Icon(Icons.calendar_today_outlined),
                 onTap: _pickExpiry,
               ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
           ],
         ),
       ),
@@ -790,13 +901,26 @@ class _NewProductDialogState extends State<_NewProductDialog> {
             final name = _name.text.trim();
             final price = num.tryParse(_price.text.trim());
             final stock = int.tryParse(_stock.text.trim());
+            final category = _category;
+            final needsWeight = category?['needs_weight'] != false;
+            final grams = parseWeightGrams(_weight.text, kilos: _kilos);
 
-            if (name.length < 2 ||
-                price == null ||
-                price < 0 ||
-                stock == null ||
-                stock < 0 ||
-                (_expirable && _expiryDate == null)) {
+            String? error;
+            if (name.length < 2) {
+              error = 'Indiquez le nom de l’article.';
+            } else if (price == null || price < 0) {
+              error = 'Indiquez un prix valide.';
+            } else if (stock == null || stock < 0) {
+              error = 'Indiquez un stock valide.';
+            } else if (category == null) {
+              error = 'Choisissez une catégorie.';
+            } else if (needsWeight && grams == null) {
+              error = 'Indiquez le poids de l’article.';
+            } else if (_expirable && _expiryDate == null) {
+              error = 'Choisissez la date d’expiration.';
+            }
+            if (error != null) {
+              setState(() => _error = error);
               return;
             }
 
@@ -811,6 +935,7 @@ class _NewProductDialogState extends State<_NewProductDialog> {
                 'description': _description.text.trim(),
                 'is_expirable': _expirable,
                 'expiry_date': _expiryDate,
+                'weight_grams': needsWeight ? grams : null,
               },
             );
           },
@@ -928,6 +1053,85 @@ class _GroupOfferDialogState extends State<_GroupOfferDialog> {
           child: const Text('Annuler'),
         ),
         FilledButton(onPressed: _save, child: const Text('Enregistrer')),
+      ],
+    );
+  }
+}
+
+class _WeightDialog extends StatefulWidget {
+  const _WeightDialog({this.initialGrams});
+
+  final int? initialGrams;
+
+  @override
+  State<_WeightDialog> createState() => _WeightDialogState();
+}
+
+class _WeightDialogState extends State<_WeightDialog> {
+  late final TextEditingController _value = TextEditingController(
+    text: widget.initialGrams == null ? '' : '${widget.initialGrams}',
+  );
+  bool _kilos = false;
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    _value.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Poids de l’article'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _value,
+                  autofocus: true,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: 'Poids',
+                    errorText: _invalid ? 'Poids invalide' : null,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              DropdownButton<bool>(
+                value: _kilos,
+                items: const [
+                  DropdownMenuItem(value: false, child: Text('g')),
+                  DropdownMenuItem(value: true, child: Text('kg')),
+                ],
+                onChanged: (v) => setState(() => _kilos = v ?? false),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text('Indiquez le poids réel de l’article.'),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final grams = parseWeightGrams(_value.text, kilos: _kilos);
+            if (grams == null) {
+              setState(() => _invalid = true);
+              return;
+            }
+            Navigator.pop(context, grams);
+          },
+          child: const Text('Enregistrer'),
+        ),
       ],
     );
   }

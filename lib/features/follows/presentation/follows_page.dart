@@ -18,14 +18,17 @@ final followsRepositoryProvider = Provider<FollowsRepository?>((ref) {
 
 /// « Mes suivis » : produits favoris et boutiques suivies.
 class MyFollowsPage extends ConsumerStatefulWidget {
-  const MyFollowsPage({super.key});
+  const MyFollowsPage({super.key, this.initialTab = 0});
+
+  /// 0 : articles favoris ; 1 : boutiques suivies (`/mes-suivis?onglet=boutiques`).
+  final int initialTab;
 
   @override
   ConsumerState<MyFollowsPage> createState() => _MyFollowsPageState();
 }
 
 class _MyFollowsPageState extends ConsumerState<MyFollowsPage> {
-  int _tab = 0;
+  late int _tab = widget.initialTab == 1 ? 1 : 0;
   late Future<List<Map<String, dynamic>>> _future;
 
   @override

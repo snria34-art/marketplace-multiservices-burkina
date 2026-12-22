@@ -12,7 +12,117 @@ import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../checkout/presentation/orders_page.dart';
 import '../../../core/theme/app_colors.dart';
 
-/// Page « Moi » : profil, commandes par étape, raccourcis du compte.
+/// Couleurs de l'écran « Moi » : rouge, jaune et vert (mêmes valeurs que la
+/// palette de l'App en préparation, pour passer sur `AppColors` sans rien
+/// changer à l'écran).
+abstract final class _MoiColors {
+  static const red = AppColors.red;
+  static const redSoft = AppColors.redSoft;
+  static const green = AppColors.green;
+  static const yellowText = AppColors.yellowText;
+  static const ink = AppColors.ink;
+  static const muted = AppColors.textMuted;
+  static const background = Color(0xFFF4F4F4);
+}
+
+/// Raccourci de l'écran « Moi » : icône, libellé et page ouverte.
+typedef AccountShortcut = (IconData icon, String label, String route);
+
+/// Raccourcis de l'écran « Moi », rangés comme le « centre personnel » des
+/// grandes plateformes : une ligne d'icônes pleines rouges (mes achats), une
+/// ligne d'icônes vertes (mon compte), puis les autres services.
+class AccountMenu {
+  const AccountMenu({
+    required this.shopping,
+    required this.account,
+    required this.more,
+  });
+
+  /// Coupons, favoris, boutiques suivies, historique, retours et litiges.
+  final List<AccountShortcut> shopping;
+
+  /// Avantages, adresses, service client, aide, paramètres.
+  final List<AccountShortcut> account;
+
+  /// Tous les autres services de l'App (rien n'est retiré).
+  final List<AccountShortcut> more;
+
+  List<AccountShortcut> get all => [...shopping, ...account, ...more];
+}
+
+/// Construit les raccourcis selon le profil (vendeur, administrateur) et les
+/// modules allumés.
+AccountMenu buildAccountMenu({
+  bool isSeller = false,
+  bool isAdmin = false,
+  bool samples = false,
+  bool resellers = false,
+}) {
+  return AccountMenu(
+    shopping: const [
+      (Icons.confirmation_number, 'Mes coupons', '/mes-coupons'),
+      (Icons.favorite, 'Favoris', '/mes-suivis'),
+      (Icons.storefront, 'Boutiques suivies', '/mes-suivis?onglet=boutiques'),
+      (Icons.history, 'Vus récemment', '/vus-recemment'),
+      (Icons.currency_exchange, 'Retours et litiges', '/orders?etape=refund'),
+    ],
+    account: const [
+      (Icons.card_giftcard_outlined, 'Mes avantages', '/avantages'),
+      (Icons.place_outlined, 'Mes adresses', '/mes-adresses'),
+      (Icons.headset_mic_outlined, 'Service client', '/messages'),
+      (Icons.help_outline, 'Aide', '/aide'),
+      (Icons.settings_outlined, 'Paramètres', '/parametres'),
+    ],
+    more: [
+      (Icons.request_quote_outlined, 'Devis en gros', '/devis'),
+      (Icons.redeem_outlined, 'Parrainage', '/parrainage'),
+      (Icons.notifications_none, 'Notifications', '/notifications'),
+      (Icons.person_outline, 'Mon profil', '/profil'),
+      (Icons.location_city_outlined, 'Villes et secteurs', '/villes'),
+      (
+        Icons.local_shipping_outlined,
+        'Chef des livreurs',
+        '/entreprise-livraison',
+      ),
+      (Icons.apps, 'Tous les modules', '/modules'),
+      if (samples)
+        (Icons.inventory_2_outlined, 'Mes échantillons', '/mes-echantillons'),
+      if (resellers)
+        (Icons.sell_outlined, 'Ma sélection de revendeur', '/revendeur'),
+      if (isSeller)
+        (Icons.storefront_outlined, 'Espace vendeur', '/seller')
+      else
+        (Icons.handshake_outlined, 'Devenir fournisseur', '/partenaire'),
+      if (isAdmin)
+        (Icons.admin_panel_settings_outlined, 'Administration', '/admin'),
+    ],
+  );
+}
+
+/// Page ouverte par une étape de la ligne « Mes commandes ».
+String orderBucketRoute(OrderBucket bucket) => bucket == OrderBucket.group
+    ? '/group-buy?onglet=mes'
+    : '/orders?etape=${bucket.name}';
+
+/// Ligne sous le nom : le numéro s'il est connu, sinon une invitation à
+/// l'ajouter (le livreur appelle ce numéro).
+({String text, bool missing}) accountContactLine({
+  String? profilePhone,
+  String? authPhone,
+  String? email,
+}) {
+  for (final value in [profilePhone, authPhone]) {
+    final phone = (value ?? '').trim();
+    if (phone.isNotEmpty) return (text: phone, missing: false);
+  }
+  final mail = (email ?? '').trim();
+  return mail.isEmpty
+      ? (text: 'Ajouter mon numéro', missing: true)
+      : (text: '$mail · ajouter mon numéro', missing: true);
+}
+
+/// Page « Moi » : profil, commandes par étape, portefeuille, raccourcis et
+/// suggestions d'articles, sur le modèle du « centre personnel » de Pinduoduo.
 class AccountPage extends ConsumerStatefulWidget {
   const AccountPage({super.key});
 
@@ -21,12 +131,11 @@ class AccountPage extends ConsumerStatefulWidget {
 }
 
 class _AccountPageState extends ConsumerState<AccountPage> {
-  static const _red = AppColors.red;
-
   Future<Map<OrderBucket, int>>? _counts;
   late Future<bool> _isSeller;
   late Future<bool> _isAdmin;
   String? _profileName;
+  String? _profilePhone;
 
   @override
   void initState() {
@@ -37,7 +146,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     _isAdmin = _loadIsAdmin();
   }
 
-  /// Nom choisi par le client dans son profil (pseudo, sinon prénom et nom).
+  /// Nom choisi par le client dans son profil (pseudo, sinon prénom et nom)
+  /// et son numéro de téléphone.
   Future<void> _loadProfileName() async {
     try {
       final client = ref.read(supabaseProvider);
@@ -45,11 +155,16 @@ class _AccountPageState extends ConsumerState<AccountPage> {
       if (client == null || user == null) return;
       final row = await client
           .from('profiles')
-          .select('display_name,first_name,last_name')
+          .select('display_name,first_name,last_name,phone')
           .eq('id', user.id)
           .maybeSingle();
       final name = profileDisplayName(row);
-      if (mounted && name.isNotEmpty) setState(() => _profileName = name);
+      final phone = (row?['phone'] ?? '').toString().trim();
+      if (!mounted) return;
+      setState(() {
+        if (name.isNotEmpty) _profileName = name;
+        _profilePhone = phone.isEmpty ? null : phone;
+      });
     } catch (_) {
       // Le nom est un confort : l'e-mail reste affiché à défaut.
     }
@@ -105,8 +220,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
       final mine = await client!.rpc('my_group_buys');
       if (mine is List) {
         final waiting = mine.whereType<Map>().where(
-              (g) => g['status'] == 'OPEN' && g['my_status'] == 'PAID',
-            );
+          (g) => g['status'] == 'OPEN' && g['my_status'] == 'PAID',
+        );
         if (waiting.isNotEmpty) counts[OrderBucket.group] = waiting.length;
       }
     } catch (_) {
@@ -121,22 +236,27 @@ class _AccountPageState extends ConsumerState<AccountPage> {
         ref.watch(featureFlagsProvider).asData?.value ?? FeatureFlags.allOn;
     final user = ref.watch(supabaseProvider)?.auth.currentUser;
     final meta = user?.userMetadata ?? const <String, dynamic>{};
-    final name = (_profileName ??
-            meta['display_name'] ??
-            meta['full_name'] ??
-            meta['name'] ??
-            user?.email ??
-            '')
-        .toString();
-    final contact = user?.phone?.isNotEmpty == true ? user!.phone! : user?.email;
+    final name =
+        (_profileName ??
+                meta['display_name'] ??
+                meta['full_name'] ??
+                meta['name'] ??
+                user?.email ??
+                '')
+            .toString();
+    final contact = accountContactLine(
+      profilePhone: _profilePhone,
+      authPhone: user?.phone,
+      email: user?.email,
+    );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F4F4),
+      backgroundColor: _MoiColors.background,
       bottomNavigationBar: const MainBottomBar(current: MainTab.account),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          color: _red,
+          color: _MoiColors.red,
           onRefresh: () async {
             final next = _loadCounts();
             setState(() {
@@ -150,161 +270,95 @@ class _AccountPageState extends ConsumerState<AccountPage> {
           child: CustomScrollView(
             slivers: [
               SliverList.list(
-            children: [
-              // ---- Profil
-              Container(
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 30,
-                      backgroundColor: AppColors.green,
-                      child: Text(
-                        name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: user == null
-                          ? Align(
-                              alignment: Alignment.centerLeft,
-                              child: FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: _red,
-                                ),
-                                onPressed: () => context.push('/auth'),
-                                child: const Text('Se connecter'),
-                              ),
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 22),
-                                ),
-                                if (contact != null && contact.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Text(
-                                      contact,
-                                      style: const TextStyle(
-                                        color: Color(0xFF757575),
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-              if (user != null) const _StaffInvitationCard(),
-              if (user != null) const _AgentEntry(),
-              const SizedBox(height: 8),
-              // ---- Mes commandes
-              Container(
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 14),
-                child: Column(
-                  children: [
-                    Row(
+                children: [
+                  // ---- Profil et bandeau des bons
+                  Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+                    child: Column(
                       children: [
-                        const Expanded(
-                          child: Text(
-                            'Mes commandes',
-                            style: TextStyle(fontSize: 20),
-                          ),
+                        _ProfileHeader(
+                          name: name,
+                          signedIn: user != null,
+                          contact: contact,
                         ),
-                        TextButton(
-                          onPressed: () => context.push('/orders'),
-                          child: const Text(
-                            'Tout voir ›',
-                            style: TextStyle(color: AppColors.textMuted),
-                          ),
-                        ),
+                        const SizedBox(height: 14),
+                        const _CouponBanner(),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    FutureBuilder<Map<OrderBucket, int>>(
+                  ),
+                  if (user != null) const _StaffInvitationCard(),
+                  if (user != null) const _AgentEntry(),
+                  const SizedBox(height: 8),
+                  // ---- Mes commandes (5 étapes, achat groupé compris)
+                  _Panel(
+                    title: 'Mes commandes',
+                    action: 'Tout voir',
+                    onAction: () => context.push('/orders'),
+                    child: FutureBuilder<Map<OrderBucket, int>>(
                       future: _counts,
                       builder: (context, snapshot) {
                         final counts = snapshot.data ?? const {};
                         return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            for (final bucket in OrderBucket.mainRow.where((b) => b != OrderBucket.group))
+                            for (final bucket in OrderBucket.mainRow)
                               _Shortcut(
                                 icon: bucket.icon,
                                 label: bucket.label,
                                 color: const Color(0xFF555555),
                                 badge: counts[bucket] ?? 0,
-                                onTap: () => bucket == OrderBucket.group
-                                    ? context.push('/group-buy?onglet=mes')
-                                    : context.push(
-                                        '/orders?etape=${bucket.name}',
-                                      ),
+                                onTap: () =>
+                                    context.push(orderBucketRoute(bucket)),
                               ),
                           ],
                         );
                       },
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 8),
+                  // ---- Portefeuille
+                  _Panel(
+                    title: 'Mon portefeuille',
+                    action: 'Mes remboursements',
+                    onAction: () => context.push('/portefeuille'),
+                  ),
+                  const SizedBox(height: 8),
+                  FutureBuilder<List<bool>>(
+                    future: Future.wait([_isSeller, _isAdmin]),
+                    builder: (context, snapshot) {
+                      final menu = buildAccountMenu(
+                        isSeller: snapshot.data?[0] ?? false,
+                        isAdmin: snapshot.data?[1] ?? false,
+                        samples: acctFlags.isOn('samples'),
+                        resellers: acctFlags.isOn('resellers'),
+                      );
+                      return Column(
+                        children: [
+                          // ---- Mes achats : icônes pleines rouges
+                          _ShortcutPanel(
+                            items: menu.shopping,
+                            color: _MoiColors.red,
+                            iconSize: 32,
+                          ),
+                          const SizedBox(height: 8),
+                          // ---- Mon compte : icônes vertes
+                          _ShortcutPanel(
+                            items: menu.account,
+                            color: _MoiColors.green,
+                            iconSize: 30,
+                          ),
+                          const SizedBox(height: 8),
+                          // ---- Les autres services, pliés derrière une flèche
+                          _MoreServicesPanel(items: menu.more),
+                        ],
+                      );
+                    },
+                  ),
+                  const CommunityCard(),
+                ],
               ),
-              const SizedBox(height: 8),
-              FutureBuilder<List<bool>>(
-                future: Future.wait([_isSeller, _isAdmin]),
-                builder: (context, snapshot) {
-                  final isSeller = snapshot.data?[0] ?? false;
-                  final isAdmin = snapshot.data?[1] ?? false;
-                  return _ShortcutPanel(
-                    color: _red,
-                    items: [
-                      (Icons.request_quote_outlined, 'Devis en gros', '/devis'),
-                      (Icons.local_offer, 'Mes coupons', '/mes-coupons'),
-                      (Icons.card_giftcard, 'Parrainage', '/parrainage'),
-                      (Icons.favorite_border, 'Favoris', '/mes-suivis'),
-                      (Icons.history, 'Vus récemment', '/vus-recemment'),
-                      (Icons.notifications_none, 'Notifications',
-                          '/notifications'),
-                      (Icons.account_balance_wallet_outlined, 'Portefeuille',
-                          '/portefeuille'),
-                      (Icons.currency_exchange, 'Remboursements',
-                          '/orders?etape=refund'),
-                      (Icons.place_outlined, 'Mes adresses', '/mes-adresses'),
-                      (Icons.location_city_outlined, 'Villes et secteurs',
-                          '/villes'),
-                      (Icons.local_shipping_outlined, 'Chef des livreurs',
-                          '/entreprise-livraison'),
-                      (Icons.card_giftcard, 'Mes avantages', '/avantages'),
-                      if (acctFlags.isOn('samples'))
-                        (Icons.inventory_2_outlined, 'Mes échantillons', '/mes-echantillons'),
-                      if (acctFlags.isOn('resellers'))
-                        (Icons.sell_outlined, 'Ma sélection de revendeur', '/revendeur'),
-                      (Icons.support_agent, 'Service client', '/messages'),
-                      if (isSeller)
-                        (Icons.storefront_outlined, 'Espace vendeur', '/seller'),
-                      (Icons.settings_outlined, 'Paramètres', '/parametres'),
-                      if (isAdmin)
-                        (Icons.admin_panel_settings_outlined, 'Administration',
-                            '/admin'),
-                    ],
-                  );
-                },
-              ),
-              const CommunityCard(),
-            ],
-              ),
-              const RecommendedProductsSliver(),
+              const RecommendedProductsSliver(title: 'Pour vous'),
             ],
           ),
         ),
@@ -313,20 +367,211 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   }
 }
 
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({
+    required this.name,
+    required this.signedIn,
+    required this.contact,
+  });
+
+  final String name;
+  final bool signedIn;
+  final ({String text, bool missing}) contact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 32,
+          backgroundColor: _MoiColors.green,
+          child: Text(
+            name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 28,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: !signedIn
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _MoiColors.red,
+                    ),
+                    onPressed: () => context.push('/auth'),
+                    child: const Text('Se connecter'),
+                  ),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        color: _MoiColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    InkWell(
+                      onTap: () => context.push('/profil'),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.phone_android,
+                            size: 18,
+                            color: _MoiColors.green,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              contact.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _MoiColors.muted,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right,
+                            size: 20,
+                            color: _MoiColors.muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Bandeau rouge pâle vers les bons de réduction (« prenez-les d'abord »).
+class _CouponBanner extends StatelessWidget {
+  const _CouponBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: _MoiColors.redSoft,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.push('/promotions'),
+        child: const Padding(
+          padding: EdgeInsets.fromLTRB(14, 14, 8, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'Bons de réduction',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      TextSpan(text: '  |  '),
+                      TextSpan(text: "Prenez-les d'abord"),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: _MoiColors.red, fontSize: 15),
+                ),
+              ),
+              Icon(Icons.chevron_right, color: _MoiColors.red),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bloc blanc avec un titre et un lien « … › » à droite.
+class _Panel extends StatelessWidget {
+  const _Panel({
+    required this.title,
+    required this.action,
+    required this.onAction,
+    this.child,
+  });
+
+  final String title;
+  final String action;
+  final VoidCallback onAction;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final header = InkWell(
+      onTap: onAction,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(fontSize: 20, color: _MoiColors.ink),
+              ),
+            ),
+            Text(
+              action,
+              style: const TextStyle(color: _MoiColors.muted, fontSize: 15),
+            ),
+            const Icon(Icons.chevron_right, color: _MoiColors.muted),
+          ],
+        ),
+      ),
+    );
+    return Container(
+      color: Colors.white,
+      child: child == null
+          ? header
+          : Column(
+              children: [
+                header,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  child: child,
+                ),
+              ],
+            ),
+    );
+  }
+}
+
 class _ShortcutPanel extends StatelessWidget {
   const _ShortcutPanel({
     required this.items,
     required this.color,
+    this.iconSize = 28,
   });
 
-  final List<(IconData, String, String)> items;
+  final List<AccountShortcut> items;
   final Color color;
+  final double iconSize;
 
-  static const _perRow = 4;
+  static const _perRow = 5;
 
   @override
   Widget build(BuildContext context) {
-    final rows = <List<(IconData, String, String)>>[];
+    final rows = <List<AccountShortcut>>[];
     for (var i = 0; i < items.length; i += _perRow) {
       rows.add(items.sublist(i, (i + _perRow).clamp(0, items.length)));
     }
@@ -346,13 +591,70 @@ class _ShortcutPanel extends StatelessWidget {
                       icon: icon,
                       label: label,
                       color: color,
+                      iconSize: iconSize,
                       onTap: () => context.push(route),
                     ),
-                  // Cases vides pour garder 4 colonnes alignées.
+                  // Cases vides pour garder les colonnes alignées.
                   for (var k = row.length; k < _perRow; k++)
                     const Expanded(child: SizedBox()),
                 ],
               ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// « Plus de services » : pliés par défaut, la flèche les déplie.
+class _MoreServicesPanel extends StatefulWidget {
+  const _MoreServicesPanel({required this.items});
+
+  final List<AccountShortcut> items;
+
+  @override
+  State<_MoreServicesPanel> createState() => _MoreServicesPanelState();
+}
+
+class _MoreServicesPanelState extends State<_MoreServicesPanel> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Plus de services',
+                      style: TextStyle(fontSize: 18, color: _MoiColors.ink),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 28,
+                      color: _MoiColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_open)
+            _ShortcutPanel(
+              items: widget.items,
+              color: _MoiColors.yellowText,
+              iconSize: 26,
             ),
         ],
       ),
@@ -367,6 +669,7 @@ class _Shortcut extends StatelessWidget {
     required this.color,
     required this.onTap,
     this.badge = 0,
+    this.iconSize = 28,
   });
 
   final IconData icon;
@@ -374,6 +677,7 @@ class _Shortcut extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
   final int badge;
+  final double iconSize;
 
   static const _labelStyle = TextStyle(fontSize: 12, color: Color(0xFF444444));
 
@@ -390,8 +694,8 @@ class _Shortcut extends StatelessWidget {
               Badge(
                 isLabelVisible: badge > 0,
                 label: Text(badge > 99 ? '99+' : '$badge'),
-                backgroundColor: AppColors.red,
-                child: Icon(icon, size: 28, color: color),
+                backgroundColor: _MoiColors.red,
+                child: Icon(icon, size: iconSize, color: color),
               ),
               const SizedBox(height: 6),
               Padding(
@@ -441,7 +745,10 @@ class _StaffInvitationCardState extends ConsumerState<_StaffInvitationCard> {
     try {
       final raw = await ref.read(supabaseProvider)?.rpc('my_staff_invitation');
       if (mounted) {
-        setState(() => _invitation = raw is Map ? Map<String, dynamic>.from(raw) : null);
+        setState(
+          () =>
+              _invitation = raw is Map ? Map<String, dynamic>.from(raw) : null,
+        );
       }
     } catch (_) {
       // Pas d'invitation affichée si la vérification échoue.
@@ -453,26 +760,30 @@ class _StaffInvitationCardState extends ConsumerState<_StaffInvitationCard> {
     if (invitation == null || _busy) return;
     setState(() => _busy = true);
     try {
-      await ref.read(supabaseProvider)?.rpc('answer_staff_invitation', params: {
-        'p_id': invitation['id'],
-        'p_accept': accept,
-      });
+      await ref
+          .read(supabaseProvider)
+          ?.rpc(
+            'answer_staff_invitation',
+            params: {'p_id': invitation['id'], 'p_accept': accept},
+          );
       if (!mounted) return;
       setState(() => _invitation = null);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(accept
-              ? 'Vous êtes maintenant agent. Créez votre code personnel.'
-              : 'Invitation refusée.'),
+          content: Text(
+            accept
+                ? 'Vous êtes maintenant agent. Créez votre code personnel.'
+                : 'Invitation refusée.',
+          ),
         ),
       );
       // Agent : le code personnel devient obligatoire tout de suite.
       if (accept) personalCodeRelock.value++;
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Réponse impossible : $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Réponse impossible : $error')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -495,7 +806,10 @@ class _StaffInvitationCardState extends ConsumerState<_StaffInvitationCard> {
             children: [
               Text(
                 '${invitation['seller_name']} vous invite comme $role',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 4),
               const Text(

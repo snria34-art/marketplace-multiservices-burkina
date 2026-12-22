@@ -22,17 +22,22 @@ class NotificationsPage extends ConsumerStatefulWidget {
 class _NotificationsPageState
     extends ConsumerState<NotificationsPage> {
   late Future<List<Map<String, dynamic>>> _future;
+  // Client gardé dès l'ouverture : `ref` n'est plus utilisable pendant la
+  // fermeture de l'écran (dispose, ou mise à jour temps réel qui arrive à ce
+  // moment-là), ce qui faisait planter l'App.
+  SupabaseClient? _client;
   RealtimeChannel? _notificationsChannel;
 
   @override
   void initState() {
     super.initState();
+    _client = ref.read(supabaseProvider);
     _future = _load();
     _startRealtime();
   }
 
   void _startRealtime() {
-    final client = ref.read(supabaseProvider);
+    final client = _client;
     final user = client?.auth.currentUser;
     if (client == null || user == null) return;
 
@@ -74,7 +79,7 @@ class _NotificationsPageState
 
   @override
   void dispose() {
-    final client = ref.read(supabaseProvider);
+    final client = _client;
     final channel = _notificationsChannel;
     _notificationsChannel = null;
     if (client != null && channel != null) {
@@ -85,7 +90,7 @@ class _NotificationsPageState
 
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final client = ref.read(supabaseProvider);
+    final client = _client;
     final user = client?.auth.currentUser;
 
     if (client == null || user == null) return const [];
