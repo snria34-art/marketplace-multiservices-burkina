@@ -69,8 +69,8 @@ AccountMenu buildAccountMenu({
     account: const [
       (Icons.card_giftcard_outlined, 'Mes avantages', '/avantages'),
       (Icons.place_outlined, 'Mes adresses', '/mes-adresses'),
-      (Icons.headset_mic_outlined, 'Service client', '/messages'),
-      (Icons.help_outline, 'Aide', '/aide'),
+      (Icons.headset_mic_outlined, 'Service client', '/aide'),
+      (Icons.chat_bubble_outline, 'Messages', '/messages'),
       (Icons.settings_outlined, 'Paramètres', '/parametres'),
     ],
     more: [

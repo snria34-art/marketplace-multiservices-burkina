@@ -28,9 +28,10 @@ void main() {
         'Mes avantages',
         'Mes adresses',
         'Service client',
-        'Aide',
+        'Messages',
         'Paramètres',
       ]);
+      expect(menu.account.firstWhere((s) => s.$2 == 'Service client').$3, '/aide');
       expect(
         menu.shopping.firstWhere((s) => s.$2 == 'Boutiques suivies').$3,
         '/mes-suivis?onglet=boutiques',
