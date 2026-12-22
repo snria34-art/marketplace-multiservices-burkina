@@ -146,6 +146,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     super.initState();
     _loadFavorite();
     _loadDish();
+    _loadCartCount();
     _scroll.addListener(_onScroll);
     // « Vus récemment » et recommandations personnalisées.
     ref.read(catalogRepositoryProvider)?.recordView(widget.productId);
@@ -278,6 +279,23 @@ class _ProductPageState extends ConsumerState<ProductPage> {
 
   _ProductData? _data;
   bool? _favorite;
+
+  /// Nombre d'articles dans le panier, affiché sur l'icône Panier.
+  int _cartCount = 0;
+
+  Future<void> _loadCartCount() async {
+    try {
+      final cart = await ref.read(cartRepositoryProvider)?.activeCart();
+      final items = (cart?['items'] as List?) ?? const [];
+      var total = 0;
+      for (final item in items) {
+        total += int.tryParse('${(item as Map)['quantity'] ?? 0}') ?? 0;
+      }
+      if (mounted) setState(() => _cartCount = total);
+    } catch (_) {
+      // Le compteur est un confort : jamais bloquant.
+    }
+  }
 
   Future<void> _loadFavorite() async {
     final client = ref.read(supabaseProvider);
@@ -447,6 +465,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     try {
       await cart.addToCart(productId: widget.productId);
       if (!mounted) return;
+      _loadCartCount();
       if (thenOpenCart) {
         context.push('/cart');
       } else {
@@ -964,25 +983,6 @@ class _ProductPageState extends ConsumerState<ProductPage> {
               action: 'Rejoindre',
               onAction: _busy ? null : () => _joinGroup(group),
             )
-          else if (_showTopBar && _dish == null)
-            _StickyStrip(
-              icon: Icons.verified_user,
-              iconColor: _C.green,
-              message: const Text.rich(
-                TextSpan(
-                  style: TextStyle(fontSize: 15, color: Colors.black87),
-                  children: [
-                    TextSpan(text: 'Cet article : '),
-                    TextSpan(
-                      text: 'retour sous 7 jours · paiement sécurisé',
-                      style: TextStyle(color: _C.red),
-                    ),
-                  ],
-                ),
-              ),
-              action: 'Acheter',
-              onAction: _busy ? null : () => _addToCart(thenOpenCart: true),
-            ),
           _BuyBar(
             price: price,
             groupPrice: offerGroupPrice,
@@ -990,7 +990,12 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             onShop: openShop,
             favorite: _favorite == true,
             onFavorite: _toggleFavorite,
-            onCart: () => context.push('/cart'),
+            cartCount: _cartCount,
+            onCart: () async {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              await context.push('/cart');
+              _loadCartCount();
+            },
             onSupport: () => shop['id'] == null
                 ? context.push('/messages')
                 : _requireLogin()
@@ -2274,6 +2279,7 @@ class _BuyBar extends StatelessWidget {
     required this.favorite,
     required this.onFavorite,
     required this.onCart,
+    this.cartCount = 0,
     required this.onSupport,
     required this.onBuyAlone,
     required this.onAddToCart,
@@ -2298,6 +2304,9 @@ class _BuyBar extends StatelessWidget {
   final bool favorite;
   final VoidCallback onFavorite;
   final VoidCallback onCart;
+
+  /// Articles dans le panier (pastille rouge sur l'icône).
+  final int cartCount;
   final VoidCallback onSupport;
   final VoidCallback onBuyAlone;
   final VoidCallback onGroup;
@@ -2309,7 +2318,7 @@ class _BuyBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget small(IconData icon, String label, VoidCallback? onTap,
-            {Color? color}) =>
+            {Color? color, int badge = 0}) =>
         Expanded(
           flex: 2,
           child: InkWell(
@@ -2317,7 +2326,12 @@ class _BuyBar extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 26, color: color ?? const Color(0xFF555555)),
+                Badge(
+                  isLabelVisible: badge > 0,
+                  backgroundColor: _C.red,
+                  label: Text(badge > 99 ? '99+' : '$badge'),
+                  child: Icon(icon, size: 26, color: color ?? const Color(0xFF555555)),
+                ),
                 const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -2385,7 +2399,7 @@ class _BuyBar extends StatelessWidget {
                 onFavorite,
                 color: favorite ? _C.red : null,
               ),
-              small(Icons.shopping_cart_outlined, 'Panier', onCart),
+              small(Icons.shopping_cart_outlined, 'Panier', onCart, badge: cartCount),
               small(Icons.support_agent, 'Service', onSupport),
               if (dishMode)
                 big(_C.red, '${_xof(price)} F', 'Commander ce plat', onBuyAlone, 9)

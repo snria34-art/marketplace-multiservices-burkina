@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../domain/cart_line.dart';
+import '../../../core/format/fcfa_text.dart';
 
 class CartPage extends ConsumerStatefulWidget {
   const CartPage({super.key});
@@ -148,7 +149,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                       return ListTile(
                         title: const Text('Sous-total'),
                         trailing: Text(
-                          '${cartTotal(items).round()} FCFA',
+                          fcfaText(cartTotal(items)),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       );
@@ -189,8 +190,8 @@ class _CartPageState extends ConsumerState<CartPage> {
                             if (cartLineNote(item) != null)
                               Text('📝 ${cartLineNote(item)}',
                                   style: const TextStyle(fontStyle: FontStyle.italic)),
-                            Text('${cartLineUnitPrice(item).round()} FCFA'
-                                '${quantity > 1 ? ' × $quantity = ${(cartLineUnitPrice(item) * quantity).round()} FCFA' : ''}',
+                            Text(fcfaText(cartLineUnitPrice(item))
+                                '${quantity > 1 ? ' × $quantity = ${fcfaText(cartLineUnitPrice(item) * quantity)}' : ''}',
                                 style: const TextStyle(fontWeight: FontWeight.w600)),
                             if (cartLineIsRestaurant(item))
                               TextButton.icon(
