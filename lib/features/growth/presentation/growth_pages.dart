@@ -9,6 +9,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../seller/data/seller_products_repository.dart';
+import '../../courier/presentation/courier_labels.dart' show payoutLabel;
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -1158,7 +1159,9 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
                       Card(
                         child: ListTile(
                           title: Text('${c['name']}'),
-                          subtitle: Text('${c['deliveries']} livraison(s) terminée(s)'),
+                          subtitle: Text('${c['deliveries']} livraison(s) terminée(s)\n'
+                              '${payoutLabel(c) ?? 'Numéro Mobile Money pas encore donné'}'),
+                          isThreeLine: true,
                           trailing: FilledButton(
                             onPressed: () => _paid(c),
                             child: Text('Payé ${fcfa(c['amount'])}'),

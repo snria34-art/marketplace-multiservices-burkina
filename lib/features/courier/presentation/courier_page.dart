@@ -773,8 +773,10 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                 if (_offline) _OfflineBanner(since: _lastAt),
                 const _AlertsCard(),
                 const _AvailabilityCard(),
+                const _CourierProfileCard(),
                 const _CourierRatingCard(),
                 const _EarningsCard(),
+                const _CashCard(),
                 const CourierCompanySection(),
                 const SizedBox(height: 24),
                 const Center(child: Text('Aucune livraison en cours.')),
@@ -807,8 +809,10 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                     if (_offline) _OfflineBanner(since: _lastAt),
                     const _AlertsCard(),
                     const _AvailabilityCard(),
+                    const _CourierProfileCard(),
                     const _CourierRatingCard(),
                     const _EarningsCard(),
+                    const _CashCard(),
                     const CourierCompanySection(),
                     const SizedBox(height: 8),
                     CourierMapCard(
@@ -853,7 +857,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                           '${item['shop_name'] ?? 'Boutique'} · Colis ${shortPackageCode(item['package_id']?.toString())}',
                         ),
                         subtitle: Text(
-                          '${courierStatusLabel(status)}\n'
+                          '${courierStatusLabel(status)}'
+                          '${courierGainLabel(item) == null ? '' : ' · ${courierGainLabel(item)}'}\n'
                           'De ${pickupPlaceLabel(item)}\n'
                           'À ${deliveryPlaceLabel(item)}\n'
                           'Affecté le ${courierDate(item['assigned_at'])}',
@@ -1192,6 +1197,212 @@ class _EarningsCardState extends ConsumerState<_EarningsCard> {
             isThreeLine: true,
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _openDetails(data),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Zone, téléphone et numéro Mobile Money du livreur, modifiables.
+class _CourierProfileCard extends ConsumerStatefulWidget {
+  const _CourierProfileCard();
+
+  @override
+  ConsumerState<_CourierProfileCard> createState() => _CourierProfileCardState();
+}
+
+class _CourierProfileCardState extends ConsumerState<_CourierProfileCard> {
+  late Future<Map<String, dynamic>?> _future = _load();
+
+  Future<Map<String, dynamic>?> _load() async {
+    final repo = ref.read(courierRepositoryProvider);
+    if (repo == null) return null;
+    try {
+      return await repo.profile();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _save(Future<void> Function(CourierRepository repo) action, String done) async {
+    final repo = ref.read(courierRepositoryProvider);
+    if (repo == null) return;
+    try {
+      await action(repo);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      setState(() => _future = _load());
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(courierProfileError(error))));
+    }
+  }
+
+  Future<void> _editContact(Map<String, dynamic> data) async {
+    final zone = TextEditingController(text: data['zone']?.toString() ?? '');
+    final phone = TextEditingController(text: data['phone']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Ma zone et mon téléphone'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: zone,
+              maxLength: 120,
+              decoration: const InputDecoration(labelText: 'Zone (ville, secteur ou quartier)'),
+            ),
+            TextField(
+              controller: phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Téléphone'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    final z = zone.text.trim();
+    final p = phone.text.trim();
+    zone.dispose();
+    phone.dispose();
+    if (ok != true || !mounted) return;
+    await _save((repo) => repo.updateContact(zone: z, phone: p), 'Zone et téléphone enregistrés.');
+  }
+
+  Future<void> _editPayout(Map<String, dynamic> data) async {
+    var provider = payoutProviders.containsKey(data['payout_provider'])
+        ? data['payout_provider'].toString()
+        : 'ORANGE_MONEY';
+    final phone = TextEditingController(
+        text: data['payout_phone']?.toString() ?? data['phone']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setLocal) => AlertDialog(
+          title: const Text('Recevoir mes gains'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: provider,
+                decoration: const InputDecoration(labelText: 'Mobile Money'),
+                items: [
+                  for (final e in payoutProviders.entries)
+                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                ],
+                onChanged: (v) => setLocal(() => provider = v ?? provider),
+              ),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Numéro du compte'),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'L’équipe vous paie sur ce numéro. Vérifiez qu’il est bien à votre nom.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+          ],
+        ),
+      ),
+    );
+    final p = phone.text.trim();
+    phone.dispose();
+    if (ok != true || !mounted) return;
+    await _save((repo) => repo.setPayout(provider: provider, phone: p), 'Numéro Mobile Money enregistré.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        if (data == null || data.isEmpty) return const SizedBox.shrink();
+        final payout = payoutLabel(data);
+        return Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.place_outlined),
+                title: Text('Zone : ${data['zone'] ?? '-'}'),
+                subtitle: Text('Téléphone : ${data['phone'] ?? '-'}'),
+                trailing: TextButton(
+                  onPressed: () => _editContact(data),
+                  child: const Text('Modifier'),
+                ),
+              ),
+              ListTile(
+                leading: Icon(Icons.phone_android,
+                    color: payout == null ? const Color(0xFFE5322D) : null),
+                title: Text(payout == null
+                    ? 'Ajoutez votre numéro Mobile Money'
+                    : 'Gains payés sur : $payout'),
+                subtitle: payout == null
+                    ? const Text('Il sert à vous payer vos gains.')
+                    : null,
+                trailing: TextButton(
+                  onPressed: () => _editPayout(data),
+                  child: Text(payout == null ? 'Ajouter' : 'Modifier'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Argent encaissé auprès des clients (paiement à la livraison) et pas encore remis.
+class _CashCard extends ConsumerStatefulWidget {
+  const _CashCard();
+
+  @override
+  ConsumerState<_CashCard> createState() => _CashCardState();
+}
+
+class _CashCardState extends ConsumerState<_CashCard> {
+  late final Future<Map<String, dynamic>?> _future = _load();
+
+  Future<Map<String, dynamic>?> _load() async {
+    final repo = ref.read(courierRepositoryProvider);
+    if (repo == null) return null;
+    try {
+      return await repo.cashToRemit();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        final text = data == null ? null : cashToRemitText(data);
+        if (text == null) return const SizedBox.shrink();
+        final late = data!['overdue'] == true;
+        return Card(
+          color: late ? const Color(0xFFFDECEA) : const Color(0xFFFFF8E1),
+          child: ListTile(
+            leading: Icon(Icons.payments_outlined,
+                color: late ? const Color(0xFFE5322D) : null),
+            title: const Text('Argent à remettre'),
+            subtitle: Text(text),
           ),
         );
       },
