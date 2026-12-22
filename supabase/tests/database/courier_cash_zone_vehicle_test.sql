@@ -31,7 +31,7 @@ select gen_random_uuid() as o_near, gen_random_uuid() as g_near, gen_random_uuid
 grant select on t_ids to authenticated;
 
 insert into public.orders(id, customer_id, status, subtotal, total, delivery_fee, delivery_address)
-select o_far, '10000000-0000-4000-8000-000000000001', 'PAID', 1000, 2000, 1000,
+select o_far, '10000000-0000-4000-8000-000000000001'::uuid, 'PAID'::public.order_status, 1000, 2000, 1000,
        '{"city":"Koudougou","sector":"Secteur 3"}'::jsonb from t_ids
 union all
 select o_near, '10000000-0000-4000-8000-000000000001', 'PAID', 1000, 2000, 1000,
@@ -102,7 +102,7 @@ select is(
 -- 5. Argent à remettre.
 reset role;
 insert into public.payments(order_id, provider, status, amount, metadata, updated_at)
-select o_cash1, 'CASH_ON_DELIVERY', 'SUCCEEDED', 5000,
+select o_cash1, 'CASH_ON_DELIVERY', 'SUCCEEDED'::public.payment_status, 5000,
        jsonb_build_object('collected_by', '10000000-0000-4000-8000-000000000003'), now() - interval '30 hours' from t_ids
 union all
 select o_cash2, 'CASH_ON_DELIVERY', 'SUCCEEDED', 3000,
