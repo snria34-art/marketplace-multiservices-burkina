@@ -1,5 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/format/fcfa_text.dart';
+
 /// Libellé français de l'état d'une livraison côté livreur.
 String courierStatusLabel(String? status) => switch (status) {
       'ASSIGNED' => 'À accepter',
@@ -102,6 +104,15 @@ String courierActionError(Object error) {
       text.contains('delivery_photo_required')) {
     return 'La photo du colis est obligatoire avant le code.';
   }
+  if (text.contains('assignment_not_releasable')) {
+    return 'Cette mission ne peut plus être rendue : le colis a déjà été pris.';
+  }
+  if (text.contains('return_not_ordered')) {
+    return 'L’équipe n’a pas demandé le retour de ce colis à la boutique.';
+  }
+  if (text.contains('return_photo_required')) {
+    return 'La photo du colis rendu à la boutique est obligatoire.';
+  }
   final lower = text.toLowerCase();
   if (lower.contains('socketexception') ||
       lower.contains('clientexception') ||
@@ -159,3 +170,45 @@ String deliveriesSummaryLine(Map<String, dynamic> row) {
   return 'Aujourd’hui : ${course(n('today_count'))}\n'
       'Ce mois : ${course(n('month_count'))}';
 }
+
+/// Ligne de gains : « 2 courses · 2 000 FCFA ».
+String earningsLine(Object? count, Object? amount) {
+  final c = int.tryParse('$count') ?? 0;
+  return '$c course${c > 1 ? 's' : ''} · ${fcfaText(amount)}';
+}
+
+/// Résumé des gains du livreur (marketplace), sur trois lignes.
+String earningsSummaryText(Map<String, dynamic> row) =>
+    'Aujourd’hui : ${earningsLine(row['today_count'], row['today_amount'])}\n'
+    'Ce mois : ${earningsLine(row['month_count'], row['month_amount'])}\n'
+    'À recevoir : ${fcfaText(row['pending_amount'])}';
+
+/// État d'un gain : « À recevoir » ou « Payé le 22/12/2026 10:15 ».
+String earningStatusLabel(Map<String, dynamic> row) => row['status'] == 'PAID'
+    ? 'Payé${courierDate(row['paid_at']).isEmpty ? '' : ' le ${courierDate(row['paid_at'])}'}'
+    : 'À recevoir';
+
+/// Ce que le livreur doit faire après un problème signalé (null = aucun problème).
+String? missionIssueLabel(Map<String, dynamic> row) {
+  final reason = row['issue_reason']?.toString();
+  if (reason == null || reason.isEmpty) return null;
+  final label = deliveryIssueReasons[reason] ?? 'Problème';
+  return switch (row['issue_resolution']?.toString()) {
+    null || '' => 'Problème signalé ($label) : l’équipe décide de la suite. '
+        'Gardez le colis et restez joignable.',
+    'REDELIVER' => 'Décision de l’équipe : livrez de nouveau ce colis.',
+    'RETURN_TO_SHOP' => 'Décision de l’équipe : rapportez ce colis à la boutique.',
+    'CUSTOMER_CONTACTED' =>
+      'Le service client a joint le client. Appelez-le avant de repasser.',
+    _ => 'Le problème signalé est clos.',
+  };
+}
+
+/// L'équipe a demandé de rapporter ce colis à la boutique.
+bool missionReturnOrdered(Map<String, dynamic> row) =>
+    row['issue_resolution']?.toString() == 'RETURN_TO_SHOP';
+
+/// La mission peut encore être rendue (colis pas encore pris à la boutique).
+bool missionReleasable(String? status) =>
+    status == 'ASSIGNED' || status == 'ACCEPTED';
+
