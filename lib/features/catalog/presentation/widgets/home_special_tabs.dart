@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/providers/repository_providers.dart';
 import '../../../restaurants/presentation/restaurants_page.dart'
     show restaurantRepositoryProvider;
-import 'product_grid.dart' show firstProductImagePath;
+import 'product_grid.dart' show ProductThumb, firstProductImagePath;
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/format/fcfa_text.dart';
 
@@ -250,6 +250,13 @@ class _DishRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
+            ProductThumb(
+              productId: productId?.toString(),
+              imagePath: dish['image_url']?.toString(),
+              fallback: Icons.restaurant,
+              size: 44,
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 dish['name']?.toString() ?? 'Plat',
