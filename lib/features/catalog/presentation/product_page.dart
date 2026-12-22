@@ -982,7 +982,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
               ),
               action: 'Rejoindre',
               onAction: _busy ? null : () => _joinGroup(group),
-            )
+            ),
           _BuyBar(
             price: price,
             groupPrice: offerGroupPrice,
@@ -2014,11 +2014,10 @@ class _StickyStrip extends StatelessWidget {
     required this.message,
     required this.action,
     required this.onAction,
-    this.iconColor = _C.red,
   });
 
   final IconData icon;
-  final Color iconColor;
+  static const Color iconColor = _C.red;
   final Widget message;
   final String action;
   final VoidCallback? onAction;

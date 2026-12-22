@@ -190,8 +190,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                             if (cartLineNote(item) != null)
                               Text('📝 ${cartLineNote(item)}',
                                   style: const TextStyle(fontStyle: FontStyle.italic)),
-                            Text(fcfaText(cartLineUnitPrice(item))
-                                '${quantity > 1 ? ' × $quantity = ${fcfaText(cartLineUnitPrice(item) * quantity)}' : ''}',
+                            Text(
+                                quantity > 1
+                                    ? '${fcfaText(cartLineUnitPrice(item))} × $quantity = '
+                                        '${fcfaText(cartLineUnitPrice(item) * quantity)}'
+                                    : fcfaText(cartLineUnitPrice(item)),
                                 style: const TextStyle(fontWeight: FontWeight.w600)),
                             if (cartLineIsRestaurant(item))
                               TextButton.icon(
