@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'widgets/order_group_actions.dart';
 import 'widgets/ready_packages_card.dart';
+import 'widgets/returned_packages_card.dart';
 import '../../cart/domain/cart_line.dart';
 import '../../../core/format/fcfa_text.dart';
 
@@ -225,7 +226,11 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
               itemCount: groups.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, rawIndex) {
-                if (rawIndex == 0) return const ReadyPackagesCard();
+                if (rawIndex == 0) {
+                  return const Column(
+                    children: [ReturnedPackagesCard(), ReadyPackagesCard()],
+                  );
+                }
                 final index = rawIndex - 1;
                 final group = groups[index];
                 final shop = group['shops'] is Map

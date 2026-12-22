@@ -7,6 +7,32 @@
 --    d'abord les livreurs de la zone, et tous les livreurs si personne n'y est.
 -- 3. Véhicule : plaque et photo du véhicule (moto, tricycle, voiture). La pièce
 --    d'identité était déjà demandée ; la validation exige maintenant aussi le véhicule.
+-- 4. Prix de la course : le gain du livreur s'affiche avant de prendre une mission.
+-- 5. Mobile Money : le livreur indique où recevoir ses gains ; la propriétaire le voit.
+-- 6. Zone et téléphone : le livreur validé peut les changer.
+-- 7. Retour à la boutique : la boutique confirme avoir reçu le colis rapporté.
+-- 8. Mission annulée : le livreur est prévenu quand on annule sa mission.
+
+-- Gain du livreur pour un colis : frais de livraison de la commande partagés
+-- entre ses colis (même règle que l'enregistrement des gains).
+create or replace function private.package_courier_gain(p_package_id uuid)
+returns numeric
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select round(coalesce(o.delivery_fee, 0) / greatest((
+           select count(*) from public.order_packages op2
+           join public.order_groups og2 on og2.id = op2.order_group_id
+           where og2.order_id = o.id), 1), 0)
+  from public.order_packages op
+  join public.order_groups og on og.id = op.order_group_id
+  join public.orders o on o.id = og.order_id
+  where op.id = p_package_id;
+$function$;
+
+revoke all on function private.package_courier_gain(uuid) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 1. Argent à remettre
@@ -88,7 +114,8 @@ create function public.courier_available_packages()
 returns table(package_id uuid, shop_name text, shop_address text, city text, delivery_fee numeric,
               ready_since timestamptz, shop_latitude double precision, shop_longitude double precision,
               delivery_latitude double precision, delivery_longitude double precision,
-              delivery_sector text, delivery_province text, delivery_region text, zone_rank integer)
+              delivery_sector text, delivery_province text, delivery_region text, zone_rank integer,
+              courier_gain numeric)
 language plpgsql
 stable
 security definer
@@ -107,7 +134,8 @@ begin
     case when (o.delivery_address->>'latitude') ~ '^-?[0-9]+(\.[0-9]+)?$' then (o.delivery_address->>'latitude')::double precision end,
     case when (o.delivery_address->>'longitude') ~ '^-?[0-9]+(\.[0-9]+)?$' then (o.delivery_address->>'longitude')::double precision end,
     o.delivery_address->>'sector', o.delivery_address->>'province', o.delivery_address->>'region',
-    private.courier_zone_rank(v_zone, o.delivery_address)
+    private.courier_zone_rank(v_zone, o.delivery_address),
+    private.package_courier_gain(op.id)
   from public.order_packages op
   join public.order_groups og on og.id = op.order_group_id and og.status = 'READY_FOR_PICKUP'
   join public.orders o on o.id = og.order_id
@@ -353,3 +381,338 @@ $function$;
 
 revoke all on function public.admin_review_courier(uuid, boolean, text) from public, anon;
 grant execute on function public.admin_review_courier(uuid, boolean, text) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 4. Prix de la course sur les missions en cours
+-- ---------------------------------------------------------------------------
+
+drop function if exists public.get_courier_assignments();
+create function public.get_courier_assignments()
+returns table(assignment_id uuid, package_id uuid, status public.delivery_status, assigned_at timestamptz,
+              shop_name text, shop_address text, shop_phone text, recipient_name text, recipient_phone text,
+              delivery_address_line text, delivery_city text, delivery_latitude text, delivery_longitude text,
+              shop_latitude text, shop_longitude text, delivery_sector text, delivery_province text, delivery_region text,
+              issue_reason text, issue_at timestamptz, issue_resolution text, issue_note text, courier_gain numeric)
+language plpgsql
+stable
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_user uuid := (select auth.uid());
+begin
+  perform private.require_active_account();
+  if v_user is null then
+    raise exception 'not_authenticated' using errcode = '42501';
+  end if;
+  if not private.has_role('COURIER'::public.user_role) then
+    raise exception 'courier_role_required' using errcode = '42501';
+  end if;
+
+  return query
+  select
+    da.id, da.package_id, da.status, da.assigned_at, sh.name, sh.address,
+    case when da.status in ('ACCEPTED','PICKED_UP','IN_TRANSIT') then sh.phone else null end,
+    case when da.status in ('ACCEPTED','PICKED_UP','IN_TRANSIT') then o.delivery_address->>'recipient_name' else null end,
+    case when da.status in ('ACCEPTED','PICKED_UP','IN_TRANSIT') then o.delivery_address->>'phone' else null end,
+    o.delivery_address->>'address_line',
+    o.delivery_address->>'city',
+    o.delivery_address->>'latitude',
+    o.delivery_address->>'longitude',
+    case when sh.location is null then null else st_y(sh.location::geometry)::text end,
+    case when sh.location is null then null else st_x(sh.location::geometry)::text end,
+    o.delivery_address->>'sector', o.delivery_address->>'province', o.delivery_address->>'region',
+    i.reason, i.created_at, i.resolution, i.handled_note,
+    private.package_courier_gain(da.package_id)
+  from public.delivery_assignments da
+  join public.order_packages op on op.id = da.package_id
+  join public.order_groups og on og.id = op.order_group_id
+  join public.shops sh on sh.id = og.shop_id
+  join public.orders o on o.id = og.order_id
+  left join lateral (
+    select di.reason, di.created_at, di.resolution, di.handled_note
+    from public.delivery_incidents di
+    where di.package_id = da.package_id and di.courier_id = da.courier_id
+      and di.created_at >= da.assigned_at
+    order by di.created_at desc
+    limit 1
+  ) i on true
+  where da.courier_id=v_user
+    and da.status in ('ASSIGNED','ACCEPTED','PICKED_UP','IN_TRANSIT')
+    and op.status in ('READY_FOR_PICKUP','PICKED_UP','IN_TRANSIT')
+    and og.status <> 'CANCELLED'
+    and o.status not in ('CANCELLED','REFUNDED')
+  order by da.assigned_at desc;
+end;
+$function$;
+
+revoke all on function public.get_courier_assignments() from public, anon;
+grant execute on function public.get_courier_assignments() to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 5. Mobile Money et 6. zone et téléphone du livreur
+-- ---------------------------------------------------------------------------
+
+alter table public.courier_applications
+  add column if not exists payout_provider text,
+  add column if not exists payout_phone text;
+
+alter table public.courier_applications drop constraint if exists courier_applications_payout_provider_check;
+alter table public.courier_applications
+  add constraint courier_applications_payout_provider_check
+  check (payout_provider is null or payout_provider in ('ORANGE_MONEY', 'MOOV_MONEY', 'WAVE', 'CORIS_MONEY'));
+
+create or replace function public.courier_my_profile()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_user uuid := (select auth.uid());
+begin
+  perform private.require_active_account();
+  if v_user is null then raise exception 'not_authenticated' using errcode = '42501'; end if;
+  return (select jsonb_build_object('status', ca.status, 'zone', ca.zone, 'phone', ca.phone,
+                                    'vehicle_type', ca.vehicle_type, 'plate_number', ca.plate_number,
+                                    'payout_provider', ca.payout_provider, 'payout_phone', ca.payout_phone)
+          from public.courier_applications ca where ca.user_id = v_user);
+end;
+$function$;
+
+revoke all on function public.courier_my_profile() from public, anon;
+grant execute on function public.courier_my_profile() to authenticated, service_role;
+
+create or replace function public.courier_set_payout(p_provider text, p_phone text)
+returns void
+language plpgsql
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_user uuid := (select auth.uid());
+  v_provider text := upper(trim(coalesce(p_provider, '')));
+  v_phone text := regexp_replace(coalesce(p_phone, ''), '[^0-9+]', '', 'g');
+begin
+  perform private.require_active_account();
+  if v_user is null then raise exception 'not_authenticated' using errcode = '42501'; end if;
+  if v_provider not in ('ORANGE_MONEY', 'MOOV_MONEY', 'WAVE', 'CORIS_MONEY') then raise exception 'payout_provider_invalid'; end if;
+  if length(v_phone) < 8 or length(v_phone) > 16 then raise exception 'phone_invalid'; end if;
+  update public.courier_applications
+     set payout_provider = v_provider, payout_phone = v_phone, updated_at = now()
+   where user_id = v_user;
+  if not found then raise exception 'application_not_found'; end if;
+end;
+$function$;
+
+revoke all on function public.courier_set_payout(text, text) from public, anon;
+grant execute on function public.courier_set_payout(text, text) to authenticated, service_role;
+
+create or replace function public.courier_update_contact(p_zone text, p_phone text)
+returns void
+language plpgsql
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_user uuid := (select auth.uid());
+  v_phone text := regexp_replace(coalesce(p_phone, ''), '[^0-9+]', '', 'g');
+begin
+  perform private.require_active_account();
+  if v_user is null then raise exception 'not_authenticated' using errcode = '42501'; end if;
+  if length(trim(coalesce(p_zone, ''))) < 2 or length(trim(p_zone)) > 120 then raise exception 'zone_required'; end if;
+  if length(v_phone) < 8 or length(v_phone) > 16 then raise exception 'phone_invalid'; end if;
+  update public.courier_applications
+     set zone = trim(p_zone), phone = v_phone, updated_at = now()
+   where user_id = v_user;
+  if not found then raise exception 'application_not_found'; end if;
+end;
+$function$;
+
+revoke all on function public.courier_update_contact(text, text) from public, anon;
+grant execute on function public.courier_update_contact(text, text) to authenticated, service_role;
+
+-- La propriétaire voit où payer chaque livreur.
+create or replace function public.admin_courier_earnings()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+begin
+  perform private.require_active_account();
+  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'courier_id', x.courier_id, 'name', x.name, 'deliveries', x.n,
+             'amount', x.total, 'oldest_at', x.oldest,
+             'payout_provider', ca.payout_provider, 'payout_phone', ca.payout_phone)
+           order by x.oldest)
+    from (
+      select e.courier_id,
+             coalesce(nullif(pr.display_name, ''), nullif(trim(coalesce(pr.first_name, '') || ' ' || coalesce(pr.last_name, '')), ''), 'Livreur') as name,
+             count(*) as n, sum(e.amount) as total, min(e.created_at) as oldest
+      from public.courier_earnings e
+      left join public.profiles pr on pr.id = e.courier_id
+      where e.status = 'PENDING'
+      group by 1, 2
+    ) x
+    left join public.courier_applications ca on ca.user_id = x.courier_id), '[]'::jsonb);
+end;
+$function$;
+
+revoke all on function public.admin_courier_earnings() from public, anon;
+grant execute on function public.admin_courier_earnings() to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 7. La boutique confirme le colis rapporté
+-- ---------------------------------------------------------------------------
+
+alter table public.order_packages
+  add column if not exists return_received_at timestamptz,
+  add column if not exists return_received_by uuid references auth.users(id);
+create index if not exists idx_order_packages_return_received_by on public.order_packages(return_received_by);
+
+-- Boutique du fournisseur, ou de son équipe (gérant, préparateur, vendeur en service).
+create or replace function private.current_seller_for_packages()
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_user uuid := (select auth.uid());
+  v_seller uuid;
+begin
+  v_seller := private.owned_seller_id(v_user);
+  if v_seller is null then
+    select m.seller_id into v_seller from private.agent_membership(v_user) m
+    where m.role_code in ('MANAGER','PREPARATEUR','VENDEUR') and private.agent_day_open(v_user);
+  end if;
+  return v_seller;
+end;
+$function$;
+
+revoke all on function private.current_seller_for_packages() from public, anon, authenticated;
+
+create or replace function public.seller_returned_packages()
+returns table(package_id uuid, order_ref text, shop_name text, returned_at timestamptz, courier_name text)
+language plpgsql
+stable
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_seller uuid;
+begin
+  perform private.require_active_account();
+  v_seller := private.current_seller_for_packages();
+  if v_seller is null then raise exception 'seller_required'; end if;
+  return query
+    select op.id,
+           public.order_ref((select o2.order_number from public.orders o2 where o2.id = og.order_id)),
+           sh.name, op.updated_at,
+           (select coalesce(nullif(pr.display_name, ''), pr.first_name, 'Livreur')
+              from public.delivery_assignments da join public.profiles pr on pr.id = da.courier_id
+             where da.package_id = op.id and da.status = 'RETURNED'
+             order by da.completed_at desc nulls last limit 1)
+    from public.order_packages op
+    join public.order_groups og on og.id = op.order_group_id
+    join public.shops sh on sh.id = og.shop_id and sh.seller_id = v_seller
+    where op.status = 'RETURNED' and op.return_received_at is null
+    order by op.updated_at;
+end;
+$function$;
+
+revoke all on function public.seller_returned_packages() from public, anon;
+grant execute on function public.seller_returned_packages() to authenticated, service_role;
+
+create or replace function public.seller_confirm_package_returned(p_package_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+declare
+  v_user uuid := (select auth.uid());
+  v_seller uuid;
+  v_order uuid;
+  v_courier uuid;
+begin
+  perform private.require_active_account();
+  v_seller := private.current_seller_for_packages();
+  if v_seller is null then raise exception 'seller_required'; end if;
+
+  update public.order_packages op
+     set return_received_at = now(), return_received_by = v_user, updated_at = now()
+    from public.order_groups og, public.shops sh
+   where op.id = p_package_id and og.id = op.order_group_id and sh.id = og.shop_id
+     and sh.seller_id = v_seller and op.status = 'RETURNED' and op.return_received_at is null
+  returning og.order_id into v_order;
+  if v_order is null then raise exception 'return_not_pending'; end if;
+
+  select da.courier_id into v_courier from public.delivery_assignments da
+   where da.package_id = p_package_id and da.status = 'RETURNED'
+   order by da.completed_at desc nulls last limit 1;
+
+  insert into public.delivery_events(package_id, actor_id, status, metadata)
+  values (p_package_id, v_user, 'RETURNED', jsonb_build_object('shop_received', true));
+
+  if v_courier is not null then
+    insert into public.notifications(user_id, type, title, body, data)
+    values (v_courier, 'courier_return_received', 'Colis bien reçu par la boutique',
+            'La boutique confirme avoir reçu le colis que vous avez rapporté.',
+            jsonb_build_object('type', 'courier_return_received', 'package_id', p_package_id::text));
+  end if;
+  insert into public.notifications(user_id, type, title, body, data)
+  select au.user_id, 'admin_package_returned', 'Retour confirmé par la boutique',
+         'La boutique a reçu le colis rapporté. Décidez de la suite de la commande.',
+         jsonb_build_object('package_id', p_package_id, 'order_id', v_order)
+  from public.admin_users au where au.active;
+  return p_package_id;
+end;
+$function$;
+
+revoke all on function public.seller_confirm_package_returned(uuid) from public, anon;
+grant execute on function public.seller_confirm_package_returned(uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 8. Mission annulée : le livreur est prévenu
+-- ---------------------------------------------------------------------------
+
+create or replace function private.notify_courier_assignment_cancelled()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+begin
+  if new.status::text <> 'CANCELLED' or old.status is not distinct from new.status
+     or old.status::text not in ('ASSIGNED', 'ACCEPTED', 'PICKED_UP', 'IN_TRANSIT') then
+    return null;
+  end if;
+  -- Le livreur qui rend lui-même sa mission n'a pas besoin d'être prévenu.
+  if (select auth.uid()) is not distinct from new.courier_id then
+    return null;
+  end if;
+  insert into public.notifications(user_id, type, title, body, data)
+  values (new.courier_id, 'courier_mission_cancelled', 'Mission annulée',
+          case when old.status::text in ('PICKED_UP', 'IN_TRANSIT')
+               then 'Cette livraison est annulée. Gardez le colis et contactez le service client pour le rapporter.'
+               else 'Cette mission est annulée : inutile d’aller à la boutique.' end,
+          jsonb_build_object('type', 'courier_mission_cancelled', 'package_id', new.package_id::text));
+  return null;
+exception when others then
+  return null;
+end;
+$function$;
+
+revoke all on function private.notify_courier_assignment_cancelled() from public, anon, authenticated;
+
+drop trigger if exists trg_notify_courier_assignment_cancelled on public.delivery_assignments;
+create trigger trg_notify_courier_assignment_cancelled
+  after update of status on public.delivery_assignments
+  for each row execute function private.notify_courier_assignment_cancelled();

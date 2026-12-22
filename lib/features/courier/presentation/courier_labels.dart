@@ -229,3 +229,36 @@ String? cashToRemitText(Map<String, dynamic> row) {
   return row['overdue'] == true ? '$base. Encaissé il y a plus de 24 h : remettez-le vite.' : '$base.';
 }
 
+/// « Gain : 500 FCFA » pour une mission (null si inconnu).
+String? courierGainLabel(Map<String, dynamic> row) {
+  final gain = num.tryParse('${row['courier_gain']}');
+  if (gain == null) return null;
+  return 'Gain : ${fcfaText(gain)}';
+}
+
+/// Moyens Mobile Money proposés pour recevoir les gains.
+const payoutProviders = {
+  'ORANGE_MONEY': 'Orange Money',
+  'MOOV_MONEY': 'Moov Money',
+  'WAVE': 'Wave',
+  'CORIS_MONEY': 'Coris Money',
+};
+
+/// « Orange Money · 70 00 00 00 » ou null si aucun numéro.
+String? payoutLabel(Map<String, dynamic> row) {
+  final phone = row['payout_phone']?.toString() ?? '';
+  if (phone.isEmpty) return null;
+  final name = payoutProviders[row['payout_provider']?.toString()] ?? 'Mobile Money';
+  return '$name · $phone';
+}
+
+/// Message lisible pour une erreur de profil livreur.
+String courierProfileError(Object error) {
+  final text = error.toString();
+  if (text.contains('phone_invalid')) return 'Numéro de téléphone invalide.';
+  if (text.contains('zone_required')) return 'Indiquez votre zone (ville, secteur ou quartier).';
+  if (text.contains('payout_provider_invalid')) return 'Choisissez un moyen Mobile Money.';
+  if (text.contains('application_not_found')) return 'Envoyez d’abord votre demande de livreur.';
+  return 'Enregistrement impossible pour le moment.';
+}
+

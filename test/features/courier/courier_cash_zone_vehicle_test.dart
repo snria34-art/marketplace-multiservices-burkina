@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marketplace_multiservices_burkina/core/navigation/app_navigation.dart';
 import 'package:marketplace_multiservices_burkina/features/account/presentation/partner_page.dart'
     show courierVehicleNeedsPlate;
 import 'package:marketplace_multiservices_burkina/features/courier/presentation/courier_labels.dart';
@@ -30,5 +31,26 @@ void main() {
     expect(courierVehicleNeedsPlate('VELO'), isFalse);
     expect(courierVehicleNeedsPlate('A_PIED'), isFalse);
     expect(courierVehicleNeedsPlate(null), isFalse);
+  });
+
+  test('prix de la course affiché', () {
+    expect(courierGainLabel({'courier_gain': 500}), 'Gain : 500 FCFA');
+    expect(courierGainLabel({'courier_gain': '1250.0'}), 'Gain : 1 250 FCFA');
+    expect(courierGainLabel({}), isNull);
+  });
+
+  test('numéro Mobile Money', () {
+    expect(payoutLabel({'payout_provider': 'ORANGE_MONEY', 'payout_phone': '70000003'}),
+        'Orange Money · 70000003');
+    expect(payoutLabel({'payout_provider': 'WAVE', 'payout_phone': ''}), isNull);
+    expect(payoutLabel({}), isNull);
+    expect(courierProfileError('phone_invalid'), 'Numéro de téléphone invalide.');
+    expect(courierProfileError('payout_provider_invalid'), contains('Mobile Money'));
+  });
+
+  test('un colis rapporté ouvre les commandes de la boutique', () {
+    expect(notificationRoute({'type': 'package_returned', 'order_id': 'abc'}), '/seller/orders');
+    expect(notificationRoute({'type': 'courier_return_received'}), '/courier');
+    expect(notificationRoute({'type': 'courier_mission_cancelled'}), '/courier');
   });
 }
