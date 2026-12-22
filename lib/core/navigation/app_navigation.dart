@@ -17,6 +17,9 @@ String notificationRoute(Map<String, dynamic> data) {
   final deliveryOrderId = _safeNotificationId(data['delivery_order_id']);
   final type = (data['type'] ?? '').toString().toLowerCase();
 
+  // Alertes du livreur (missions, décisions de l'équipe, gains) : espace livreur.
+  if (type.startsWith('courier_')) return '/courier';
+
   if (deliveryOrderId != null) {
     return '/delivery/$deliveryOrderId';
   }

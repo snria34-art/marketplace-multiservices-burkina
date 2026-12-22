@@ -137,6 +137,33 @@ class CourierRepository {
     await client.rpc('courier_drop_at_relay', params: {'p_package_id': packageId});
   }
 
+  /// Rendre une mission acceptée avant d'avoir pris le colis à la boutique.
+  Future<void> release(String assignmentId, {String? reason}) async {
+    await client.rpc('courier_release_assignment', params: {
+      'p_assignment_id': assignmentId,
+      'p_reason': reason,
+    });
+  }
+
+  /// Termine la mission quand l'équipe a demandé le retour du colis à la boutique
+  /// (la photo « RETURN » doit être envoyée avant).
+  Future<void> returnToShop(String packageId) async {
+    await client.rpc('courier_return_to_shop', params: {'p_package_id': packageId});
+  }
+
+  /// Gains du livreur : jour, mois, à recevoir, déjà payés, dernières livraisons.
+  Future<Map<String, dynamic>> earnings() async {
+    final r = await client.rpc('courier_my_earnings');
+    return r is Map ? Map<String, dynamic>.from(r) : const {};
+  }
+
+  /// Nombre de téléphones où les alertes de ce compte arrivent.
+  Future<int> activePushDevices() async {
+    final r = await client.rpc('my_push_status');
+    if (r is Map) return int.tryParse('${r['active_devices']}') ?? 0;
+    return 0;
+  }
+
   Future<void> recordLocation({
     required double latitude,
     required double longitude,
