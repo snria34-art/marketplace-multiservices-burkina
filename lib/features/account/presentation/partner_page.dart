@@ -7,6 +7,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../../../core/providers/repository_providers.dart';
+import '../../transport_agents/data/transport_agent_repository.dart';
+import '../../transport_agents/presentation/transport_agent_signup_dialog.dart';
+import '../../transport_agents/transport_agent_labels.dart';
 import 'kyc_page.dart';
 import '../../../core/theme/app_colors.dart';
 
@@ -31,6 +34,9 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     try {
       final kyc = await client.rpc('my_kyc');
       if (kyc is Map) data['kyc'] = Map<String, dynamic>.from(kyc);
+    } catch (_) {}
+    try {
+      data['transport'] = await TransportAgentRepository(client).myAgents();
     } catch (_) {}
     return data;
   }
@@ -129,7 +135,8 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
   }
 
   /// Plaque et photo du véhicule (moto, tricycle, voiture), en privé.
-  Future<void> _addVehicle() async {
+  /// Avec [transportKind] : véhicule d'un agent de transport (taxi, car, camion…).
+  Future<void> _addVehicle({String? transportKind}) async {
     final result = await showDialog<(String, List<int>)>(
       context: context,
       builder: (_) => const _VehicleDialog(),
@@ -142,14 +149,87 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
       final path = '${user.id}/vehicle-${DateTime.now().millisecondsSinceEpoch}.jpg';
       await client.storage.from('kyc').uploadBinary(path, Uint8List.fromList(result.$2),
           fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
-      await client.rpc('courier_set_vehicle', params: {
-        'p_plate_number': result.$1,
-        'p_vehicle_photo_path': path,
-      });
+      if (transportKind != null) {
+        await TransportAgentRepository(client).setVehicle(transportKind, result.$1, path);
+      } else {
+        await client.rpc('courier_set_vehicle', params: {
+          'p_plate_number': result.$1,
+          'p_vehicle_photo_path': path,
+        });
+      }
     }, 'Véhicule enregistré.');
   }
 
-  Widget _vehicleRow(Map<String, dynamic> courier) {
+  Future<void> _askTransportAgent([String? kind]) async {
+    final signup = await showDialog<TransportAgentSignup>(
+      context: context,
+      builder: (_) => TransportAgentSignupDialog(initialKind: kind),
+    );
+    if (signup == null || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    await _run(
+      () => TransportAgentRepository(client).requestAgent(
+        kind: signup.kind,
+        displayName: signup.displayName,
+        zone: signup.zone,
+        phone: signup.phone,
+        vehicleType: signup.vehicleType,
+        seatCount: signup.seatCount,
+      ),
+      'Demande envoyée. Envoyez maintenant votre pièce d’identité.',
+    );
+    if (mounted && transportAgentNeedsVehicle(signup.kind, signup.vehicleType)) {
+      await _addVehicle(transportKind: signup.kind);
+    }
+  }
+
+  Widget _transportCard(List<Map<String, dynamic>> agents, Map<String, dynamic>? kyc) {
+    final approved = agents.any((a) => a['status'] == 'APPROVED');
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.local_taxi, color: AppColors.red),
+              title: Text('Transport et dépannage', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('Taxi, compagnie de bus, fret, colis, location de véhicules ou mécanicien. '
+                  'Les clients vous paient directement.'),
+            ),
+            for (final a in agents) ...[
+              Text('${transportKindLabel('${a['kind']}')} : ${a['display_name']} • '
+                  '${_statusLabels[a['status']] ?? a['status']}'),
+              if (a['vehicle_needed'] == true) _vehicleRow(a, transportKind: '${a['kind']}'),
+              if (a['note'] != null) Text('Motif : ${a['note']}'),
+              if (a['status'] == 'REJECTED')
+                TextButton(
+                  onPressed: _busy ? null : () => _askTransportAgent('${a['kind']}'),
+                  child: const Text('Renvoyer ma demande'),
+                ),
+            ],
+            if (agents.isNotEmpty) _kycRow(kyc),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, children: [
+              if (approved)
+                FilledButton(
+                  onPressed: () => context.push('/agent-transport'),
+                  child: const Text('Espace transport'),
+                ),
+              OutlinedButton(
+                onPressed: _busy ? null : () => _askTransportAgent(),
+                child: Text(agents.isEmpty ? 'Devenir agent de transport' : 'Ajouter une activité'),
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _vehicleRow(Map<String, dynamic> courier, {String? transportKind}) {
     final plate = courier['plate_number']?.toString() ?? '';
     final done = plate.isNotEmpty && courier['has_vehicle_photo'] == true;
     return ListTile(
@@ -161,7 +241,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
       title: Text(done ? 'Véhicule : $plate' : 'Véhicule : à compléter'),
       subtitle: done ? null : const Text('Obligatoire : numéro de plaque et photo du véhicule.'),
       trailing: const Icon(Icons.chevron_right),
-      onTap: _busy ? null : _addVehicle,
+      onTap: _busy ? null : () => _addVehicle(transportKind: transportKind),
     );
   }
 
@@ -190,6 +270,9 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
           final seller = data['seller'] is Map ? Map<String, dynamic>.from(data['seller'] as Map) : null;
           final courier = data['courier'] is Map ? Map<String, dynamic>.from(data['courier'] as Map) : null;
           final kyc = data['kyc'] is Map ? Map<String, dynamic>.from(data['kyc'] as Map) : null;
+          final transport = data['transport'] is List
+              ? (data['transport'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+              : const <Map<String, dynamic>>[];
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
@@ -285,6 +368,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                   ),
                 ),
               ),
+              _transportCard(transport, kyc),
               ListTile(
                 leading: const Icon(Icons.gavel_outlined),
                 title: const Text('Règlement des partenaires'),

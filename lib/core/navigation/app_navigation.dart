@@ -23,6 +23,16 @@ String notificationRoute(Map<String, dynamic> data) {
   if (type == 'package_returned') return '/seller/orders';
   // Missions en retard ou pas acceptées : l'équipe les suit dans les livraisons.
   if (type.startsWith('admin_mission_')) return '/admin/livraisons';
+  // Agents de transport : demandes et décisions dans l'espace transport.
+  if (type == 'admin_transport_agent_request') return '/admin/partenaires';
+  if (type == 'transport_agent_rejected') return '/partenaire';
+  if (type.startsWith('transport_agent_')) return '/agent-transport';
+  // Clients : suivi de la course, du fret, du colis ou de la location.
+  if (const {'ride_update', 'freight_update', 'parcel_update', 'rental_update'}.contains(type)) {
+    return '/mes-transports';
+  }
+  if (type == 'bus_ticket') return '/transport';
+  if (type == 'mechanic_quote') return '/mechanics';
 
   if (deliveryOrderId != null) {
     return '/delivery/$deliveryOrderId';

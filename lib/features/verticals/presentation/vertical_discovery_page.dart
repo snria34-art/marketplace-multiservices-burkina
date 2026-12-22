@@ -9,6 +9,8 @@ import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/vertical_repository.dart';
 import '../../../core/format/fcfa_text.dart';
+import 'package:go_router/go_router.dart';
+import '../../transport_agents/data/transport_agent_repository.dart';
 
 final verticalRepositoryProvider = Provider<VerticalRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -2394,7 +2396,8 @@ class _VerticalDiscoveryPageState
         weightKg: num.tryParse(values[0]),
         description: values[1].isEmpty ? null : values[1],
       );
-      _success('Demande de fret créée : $id');
+      _success('Demande de fret créée : les transporteurs vont envoyer leurs devis.');
+      if (mounted && id.isNotEmpty) context.push('/mes-transports');
     } catch (error) {
       _info('Demande de fret impossible : $error');
     }
@@ -2488,7 +2491,8 @@ class _VerticalDiscoveryPageState
         deliveryAddress: {'label': values[3]},
         weightKg: num.tryParse(values[4]),
       );
-      _success('Colis créé : $id');
+      _success('Colis créé : les transporteurs sont prévenus.');
+      if (mounted && id.isNotEmpty) context.push('/mes-transports');
     } catch (error) {
       _info('Création du colis impossible : $error');
     }
@@ -2503,19 +2507,36 @@ class _VerticalDiscoveryPageState
       );
       if (!mounted || destination == null) return;
 
-      final id = await repo.createRide(
-        pickup: {
-          'latitude': position.latitude,
-          'longitude': position.longitude,
-          'accuracy': position.accuracy,
-        },
-        destination: {
-          'latitude': destination.latitude,
-          'longitude': destination.longitude,
-          'label': destination.label,
-        },
+      final pickup = <String, dynamic>{
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+        'accuracy': position.accuracy,
+      };
+      final target = <String, dynamic>{
+        'latitude': destination.latitude,
+        'longitude': destination.longitude,
+        'label': destination.label,
+      };
+      // Prix estimé montré avant d'envoyer la demande.
+      final estimate = await ref.read(transportAgentRepositoryProvider)?.estimateRide(pickup, target);
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: const Text('Prix estimé de la course'),
+          content: Text('${fcfaText(estimate?['fare'])} pour environ ${estimate?['distance_km'] ?? '?'} km.\n'
+              'Vous payez le chauffeur directement à l’arrivée.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Demander un taxi')),
+          ],
+        ),
       );
-      _success('Trajet demandé : $id');
+      if (confirmed != true || !mounted) return;
+      await repo.createRide(pickup: pickup, destination: target);
+      if (!mounted) return;
+      _success('Course demandée : les chauffeurs sont prévenus.');
+      context.push('/mes-transports');
     } catch (error) {
       _info(error.toString());
     }
@@ -2977,6 +2998,14 @@ class _VerticalDiscoveryPageState
       appBar: AppBar(
         title: Text(config.title),
         actions: [
+          if (const {VerticalModule.rides, VerticalModule.freight, VerticalModule.parcels, VerticalModule.rentals}
+                  .contains(widget.module) &&
+              client?.auth.currentUser != null)
+            IconButton(
+              tooltip: 'Mes trajets et envois',
+              onPressed: () => context.push('/mes-transports'),
+              icon: const Icon(Icons.receipt_long_outlined),
+            ),
           if (widget.module == VerticalModule.parcels)
             IconButton(
               tooltip: 'Suivre un colis',
