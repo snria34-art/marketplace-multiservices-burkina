@@ -40,10 +40,14 @@ update public.delivery_pricing_rules set active = false;
 insert into public.delivery_pricing_rules(name, min_distance_km, max_distance_km, base_fee, per_km_fee, per_stop_fee)
 values ('Test', 0, null, 1200, 0, 0);
 create temporary table t_cart on commit drop as
-select gen_random_uuid() as cart_id,
-       (select p.id from public.products p join public.shops sh on sh.id = p.shop_id
-          join public.sellers s on s.id = sh.seller_id
-        where s.user_id = '10000000-0000-4000-8000-000000000002' and p.status = 'ACTIVE' limit 1) as product_id;
+select gen_random_uuid() as cart_id, gen_random_uuid() as product_id,
+       (select sh.id from public.shops sh join public.sellers s on s.id = sh.seller_id
+         where s.user_id = '10000000-0000-4000-8000-000000000002' limit 1) as shop_id;
+alter table public.products disable trigger user;
+insert into public.products(id, shop_id, name, slug, price, status)
+select product_id, shop_id, 'Produit test livraison', 'produit-test-livraison-' || left(product_id::text, 8), 1000, 'ACTIVE'
+from t_cart;
+alter table public.products enable trigger user;
 grant select on t_cart to authenticated;
 update public.carts set status = 'CHECKED_OUT' where customer_id = '10000000-0000-4000-8000-000000000001' and status = 'ACTIVE';
 insert into public.carts(id, customer_id, status) select cart_id, '10000000-0000-4000-8000-000000000001', 'ACTIVE' from t_cart;
