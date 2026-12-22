@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../data/seller_products_repository.dart';
+import 'widgets/shop_categories_picker.dart';
 
 /// La boutique choisie, ou la première si le choix n'existe plus.
 Map<String, dynamic> pickShop(List<Map<String, dynamic>> shops, String? id) {
@@ -27,6 +29,9 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
   /// Toutes les boutiques du fournisseur, et celle qu'il est en train de voir.
   List<Map<String, dynamic>> _shops = const [];
   String? _shopId;
+
+  /// Catégories choisies par la boutique affichée.
+  Set<String> _categoryIds = const {};
 
   @override
   void initState() {
@@ -69,6 +74,12 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
       _location = loc is Map ? Map<String, dynamic>.from(loc) : null;
     } catch (_) {
       _location = null;
+    }
+    try {
+      _categoryIds = await SellerProductsRepository(client)
+          .shopCategoryIds(shop['id'].toString());
+    } catch (_) {
+      _categoryIds = const {};
     }
     return shop;
   }
@@ -146,6 +157,43 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
     }
   }
 
+  /// Ouvre le choix des catégories et l'enregistre.
+  Future<void> _editCategories(String shopId, {bool firstTime = false}) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final repo = SellerProductsRepository(client);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final categories = await repo.categories();
+      final current = await repo.shopCategoryIds(shopId);
+      if (!mounted) return;
+      final picked = await showShopCategoriesPicker(
+        context,
+        categories: categories,
+        initial: current,
+        firstTime: firstTime,
+      );
+      if (picked == null) {
+        if (firstTime) {
+          messenger.showSnackBar(const SnackBar(
+            content: Text('Choisissez vos catégories dans Ma boutique pour pouvoir publier.'),
+          ));
+        }
+        return;
+      }
+      await repo.setShopCategories(shopId, picked);
+      if (!mounted) return;
+      setState(() => _future = _load());
+      messenger.showSnackBar(SnackBar(
+        content: Text('Catégories enregistrées (${picked.length}).'),
+      ));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Enregistrement des catégories impossible. Réessayez.'),
+      ));
+    }
+  }
+
   Future<void> _edit(Map<String, dynamic>? current) async {
     final form = await showDialog<_ShopForm>(
       context: context,
@@ -190,6 +238,11 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
         SnackBar(content: Text('Boutique enregistrée : $result')),
       );
       setState(() => _future = _load());
+      // À l'ouverture, la boutique choisit tout de suite ce qu'elle vend.
+      if (current == null && result != null && '$result'.isNotEmpty) {
+        _shopId = '$result';
+        await _editCategories('$result', firstTime: true);
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -310,6 +363,20 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.edit_location_alt_outlined),
                 onTap: () => _saveLocation(shop),
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.category_outlined,
+                  color: _categoryIds.isEmpty ? Colors.orange : null,
+                ),
+                title: Text(_categoryIds.isEmpty
+                    ? 'Catégories : à choisir'
+                    : 'Catégories : ${_categoryIds.length}'),
+                subtitle: const Text(
+                    'Ce que vend la boutique. Vous publiez seulement dans ces catégories.'),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () => _editCategories(shop['id'].toString(),
+                    firstTime: _categoryIds.isEmpty),
               ),
               ListTile(
                 leading: const Icon(Icons.local_shipping_outlined),

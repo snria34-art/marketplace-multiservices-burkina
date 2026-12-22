@@ -39,7 +39,8 @@ class SellerProductsRepository {
   Future<List<Map<String, dynamic>>> categories() async {
     final rows = await client
         .from('categories')
-        .select('id,name,slug,sort_order,category_types(name,sort_order)')
+        .select(
+            'id,name,slug,sort_order,weight_must_be_exact,category_types(name,slug,sort_order)')
         .eq('is_active', true)
         .limit(1000);
 
@@ -64,8 +65,38 @@ class SellerProductsRepository {
       final family = typeName(row);
       final name = row['name']?.toString() ?? 'Catégorie';
       row['label'] = family.isEmpty ? name : '$family › $name';
+      row['family'] = family;
+      final t = row['category_types'];
+      row['needs_weight'] =
+          !(t is Map && t['slug']?.toString() == 'produits-numeriques');
     }
     return list;
+  }
+
+  /// Catégories choisies par une boutique (identifiants).
+  Future<Set<String>> shopCategoryIds(String shopId) async {
+    final rows = await client
+        .from('shop_categories')
+        .select('category_id')
+        .eq('shop_id', shopId)
+        .limit(1000);
+    return {for (final r in _maps(rows)) r['category_id'].toString()};
+  }
+
+  /// Enregistre les catégories d'une boutique (au moins une).
+  Future<void> setShopCategories(String shopId, Set<String> categoryIds) async {
+    await client.rpc('seller_set_shop_categories', params: {
+      'p_shop_id': shopId,
+      'p_category_ids': categoryIds.toList(),
+    });
+  }
+
+  /// Corrige le poids d'un article, en grammes.
+  Future<void> setProductWeight(String productId, int weightGrams) async {
+    await client.rpc('seller_set_product_weight', params: {
+      'p_product_id': productId,
+      'p_weight_grams': weightGrams,
+    });
   }
 
   /// Offre d'achat groupé d'un produit. `groupPrice == null` la désactive.
@@ -102,7 +133,7 @@ class SellerProductsRepository {
     final rows = await client
         .from('products')
         .select(
-          'id,shop_id,category_id,name,slug,description,price,group_price,group_target,group_duration_hours,low_stock_threshold,status,is_expirable,expiry_date,created_at,shops(name),inventory(quantity,reserved_quantity,updated_at)',
+          'id,shop_id,category_id,name,slug,description,price,weight_grams,group_price,group_target,group_duration_hours,low_stock_threshold,status,is_expirable,expiry_date,created_at,shops(name),inventory(quantity,reserved_quantity,updated_at)',
         )
         .inFilter('shop_id', shopIds)
         .order('created_at', ascending: false)
@@ -120,6 +151,7 @@ class SellerProductsRepository {
     int initialStock = 0,
     bool isExpirable = false,
     DateTime? expiryDate,
+    int? weightGrams,
   }) async {
     final raw = await client.rpc(
       'create_seller_product',
@@ -133,6 +165,7 @@ class SellerProductsRepository {
         'p_is_expirable': isExpirable,
         'p_expiry_date':
             expiryDate?.toIso8601String().split('T').first,
+        'p_weight_grams': weightGrams,
       },
     );
 
