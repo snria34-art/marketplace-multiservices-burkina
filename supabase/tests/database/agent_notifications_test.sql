@@ -3,7 +3,8 @@ begin;
 select plan(2);
 
 select ok(
-  position('48 hours' in pg_get_functiondef('private.agent_eval(text)'::regprocedure)) > 0,
+  position('push_sent_at is null
+         and created_at > now() - interval ''48 hours''' in pg_get_functiondef('private.agent_eval(text)'::regprocedure)) > 0,
   'la règle des notifications regarde les 48 dernières heures');
 
 select ok(
