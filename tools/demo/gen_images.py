@@ -99,8 +99,14 @@ PRODUCTS = [
  ('22','Rallonge multiprise 5 prises','🔌',['⚡','🏠'],'5 prises'),
  ('23','Marmite en aluminium 10 L','🍲',['🔥','🥄'],'10 litres'),
  ('24','Concentré de tomate (carton de 50)','🍅',['🥫','🍲'],'Carton de 50'),
+ ('25','Robe longue en Faso Dan Fani','👗',['🧵','🇧🇫'],'Tissée au Burkina'),
+ ('26','Robe évasée en wax','👗',['🌺','✂️'],'Coupe évasée'),
+ ('27','Robe de soirée en bazin brodé','👗',['✨','💃'],'Brodée main'),
+ ('28',"Robe d'été en coton",'👗',['☀️','🌿'],'Coton léger'),
 ]
 if __name__ == "__main__":
+  only = set(sys.argv[2:])
   for code, name, main, extras, sub in PRODUCTS:
+      if only and code not in only: continue
       make(f"p{code}.jpg", name, main, extras, sub)
   print("ok", len(PRODUCTS))
