@@ -326,7 +326,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Paiement impossible : $error')),
+        SnackBar(content: Text(paymentErrorText(error, action: 'Paiement'))),
       );
     }
   }
@@ -377,7 +377,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Partage impossible : $error')),
+        SnackBar(content: Text(paymentErrorText(error, action: 'Partage'))),
       );
     }
   }
@@ -916,7 +916,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                         ('Articles', order['subtotal']),
                         ('Livraison', order['delivery_fee']),
                         if ((num.tryParse('${order['discount_total']}') ?? 0) > 0)
-                          ('Remise coupon', '−${order['discount_total']}'),
+                          ('Remise coupon', -(num.tryParse('${order['discount_total']}') ?? 0)),
                         (totalLabel, order['total']),
                       ])
                         Padding(
@@ -924,7 +924,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                           child: Row(
                             children: [
                               Expanded(child: Text(line.$1)),
-                              Text('${line.$2 ?? 0} FCFA',
+                              Text(fcfaText(line.$2),
                                   style: TextStyle(
                                     fontWeight: line.$1 == totalLabel
                                         ? FontWeight.w700

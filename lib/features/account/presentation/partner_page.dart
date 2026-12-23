@@ -10,6 +10,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../transport_agents/presentation/transport_agent_signup_dialog.dart';
 import '../../transport_agents/transport_agent_labels.dart';
+import '../seller_request_view.dart';
 import 'kyc_page.dart';
 import '../../../core/theme/app_colors.dart';
 
@@ -245,6 +246,37 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     );
   }
 
+  Widget _sellerButton(SellerAction action) {
+    switch (action) {
+      case SellerAction.createShop:
+        return FilledButton(
+          onPressed: () => context.push('/seller/shop'),
+          child: const Text('Créer ma boutique'),
+        );
+      case SellerAction.prepareShop:
+        return OutlinedButton(
+          onPressed: () => context.push('/seller/shop'),
+          child: const Text('Voir ma boutique en attente'),
+        );
+      case SellerAction.openSpace:
+        return OutlinedButton(
+          onPressed: () => context.push('/seller/dashboard'),
+          child: const Text('Mon espace fournisseur'),
+        );
+      case SellerAction.addStaff:
+        return OutlinedButton.icon(
+          onPressed: () => context.push('/seller/agents'),
+          icon: const Icon(Icons.group_add_outlined),
+          label: const Text('Ajouter mes vendeurs'),
+        );
+      case SellerAction.resend:
+        return FilledButton(
+          onPressed: _busy ? null : _askSeller,
+          child: const Text('Renvoyer ma demande'),
+        );
+    }
+  }
+
   static const _statusLabels = {
     'PENDING': 'En cours de vérification',
     'UNVERIFIED': 'En cours de vérification',
@@ -296,33 +328,32 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                           child: const Text('Devenir fournisseur'),
                         )
                       else ...[
-                        Text('${seller['business_name']} • '
-                            '${_statusLabels[seller['status']] ?? seller['status']}'),
-                        _kycRow(kyc),
-                        const SizedBox(height: 8),
-                        Wrap(spacing: 8, children: [
-                          if ((seller['shops'] ?? 0) == 0)
-                            FilledButton(
-                              onPressed: () => context.push('/seller/shop'),
-                              child: const Text('Créer ma boutique'),
-                            )
-                          else
-                            OutlinedButton(
-                              onPressed: () => context.push('/seller/dashboard'),
-                              child: const Text('Mon espace fournisseur'),
-                            ),
-                          if ((seller['shops'] ?? 0) != 0)
-                            OutlinedButton.icon(
-                              onPressed: () => context.push('/seller/agents'),
-                              icon: const Icon(Icons.group_add_outlined),
-                              label: const Text('Ajouter mes vendeurs'),
-                            ),
-                          if (seller['status'] == 'REJECTED')
-                            OutlinedButton(
-                              onPressed: _busy ? null : _askSeller,
-                              child: const Text('Renvoyer ma demande'),
-                            ),
-                        ]),
+                        Builder(builder: (context) {
+                          final view = sellerRequestView(
+                            status: seller['status']?.toString(),
+                            shops: int.tryParse('${seller['shops'] ?? 0}') ?? 0,
+                          );
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${seller['business_name']} • ${view.label}'),
+                              if (view.hint != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(view.hint!,
+                                      style: TextStyle(
+                                          color: seller['status'] == 'REJECTED'
+                                              ? AppColors.red
+                                              : null)),
+                                ),
+                              _kycRow(kyc),
+                              const SizedBox(height: 8),
+                              Wrap(spacing: 8, runSpacing: 8, children: [
+                                for (final action in view.actions) _sellerButton(action),
+                              ]),
+                            ],
+                          );
+                        }),
                       ],
                     ],
                   ),

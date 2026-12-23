@@ -142,9 +142,12 @@ abstract final class AppTheme {
         backgroundColor: AppColors.red,
         textColor: Colors.white,
       ),
+      // Messages flottants : ils s'affichent au-dessus des barres du bas
+      // (Acheter, Ajouter au panier, Payer) au lieu de les recouvrir.
       snackBarTheme: const SnackBarThemeData(
         backgroundColor: AppColors.ink,
         actionTextColor: AppColors.yellow,
+        behavior: SnackBarBehavior.floating,
       ),
       // Icônes des listes (menus vendeur, admin, compte) en vert.
       listTileTheme: const ListTileThemeData(iconColor: AppColors.greenDark),

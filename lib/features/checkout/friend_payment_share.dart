@@ -33,3 +33,18 @@ String friendPaymentMessage({
 Uri whatsappShareUri(String message) {
   return Uri.parse('https://wa.me/?text=${Uri.encodeComponent(message)}');
 }
+
+/// Phrase claire pour une erreur de paiement en ligne, sans détail technique.
+/// `cinetpay_not_configured`, `wave_not_configured` ou un 503 veulent dire que
+/// le paiement mobile n'est pas encore ouvert sur la plateforme.
+String paymentErrorText(Object error, {required String action}) {
+  final raw = error.toString().toLowerCase();
+  if (raw.contains('not_configured') || raw.contains('status: 503')) {
+    return 'Le paiement mobile n’est pas encore ouvert. '
+        'Pour l’instant, vous pouvez payer à la livraison.';
+  }
+  if (raw.contains('socketexception') || raw.contains('failed host lookup')) {
+    return '$action impossible : vérifiez votre connexion internet.';
+  }
+  return '$action impossible pour le moment. Réessayez dans quelques minutes.';
+}

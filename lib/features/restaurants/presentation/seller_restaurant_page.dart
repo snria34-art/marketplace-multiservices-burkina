@@ -7,6 +7,7 @@ import 'option_editor.dart';
 
 import 'restaurants_page.dart' show restaurantRepositoryProvider;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/fcfa_text.dart';
 
 /// Espace restaurant du vendeur : restaurant, menus, plats et ingrédients.
 /// Chaque plat est un produit de la boutique (prix, photos, description) ;
@@ -435,7 +436,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
         Row(children: [
           Expanded(
             child: Text(
-              '${item['name']} · ${item['price']} FCFA',
+              '${item['name']} · ${fcfaText(item['price'])}',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 color: active ? null : Colors.black38,

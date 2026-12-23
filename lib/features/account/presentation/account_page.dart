@@ -69,30 +69,27 @@ AccountMenu buildAccountMenu({
     account: const [
       (Icons.card_giftcard_outlined, 'Mes avantages', '/avantages'),
       (Icons.place_outlined, 'Mes adresses', '/mes-adresses'),
-      (Icons.headset_mic_outlined, 'Service client', '/messages'),
-      (Icons.help_outline, 'Aide', '/aide'),
+      (Icons.headset_mic_outlined, 'Service client', '/aide'),
+      (Icons.chat_bubble_outline, 'Messages', '/messages'),
       (Icons.settings_outlined, 'Paramètres', '/parametres'),
     ],
     more: [
       (Icons.request_quote_outlined, 'Devis en gros', '/devis'),
       (Icons.redeem_outlined, 'Parrainage', '/parrainage'),
       (Icons.notifications_none, 'Notifications', '/notifications'),
-      (Icons.person_outline, 'Mon profil', '/profil'),
       (Icons.location_city_outlined, 'Villes et secteurs', '/villes'),
       (
         Icons.local_shipping_outlined,
         'Chef des livreurs',
         '/entreprise-livraison',
       ),
-      (Icons.apps, 'Tous les modules', '/modules'),
       if (samples)
         (Icons.inventory_2_outlined, 'Mes échantillons', '/mes-echantillons'),
       if (resellers)
         (Icons.sell_outlined, 'Ma sélection de revendeur', '/revendeur'),
-      if (isSeller)
-        (Icons.storefront_outlined, 'Espace vendeur', '/seller')
-      else
-        (Icons.handshake_outlined, 'Devenir fournisseur', '/partenaire'),
+      // « Devenir fournisseur », « Mon profil » et « Tous les services » sont
+      // dans Paramètres (demande d'Adja : alléger « Plus de services »).
+      if (isSeller) (Icons.storefront_outlined, 'Espace vendeur', '/seller'),
       if (isAdmin)
         (Icons.admin_panel_settings_outlined, 'Administration', '/admin'),
     ],
@@ -209,7 +206,14 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     final repo = ref.read(checkoutRepositoryProvider);
     final client = ref.read(supabaseProvider);
     if (repo == null || client?.auth.currentUser == null) return const {};
-    final orders = await repo.orders(limit: 50);
+    var orders = await repo.orders(limit: 50);
+    // Même rangement que « Mes commandes » : une commande à payer à la
+    // livraison reste « À payer » tant que rien n'est encaissé.
+    try {
+      orders = markAwaitingCash(orders, await client!.rpc('my_cod_pending_orders'));
+    } catch (_) {
+      // Sans ce repère, on garde le statut brut.
+    }
     final counts = <OrderBucket, int>{};
     for (final order in orders) {
       final bucket = OrderBucket.of(order);

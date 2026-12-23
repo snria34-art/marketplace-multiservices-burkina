@@ -67,6 +67,7 @@ import '../../features/modules/presentation/service_module_sliver.dart'
 import '../../features/services/presentation/services_page.dart';
 import '../../features/transport/presentation/transport_page.dart';
 import '../../features/promotions/presentation/promotions_page.dart';
+import '../../features/promotions/presentation/festive_page.dart';
 import '../../features/seller/presentation/seller_finance_page.dart';
 import '../../features/seller/presentation/seller_shop_page.dart';
 import '../../features/seller/presentation/seller_coupons_page.dart';
@@ -356,7 +357,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/discussions/:id',
-        builder: (_, state) => ShopChatPage(conversationId: state.pathParameters['id']!),
+        builder: (_, state) => ShopChatPage(
+          conversationId: state.pathParameters['id']!,
+          productId: state.uri.queryParameters['produit'],
+        ),
       ),
       GoRoute(path: '/caisse/rapport', builder: (_, _) => const StaffReportPage()),
       GoRoute(
@@ -646,6 +650,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const SellerOrdersPage(),
       ),
       GoRoute(path: '/promotions', builder: (_, _) => const PromotionsPage()),
+      GoRoute(path: '/fetes', builder: (_, _) => const FestivePage()),
       GoRoute(path: '/mes-coupons', builder: (_, _) => const MyCouponsPage()),
       GoRoute(path: '/avantages', builder: (_, _) => const RewardsHubPage()),
       GoRoute(path: '/parrainage', builder: (_, _) => const ReferralPage()),

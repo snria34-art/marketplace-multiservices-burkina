@@ -8,6 +8,27 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
 import '../../ai/presentation/ai_pages.dart' show callAssistant, aiErrorMessage;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/fcfa_text.dart';
+import '../../catalog/presentation/widgets/product_grid.dart' show ProductThumb;
+
+/// Questions rapides proposées au client (comme les boutons de Pinduoduo) :
+/// un appui envoie la question telle quelle à la boutique.
+const kQuickShopQuestions = [
+  'Cet article est-il disponible ?',
+  'Quand sera-t-il expédié ?',
+  'D’où part la livraison ?',
+  'Puis-je payer à la livraison ?',
+];
+
+/// Message d'accueil affiché côté client. Il n'est pas envoyé : l'écran le
+/// montre comme « message automatique » tant que la boutique n'a pas répondu.
+const kShopWelcomeText =
+    'Bonjour, merci pour votre message. La boutique répond en général en moins de 24 h. '
+    'Vous pouvez choisir une question ci-dessous.';
+
+/// Texte envoyé quand le client partage l'article dont il parle.
+String shopChatProductText(String name, Object? price) =>
+    'Je vous écris au sujet de cet article : $name (${fcfaText(price)}).';
 
 /// Dernière question du client dans une discussion (messages qui ne sont pas
 /// les nôtres), ou null s'il n'y en a pas.
@@ -46,13 +67,33 @@ Future<void> contactShop(
     context: context,
     builder: (d) => AlertDialog(
       title: Text('Écrire à $shopName'),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        minLines: 2,
-        maxLines: 5,
-        maxLength: 2000,
-        decoration: const InputDecoration(hintText: 'Votre question (taille, couleur, délai…)'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final q in kQuickShopQuestions)
+                  ActionChip(
+                    label: Text(q, style: const TextStyle(fontSize: 12.5)),
+                    onPressed: () => controller.text = q,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              minLines: 2,
+              maxLines: 5,
+              maxLength: 2000,
+              decoration: const InputDecoration(hintText: 'Votre question (taille, couleur, délai…)'),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
@@ -67,7 +108,9 @@ Future<void> contactShop(
   try {
     final id = await client.rpc('contact_shop',
         params: {'p_shop_id': shopId, 'p_body': body, 'p_product_id': productId});
-    if (context.mounted) context.push('/discussions/$id');
+    if (context.mounted) {
+      context.push(productId == null ? '/discussions/$id' : '/discussions/$id?produit=$productId');
+    }
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_chatError(e))));
@@ -149,9 +192,12 @@ class _ShopConversationsPageState extends ConsumerState<ShopConversationsPage> {
 
 /// Une discussion : messages (actualisés toutes les 8 s) et envoi.
 class ShopChatPage extends ConsumerStatefulWidget {
-  const ShopChatPage({super.key, required this.conversationId});
+  const ShopChatPage({super.key, required this.conversationId, this.productId});
 
   final String conversationId;
+
+  /// Article d'où vient le client : proposé en carte « Envoyer cet article ».
+  final String? productId;
 
   @override
   ConsumerState<ShopChatPage> createState() => _ShopChatPageState();
@@ -165,11 +211,14 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
   Timer? _timer;
   bool _sending = false;
   bool _suggesting = false;
+  Map<String, dynamic>? _product;
+  bool _productSent = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadProduct();
     _timer = Timer.periodic(const Duration(seconds: 8), (_) => _load());
   }
 
@@ -203,8 +252,20 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
     }
   }
 
-  Future<void> _send() async {
-    final text = _input.text.trim();
+  Future<void> _loadProduct() async {
+    final id = widget.productId;
+    final client = ref.read(supabaseProvider);
+    if (id == null || client == null) return;
+    try {
+      final row = await client.from('products').select('id,name,price').eq('id', id).maybeSingle();
+      if (mounted && row != null) setState(() => _product = Map<String, dynamic>.from(row));
+    } catch (_) {
+      // Carte facultative : la discussion reste utilisable sans elle.
+    }
+  }
+
+  Future<void> _send([String? preset]) async {
+    final text = (preset ?? _input.text).trim();
     if (text.isEmpty || _sending) return;
     final client = ref.read(supabaseProvider);
     if (client == null) return;
@@ -212,7 +273,7 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
     try {
       await client.rpc('send_shop_message',
           params: {'p_conversation_id': widget.conversationId, 'p_body': text});
-      _input.clear();
+      if (preset == null) _input.clear();
       await _load();
     } catch (e) {
       if (mounted) {
@@ -252,6 +313,8 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
   Widget build(BuildContext context) {
     final d = _data;
     final messages = (d?['messages'] as List? ?? const []).whereType<Map>().toList();
+    final customer = d != null && d['side'] != 'SHOP';
+    final shopAnswered = messages.any((m) => m['from_shop'] == true);
     final title = d == null
         ? 'Discussion'
         : d['side'] == 'SHOP'
@@ -269,8 +332,12 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
                       child: ListView.builder(
                         controller: _scroll,
                         padding: const EdgeInsets.all(12),
-                        itemCount: messages.length,
-                        itemBuilder: (_, i) {
+                        itemCount: messages.length + (customer && !shopAnswered ? 1 : 0),
+                        itemBuilder: (_, index) {
+                          if (customer && !shopAnswered && index == 0) {
+                            return const _AutoMessage(text: kShopWelcomeText);
+                          }
+                          final i = customer && !shopAnswered ? index - 1 : index;
                           final m = messages[i];
                           final mine = m['mine'] == true;
                           final time = DateTime.tryParse('${m['created_at']}')?.toLocal();
@@ -303,6 +370,34 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
                         },
                       ),
                     ),
+                    if (customer && _product != null && !_productSent)
+                      _ProductShareCard(
+                        product: _product!,
+                        busy: _sending,
+                        onSend: () async {
+                          await _send(shopChatProductText(
+                              '${_product!['name'] ?? 'Article'}', _product!['price']));
+                          if (mounted) setState(() => _productSent = true);
+                        },
+                      ),
+                    if (customer)
+                      SizedBox(
+                        height: 44,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          children: [
+                            for (final q in kQuickShopQuestions)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ActionChip(
+                                  label: Text(q, style: const TextStyle(fontSize: 12.5)),
+                                  onPressed: _sending ? null : () => _send(q),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     if (d['side'] == 'SHOP')
                       Align(
                         alignment: Alignment.centerLeft,
@@ -347,6 +442,78 @@ class _ShopChatPageState extends ConsumerState<ShopChatPage> {
                     ),
                   ],
                 ),
+    );
+  }
+}
+
+/// Bulle « message automatique » : jamais enregistrée, seulement affichée.
+class _AutoMessage extends StatelessWidget {
+  const _AutoMessage({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.all(10),
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1F1F1),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text),
+            const SizedBox(height: 4),
+            const Text('Message automatique',
+                style: TextStyle(fontSize: 10, color: Colors.black45)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Carte « Envoyer cet article » : le client partage l'article dont il parle.
+class _ProductShareCard extends StatelessWidget {
+  const _ProductShareCard({required this.product, required this.busy, required this.onSend});
+
+  final Map<String, dynamic> product;
+  final bool busy;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          children: [
+            ProductThumb(productId: '${product['id']}', fallback: Icons.shopping_bag_outlined, size: 48),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${product['name'] ?? 'Article'}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(fcfaText(product['price']),
+                      style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+            FilledButton(
+              onPressed: busy ? null : onSend,
+              child: const Text('Envoyer cet article'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

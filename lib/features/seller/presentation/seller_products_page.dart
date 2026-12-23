@@ -10,6 +10,7 @@ import '../../../core/security/personal_code.dart';
 import '../data/seller_products_repository.dart';
 import 'seller_variants_page.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/fcfa_text.dart';
 
 final sellerProductsRepositoryProvider =
     Provider<SellerProductsRepository?>((ref) {
@@ -1009,7 +1010,7 @@ class _GroupOfferDialogState extends State<_GroupOfferDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Prix normal : ${widget.product['price']} FCFA'),
+            Text('Prix normal : ${fcfaText(widget.product['price'])}'),
             const SizedBox(height: 8),
             TextField(
               controller: _price,

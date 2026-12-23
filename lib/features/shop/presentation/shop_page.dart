@@ -9,6 +9,7 @@ import '../../follows/presentation/follows_page.dart'
     show followsRepositoryProvider;
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/fcfa_text.dart';
 
 /// Page publique d'une boutique : présentation, produits, suivre, écrire.
 /// Aucun numéro de téléphone n'est affiché : on écrit à la boutique par la
@@ -104,6 +105,59 @@ List<Map<String, dynamic>> shopTabProducts(List<Map<String, dynamic>> all, int t
   }
 }
 
+/// Tri de la liste des produits de la boutique (comme Pinduoduo :
+/// par défaut, ventes, nouveautés, prix).
+enum ShopSort { byDefault, sales, newest, priceUp, priceDown }
+
+const shopSortLabels = {
+  ShopSort.byDefault: 'Par défaut',
+  ShopSort.sales: 'Ventes',
+  ShopSort.newest: 'Nouveautés',
+  ShopSort.priceUp: 'Prix ↑',
+  ShopSort.priceDown: 'Prix ↓',
+};
+
+List<Map<String, dynamic>> sortShopProducts(List<Map<String, dynamic>> products, ShopSort sort) {
+  num price(Map<String, dynamic> p) => num.tryParse('${p['price']}') ?? 0;
+  num sold(Map<String, dynamic> p) {
+    final stats = p['product_sales_stats'];
+    final row = stats is List ? (stats.isEmpty ? null : stats.first) : stats;
+    return row is Map ? (num.tryParse('${row['sold_total']}') ?? 0) : 0;
+  }
+
+  final list = [...products];
+  switch (sort) {
+    case ShopSort.byDefault:
+      return list;
+    case ShopSort.sales:
+      list.sort((a, b) => sold(b).compareTo(sold(a)));
+    case ShopSort.newest:
+      list.sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'));
+    case ShopSort.priceUp:
+      list.sort((a, b) => price(a).compareTo(price(b)));
+    case ShopSort.priceDown:
+      list.sort((a, b) => price(b).compareTo(price(a)));
+  }
+  return list;
+}
+
+/// Articles de CETTE boutique dans le panier : nombre et total.
+({int count, num total}) shopCartSummary(
+  List<Map<String, dynamic>> cartItems,
+  Set<String> shopProductIds,
+) {
+  var count = 0;
+  num total = 0;
+  for (final item in cartItems) {
+    if (!shopProductIds.contains('${item['product_id']}')) continue;
+    final q = int.tryParse('${item['quantity']}') ?? 0;
+    final unit = num.tryParse('${item['unit_price']}') ?? 0;
+    count += q;
+    total += unit * q;
+  }
+  return (count: count, total: total);
+}
+
 /// La boutique est-elle en vacances à cette date ?
 bool shopOnVacation(Object? until, DateTime now) {
   final date = DateTime.tryParse(until?.toString() ?? '');
@@ -143,12 +197,30 @@ class _ShopData {
 class _ShopPageState extends ConsumerState<ShopPage> {
   late Future<_ShopData> _future;
   int _tab = 0;
+  ShopSort _sort = ShopSort.byDefault;
   Future<List<Map<String, dynamic>>>? _reviews;
+  List<Map<String, dynamic>> _cartItems = const [];
+
+  Future<void> _loadCart() async {
+    try {
+      final cart = await ref.read(cartRepositoryProvider)?.activeCart();
+      final items = (cart?['items'] as List?) ?? const [];
+      if (mounted) {
+        setState(() => _cartItems = [
+              for (final i in items)
+                if (i is Map) Map<String, dynamic>.from(i),
+            ]);
+      }
+    } catch (_) {
+      // Barre du panier facultative.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _future = _load();
+    _loadCart();
   }
 
   Future<_ShopData> _load() async {
@@ -220,7 +292,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
   /// Produits montrés selon l'onglet : Accueil = nouveautés, Tous les
   /// produits, Promotions = produits en promotion.
   List<Map<String, dynamic>> _visibleProducts(List<Map<String, dynamic>> all) =>
-      shopTabProducts(all, _tab);
+      _tab == 0 ? shopTabProducts(all, _tab) : sortShopProducts(shopTabProducts(all, _tab), _sort);
 
   Widget _productGrid(List<Map<String, dynamic>> products, dynamic catalog) {
     return SliverPadding(
@@ -248,7 +320,10 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                       ? Future.value(null)
                       : catalog.productImageUrl(path),
                   onOpen: () => context.push('/product/${product['id']}'),
-                  onAdd: () => addProductToCart(context, ref, product),
+                  onAdd: () async {
+                    await addProductToCart(context, ref, product);
+                    _loadCart();
+                  },
                 );
               },
               childCount: products.length,
@@ -283,6 +358,48 @@ class _ShopPageState extends ConsumerState<ShopPage> {
   Widget build(BuildContext context) {
     final catalog = ref.watch(catalogRepositoryProvider);
     return Scaffold(
+      bottomNavigationBar: FutureBuilder<_ShopData>(
+        future: _future,
+        builder: (context, snap) {
+          final ids = {for (final p in snap.data?.products ?? const <Map<String, dynamic>>[]) '${p['id']}'};
+          final summary = shopCartSummary(_cartItems, ids);
+          if (summary.count == 0) return const SizedBox.shrink();
+          return Material(
+            color: Colors.white,
+            elevation: 8,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+                child: Row(
+                  children: [
+                    Badge(
+                      backgroundColor: AppColors.red,
+                      label: Text('${summary.count}'),
+                      child: const Icon(Icons.shopping_cart_outlined, size: 28),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'De cette boutique : ${fcfaText(summary.total)}',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+                      onPressed: () async {
+                        await context.push('/cart');
+                        _loadCart();
+                      },
+                      child: const Text('Voir le panier'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
       appBar: AppBar(title: const Text('Boutique'), actions: [IconButton(tooltip: 'Rechercher', icon: const Icon(Icons.search), onPressed: () => context.go('/'))]),
       body: FutureBuilder<_ShopData>(
         future: _future,
@@ -358,6 +475,28 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                             ? Future.value(null)
                             : catalog.productImageUrl(path);
                       },
+                    ),
+                  ),
+                if (_tab == 1 || _tab == 3)
+                  SliverToBoxAdapter(
+                    child: Container(
+                      color: Colors.white,
+                      height: 44,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        children: [
+                          for (final entry in shopSortLabels.entries)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ChoiceChip(
+                                label: Text(entry.value),
+                                selected: _sort == entry.key,
+                                onSelected: (_) => setState(() => _sort = entry.key),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 if (_tab == 2)
@@ -650,7 +789,7 @@ class _ShopOffers extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 13)),
-                            Text('${offer['price']} FCFA',
+                            Text(fcfaText(offer['price']),
                                 style: const TextStyle(
                                     color: red, fontWeight: FontWeight.w800, fontSize: 14)),
                           ],
