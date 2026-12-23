@@ -386,13 +386,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     // Comptes qui n'ont pas encore accepté la version en cours des
     // conditions générales et du règlement : acceptation avant la commande.
+    // Le bouton est bloqué pendant l'attente pour éviter un second envoi.
+    if (_loading) return;
+    setState(() => _loading = true);
     final termsOk = await ensureCurrentTermsAccepted(
       context,
       ref.read(supabaseProvider),
     );
-    if (!termsOk || !mounted) return;
-
-    setState(() => _loading = true);
+    if (!mounted) return;
+    if (!termsOk) {
+      setState(() => _loading = false);
+      return;
+    }
 
     try {
       final fee =
