@@ -488,6 +488,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/marche'),
+                icon: const Icon(Icons.shopping_basket_outlined),
+                label: const Text('Courses au marché'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/suppressions'),
                 icon: const Icon(Icons.person_remove_outlined),
                 label: const Text('Suppressions de compte'),

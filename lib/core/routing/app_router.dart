@@ -9,6 +9,9 @@ import '../../features/delivery_company/delivery_company_page.dart';
 import '../../features/shop/presentation/shop_page.dart';
 import '../../features/transport_agents/presentation/my_transport_page.dart';
 import '../../features/transport_agents/presentation/transport_agent_page.dart';
+import '../../features/market_agents/presentation/admin_market_page.dart';
+import '../../features/market_agents/presentation/market_agent_page.dart';
+import '../../features/market_agents/presentation/market_list_page.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -376,6 +379,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const AdminPartnersPage(),
       ),
       GoRoute(
+        path: '/admin/marche',
+        builder: (_, _) => const AdminMarketPage(),
+      ),
+      GoRoute(
         path: '/partenaire',
         builder: (_, _) => const PartnerPage(),
       ),
@@ -493,6 +500,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/mes-transports',
         builder: (_, _) => const MyTransportPage(),
+      ),
+      GoRoute(
+        path: '/marche',
+        builder: (_, _) => const MarketListPage(),
+      ),
+      GoRoute(
+        path: '/agent-marche',
+        builder: (_, _) => const MarketAgentPage(),
       ),
       GoRoute(
         path: '/expiry',

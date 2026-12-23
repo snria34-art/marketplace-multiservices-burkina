@@ -79,6 +79,7 @@ const _supportedRoutes = <String>{
   '/training',
   '/creative',
   '/parcels',
+  '/marche',
 };
 
 class _ModuleShortcut extends StatelessWidget {
@@ -170,6 +171,8 @@ IconData _iconFor(String? name) {
       return Icons.camera_alt_outlined;
     case 'inventory_2':
       return Icons.inventory_2_outlined;
+    case 'shopping_basket':
+      return Icons.shopping_basket_outlined;
     default:
       return Icons.apps_outlined;
   }

@@ -796,3 +796,10 @@ begin
     execute format('grant execute on function %s to authenticated', f);
   end loop;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- 6. Raccourci « Courses au marché » parmi les modules
+-- ---------------------------------------------------------------------------
+insert into public.marketplace_modules(key, label, route, icon_name, enabled, sort_order, config)
+values ('market_errands', 'Courses au marché', '/marche', 'shopping_basket', true, 65, '{}'::jsonb)
+on conflict (key) do nothing;

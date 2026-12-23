@@ -29,7 +29,8 @@ class _TransportAgentPageState extends ConsumerState<TransportAgentPage> {
     final repo = ref.read(transportAgentRepositoryProvider);
     if (repo == null) return (const <Map<String, dynamic>>[], const <String, dynamic>{});
     final agents = await repo.myAgents();
-    final approved = agents.where((a) => a['status'] == 'APPROVED').toList();
+    // L'agent d'achat au marché a son propre espace (/agent-marche).
+    final approved = agents.where((a) => a['status'] == 'APPROVED' && a['kind'] != 'MARKET').toList();
     final earnings = approved.isEmpty ? const <String, dynamic>{} : await repo.earnings();
     return (approved, earnings);
   }

@@ -433,6 +433,8 @@ String? notificationRouteFor(Map<String, dynamic> item) {
     return conv == null ? '/discussions' : '/discussions/$conv';
   }
   if (type.startsWith('group_buy_')) return '/group-buy?onglet=mes';
+  if (type.startsWith('market_agent_')) return '/agent-marche';
+  if (type == 'market_list_update') return '/marche';
   if (orderId != null && orderId.isNotEmpty) return '/orders/$orderId';
   return null;
 }

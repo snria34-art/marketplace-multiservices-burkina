@@ -26,6 +26,10 @@ String notificationRoute(Map<String, dynamic> data) {
   // Agents de transport : demandes et décisions dans l'espace transport.
   if (type == 'admin_transport_agent_request') return '/admin/partenaires';
   if (type == 'transport_agent_rejected') return '/partenaire';
+  // Courses au marché : l'agent dans son espace, le client dans ses listes.
+  // (Les alertes du livreur commencent par « courier_ » : espace livreur.)
+  if (type.startsWith('market_agent_')) return '/agent-marche';
+  if (type == 'market_list_update') return '/marche';
   if (type.startsWith('transport_agent_')) return '/agent-transport';
   // Clients : suivi de la course, du fret, du colis ou de la location.
   if (const {'ride_update', 'freight_update', 'parcel_update', 'rental_update'}.contains(type)) {
