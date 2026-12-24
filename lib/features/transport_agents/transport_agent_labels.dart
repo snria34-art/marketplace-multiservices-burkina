@@ -11,7 +11,8 @@ const transportAgentKinds = <String, String>{
   'MECHANIC': 'Mécanicien',
 };
 
-String transportKindLabel(String? kind) => transportAgentKinds[kind] ?? 'Transport';
+String transportKindLabel(String? kind) =>
+    kind == 'MARKET' ? 'Agent d’achat au marché' : transportAgentKinds[kind] ?? 'Transport';
 
 /// Moyens de transport proposés à l'inscription, selon le type d'agent.
 Map<String, String> transportVehicleChoices(String kind) {

@@ -7,6 +7,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../../../core/providers/repository_providers.dart';
+import '../../market_agents/data/market_agent_repository.dart';
+import '../../market_agents/market_agent_labels.dart';
+import '../../market_agents/presentation/market_dialogs.dart';
 import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../transport_agents/presentation/transport_agent_signup_dialog.dart';
 import '../../transport_agents/transport_agent_labels.dart';
@@ -38,6 +41,9 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     } catch (_) {}
     try {
       data['transport'] = await TransportAgentRepository(client).myAgents();
+    } catch (_) {}
+    try {
+      data['market'] = await MarketAgentRepository(client).myAgent();
     } catch (_) {}
     return data;
   }
@@ -71,6 +77,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     'plate_invalid': 'Numéro de plaque invalide (4 à 20 caractères).',
     'vehicle_photo_missing': 'La photo du véhicule n’a pas été reçue. Réessayez.',
     'application_not_found': 'Envoyez d’abord votre demande de livreur.',
+    'market_days_required': 'Choisissez au moins un jour de marché.',
   };
 
   Future<void> _run(Future<void> Function() action, String success) async {
@@ -183,6 +190,63 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     if (mounted && transportAgentNeedsVehicle(signup.kind, signup.vehicleType)) {
       await _addVehicle(transportKind: signup.kind);
     }
+  }
+
+  Future<void> _askMarketAgent() async {
+    final signup = await showDialog<MarketAgentSignup>(
+      context: context,
+      builder: (_) => const MarketAgentSignupDialog(),
+    );
+    if (signup == null || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    await _run(
+      () => MarketAgentRepository(client).requestAgent(
+        displayName: signup.displayName,
+        market: signup.market,
+        phone: signup.phone,
+        days: signup.days,
+      ),
+      'Demande envoyée. Envoyez maintenant votre pièce d’identité.',
+    );
+  }
+
+  Widget _marketCard(Map<String, dynamic>? agent, Map<String, dynamic>? kyc) {
+    final status = agent?['status']?.toString();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.shopping_basket_outlined, color: AppColors.green),
+              title: Text('Agent d’achat au marché', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('Vous recevez les listes de condiments des clients, vous achetez au marché '
+                  'les jours choisis, puis un livreur apporte les achats.'),
+            ),
+            if (agent != null) ...[
+              Text('${agent['market']} • ${marketDaysText(agent['days'])} • '
+                  '${_statusLabels[status] ?? status}'),
+              if (agent['note'] != null) Text('Motif : ${agent['note']}'),
+              _kycRow(kyc),
+            ],
+            const SizedBox(height: 8),
+            if (status == 'APPROVED')
+              FilledButton(
+                onPressed: () => context.push('/agent-marche'),
+                child: const Text('Espace marché'),
+              )
+            else if (agent == null || status == 'REJECTED')
+              OutlinedButton(
+                onPressed: _busy ? null : () => _askMarketAgent(),
+                child: Text(agent == null ? 'Devenir agent d’achat' : 'Renvoyer ma demande'),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _transportCard(List<Map<String, dynamic>> agents, Map<String, dynamic>? kyc) {
@@ -302,9 +366,15 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
           final seller = data['seller'] is Map ? Map<String, dynamic>.from(data['seller'] as Map) : null;
           final courier = data['courier'] is Map ? Map<String, dynamic>.from(data['courier'] as Map) : null;
           final kyc = data['kyc'] is Map ? Map<String, dynamic>.from(data['kyc'] as Map) : null;
+          // L'agent d'achat au marché a sa propre carte.
           final transport = data['transport'] is List
-              ? (data['transport'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+              ? (data['transport'] as List)
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .where((e) => e['kind'] != 'MARKET')
+                  .toList()
               : const <Map<String, dynamic>>[];
+          final market = data['market'] is Map ? Map<String, dynamic>.from(data['market'] as Map) : null;
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
@@ -400,6 +470,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
                 ),
               ),
               _transportCard(transport, kyc),
+              _marketCard(market, kyc),
               ListTile(
                 leading: const Icon(Icons.gavel_outlined),
                 title: const Text('Règlement des partenaires'),

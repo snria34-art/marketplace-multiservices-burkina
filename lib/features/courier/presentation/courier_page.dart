@@ -19,6 +19,7 @@ import '../data/courier_repository.dart';
 import 'available_missions_sheet.dart';
 import 'address_photos_button.dart';
 import 'courier_company_section.dart';
+import 'courier_market_section.dart';
 import 'courier_labels.dart';
 import 'delivery_scan_page.dart';
 import 'courier_map.dart';
@@ -779,6 +780,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                 const _EarningsCard(),
                 const _CashCard(),
                 const CourierCompanySection(),
+                const CourierMarketSection(),
                 const SizedBox(height: 24),
                 const Center(child: Text('Aucune livraison en cours.')),
                 const SizedBox(height: 12),
@@ -815,6 +817,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                     const _EarningsCard(),
                     const _CashCard(),
                     const CourierCompanySection(),
+                    const CourierMarketSection(),
                     const SizedBox(height: 8),
                     CourierMapCard(
                       points: mapPoints,
