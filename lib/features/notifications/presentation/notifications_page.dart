@@ -397,6 +397,11 @@ String? notificationRouteFor(Map<String, dynamic> item) {
   if (type == 'referral_joined') return '/parrainage';
   if (type == 'low_stock') return '/seller/products';
   if (type == 'cash_session_closed') return '/caisse/rapport';
+  if (type == 'support_reply' || type == 'admin_support_ticket') {
+    final ticket = data['ticket_id']?.toString();
+    if (ticket != null && ticket.isNotEmpty) return '/aide/$ticket';
+    return type == 'admin_support_ticket' ? '/admin/support' : '/aide';
+  }
   if (type == 'dispute_opened' || type == 'dispute_message') {
     final dispute = data['dispute_id']?.toString();
     if (dispute != null) return '/litiges/$dispute';

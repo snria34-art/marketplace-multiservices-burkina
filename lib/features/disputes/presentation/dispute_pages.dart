@@ -81,6 +81,7 @@ class _DisputeThreadPageState extends ConsumerState<DisputeThreadPage> {
         'sender_id': user.id,
         'body': text,
       });
+      if (!mounted) return;
       _input.clear();
       setState(() => _future = _load());
     } catch (e) {

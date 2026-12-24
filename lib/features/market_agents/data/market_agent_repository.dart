@@ -91,6 +91,9 @@ class MarketAgentRepository {
     params: {'p_errand_id': id, 'p_courier_id': courierId, 'p_delivery_fee': deliveryFee},
   );
 
+  /// Libère le livreur appelé (il ne répond pas, il ne vient pas) pour en choisir un autre.
+  Future<void> releaseCourier(String id) => client.rpc('market_release_courier', params: {'p_errand_id': id});
+
   // Côté livreur -----------------------------------------------------------------
   Future<List<Map<String, dynamic>>> courierJobs() async => _list(await client.rpc('courier_market_jobs'));
 

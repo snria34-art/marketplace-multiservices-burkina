@@ -53,7 +53,10 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
     return repo.addresses();
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    if (!mounted) return;
+    setState(() => _future = _load());
+  }
 
   void _say(String text) {
     if (!mounted) return;

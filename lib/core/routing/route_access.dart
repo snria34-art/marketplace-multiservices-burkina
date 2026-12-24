@@ -16,6 +16,9 @@ bool isCourierRoute(String path) => _matchesRoute(path, '/courier');
 bool routeRequiresAuthentication(String path) {
   return _matchesRoute(path, '/cart') ||
       _matchesRoute(path, '/agent') ||
+      _matchesRoute(path, '/agent-marche') ||
+      _matchesRoute(path, '/agent-transport') ||
+      _matchesRoute(path, '/marche') ||
       _matchesRoute(path, '/caisse') ||
       _matchesRoute(path, '/discussions') ||
       _matchesRoute(path, '/litiges') ||

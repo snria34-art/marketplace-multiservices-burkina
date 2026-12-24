@@ -770,9 +770,12 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       final added = r is Map ? (int.tryParse('${r['added']}') ?? 0) : 0;
       final skipped = r is Map ? (int.tryParse('${r['skipped']}') ?? 0) : 0;
       if (!mounted) return;
+      // Le routeur est gardé ici : le bouton du message peut être touché
+      // après la fermeture de cette page.
+      final router = GoRouter.of(context);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(reorderMessage(added, skipped)),
-        action: added > 0 ? SnackBarAction(label: 'Panier', onPressed: () => context.push('/cart')) : null,
+        action: added > 0 ? SnackBarAction(label: 'Panier', onPressed: () => router.push('/cart')) : null,
       ));
     } catch (e) {
       _showReviewMessage('Impossible de recommander : $e');
