@@ -3,6 +3,7 @@ import '../../geo/geo_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/location/device_location_service.dart';
@@ -124,7 +125,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   bool _quoteError = false;
   int _quoteRequestId = 0;
 
-  late final String _idempotencyKey;
+  late String _idempotencyKey;
 
   @override
   void dispose() {
@@ -439,8 +440,20 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
       if (_cashOnDelivery) {
         // La commande part en préparation ; le client paie au livreur.
-        await ref.read(supabaseProvider)?.rpc('choose_cash_on_delivery',
-            params: {'p_order_id': orderId});
+        final client = ref.read(supabaseProvider);
+        try {
+          await client?.rpc('choose_cash_on_delivery',
+              params: {'p_order_id': orderId});
+        } catch (_) {
+          // Refusé par le serveur (plafond, commandes déjà en cours…) : la
+          // commande vient d'être créée et le panier vidé. On l'annule, on
+          // remet les articles dans le panier et la prochaine tentative crée
+          // une nouvelle commande, au lieu d'en laisser une « à payer ».
+          await undoCashOnDeliveryOrder(client, orderId, refillCart: !widget.isGroupBuy);
+          _idempotencyKey =
+              'checkout-${DateTime.now().toUtc().microsecondsSinceEpoch}';
+          rethrow;
+        }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -1138,4 +1151,17 @@ String? codBlockReason({
         'Retirez des articles pour passer sous ce montant.';
   }
   return null;
+}
+
+/// Annule une commande dont le paiement à la livraison a été refusé et remet
+/// ses articles dans le panier. Ne lève jamais d'erreur : le client voit le
+/// motif du refus.
+Future<void> undoCashOnDeliveryOrder(SupabaseClient? client, String orderId, {bool refillCart = true}) async {
+  if (client == null) return;
+  try {
+    await client.rpc('cancel_unpaid_order', params: {'p_order_id': orderId});
+    if (refillCart) await client.rpc('reorder', params: {'p_order_id': orderId});
+  } catch (_) {
+    // La commande reste visible dans « Mes commandes », annulable à la main.
+  }
 }

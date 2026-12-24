@@ -61,17 +61,28 @@ const _courierLabels = <String, String>{
 String marketCourierLabel(String? status) => _courierLabels[status] ?? '';
 
 /// Ce que l'agent peut faire sur une liste.
-enum MarketAgentAction { accept, refuse, markBought, pickCourier, giveUp }
+enum MarketAgentAction { accept, refuse, markBought, pickCourier, changeCourier, giveUp }
 
 List<MarketAgentAction> marketAgentActions(String? status, String? courierStatus) {
   final courierFree = courierStatus == null || courierStatus == 'DECLINED';
+  // Livreur appelé ou trouvé mais pas encore passé : l'agent peut en changer
+  // (il ne répond pas, il ne vient pas).
+  final courierChosen = courierStatus == 'REQUESTED' || courierStatus == 'ACCEPTED';
   switch (status) {
     case 'SENT':
       return const [MarketAgentAction.accept, MarketAgentAction.refuse];
     case 'ACCEPTED':
-      return [MarketAgentAction.markBought, if (courierFree) MarketAgentAction.pickCourier, MarketAgentAction.giveUp];
+      return [
+        MarketAgentAction.markBought,
+        if (courierFree) MarketAgentAction.pickCourier,
+        if (courierChosen) MarketAgentAction.changeCourier,
+        MarketAgentAction.giveUp,
+      ];
     case 'BOUGHT':
-      return [if (courierFree) MarketAgentAction.pickCourier];
+      return [
+        if (courierFree) MarketAgentAction.pickCourier,
+        if (courierChosen) MarketAgentAction.changeCourier,
+      ];
   }
   return const [];
 }
@@ -90,7 +101,15 @@ List<(String, String)> marketCourierSteps(String? status, String? courierStatus)
 
 bool marketCustomerCanCancel(String? status) => status == 'SENT' || status == 'REFUSED';
 
-bool marketCustomerCanResend(String? status) => status == 'REFUSED';
+/// Le client peut renvoyer une liste refusée tant que le jour de marché
+/// n'est pas passé (la base refuse ensuite).
+bool marketCustomerCanResend(String? status, {Object? marketDate, DateTime? today}) {
+  if (status != 'REFUSED') return false;
+  final day = DateTime.tryParse('${marketDate ?? ''}');
+  if (day == null) return true;
+  final now = today ?? DateTime.now();
+  return !DateTime(day.year, day.month, day.day).isBefore(DateTime(now.year, now.month, now.day));
+}
 
 bool marketCustomerCanRate(Map<String, dynamic> errand) => errand['status'] == 'DELIVERED' && errand['rated'] != true;
 

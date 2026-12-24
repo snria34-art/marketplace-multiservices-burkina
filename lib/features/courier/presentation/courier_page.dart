@@ -54,6 +54,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
   List<Map<String, dynamic>>? _last;
   DateTime? _lastAt;
   Timer? _refreshTimer;
+  // Change à chaque actualisation : les courses du marché et d'entreprise se rechargent aussi.
+  int _refreshTick = 0;
 
   @override
   void initState() {
@@ -67,6 +69,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
+    _refreshTick++;
     final repo = ref.read(courierRepositoryProvider);
     if (repo == null) return const [];
     try {
@@ -779,8 +782,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                 const _CourierRatingCard(),
                 const _EarningsCard(),
                 const _CashCard(),
-                const CourierCompanySection(),
-                const CourierMarketSection(),
+                CourierCompanySection(refreshTick: _refreshTick),
+                CourierMarketSection(refreshTick: _refreshTick),
                 const SizedBox(height: 24),
                 const Center(child: Text('Aucune livraison en cours.')),
                 const SizedBox(height: 12),
@@ -816,8 +819,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                     const _CourierRatingCard(),
                     const _EarningsCard(),
                     const _CashCard(),
-                    const CourierCompanySection(),
-                    const CourierMarketSection(),
+                    CourierCompanySection(refreshTick: _refreshTick),
+                    CourierMarketSection(refreshTick: _refreshTick),
                     const SizedBox(height: 8),
                     CourierMapCard(
                       points: mapPoints,

@@ -40,7 +40,7 @@ List<(String, int, String)> ownerTodoItems(Map<String, dynamic> overview) {
     ('sellers_pending', 'Vendeurs et fournisseurs à vérifier', '/admin/partenaires'),
     ('couriers_pending', 'Livreurs à vérifier', '/admin/partenaires'),
     ('kyc_pending', 'Pièces d’identité à examiner', '/admin/partenaires'),
-    ('ifu_pending', 'Numéros fiscaux (IFU) à valider', '/admin/partenaires'),
+    ('ifu_pending', 'Numéros fiscaux (IFU) à valider', '/admin/rapport-mensuel'),
     ('disputes_open', 'Litiges ouverts', '/admin/litiges'),
     ('refunds_pending', 'Remboursements en attente', '/admin/refunds'),
   ];

@@ -13,7 +13,10 @@ import '../../transport_agents/transport_agent_labels.dart' show transportMapLin
 /// livreur ; il accepte ou refuse, récupère les achats et les livre.
 /// Rien ne s'affiche s'il n'y a aucune course.
 class CourierMarketSection extends ConsumerStatefulWidget {
-  const CourierMarketSection({super.key});
+  const CourierMarketSection({super.key, this.refreshTick = 0});
+
+  /// Change quand la page livreur s'actualise : la section se recharge.
+  final int refreshTick;
 
   @override
   ConsumerState<CourierMarketSection> createState() => _CourierMarketSectionState();
@@ -21,6 +24,12 @@ class CourierMarketSection extends ConsumerStatefulWidget {
 
 class _CourierMarketSectionState extends ConsumerState<CourierMarketSection> {
   late Future<List<Map<String, dynamic>>> _future = _load();
+
+  @override
+  void didUpdateWidget(covariant CourierMarketSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) _future = _load();
+  }
   bool _busy = false;
 
   Future<List<Map<String, dynamic>>> _load() async {

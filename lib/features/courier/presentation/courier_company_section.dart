@@ -8,7 +8,10 @@ import '../../delivery_company/company_labels.dart';
 /// Espace « entreprise » du livreur : son code, les invitations et les courses
 /// confiées par le Chef des livreurs. Le prix est fixé par le livreur.
 class CourierCompanySection extends ConsumerStatefulWidget {
-  const CourierCompanySection({super.key});
+  const CourierCompanySection({super.key, this.refreshTick = 0});
+
+  /// Change quand la page livreur s'actualise : la section se recharge.
+  final int refreshTick;
 
   @override
   ConsumerState<CourierCompanySection> createState() =>
@@ -17,6 +20,12 @@ class CourierCompanySection extends ConsumerStatefulWidget {
 
 class _CourierCompanySectionState extends ConsumerState<CourierCompanySection> {
   late Future<_Data> _future = _load();
+
+  @override
+  void didUpdateWidget(covariant CourierCompanySection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) _future = _load();
+  }
 
   Future<List<Map<String, dynamic>>> _list(String fn) async {
     final rows = await ref.read(supabaseProvider)!.rpc(fn);

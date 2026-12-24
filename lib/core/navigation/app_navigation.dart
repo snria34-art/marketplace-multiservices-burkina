@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/notifications/presentation/notifications_page.dart' show notificationRouteFor;
+
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 String? _safeNotificationId(dynamic value) {
@@ -58,9 +60,27 @@ String notificationRoute(Map<String, dynamic> data) {
   return '/notifications';
 }
 
+/// Écran à ouvrir quand on touche une notification du téléphone.
+/// Même choix que la liste des notifications (`notificationRouteFor`), pour que
+/// la boutique arrive sur ses commandes, le client sur son litige, etc. Les
+/// identifiants reçus sont filtrés avant de construire le chemin.
+String pushNotificationRoute(Map<String, dynamic> data) {
+  final safe = <String, dynamic>{};
+  data.forEach((key, value) {
+    if (key.endsWith('_id')) {
+      final id = _safeNotificationId(value);
+      if (id != null) safe[key] = id;
+    } else if (key == 'link') {
+      safe[key] = value?.toString();
+    }
+  });
+  final type = (data['type'] ?? '').toString();
+  return notificationRouteFor({'type': type, 'data': safe}) ?? notificationRoute(data);
+}
+
 void openNotificationRoute(Map<String, dynamic> data) {
   final context = appNavigatorKey.currentContext;
   if (context == null) return;
-  final route = notificationRoute(data);
+  final route = pushNotificationRoute(data);
   GoRouter.of(context).go(route);
 }

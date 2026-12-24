@@ -51,11 +51,12 @@ class _ReferralPageState extends ConsumerState<ReferralPage> {
       final r = await client.rpc('apply_referral_code', params: {'p_code': code});
       if (!mounted) return;
       final coupon = r is Map ? r['coupon_code'] : null;
+      final router = GoRouter.of(context);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(coupon == null
             ? 'Parrain enregistré.'
             : 'Bienvenue ! Votre coupon $coupon est dans Mes coupons.'),
-        action: SnackBarAction(label: 'Voir', onPressed: () => context.push('/mes-coupons')),
+        action: SnackBarAction(label: 'Voir', onPressed: () => router.push('/mes-coupons')),
       ));
       setState(() => _future = _load());
     } catch (e) {

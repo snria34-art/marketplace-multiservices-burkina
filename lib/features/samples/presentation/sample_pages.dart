@@ -126,8 +126,10 @@ class _MySamplesPageState extends ConsumerState<MySamplesPage> {
     try {
       await ref.read(supabaseProvider)!.rpc('cancel_sample_request', params: {'p_id': id});
     } catch (e) {
+      if (!mounted) return;
       _say(context, sampleErrorLabel(e));
     }
+    if (!mounted) return;
     setState(() => _future = _load());
   }
 
@@ -183,8 +185,10 @@ class _SellerSamplesPageState extends ConsumerState<SellerSamplesPage> {
     try {
       await ref.read(supabaseProvider)!.rpc('seller_answer_sample', params: {'p_id': id, 'p_status': status});
     } catch (e) {
+      if (!mounted) return;
       _say(context, sampleErrorLabel(e));
     }
+    if (!mounted) return;
     setState(() => _future = _load());
   }
 

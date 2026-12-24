@@ -122,6 +122,24 @@ class _MarketAgentPageState extends ConsumerState<MarketAgentPage> {
     await _run(() => repo.pickCourier('${e['id']}', picked.$1, picked.$2), 'Livreur appelé. Il va répondre.');
   }
 
+  Future<void> _changeCourier(Map<String, dynamic> e) async {
+    final repo = _repo;
+    if (repo == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Changer de livreur ?'),
+        content: Text('${e['courier_name'] ?? 'Le livreur'} sera prévenu que la course est retirée. Vous pourrez en appeler un autre.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Non')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Changer')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(() => repo.releaseCourier('${e['id']}'), 'Livreur libéré. Appelez-en un autre.');
+  }
+
   Widget _errandCard(Map<String, dynamic> e) {
     final repo = _repo;
     final status = '${e['status']}';
@@ -191,6 +209,11 @@ class _MarketAgentPageState extends ConsumerState<MarketAgentPage> {
                         onPressed: _busy ? null : () => _pickCourier(e),
                         icon: const Icon(Icons.two_wheeler),
                         label: const Text('Appeler un livreur'),
+                      ),
+                      MarketAgentAction.changeCourier => OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _changeCourier(e),
+                        icon: const Icon(Icons.swap_horiz),
+                        label: const Text('Changer de livreur'),
                       ),
                       MarketAgentAction.giveUp => TextButton(
                         onPressed: _busy ? null : () => _refuse(e, giveUp: true),
@@ -306,9 +329,10 @@ class _CourierSheetState extends State<_CourierSheet> {
     final fee = await askMarketAmount(
       context,
       'Prix de la livraison',
-      help: 'Le prix convenu avec ${c['name']}. Laissez vide si vous ne savez pas encore.',
+      help: 'Le prix convenu avec ${c['name']}. Il est ajouté à ce que le client paie.',
     );
-    if (!mounted) return;
+    // « Annuler » ou montant vide : on reste sur la liste, aucun livreur n'est appelé.
+    if (fee == null || fee < 0 || !mounted) return;
     Navigator.pop(context, ('${c['courier_id']}', fee));
   }
 

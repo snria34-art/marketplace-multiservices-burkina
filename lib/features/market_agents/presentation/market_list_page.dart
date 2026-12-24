@@ -295,12 +295,12 @@ class _MarketListPageState extends ConsumerState<MarketListPage> with SingleTick
                     icon: const Icon(Icons.two_wheeler),
                     label: Text('Appeler ${e['courier_name'] ?? 'le livreur'}'),
                   ),
-                if (repo != null && marketCustomerCanResend(status) && proposed != null)
+                if (repo != null && marketCustomerCanResend(status, marketDate: e['market_date']) && proposed != null)
                   FilledButton(
                     onPressed: _busy ? null : () => _run(() => repo.resend(id, proposed), 'Liste renvoyée.'),
                     child: Text('Renvoyer avec ${fcfaText(proposed)}'),
                   ),
-                if (repo != null && marketCustomerCanResend(status))
+                if (repo != null && marketCustomerCanResend(status, marketDate: e['market_date']))
                   OutlinedButton(
                     onPressed: _busy
                         ? null

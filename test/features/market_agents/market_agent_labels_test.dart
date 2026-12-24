@@ -34,9 +34,15 @@ void main() {
       MarketAgentAction.pickCourier,
       MarketAgentAction.giveUp,
     ]);
-    expect(marketAgentActions('ACCEPTED', 'REQUESTED'), [MarketAgentAction.markBought, MarketAgentAction.giveUp]);
+    expect(marketAgentActions('ACCEPTED', 'REQUESTED'), [
+      MarketAgentAction.markBought,
+      MarketAgentAction.changeCourier,
+      MarketAgentAction.giveUp,
+    ]);
     expect(marketAgentActions('BOUGHT', 'DECLINED'), [MarketAgentAction.pickCourier]);
-    expect(marketAgentActions('BOUGHT', 'ACCEPTED'), isEmpty);
+    expect(marketAgentActions('BOUGHT', 'ACCEPTED'), [MarketAgentAction.changeCourier]);
+    expect(marketAgentActions('BOUGHT', 'REQUESTED'), [MarketAgentAction.changeCourier]);
+    expect(marketAgentActions('PICKED_UP', 'ACCEPTED'), isEmpty);
     expect(marketAgentActions('DELIVERED', 'ACCEPTED'), isEmpty);
   });
 
@@ -54,6 +60,10 @@ void main() {
     expect(marketCustomerCanCancel('SENT'), isTrue);
     expect(marketCustomerCanCancel('ACCEPTED'), isFalse);
     expect(marketCustomerCanResend('REFUSED'), isTrue);
+    final today = DateTime(2026, 12, 25, 15);
+    expect(marketCustomerCanResend('REFUSED', marketDate: '2026-12-25', today: today), isTrue);
+    expect(marketCustomerCanResend('REFUSED', marketDate: '2026-12-24', today: today), isFalse);
+    expect(marketCustomerCanResend('SENT', marketDate: '2026-12-30', today: today), isFalse);
     expect(marketCustomerCanRate({'status': 'DELIVERED', 'rated': false}), isTrue);
     expect(marketCustomerCanRate({'status': 'DELIVERED', 'rated': true}), isFalse);
   });
