@@ -18,6 +18,8 @@ import '../../catalog/presentation/widgets/kilo_quantity_bar.dart'
 
 enum ShowcaseKind { fastFood, pizzeria, restaurant, butcher }
 
+num _num(Object? v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+
 String? productCategoryName(Map<String, dynamic> p) {
   final c = p['categories'];
   final row = c is List ? (c.isEmpty ? null : c.first) : c;
