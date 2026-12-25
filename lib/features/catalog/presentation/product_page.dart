@@ -781,7 +781,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                 SliverToBoxAdapter(
                   child: KiloQuantityBar(
                     productId: widget.productId,
-                    price: priceNum ?? 0,
+                    price: priceNum,
                     weightGrams: weightGrams!,
                     onAdded: _loadCartCount,
                   ),
@@ -791,7 +791,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                 SliverToBoxAdapter(
                   child: QuickBuyPanel(
                     productId: widget.productId,
-                    basePrice: priceNum ?? 0,
+                    basePrice: priceNum,
                     options: data.buyOptions,
                     onAdded: _loadCartCount,
                   ),
