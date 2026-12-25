@@ -85,7 +85,7 @@ class _NotificationPreferencesPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Enregistrement impossible : $error')),
+        const SnackBar(content: Text('Enregistrement impossible. Vérifiez la connexion et réessayez.')),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -146,8 +146,16 @@ class _NotificationPreferencesPageState
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: () => PushNotificationService.instance
-                .openSystemNotificationSettings(),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await PushNotificationService.instance.openSystemNotificationSettings();
+              } catch (_) {
+                messenger.showSnackBar(const SnackBar(
+                  content: Text('Ouvrez les réglages du téléphone, puis Applications et cette App.'),
+                ));
+              }
+            },
             icon: const Icon(Icons.notifications_active_outlined),
             label: const Text('Réglages des notifications du téléphone'),
           ),

@@ -83,9 +83,10 @@ class _PrivacySettingsPageState extends ConsumerState<PrivacySettingsPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Demande envoyée. Elle est traitée sous 30 jours au plus.')));
       setState(() => _future = _load());
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur : $e')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Demande non envoyée. Vérifiez la connexion et réessayez.')));
       }
     }
   }
@@ -93,8 +94,18 @@ class _PrivacySettingsPageState extends ConsumerState<PrivacySettingsPage> {
   Future<void> _cancel() async {
     final client = ref.read(supabaseProvider);
     if (client == null) return;
-    await client.rpc('cancel_account_deletion');
-    if (mounted) setState(() => _future = _load());
+    try {
+      await client.rpc('cancel_account_deletion');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Demande de suppression annulée. Votre compte est conservé.')));
+      setState(() => _future = _load());
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Annulation impossible. Vérifiez la connexion et réessayez.')));
+      }
+    }
   }
 
   @override
