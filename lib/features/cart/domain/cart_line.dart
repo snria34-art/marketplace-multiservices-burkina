@@ -1,7 +1,23 @@
-/// Prix réel d'une ligne du panier : prix de base + suppléments choisis
+/// Prix actuel de l'article : celui de la variante, sinon celui du produit
+/// (comme au paiement). À défaut, le prix noté lors de l'ajout au panier.
+num cartLineBasePrice(Map<String, dynamic> item) {
+  final variant = item['product_variants'];
+  final product = item['products'];
+  final current = (variant is Map ? num.tryParse('${variant['price']}') : null) ??
+      (product is Map ? num.tryParse('${product['price']}') : null);
+  return current ?? num.tryParse('${item['unit_price']}') ?? 0;
+}
+
+/// Le prix de l'article a changé depuis son ajout au panier.
+bool cartLinePriceUpdated(Map<String, dynamic> item) {
+  final saved = num.tryParse('${item['unit_price']}');
+  return saved != null && saved != cartLineBasePrice(item);
+}
+
+/// Prix réel d'une ligne du panier : prix actuel + suppléments choisis
 /// (fixés par le restaurant lui-même).
 num cartLineUnitPrice(Map<String, dynamic> item) {
-  final base = num.tryParse('${item['unit_price']}') ?? 0;
+  final base = cartLineBasePrice(item);
   final r = item['restaurant'];
   final extra = r is Map ? (num.tryParse('${r['extra_per_unit']}') ?? 0) : 0;
   return base + extra;
