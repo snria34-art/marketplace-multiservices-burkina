@@ -24,13 +24,16 @@ update auth.users
 update public.profiles set status = 'ACTIVE' where id = 'de300000-0000-4000-8000-000000000001';
 -- Colonnes de jetons vides (et non nulles) : sinon la connexion échoue
 -- (« Database error querying schema ») pour un compte créé en SQL.
-update auth.users
-   set confirmation_token = coalesce(confirmation_token, ''),
-       recovery_token = coalesce(recovery_token, ''),
-       email_change_token_new = coalesce(email_change_token_new, ''),
-       email_change_token_current = coalesce(email_change_token_current, ''),
-       email_change = coalesce(email_change, ''),
-       phone_change = coalesce(phone_change, ''),
-       phone_change_token = coalesce(phone_change_token, ''),
-       reauthentication_token = coalesce(reauthentication_token, '')
- where id = 'de300000-0000-4000-8000-000000000001';
+do $$
+declare c text;
+begin
+  for c in select column_name from information_schema.columns
+            where table_schema = 'auth' and table_name = 'users'
+              and column_name in ('confirmation_token','recovery_token','email_change_token_new',
+                                  'email_change_token_current','email_change','phone_change',
+                                  'phone_change_token','reauthentication_token')
+  loop
+    execute format('update auth.users set %I = coalesce(%I, '''') where id = %L', c, c,
+                   'de300000-0000-4000-8000-000000000001');
+  end loop;
+end $$;
