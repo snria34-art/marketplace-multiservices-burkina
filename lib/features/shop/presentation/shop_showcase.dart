@@ -201,6 +201,10 @@ List<Map<String, dynamic>> filterShowcase(
   ];
 }
 
+/// Boutique vérifiée par l'équipe (shops.verification_status).
+bool shopIsVerified(Map<String, dynamic> shop) =>
+    shop['verification_status']?.toString() == 'VERIFIED';
+
 /// Nom court sous un rond : sans la précision entre parenthèses.
 String shortCategoryLabel(String label) {
   final short = label.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim();
@@ -505,6 +509,7 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
     final top = MediaQuery.paddingOf(context).top;
     final icon = ShowcaseCopy.of(widget.kind).allIcon;
     final hasReviews = widget.rating != null && widget.reviewsCount > 0;
+    final verified = shopIsVerified(shop);
     return Padding(
       padding: EdgeInsets.fromLTRB(12, top + 8, 12, 12),
       child: Column(
@@ -564,6 +569,29 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
                             height: 1.1,
                             fontWeight: FontWeight.w900,
                             color: AppColors.red)),
+                    if (verified)
+                      Container(
+                        margin: const EdgeInsets.only(top: 4, bottom: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.greenSoft,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.verified,
+                                size: 15, color: AppColors.green),
+                            SizedBox(width: 4),
+                            Text('Boutique vérifiée',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.greenDark)),
+                          ],
+                        ),
+                      ),
                     if (description.isNotEmpty)
                       Text(description,
                           maxLines: 1,
@@ -1077,9 +1105,6 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
       items.add(r?['delivery_available'] == false
           ? (Icons.storefront_outlined, 'À emporter')
           : (Icons.delivery_dining_outlined, 'Livraison'));
-    }
-    if (widget.shop['verification_status']?.toString() == 'VERIFIED') {
-      items.add((Icons.verified_user_outlined, 'Boutique vérifiée'));
     }
     final shown = items.take(3).toList();
     return Container(

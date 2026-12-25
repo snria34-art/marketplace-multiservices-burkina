@@ -131,6 +131,12 @@ void main() {
         ['1']);
   });
 
+  test('badge vérifiée seulement si la boutique est vérifiée', () {
+    expect(shopIsVerified({'verification_status': 'VERIFIED'}), isTrue);
+    expect(shopIsVerified({'verification_status': 'PENDING'}), isFalse);
+    expect(shopIsVerified({}), isFalse);
+  });
+
   test('horaires', () {
     expect(openingHoursText('11:00:00', '23:30:00'), '11 h – 23 h 30');
     expect(shortCategoryLabel('Volaille (poulets, pintades)'), 'Volaille');
@@ -193,6 +199,7 @@ void main() {
     expect(find.text('Burgers'), findsWidgets);
     expect(find.text('Meilleure vente'), findsWidgets);
     expect(find.text('Prêt en 20 min'), findsOneWidget);
+    expect(find.text('Boutique vérifiée'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Ajouter au panier').first);
     await tester.pump();
