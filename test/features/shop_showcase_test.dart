@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:marketplace_multiservices_burkina/features/catalog/presentation/widgets/kilo_quantity_bar.dart';
@@ -167,7 +168,7 @@ void main() {
       },
     ];
     final added = <String>[];
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(
       home: Scaffold(
         body: ShopShowcaseView(
           kind: ShowcaseKind.fastFood,
@@ -188,7 +189,7 @@ void main() {
           onShowReviews: () {},
         ),
       ),
-    ));
+    )));
     await tester.pump();
 
     expect(find.text('Snack Démo'), findsOneWidget);
