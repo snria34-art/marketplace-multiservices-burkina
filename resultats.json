@@ -1,0 +1,429 @@
+[
+ {
+  "etape": "Vendeur ajoute des ingrédients au plat",
+  "ok": true,
+  "detail": "groupe « Oignons » créé",
+  "gravite": null,
+  "captures": []
+ },
+ {
+  "etape": "Fiche article (plat) → ajout au panier",
+  "ok": true,
+  "detail": "ligne ajoutée : 859eb358-81e8-453d-a49c-f9ea05d7c6e4|Burger maison|1|2500.00|Sans piment svp",
+  "gravite": null,
+  "captures": [
+   "01-fiche-plat-haut.png",
+   "02-fiche-plat-suite.png",
+   "03-plat-choix-ingredients.png",
+   "04-plat-ingredients-choisis.png",
+   "05-apres-ajout-plat.png"
+  ]
+ },
+ {
+  "etape": "Panier (A · restaurant) affiché",
+  "ok": true,
+  "detail": "sous-total et bouton présents",
+  "gravite": null,
+  "captures": [
+   "06-panier-A · restaurant.png"
+  ]
+ },
+ {
+  "etape": "Adresse (A · restaurant) proposée",
+  "ok": false,
+  "detail": "adresse enregistrée affichée",
+  "gravite": "grave",
+  "captures": [
+   "07-commande-A · restaurant-adresse.png"
+  ]
+ },
+ {
+  "etape": "Total exact avant de commander (A · restaurant)",
+  "ok": true,
+  "detail": "« Total à payer » affiché",
+  "gravite": null,
+  "captures": [
+   "09-commande-A · restaurant-total.png"
+  ]
+ },
+ {
+  "etape": "Commande (A · restaurant) passée à la livraison",
+  "ok": true,
+  "detail": "commande créée : PAID / PAID:CREATED",
+  "gravite": null,
+  "captures": [
+   "09-commande-A · restaurant-total.png",
+   "10-commande-A · restaurant-resultat.png"
+  ]
+ },
+ {
+  "etape": "Confirmation du paiement à la livraison (A · restaurant)",
+  "ok": true,
+  "detail": "confirmée depuis l'écran",
+  "gravite": null,
+  "captures": [
+   "11-commande-A · restaurant-detail.png",
+   "12-commande-A · restaurant-confirmee.png"
+  ]
+ },
+ {
+  "etape": "Boutique : « Accepter » (A · restaurant)",
+  "ok": true,
+  "detail": "sous-commande CONFIRMED",
+  "gravite": null,
+  "captures": [
+   "14-vendeur-A · restaurant-confirmed.png"
+  ]
+ },
+ {
+  "etape": "Boutique : « Préparer » (A · restaurant)",
+  "ok": true,
+  "detail": "sous-commande PREPARING",
+  "gravite": null,
+  "captures": [
+   "15-vendeur-A · restaurant-preparing.png"
+  ]
+ },
+ {
+  "etape": "Boutique : « Prête » (A · restaurant)",
+  "ok": true,
+  "detail": "sous-commande READY_FOR_PICKUP",
+  "gravite": null,
+  "captures": [
+   "16-vendeur-A · restaurant-ready_for_pickup.png"
+  ]
+ },
+ {
+  "etape": "Code de retrait remis au vendeur (A · restaurant)",
+  "ok": true,
+  "detail": "1 colis prêt(s) avec code",
+  "gravite": null,
+  "captures": [
+   "17-vendeur-A · restaurant-code-retrait.png"
+  ]
+ },
+ {
+  "etape": "Mission visible par le livreur (A · restaurant)",
+  "ok": true,
+  "detail": "1/1 colis proposé(s)",
+  "gravite": null,
+  "captures": []
+ },
+ {
+  "etape": "Livreur prend la mission (A · restaurant)",
+  "ok": true,
+  "detail": "affectation ACCEPTED",
+  "gravite": null,
+  "captures": [
+   "20-livreur-A · restaurant-mission-prise.png"
+  ]
+ },
+ {
+  "etape": "Retrait à la boutique avec photo et code (A · restaurant)",
+  "ok": false,
+  "detail": "colis READY_FOR_PICKUP",
+  "gravite": "grave",
+  "captures": [
+   "22-livreur-A · restaurant-code-retrait.png",
+   "23-livreur-A · restaurant-retire.png"
+  ]
+ },
+ {
+  "etape": "Livreur démarre la livraison (A · restaurant)",
+  "ok": true,
+  "detail": "colis IN_TRANSIT",
+  "gravite": null,
+  "captures": [
+   "24-livreur-A · restaurant-en-route.png"
+  ]
+ },
+ {
+  "etape": "Client voit le suivi et son livreur (A · restaurant)",
+  "ok": true,
+  "detail": "livreur et suivi visibles",
+  "gravite": null,
+  "captures": [
+   "25-client-A · restaurant-suivi.png"
+  ]
+ },
+ {
+  "etape": "Code QR de livraison donné au client (A · restaurant)",
+  "ok": true,
+  "detail": "1 code(s) QR pour 1 colis",
+  "gravite": null,
+  "captures": []
+ },
+ {
+  "etape": "Scan du code QR → colis livré (A · restaurant)",
+  "ok": true,
+  "detail": "colis DELIVERED",
+  "gravite": null,
+  "captures": [
+   "28-livreur-A · restaurant-apres-scan.png"
+  ]
+ },
+ {
+  "etape": "Commande « Livrée » côté client (A · restaurant)",
+  "ok": true,
+  "detail": "DELIVERED / DELIVERED:DELIVERED",
+  "gravite": null,
+  "captures": [
+   "29-client-A · restaurant-livree.png"
+  ]
+ },
+ {
+  "etape": "Écran client affiche « Livrée » (A · restaurant)",
+  "ok": true,
+  "detail": "Retour Détail de la commande Commander à nouveau Reçu Livrée Secteur 15, près du marché (adresse fictive) CMD-000001 Livrée • 25/12/2026 à 21 h 08 3 000 FCFA Co",
+  "gravite": null,
+  "captures": [
+   "29-client-A · restaurant-livree.png"
+  ]
+ },
+ {
+  "etape": "Argent encaissé noté pour le livreur (A · restaurant)",
+  "ok": true,
+  "detail": "{\"amount\": 3000.0, \"orders\": 1, \"overdue\": false, \"oldest_at\": \"2026-12-25T21:13:11.416337+00:00\"}",
+  "gravite": null,
+  "captures": []
+ },
+ {
+  "etape": "Solde vendeur après livraison (A · restaurant)",
+  "ok": true,
+  "detail": "{\"coupons\": 0, \"pending\": 3000.0, \"refunds\": 0, \"currency\": \"XOF\", \"paid_out\": 0, \"available\": 0, \"deliveries\": 0, \"commissions\": 0, \"gross_sales\": 0, \"payout_available\": 0, \"cod_pending_remittance\": ",
+  "gravite": null,
+  "captures": []
+ },
+ {
+  "etape": "Fiche article (boucherie) → ajout au panier",
+  "ok": true,
+  "detail": "ligne ajoutée : 7c018ddb-6c26-44f5-bfa2-23a9067abdfc|Faux-filet de bœuf|2|3500.00|",
+  "gravite": null,
+  "captures": [
+   "31-fiche-boucherie-haut.png",
+   "32-fiche-boucherie-suite.png",
+   "33-boucherie-prix-au-kg.png",
+   "34-boucherie-quantite.png",
+   "35-apres-ajout-boucherie.png"
+  ]
+ },
+ {
+  "etape": "Panier (B · boucherie) affiché",
+  "ok": true,
+  "detail": "sous-total et bouton présents",
+  "gravite": null,
+  "captures": [
+   "36-panier-B · boucherie.png"
+  ]
+ },
+ {
+  "etape": "Adresse (B · boucherie) proposée",
+  "ok": false,
+  "detail": "adresse enregistrée affichée",
+  "gravite": "grave",
+  "captures": [
+   "37-commande-B · boucherie-adresse.png"
+  ]
+ },
+ {
+  "etape": "Total exact avant de commander (B · boucherie)",
+  "ok": true,
+  "detail": "« Total à payer » affiché",
+  "gravite": null,
+  "captures": [
+   "41-commande-B · boucherie-total.png"
+  ]
+ },
+ {
+  "etape": "Commande (B · boucherie) passée à la livraison",
+  "ok": true,
+  "detail": "commande créée : PAID / PAID:CREATED",
+  "gravite": null,
+  "captures": [
+   "41-commande-B · boucherie-total.png",
+   "42-commande-B · boucherie-resultat.png"
+  ]
+ },
+ {
+  "etape": "Confirmation du paiement à la livraison (B · boucherie)",
+  "ok": true,
+  "detail": "rien à confirmer (déjà confirmée)",
+  "gravite": null,
+  "captures": [
+   "43-commande-B · boucherie-detail.png"
+  ]
+ },
+ {
+  "etape": "Boutique : « Accepter » (B · boucherie)",
+  "ok": true,
+  "detail": "sous-commande CONFIRMED",
+  "gravite": null,
+  "captures": [
+   "45-vendeur-B · boucherie-confirmed.png"
+  ]
+ },
+ {
+  "etape": "Boutique : « Préparer » (B · boucherie)",
+  "ok": true,
+  "detail": "sous-commande PREPARING",
+  "gravite": null,
+  "captures": [
+   "46-vendeur-B · boucherie-preparing.png"
+  ]
+ },
+ {
+  "etape": "Boutique : « Prête » (B · boucherie)",
+  "ok": true,
+  "detail": "sous-commande READY_FOR_PICKUP",
+  "gravite": null,
+  "captures": [
+   "47-vendeur-B · boucherie-ready_for_pickup.png"
+  ]
+ },
+ {
+  "etape": "Code de retrait remis au vendeur (B · boucherie)",
+  "ok": true,
+  "detail": "1 colis prêt(s) avec code",
+  "gravite": null,
+  "captures": [
+   "48-vendeur-B · boucherie-code-retrait.png"
+  ]
+ },
+ {
+  "etape": "Mission visible par le livreur (B · boucherie)",
+  "ok": true,
+  "detail": "1/1 colis proposé(s)",
+  "gravite": null,
+  "captures": []
+ },
+ {
+  "etape": "Livreur prend la mission (B · boucherie)",
+  "ok": true,
+  "detail": "affectation ACCEPTED",
+  "gravite": null,
+  "captures": [
+   "51-livreur-B · boucherie-mission-prise.png"
+  ]
+ },
+ {
+  "etape": "Retrait à la boutique avec photo et code (B · boucherie)",
+  "ok": false,
+  "detail": "colis READY_FOR_PICKUP",
+  "gravite": "grave",
+  "captures": [
+   "53-livreur-B · boucherie-code-retrait.png",
+   "54-livreur-B · boucherie-retire.png"
+  ]
+ },
+ {
+  "etape": "Livreur démarre la livraison (B · boucherie)",
+  "ok": true,
+  "detail": "colis IN_TRANSIT",
+  "gravite": null,
+  "captures": [
+   "55-livreur-B · boucherie-en-route.png"
+  ]
+ },
+ {
+  "etape": "Client voit le suivi et son livreur (B · boucherie)",
+  "ok": true,
+  "detail": "livreur et suivi visibles",
+  "gravite": null,
+  "captures": [
+   "56-client-B · boucherie-suivi.png"
+  ]
+ },
+ {
+  "etape": "Code QR de livraison donné au client (B · boucherie)",
+  "ok": true,
+  "detail": "1 code(s) QR pour 1 colis",
+  "gravite": null,
+  "captures": []
+ },
+ {
+  "etape": "Scan du code QR → colis livré (B · boucherie)",
+  "ok": true,
+  "detail": "colis DELIVERED",
+  "gravite": null,
+  "captures": [
+   "59-livreur-B · boucherie-apres-scan.png"
+  ]
+ },
+ {
+  "etape": "Commande « Livrée » côté client (B · boucherie)",
+  "ok": true,
+  "detail": "DELIVERED / DELIVERED:DELIVERED",
+  "gravite": null,
+  "captures": [
+   "60-client-B · boucherie-livree.png"
+  ]
+ },
+ {
+  "etape": "Écran client affiche « Livrée » (B · boucherie)",
+  "ok": true,
+  "detail": "Retour Détail de la commande Commander à nouveau Reçu Livrée Secteur 15, près du marché (adresse fictive) CMD-000002 Livrée • 25/12/2026 à 21 h 14 7 000 FCFA Co",
+  "gravite": null,
+  "captures": [
+   "60-client-B · boucherie-livree.png"
+  ]
+ },
+ {
+  "etape": "Argent encaissé noté pour le livreur (B · boucherie)",
+  "ok": true,
+  "detail": "{\"amount\": 10000.0, \"orders\": 2, \"overdue\": false, \"oldest_at\": \"2026-12-25T21:13:11.416337+00:00\"}",
+  "gravite": null,
+  "captures": []
+ },
+ {
+  "etape": "Solde vendeur après livraison (B · boucherie)",
+  "ok": true,
+  "detail": "{\"coupons\": 0, \"pending\": 10000.0, \"refunds\": 0, \"currency\": \"XOF\", \"paid_out\": 0, \"available\": 0, \"deliveries\": 0, \"commissions\": 0, \"gross_sales\": 0, \"payout_available\": 0, \"cod_pending_remittance\":",
+  "gravite": null,
+  "captures": []
+ },
+ {
+  "etape": "Fiche article (epicerie) → ajout au panier",
+  "ok": false,
+  "detail": "aucun article ajouté au panier depuis l'écran",
+  "gravite": "grave",
+  "captures": [
+   "62-fiche-epicerie-haut.png",
+   "63-fiche-epicerie-suite.png",
+   "64-apres-ajout-epicerie.png"
+  ]
+ },
+ {
+  "etape": "Panier (C · deux boutiques) affiché",
+  "ok": true,
+  "detail": "sous-total et bouton présents",
+  "gravite": null,
+  "captures": [
+   "65-panier-C · deux boutiques.png"
+  ]
+ },
+ {
+  "etape": "Adresse (C · deux boutiques) proposée",
+  "ok": false,
+  "detail": "adresse enregistrée affichée",
+  "gravite": "grave",
+  "captures": [
+   "66-commande-C · deux boutiques-adresse.png"
+  ]
+ },
+ {
+  "etape": "Total exact avant de commander (C · deux boutiques)",
+  "ok": true,
+  "detail": "« Total à payer » affiché",
+  "gravite": null,
+  "captures": [
+   "68-commande-C · deux boutiques-total.png"
+  ]
+ },
+ {
+  "etape": "Commande de deux boutiques (paiement à la livraison)",
+  "ok": false,
+  "detail": "refusée ; écran : Back Finaliser la commande Ajouter Quand livrer ? Livraison 0 FCFA Distance : 0.63 km • 2 point(s) Code promotionnel Appliquer Paiement Récapitulatif Articles 31 000 FCFA Livraison Gratuite Total à payer 31 000 FCFA Commander · payer à la l",
+  "gravite": "grave",
+  "captures": []
+ }
+]

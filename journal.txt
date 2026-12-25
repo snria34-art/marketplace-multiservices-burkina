@@ -1,0 +1,308 @@
+OK   Vendeur ajoute des ingrédients au plat : groupe « Oignons » créé
+produits de300000-0000-4000-8001-000000000002 0cc678b8-1b75-47eb-9e2d-b05dfb19ec01 615a41ad-fc9e-4907-8e69-e3298148a948 9283d259-2334-4744-b150-2291c01c29dc
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning Could not find a set of Noto fonts to display all missing characters. Please add a font asset for the missing characters. See: https://docs.flutter.dev/cookbook/design/fonts
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AE0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0F0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning Could not find a set of Noto fonts to display all missing characters. Please add a font asset for the missing characters. See: https://docs.flutter.dev/cookbook/design/fonts
+OK   Fiche article (plat) → ajout au panier : ligne ajoutée : 859eb358-81e8-453d-a49c-f9ea05d7c6e4|Burger maison|1|2500.00|Sans piment svp
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning Could not find a set of Noto fonts to display all missing characters. Please add a font asset for the missing characters. See: https://docs.flutter.dev/cookbook/design/fonts
+OK   Panier (A · restaurant) affiché : sous-total et bouton présents
+console error Failed to load resource: the server responded with a status of 503 (Service Temporarily Unavailable)
+KO   Adresse (A · restaurant) proposée : adresse enregistrée affichée
+OK   Total exact avant de commander (A · restaurant) : « Total à payer » affiché
+OK   Commande (A · restaurant) passée à la livraison : commande créée : PAID / PAID:CREATED
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+OK   Confirmation du paiement à la livraison (A · restaurant) : confirmée depuis l'écran
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0C0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0C0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0C0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0F0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AE0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning Could not find a set of Noto fonts to display all missing characters. Please add a font asset for the missing characters. See: https://docs.flutter.dev/cookbook/design/fonts
+introuvable : ('^Confirmer$', '^Valider$')
+OK   Boutique : « Accepter » (A · restaurant) : sous-commande CONFIRMED
+introuvable : ('^Confirmer$', '^Valider$')
+OK   Boutique : « Préparer » (A · restaurant) : sous-commande PREPARING
+introuvable : ('^Confirmer$', '^Valider$')
+OK   Boutique : « Prête » (A · restaurant) : sous-commande READY_FOR_PICKUP
+OK   Code de retrait remis au vendeur (A · restaurant) : 1 colis prêt(s) avec code
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+introuvable : ('Autoriser le suivi',)
+OK   Mission visible par le livreur (A · restaurant) : 1/1 colis proposé(s)
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+OK   Livreur prend la mission (A · restaurant) : affectation ACCEPTED
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0F0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AE0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+introuvable : ('Autoriser le suivi',)
+selecteur de fichier ouvert
+photos de retrait en base : 1
+ecran : Code de retrait (donné par le vendeur) 4 characters remaining Annuler Confirmer
+KO   Retrait à la boutique avec photo et code (A · restaurant) : colis READY_FOR_PICKUP
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A040400884330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A070400884330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0A0400884330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+OK   Livreur démarre la livraison (A · restaurant) : colis IN_TRANSIT
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0F0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0F0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0F0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AE0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0C0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning Could not find a set of Noto fonts to display all missing characters. Please add a font asset for the missing characters. See: https://docs.flutter.dev/cookbook/design/fonts
+OK   Client voit le suivi et son livreur (A · restaurant) : livreur et suivi visibles
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0F0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0F0AD0084330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0804D0184330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0B04D0184330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0E04D0184330000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+OK   Code QR de livraison donné au client (A · restaurant) : 1 code(s) QR pour 1 colis
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C007C120000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C007C120000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C007C120000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C007C120000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C007C120000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+introuvable : ('Autoriser le suivi',)
+selecteur de fichier ouvert
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+OK   Scan du code QR → colis livré (A · restaurant) : colis DELIVERED
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00C4080000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00C4080000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00C4080000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C00C4080000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00C4080000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+OK   Commande « Livrée » côté client (A · restaurant) : DELIVERED / DELIVERED:DELIVERED
+OK   Écran client affiche « Livrée » (A · restaurant) : Retour Détail de la commande Commander à nouveau Reçu Livrée Secteur 15, près du marché (adresse fictive) CMD-000001 Livrée • 25/12/2026 à 21 h 08 3 000 FCFA Co
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00C4080000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00C4080000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A080FE07C4080000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0B0FE07C4080000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0E0FE07C4080000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning Could not find a set of Noto fonts to display all missing characters. Please add a font asset for the missing characters. See: https://docs.flutter.dev/cookbook/design/fonts
+OK   Argent encaissé noté pour le livreur (A · restaurant) : {"amount": 3000.0, "orders": 1, "overdue": false, "oldest_at": "2026-12-25T21:13:11.416337+00:00"}
+OK   Solde vendeur après livraison (A · restaurant) : {"coupons": 0, "pending": 3000.0, "refunds": 0, "currency": "XOF", "paid_out": 0, "available": 0, "deliveries": 0, "commissions": 0, "gross_sales": 0, "payout_available": 0, "cod_pending_remittance": 
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0804008A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0B04008A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+clic ^Plus$ Locator.click: Timeout 4000ms exceeded.
+Call log:
+waiting for get_by_text(re.compile(r"^Plus$", re.IGNORECASE)).last
+  -
+introuvable : ('^Plus$',)
+OK   Fiche article (boucherie) → ajout au panier : ligne ajoutée : 7c018ddb-6c26-44f5-bfa2-23a9067abdfc|Faux-filet de bœuf|2|3500.00|
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+OK   Panier (B · boucherie) affiché : sous-total et bouton présents
+console error Failed to load resource: the server responded with a status of 503 (Service Temporarily Unavailable)
+KO   Adresse (B · boucherie) proposée : adresse enregistrée affichée
+OK   Total exact avant de commander (B · boucherie) : « Total à payer » affiché
+OK   Commande (B · boucherie) passée à la livraison : commande créée : PAID / PAID:CREATED
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+OK   Confirmation du paiement à la livraison (B · boucherie) : rien à confirmer (déjà confirmée)
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0C0AE00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0C0AE00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0C0AE00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AF00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0F0AE00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+introuvable : ('^Confirmer$', '^Valider$')
+OK   Boutique : « Accepter » (B · boucherie) : sous-commande CONFIRMED
+introuvable : ('^Confirmer$', '^Valider$')
+OK   Boutique : « Préparer » (B · boucherie) : sous-commande PREPARING
+introuvable : ('^Confirmer$', '^Valider$')
+OK   Boutique : « Prête » (B · boucherie) : sous-commande READY_FOR_PICKUP
+OK   Code de retrait remis au vendeur (B · boucherie) : 1 colis prêt(s) avec code
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AF00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+introuvable : ('Autoriser le suivi',)
+OK   Mission visible par le livreur (B · boucherie) : 1/1 colis proposé(s)
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+OK   Livreur prend la mission (B · boucherie) : affectation ACCEPTED
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AF00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AF00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AF00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0F0AE00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0C0AE00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+introuvable : ('Autoriser le suivi',)
+selecteur de fichier ouvert
+photos de retrait en base : 1
+ecran : Code de retrait (donné par le vendeur) 4 characters remaining Annuler Confirmer
+KO   Retrait à la boutique avec photo et code (B · boucherie) : colis READY_FOR_PICKUP
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AF00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AF00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0807D08A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0B07D08A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A020AF00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+OK   Livreur démarre la livraison (B · boucherie) : colis IN_TRANSIT
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning Could not find a set of Noto fonts to display all missing characters. Please add a font asset for the missing characters. See: https://docs.flutter.dev/cookbook/design/fonts
+OK   Client voit le suivi et son livreur (B · boucherie) : livreur et suivi visibles
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0807D08A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0B07D08A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0E07D08A4130000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+OK   Code QR de livraison donné au client (B · boucherie) : 1 code(s) QR pour 1 colis
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00FC260000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00FC260000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C00FC260000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C00FC260000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C00FC260000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+introuvable : ('Autoriser le suivi',)
+selecteur de fichier ouvert
+console error Failed to load resource: the server responded with a status of 403 (Forbidden)
+OK   Scan du code QR → colis livré (B · boucherie) : colis DELIVERED
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C007C1B0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C007C1B0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C007C1B0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C007C1B0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C007C1B0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+OK   Commande « Livrée » côté client (B · boucherie) : DELIVERED / DELIVERED:DELIVERED
+OK   Écran client affiche « Livrée » (B · boucherie) : Retour Détail de la commande Commander à nouveau Reçu Livrée Secteur 15, près du marché (adresse fictive) CMD-000002 Livrée • 25/12/2026 à 21 h 14 7 000 FCFA Co
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C007C1B0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C007C1B0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A000DF077C1B0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A030DF077C1B0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A060DF077C1B0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning Could not find a set of Noto fonts to display all missing characters. Please add a font asset for the missing characters. See: https://docs.flutter.dev/cookbook/design/fonts
+OK   Argent encaissé noté pour le livreur (B · boucherie) : {"amount": 10000.0, "orders": 2, "overdue": false, "oldest_at": "2026-12-25T21:13:11.416337+00:00"}
+OK   Solde vendeur après livraison (B · boucherie) : {"coupons": 0, "pending": 10000.0, "refunds": 0, "currency": "XOF", "paid_out": 0, "available": 0, "deliveries": 0, "commissions": 0, "gross_sales": 0, "payout_available": 0, "cod_pending_remittance":
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0301C0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0003F0844390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0303F0844390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0603F0844390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+KO   Fiche article (epicerie) → ajout au panier : aucun article ajouté au panier depuis l'écran
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A040AE0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A040AE0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A070AE0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning Failed to load font Roboto at https://fonts.gstatic.com/s/roboto/v32/KFOmCnqEu92Fr1Me4GZLCzYlKw.woff2
+console warning Flutter Web engine failed to complete HTTP request to fetch "https://fonts.gstatic.com/s/roboto/v32/KFOmCnqEu92Fr1Me4GZLCzYlKw.woff2": TypeError: Failed to fetch
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A040AE0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0A0AE0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0901C0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+console warning [GroupMarkerNotSet(crbug.com/242999)!:A0601C0044390000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+OK   Panier (C · deux boutiques) affiché : sous-total et bouton présents
+console error Failed to load resource: the server responded with a status of 503 (Service Temporarily Unavailable)
+KO   Adresse (C · deux boutiques) proposée : adresse enregistrée affichée
+OK   Total exact avant de commander (C · deux boutiques) : « Total à payer » affiché
+ecran C : Back Finaliser la commande Ajouter Quand livrer ? Livraison 0 FCFA Distance : 0.63 km • 2 point(s) Code promotionnel Appliquer Paiement Récapitulatif Articles 31 000 FCFA Livraison Gratuite Total à payer 31 000 FCFA Commander · payer à la livraison
+KO   Commande de deux boutiques (paiement à la livraison) : refusée ; écran : Back Finaliser la commande Ajouter Quand livrer ? Livraison 0 FCFA Distance : 0.63 km • 2 point(s) Code promotionnel Appliquer Paiement Récapitulatif Articles 31 000 FCFA Livraison Gratuite Total à payer 31 000 FCFA Commander · payer à la l
+- OK · Vendeur ajoute des ingrédients au plat : groupe « Oignons » créé []
+- OK · Fiche article (plat) → ajout au panier : ligne ajoutée : 859eb358-81e8-453d-a49c-f9ea05d7c6e4|Burger maison|1|2500.00|Sans piment svp ['01-fiche-plat-haut.png', '02-fiche-plat-suite.png', '03-plat-choix-ingredients.png', '04-plat-ingredients-choisis.png', '05-apres-ajout-plat.png']
+- OK · Panier (A · restaurant) affiché : sous-total et bouton présents ['06-panier-A · restaurant.png']
+- KO · Adresse (A · restaurant) proposée : adresse enregistrée affichée ['07-commande-A · restaurant-adresse.png']
+- OK · Total exact avant de commander (A · restaurant) : « Total à payer » affiché ['09-commande-A · restaurant-total.png']
+- OK · Commande (A · restaurant) passée à la livraison : commande créée : PAID / PAID:CREATED ['09-commande-A · restaurant-total.png', '10-commande-A · restaurant-resultat.png']
+- OK · Confirmation du paiement à la livraison (A · restaurant) : confirmée depuis l'écran ['11-commande-A · restaurant-detail.png', '12-commande-A · restaurant-confirmee.png']
+- OK · Boutique : « Accepter » (A · restaurant) : sous-commande CONFIRMED ['14-vendeur-A · restaurant-confirmed.png']
+- OK · Boutique : « Préparer » (A · restaurant) : sous-commande PREPARING ['15-vendeur-A · restaurant-preparing.png']
+- OK · Boutique : « Prête » (A · restaurant) : sous-commande READY_FOR_PICKUP ['16-vendeur-A · restaurant-ready_for_pickup.png']
+- OK · Code de retrait remis au vendeur (A · restaurant) : 1 colis prêt(s) avec code ['17-vendeur-A · restaurant-code-retrait.png']
+- OK · Mission visible par le livreur (A · restaurant) : 1/1 colis proposé(s) []
+- OK · Livreur prend la mission (A · restaurant) : affectation ACCEPTED ['20-livreur-A · restaurant-mission-prise.png']
+- KO · Retrait à la boutique avec photo et code (A · restaurant) : colis READY_FOR_PICKUP ['22-livreur-A · restaurant-code-retrait.png', '23-livreur-A · restaurant-retire.png']
+- OK · Livreur démarre la livraison (A · restaurant) : colis IN_TRANSIT ['24-livreur-A · restaurant-en-route.png']
+- OK · Client voit le suivi et son livreur (A · restaurant) : livreur et suivi visibles ['25-client-A · restaurant-suivi.png']
+- OK · Code QR de livraison donné au client (A · restaurant) : 1 code(s) QR pour 1 colis []
+- OK · Scan du code QR → colis livré (A · restaurant) : colis DELIVERED ['28-livreur-A · restaurant-apres-scan.png']
+- OK · Commande « Livrée » côté client (A · restaurant) : DELIVERED / DELIVERED:DELIVERED ['29-client-A · restaurant-livree.png']
+- OK · Écran client affiche « Livrée » (A · restaurant) : Retour Détail de la commande Commander à nouveau Reçu Livrée Secteur 15, près du marché (adresse fictive) CMD-000001 Livrée • 25/12/2026 à 21 h 08 3 000 FCFA Co ['29-client-A · restaurant-livree.png']
+- OK · Argent encaissé noté pour le livreur (A · restaurant) : {"amount": 3000.0, "orders": 1, "overdue": false, "oldest_at": "2026-12-25T21:13:11.416337+00:00"} []
+- OK · Solde vendeur après livraison (A · restaurant) : {"coupons": 0, "pending": 3000.0, "refunds": 0, "currency": "XOF", "paid_out": 0, "available": 0, "deliveries": 0, "commissions": 0, "gross_sales": 0, "payout_available": 0, "cod_pending_remittance":  []
+- OK · Fiche article (boucherie) → ajout au panier : ligne ajoutée : 7c018ddb-6c26-44f5-bfa2-23a9067abdfc|Faux-filet de bœuf|2|3500.00| ['31-fiche-boucherie-haut.png', '32-fiche-boucherie-suite.png', '33-boucherie-prix-au-kg.png', '34-boucherie-quantite.png', '35-apres-ajout-boucherie.png']
+- OK · Panier (B · boucherie) affiché : sous-total et bouton présents ['36-panier-B · boucherie.png']
+- KO · Adresse (B · boucherie) proposée : adresse enregistrée affichée ['37-commande-B · boucherie-adresse.png']
+- OK · Total exact avant de commander (B · boucherie) : « Total à payer » affiché ['41-commande-B · boucherie-total.png']
+- OK · Commande (B · boucherie) passée à la livraison : commande créée : PAID / PAID:CREATED ['41-commande-B · boucherie-total.png', '42-commande-B · boucherie-resultat.png']
+- OK · Confirmation du paiement à la livraison (B · boucherie) : rien à confirmer (déjà confirmée) ['43-commande-B · boucherie-detail.png']
+- OK · Boutique : « Accepter » (B · boucherie) : sous-commande CONFIRMED ['45-vendeur-B · boucherie-confirmed.png']
+- OK · Boutique : « Préparer » (B · boucherie) : sous-commande PREPARING ['46-vendeur-B · boucherie-preparing.png']
+- OK · Boutique : « Prête » (B · boucherie) : sous-commande READY_FOR_PICKUP ['47-vendeur-B · boucherie-ready_for_pickup.png']
+- OK · Code de retrait remis au vendeur (B · boucherie) : 1 colis prêt(s) avec code ['48-vendeur-B · boucherie-code-retrait.png']
+- OK · Mission visible par le livreur (B · boucherie) : 1/1 colis proposé(s) []
+- OK · Livreur prend la mission (B · boucherie) : affectation ACCEPTED ['51-livreur-B · boucherie-mission-prise.png']
+- KO · Retrait à la boutique avec photo et code (B · boucherie) : colis READY_FOR_PICKUP ['53-livreur-B · boucherie-code-retrait.png', '54-livreur-B · boucherie-retire.png']
+- OK · Livreur démarre la livraison (B · boucherie) : colis IN_TRANSIT ['55-livreur-B · boucherie-en-route.png']
+- OK · Client voit le suivi et son livreur (B · boucherie) : livreur et suivi visibles ['56-client-B · boucherie-suivi.png']
+- OK · Code QR de livraison donné au client (B · boucherie) : 1 code(s) QR pour 1 colis []
+- OK · Scan du code QR → colis livré (B · boucherie) : colis DELIVERED ['59-livreur-B · boucherie-apres-scan.png']
+- OK · Commande « Livrée » côté client (B · boucherie) : DELIVERED / DELIVERED:DELIVERED ['60-client-B · boucherie-livree.png']
+- OK · Écran client affiche « Livrée » (B · boucherie) : Retour Détail de la commande Commander à nouveau Reçu Livrée Secteur 15, près du marché (adresse fictive) CMD-000002 Livrée • 25/12/2026 à 21 h 14 7 000 FCFA Co ['60-client-B · boucherie-livree.png']
+- OK · Argent encaissé noté pour le livreur (B · boucherie) : {"amount": 10000.0, "orders": 2, "overdue": false, "oldest_at": "2026-12-25T21:13:11.416337+00:00"} []
+- OK · Solde vendeur après livraison (B · boucherie) : {"coupons": 0, "pending": 10000.0, "refunds": 0, "currency": "XOF", "paid_out": 0, "available": 0, "deliveries": 0, "commissions": 0, "gross_sales": 0, "payout_available": 0, "cod_pending_remittance": []
+- KO · Fiche article (epicerie) → ajout au panier : aucun article ajouté au panier depuis l'écran ['62-fiche-epicerie-haut.png', '63-fiche-epicerie-suite.png', '64-apres-ajout-epicerie.png']
+- OK · Panier (C · deux boutiques) affiché : sous-total et bouton présents ['65-panier-C · deux boutiques.png']
+- KO · Adresse (C · deux boutiques) proposée : adresse enregistrée affichée ['66-commande-C · deux boutiques-adresse.png']
+- OK · Total exact avant de commander (C · deux boutiques) : « Total à payer » affiché ['68-commande-C · deux boutiques-total.png']
+- KO · Commande de deux boutiques (paiement à la livraison) : refusée ; écran : Back Finaliser la commande Ajouter Quand livrer ? Livraison 0 FCFA Distance : 0.63 km • 2 point(s) Code promotionnel Appliquer Paiement Récapitulatif Articles 31 000 FCFA Livraison Gratuite Total à payer 31 000 FCFA Commander · payer à la l []
+
+                  id                  |  status   |  total  | sous_commande |   colis   |  mission  
+--------------------------------------+-----------+---------+---------------+-----------+-----------
+ 995304c1-fce8-4a59-b63d-65318b4a7f97 | DELIVERED | 3000.00 | DELIVERED     | DELIVERED | DELIVERED
+ 7f3b0fd4-2081-47bd-9948-9efab1ba76f9 | DELIVERED | 7000.00 | DELIVERED     | DELIVERED | DELIVERED
+(2 rows)
+
