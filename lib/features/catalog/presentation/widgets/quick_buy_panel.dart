@@ -34,8 +34,15 @@ bool quickBuyFits(Map<String, dynamic> options) {
 bool variantAvailable(Map<String, dynamic> v) =>
     !v.containsKey('available') || _num(v['available']) > 0;
 
-/// Première variante disponible, sinon null.
-Map<String, dynamic>? firstAvailableVariant(List<Map<String, dynamic>> vs) {
+/// Taille choisie au départ : celle au prix affiché sur la fiche si elle
+/// est disponible, sinon la première disponible ; null si tout est épuisé.
+Map<String, dynamic>? firstAvailableVariant(List<Map<String, dynamic>> vs,
+    {num? basePrice}) {
+  if (basePrice != null) {
+    for (final v in vs) {
+      if (variantAvailable(v) && _num(v['price']) == basePrice) return v;
+    }
+  }
   for (final v in vs) {
     if (variantAvailable(v)) return v;
   }
@@ -51,8 +58,10 @@ List<String> ingredientChips(List<Map<String, dynamic>> attributes) {
     final name = '${a['attribute_name'] ?? ''}'.toLowerCase();
     if (!keys.any(name.contains)) continue;
     for (final part in '${a['attribute_value'] ?? ''}'.split(RegExp(r'[,;/•]'))) {
-      final t = part.trim();
-      if (t.isNotEmpty && !out.contains(t)) out.add(t);
+      final raw = part.trim();
+      if (raw.isEmpty) continue;
+      final t = raw[0].toUpperCase() + raw.substring(1);
+      if (!out.contains(t)) out.add(t);
     }
   }
   return out.take(8).toList();
@@ -187,7 +196,8 @@ class _QuickBuyPanelState extends ConsumerState<QuickBuyPanel> {
   @override
   void initState() {
     super.initState();
-    final first = firstAvailableVariant(quickBuyVariants(widget.options));
+    final first = firstAvailableVariant(quickBuyVariants(widget.options),
+        basePrice: widget.basePrice);
     _variantId = first?['id']?.toString();
   }
 
@@ -340,16 +350,28 @@ class DishExtrasPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final extras = dishExtras(dish);
+    final groups = <String>[];
+    for (final e in extras) {
+      if (!groups.contains(e.group)) groups.add(e.group);
+    }
     return _Section(
-      title: 'Suppléments et accompagnements',
+      title: 'Choix et suppléments',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          for (final g in groups) ...[
+          if (g.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(g,
+                  style: const TextStyle(
+                      fontSize: 13, color: AppColors.textMuted)),
+            ),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final e in extras.take(10))
+              for (final e in extras.where((x) => x.group == g).take(8))
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -368,7 +390,9 @@ class DishExtrasPanel extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          ],
+          const SizedBox(height: 2),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(

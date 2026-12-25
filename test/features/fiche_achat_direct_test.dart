@@ -21,6 +21,13 @@ void main() {
     expect(variants.length, 2);
     expect(variantAvailable(variants.first), isFalse);
     expect(firstAvailableVariant(variants)!['id'], 'b');
+    final three = quickBuyVariants({
+      'variants': [
+        {'id': 'a', 'price': 9000, 'available': 3},
+        {'id': 'b', 'price': 15000, 'available': 3},
+      ],
+    });
+    expect(firstAvailableVariant(three, basePrice: 15000)!['id'], 'b');
   });
 
   test('ingrédients ou notes tirés des caractéristiques', () {
@@ -28,7 +35,7 @@ void main() {
       {'attribute_name': 'Marque', 'attribute_value': 'Maison'},
       {'attribute_name': 'Ingrédients', 'attribute_value': 'Lait, crème; vanille / fraises'},
     ];
-    expect(ingredientChips(attrs), ['Lait', 'crème', 'vanille', 'fraises']);
+    expect(ingredientChips(attrs), ['Lait', 'Crème', 'Vanille', 'Fraises']);
     expect(ingredientTitle(attrs), 'Ingrédients');
     expect(
       ingredientTitle([
@@ -74,7 +81,7 @@ void main() {
       ),
     ));
     expect(find.text('Choisir la taille'), findsOneWidget);
-    expect(find.text('Ajouter · 9 000 FCFA'), findsOneWidget);
+    expect(find.text('Ajouter · 9 000 FCFA'), findsOneWidget); // prix de la fiche
     await tester.tap(find.text('70 ml · 15 000 F'));
     await tester.pump();
     await tester.tap(find.byTooltip('Plus'));
