@@ -95,6 +95,21 @@ const _codes = <String, String>{
   'status_invalid': 'Cette étape n’est plus possible. Actualisez la page.',
   'invalid_status': 'Cette étape n’est plus possible. Actualisez la page.',
   'invalid_group_transition': 'Cette étape n’est plus possible. Actualisez la page.',
+  'order_not_cancellable': 'Cette commande ne peut plus être annulée.',
+  'order_already_shipped': 'Le colis est déjà parti : la commande ne peut plus être annulée. Contactez le service client.',
+  'group_cancellation_after_dispatch_not_allowed':
+      'Le colis est déjà parti : la commande ne peut plus être annulée. Contactez le service client.',
+  'group_inventory_already_consumed':
+      'Le colis est déjà parti : la commande ne peut plus être annulée. Contactez le service client.',
+  'order_payment_already_settled': 'Cette commande est déjà payée : demandez plutôt un remboursement.',
+  'only_cash_on_delivery_cancellable': 'Seules les commandes payées à la livraison peuvent être annulées ici.',
+  'group_buy_order_not_cancellable': 'Une commande d’achat groupé ne peut pas être annulée ici.',
+  'return_not_open': 'Ce retour est déjà clos. Actualisez la page.',
+  'redeliver_not_available': 'Une nouvelle livraison n’est pas possible pour un colis rapporté.',
+  'manual_completion_not_for_provider': 'Ce remboursement ne peut pas être clos à la main.',
+  'refund_allocations_required_or_unbalanced':
+      'Répartissez d’abord le remboursement entre les boutiques concernées.',
+  'provider_reference_required': 'Indiquez une référence.',
   'invalid_variant': 'Choisissez une taille ou un modèle valable.',
   'invalid_quantity': 'Quantité invalide.',
   'quantity_must_be_positive': 'Quantité invalide.',

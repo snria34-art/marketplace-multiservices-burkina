@@ -362,6 +362,14 @@ List<Map<String, dynamic>> orderStepsInOrder(List<Map<String, dynamic>> items) {
 }
 
 /// Écran à ouvrir pour une notification (null = rester ici).
+const sellerOrderNotificationTypes = {
+  'order_cancelled_by_customer',
+  'order_cancelled_by_admin',
+  'order_auto_cancelled',
+  'order_confirm_reminder',
+  'package_return_closed',
+};
+
 String? notificationRouteFor(Map<String, dynamic> item) {
   final type = item['type']?.toString() ?? '';
   final data = item['data'] is Map
@@ -395,6 +403,8 @@ String? notificationRouteFor(Map<String, dynamic> item) {
   if (type == 'group_buy_seller_ready' || type == 'new_order') {
     return '/seller/orders';
   }
+  // Messages adressés à la boutique : commande annulée, rappel, retour clos.
+  if (sellerOrderNotificationTypes.contains(type)) return '/seller/orders';
   if (type == 'coupon_granted') return '/mes-coupons';
   if (type == 'referral_joined') return '/parrainage';
   if (type == 'low_stock') return '/seller/products';

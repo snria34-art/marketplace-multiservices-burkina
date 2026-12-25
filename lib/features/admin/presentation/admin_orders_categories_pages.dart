@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/orders/order_receipt_dialog.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
 
@@ -31,6 +32,12 @@ String translateStatuses(String text) {
   }
   return out;
 }
+
+/// Boutiques d'une commande que l'équipe peut encore annuler (rien n'est parti).
+List<Map<String, dynamic>> cancellableGroups(Map<String, dynamic> order) => [
+      for (final g in _maps(order['groups']))
+        if (g['cancellable'] == true && g['id'] != null) g,
+    ];
 
 String _fcfa(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -95,6 +102,69 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
       if (!mounted) return;
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+  }
+
+  Future<void> _cancelGroup(Map<String, dynamic> order, Map<String, dynamic> group) async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Annuler ${group['shop'] ?? 'cette boutique'} ?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Commande ${order['ref'] ?? ''}. Les articles sont remis en stock, '
+              'la boutique et le client sont prévenus. Si le client a payé en ligne, '
+              'un remboursement est demandé.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              maxLength: 200,
+              decoration: const InputDecoration(labelText: 'Motif (montré au client)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Retour')),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, controller.text.trim()),
+            child: const Text('Annuler la commande'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || !mounted) return;
+    if (reason.length < 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Indiquez un motif (5 caractères au moins).')));
+      return;
+    }
+    final confirmed = await confirmWithPersonalCode(
+      context,
+      ref,
+      reason: 'Confirmez l’annulation avec votre code.',
+    );
+    if (!confirmed || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      await client.rpc('admin_cancel_order_group', params: {
+        'p_group_id': group['id'],
+        'p_reason': reason,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Commande annulée, la boutique et le client sont prévenus.')));
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Annulation impossible. ${friendlyError(e)}')));
     }
   }
 
@@ -182,7 +252,22 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
                       '${translateStatuses('${o['shops'] ?? ''}')}',
                     ),
                     isThreeLine: true,
-                    trailing: const Icon(Icons.receipt_long_outlined),
+                    trailing: cancellableGroups(o).isEmpty
+                        ? const Icon(Icons.receipt_long_outlined)
+                        : PopupMenuButton<Map<String, dynamic>>(
+                            tooltip: 'Annuler (motif)',
+                            icon: const Icon(Icons.more_vert),
+                            onSelected: (g) => _cancelGroup(o, g),
+                            itemBuilder: (_) => [
+                              for (final g in cancellableGroups(o))
+                                PopupMenuItem(
+                                  value: g,
+                                  child: Text(cancellableGroups(o).length > 1
+                                      ? 'Annuler (motif) · ${g['shop'] ?? 'Boutique'}'
+                                      : 'Annuler (motif)'),
+                                ),
+                            ],
+                          ),
                   ),
                 ),
           ],

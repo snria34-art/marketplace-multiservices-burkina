@@ -764,6 +764,61 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     }
   }
 
+  /// Commande payée à la livraison, rien n'est parti : le client peut annuler.
+  Future<void> _cancelCod() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Annuler cette commande ?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Rien n’est encore parti. La boutique est prévenue et vous n’aurez rien à payer.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              maxLength: 120,
+              decoration: const InputDecoration(
+                labelText: 'Pourquoi ? (en quelques mots)',
+                hintText: 'Ex. : plus besoin, erreur d’article',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Non')),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, controller.text.trim()),
+            child: const Text('Annuler la commande'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || !mounted) return;
+    if (reason.length < 3) {
+      _showReviewMessage('Indiquez en quelques mots pourquoi vous annulez.');
+      return;
+    }
+    try {
+      await client.rpc('customer_cancel_order', params: {
+        'p_order_id': widget.orderId,
+        'p_reason': reason,
+      });
+      if (!mounted) return;
+      setState(() => _future = _load());
+      _showReviewMessage('Commande annulée. La boutique est prévenue.');
+    } catch (e) {
+      _showReviewMessage('Annulation impossible. ${friendlyError(e)}');
+    }
+  }
+
   Future<void> _reorder() async {
     final client = ref.read(supabaseProvider);
     if (client == null) return;
@@ -994,6 +1049,19 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _cancelUnpaid,
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('Annuler la commande'),
+                ),
+              ],
+              if (canCustomerCancelCod(
+                orderStatus: status,
+                paymentProvider: data.payment?['provider']?.toString(),
+                paymentStatus: data.payment?['status']?.toString(),
+                groupStatuses: [for (final g in data.groups) g['status']?.toString()],
+              )) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _cancelCod,
                   icon: const Icon(Icons.cancel_outlined),
                   label: const Text('Annuler la commande'),
                 ),
@@ -1859,6 +1927,20 @@ String returnErrorLabel(Object error) {
   if (t.contains('delivered_item_not_found')) return 'Cet article n’a pas encore été livré.';
   if (t.contains('reason_required')) return 'Indiquez le motif du retour.';
   return 'Retour impossible pour le moment. Réessayez ou contactez l’assistance.';
+}
+
+/// Commande payée à la livraison dont rien n'est parti : le client peut
+/// l'annuler (le serveur vérifie aussi que le colis n'a pas été remis au livreur).
+bool canCustomerCancelCod({
+  required String orderStatus,
+  required String? paymentProvider,
+  required String? paymentStatus,
+  required Iterable<String?> groupStatuses,
+}) {
+  const open = {'PAID', 'CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP'};
+  if (paymentProvider != 'CASH_ON_DELIVERY' || paymentStatus != 'PROCESSING') return false;
+  if (!open.contains(orderStatus)) return false;
+  return groupStatuses.every((s) => s == 'CANCELLED' || open.contains(s));
 }
 
 /// Titre du montant total : « payé » seulement quand le paiement a réussi.

@@ -96,17 +96,23 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
     );
   }
 
-  Future<void> _completeManual(String refundId) async {
+  /// [cash] : commande payée à la livraison, remboursée en espèces ou par
+  /// Mobile Money hors de l'App. La référence reste obligatoire.
+  Future<void> _completeManual(String refundId, {bool cash = false}) async {
     final controller = TextEditingController();
     final reference = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Confirmer le remboursement fournisseur'),
+        title: Text(cash
+            ? 'Remboursé en espèces ou Mobile Money'
+            : 'Confirmer le remboursement fournisseur'),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Référence fournisseur',
-            hintText: 'Référence CinetPay / opérateur',
+          decoration: InputDecoration(
+            labelText: cash ? 'Référence (obligatoire)' : 'Référence fournisseur',
+            hintText: cash
+                ? 'N° de transaction Mobile Money ou de reçu'
+                : 'Référence CinetPay / opérateur',
           ),
         ),
         actions: [
@@ -136,7 +142,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
           },
         );
       },
-      'Remboursement fournisseur confirmé.',
+      cash ? 'Remboursement enregistré.' : 'Remboursement fournisseur confirmé.',
     );
   }
   Future<void> _execute(String refundId) async {
@@ -236,7 +242,8 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                     '${row['customer_name']?.toString() ?? 'Client'} • $amount ${row['currency']?.toString() ?? 'XOF'}',
                   ),
                   subtitle: Text(
-                    'Statut : $status • Fournisseur : $provider\n$reason',
+                    'Statut : $status • Fournisseur : '
+                    '${provider == 'CASH_ON_DELIVERY' ? 'paiement à la livraison' : provider}\n$reason',
                   ),
                   trailing: PopupMenuButton<String>(
                     enabled: !_working && id.isNotEmpty,
@@ -245,6 +252,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                       if (value == 'reject') _reject(id);
                       if (value == 'execute') _execute(id);
                       if (value == 'manual_complete') _completeManual(id);
+                      if (value == 'cash_complete') _completeManual(id, cash: true);
                     },
                     itemBuilder: (_) => [
                       if (status == 'REQUESTED')
@@ -257,7 +265,8 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                           value: 'reject',
                           child: Text('Refuser'),
                         ),
-                      if (status == 'APPROVED' || status == 'FAILED' || status == 'PROCESSING')
+                      if (provider != 'CASH_ON_DELIVERY' &&
+                          (status == 'APPROVED' || status == 'FAILED' || status == 'PROCESSING'))
                         const PopupMenuItem(
                           value: 'execute',
                           child: Text('Exécuter'),
@@ -269,6 +278,14 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                         const PopupMenuItem(
                           value: 'manual_complete',
                           child: Text('Confirmer remboursement manuel'),
+                        ),
+                      if (provider == 'CASH_ON_DELIVERY' &&
+                          (status == 'APPROVED' ||
+                              status == 'PROCESSING' ||
+                              status == 'FAILED'))
+                        const PopupMenuItem(
+                          value: 'cash_complete',
+                          child: Text('Remboursé en espèces ou Mobile Money'),
                         ),
                     ],
                   ),
