@@ -1,0 +1,17 @@
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+UPDATE 1
+UPDATE 1
+UPDATE 1
+UPDATE 1
+UPDATE 1
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+UPDATE 1
+ commande  | avis_possible |      boutiques       
+-----------+---------------+----------------------
+ DELIVERED | t             | CANCELLED, DELIVERED
+(1 row)
+
