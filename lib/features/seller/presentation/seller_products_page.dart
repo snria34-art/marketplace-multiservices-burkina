@@ -713,8 +713,13 @@ class _SellerProductsPageState
                     ? Map<String, dynamic>.from(product['shops'] as Map)
                     : const <String, dynamic>{};
 
+                // Les actions passent sous l'article : à côté, elles écrasaient
+                // le nom et la description sur un téléphone.
                 return Card(
-                  child: ListTile(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  ListTile(
                     leading: const CircleAvatar(
                       child: Icon(Icons.inventory_2_outlined),
                     ),
@@ -725,7 +730,10 @@ class _SellerProductsPageState
                       '${shop['name']?.toString() ?? 'Boutique'}\nStatut : ${sellerProductStatusLabel(product['status'])} • Poids : ${formatWeight(product['weight_grams'])}\nStock : ${inventory['quantity']?.toString() ?? '0'} • Réservé : ${inventory['reserved_quantity']?.toString() ??
                               '0'}',
                     ),
-                    trailing: Wrap(
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    child: Wrap(
                       spacing: 2,
                       children: [
                         if (product['status']?.toString() != 'ACTIVE')
@@ -792,6 +800,8 @@ class _SellerProductsPageState
                         ),
                       ],
                     ),
+                  ),
+                    ],
                   ),
                 );
               },
