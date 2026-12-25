@@ -22,3 +22,15 @@ update auth.users
        banned_until = null, email_confirmed_at = now()
  where id = 'de300000-0000-4000-8000-000000000001';
 update public.profiles set status = 'ACTIVE' where id = 'de300000-0000-4000-8000-000000000001';
+-- Colonnes de jetons vides (et non nulles) : sinon la connexion échoue
+-- (« Database error querying schema ») pour un compte créé en SQL.
+update auth.users
+   set confirmation_token = coalesce(confirmation_token, ''),
+       recovery_token = coalesce(recovery_token, ''),
+       email_change_token_new = coalesce(email_change_token_new, ''),
+       email_change_token_current = coalesce(email_change_token_current, ''),
+       email_change = coalesce(email_change, ''),
+       phone_change = coalesce(phone_change, ''),
+       phone_change_token = coalesce(phone_change_token, ''),
+       reauthentication_token = coalesce(reauthentication_token, '')
+ where id = 'de300000-0000-4000-8000-000000000001';

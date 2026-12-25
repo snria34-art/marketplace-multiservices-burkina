@@ -133,7 +133,7 @@ async def phase_client(p):
     access = tok["access_token"]
 
     # 1. Panier puis page de commande : le total à payer est-il affiché ?
-    rpc("add_to_cart", {"p_product_id": P_SHOP1, "p_quantity": 2, "p_variant_id": None}, access)
+    rpc("add_to_cart", {"p_product_id": P_SHOP1, "p_quantity": 1, "p_variant_id": None}, access)
     cid = cart_id(access)
     b, page = await new_page(p)
     await open_as(page, tok, "/cart")
