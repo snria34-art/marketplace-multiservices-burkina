@@ -314,6 +314,38 @@ class SellerProductsRepository {
     });
   }
 
+  /// Modifie le nom, la description et le prix d'un article.
+  /// Un changement de prix demande un code personnel récent. Renvoie le
+  /// statut de l'article après la modification (PENDING_REVIEW si le nom ou
+  /// la description d'un article en vente ont changé).
+  Future<String?> updateProduct({
+    required String productId,
+    required String name,
+    required String? description,
+    required num price,
+  }) async {
+    final status = await client.rpc('seller_update_product', params: {
+      'p_product_id': productId,
+      'p_name': name,
+      'p_description': description,
+      'p_price': price,
+    });
+    return status?.toString();
+  }
+
+  /// Retire l'article de la vente (`onSale == false`) ou le remet en vente.
+  /// Renvoie le nouveau statut (ACTIVE, INACTIVE ou PENDING_REVIEW).
+  Future<String?> setProductOnSale({
+    required String productId,
+    required bool onSale,
+  }) async {
+    final status = await client.rpc('seller_set_product_on_sale', params: {
+      'p_product_id': productId,
+      'p_on_sale': onSale,
+    });
+    return status?.toString();
+  }
+
   Future<void> submitForReview(String productId) async {
     await client.rpc('submit_seller_product_for_review', params: {
       'p_product_id': productId,

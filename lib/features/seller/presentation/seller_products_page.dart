@@ -11,6 +11,7 @@ import '../data/seller_products_repository.dart';
 import 'seller_variants_page.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 final sellerProductsRepositoryProvider =
     Provider<SellerProductsRepository?>((ref) {
@@ -531,6 +532,105 @@ class _SellerProductsPageState
     }
   }
 
+  Future<void> _editProduct(Map<String, dynamic> product) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    final result = await showDialog<_EditProductResult>(
+      context: context,
+      builder: (_) => _EditProductDialog(product: product),
+    );
+    if (!mounted || result == null) return;
+
+    final oldPrice = num.tryParse('${product['price']}');
+    if (oldPrice != result.price) {
+      final ok = await confirmWithPersonalCode(
+        context,
+        ref,
+        reason: 'Modifier le prix de l’article',
+      );
+      if (!mounted || !ok) return;
+    }
+
+    try {
+      final status = await repo.updateProduct(
+        productId: product['id'].toString(),
+        name: result.name,
+        description: result.description,
+        price: result.price,
+      );
+      if (status == 'PENDING_REVIEW') await _analyzeQuietly(repo, product);
+      if (!mounted) return;
+      setState(() => _future = _loadProducts());
+      _show(status == 'PENDING_REVIEW' &&
+              product['status']?.toString() != 'PENDING_REVIEW'
+          ? 'Article modifié. Il est en attente de validation par l’équipe avant d’être de nouveau visible.'
+          : 'Article modifié.');
+    } catch (error) {
+      _show(sellerProductError(error));
+    }
+  }
+
+  /// Relance l'analyse IA d'un article renvoyé en validation (comme à la
+  /// soumission d'un nouvel article). Sans réponse, l'équipe valide quand même.
+  Future<void> _analyzeQuietly(
+    SellerProductsRepository repo,
+    Map<String, dynamic> product,
+  ) async {
+    try {
+      await repo.analyzeProduct(product['id'].toString());
+    } catch (_) {
+      // L'annonce reste en attente de validation par l'équipe.
+    }
+  }
+
+  Future<void> _toggleSale(Map<String, dynamic> product) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    final onSale = product['status']?.toString() == 'ACTIVE';
+
+    if (onSale) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Retirer de la vente'),
+          content: Text(
+            '« ${product['name'] ?? 'Cet article'} » ne sera plus visible par les clients. '
+            'Vous pourrez le remettre en vente quand vous voulez.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Retirer'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
+
+    try {
+      final status = await repo.setProductOnSale(
+        productId: product['id'].toString(),
+        onSale: !onSale,
+      );
+      if (status == 'PENDING_REVIEW') await _analyzeQuietly(repo, product);
+      if (!mounted) return;
+      setState(() => _future = _loadProducts());
+      _show(switch (status) {
+        'INACTIVE' => 'Article retiré de la vente.',
+        'PENDING_REVIEW' =>
+          'Article envoyé en validation : il sera remis en vente après l’accord de l’équipe.',
+        _ => 'Article remis en vente.',
+      });
+    } catch (error) {
+      _show(sellerProductError(error));
+    }
+  }
+
   void _show(String text) {
     if (!mounted) return;
 
@@ -622,7 +722,7 @@ class _SellerProductsPageState
                       product['name']?.toString() ?? 'Produit',
                     ),
                     subtitle: Text(
-                      '${shop['name']?.toString() ?? 'Boutique'}\nStatut : ${product['status']?.toString() ?? '-'} • Poids : ${formatWeight(product['weight_grams'])}\nStock : ${inventory['quantity']?.toString() ?? '0'} • Réservé : ${inventory['reserved_quantity']?.toString() ??
+                      '${shop['name']?.toString() ?? 'Boutique'}\nStatut : ${sellerProductStatusLabel(product['status'])} • Poids : ${formatWeight(product['weight_grams'])}\nStock : ${inventory['quantity']?.toString() ?? '0'} • Réservé : ${inventory['reserved_quantity']?.toString() ??
                               '0'}',
                     ),
                     trailing: Wrap(
@@ -633,6 +733,24 @@ class _SellerProductsPageState
                             onPressed: () => _addPhotosForProduct(product['id'].toString()),
                             icon: const Icon(Icons.add_a_photo_outlined),
                             tooltip: 'Ajouter des photos et soumettre',
+                          ),
+                        IconButton(
+                          onPressed: () => _editProduct(product),
+                          icon: const Icon(Icons.edit_note),
+                          tooltip: 'Modifier (nom, prix, description)',
+                        ),
+                        if (product['status']?.toString() == 'ACTIVE' ||
+                            product['status']?.toString() == 'INACTIVE')
+                          IconButton(
+                            onPressed: () => _toggleSale(product),
+                            icon: Icon(
+                              product['status']?.toString() == 'ACTIVE'
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.storefront_outlined,
+                            ),
+                            tooltip: product['status']?.toString() == 'ACTIVE'
+                                ? 'Retirer de la vente'
+                                : 'Remettre en vente',
                           ),
                         IconButton(
                           onPressed: () => _editWeight(product),
@@ -947,6 +1065,166 @@ class _NewProductDialogState extends State<_NewProductDialog> {
           },
           child: const Text('Créer'),
         ),
+      ],
+    );
+  }
+}
+
+/// Statut d'un article, en mots simples.
+String sellerProductStatusLabel(Object? status) {
+  switch (status?.toString()) {
+    case 'ACTIVE':
+      return 'En vente';
+    case 'INACTIVE':
+      return 'Retiré de la vente';
+    case 'PENDING_REVIEW':
+      return 'En attente de validation';
+    case 'DRAFT':
+      return 'Brouillon';
+    case 'REJECTED':
+      return 'Refusé';
+    case 'ARCHIVED':
+      return 'Archivé';
+    default:
+      return status?.toString() ?? '-';
+  }
+}
+
+/// Message clair pour une modification ou un retrait d'article refusé.
+String sellerProductError(Object error) {
+  final text = '$error';
+  const messages = {
+    'personal_code_required':
+        'Saisissez votre code personnel pour changer le prix.',
+    'name_invalid': 'Le nom doit contenir entre 2 et 180 caractères.',
+    'price_invalid': 'Prix invalide.',
+    'products_group_offer_valid':
+        'Le prix doit rester plus haut que le prix d’achat groupé.',
+    'product_not_validated':
+        'Cet article doit d’abord être validé par l’équipe avant d’être mis en vente.',
+    'product_not_on_sale': 'Cet article n’est pas en vente.',
+    'product_listing_restricted_pending_admin_clear':
+        'Cet article a été retiré par l’équipe : attendez sa décision.',
+    'expired_product_cannot_be_active':
+        'Cet article est périmé : il ne peut pas être remis en vente.',
+    'weight_required':
+        'Indiquez d’abord le poids de l’article (bouton Poids), puis réessayez.',
+    'product_archived': 'Cet article est archivé : il ne peut plus être modifié.',
+    'product_not_owned': 'Vous ne pouvez pas modifier cet article.',
+  };
+  for (final entry in messages.entries) {
+    if (text.contains(entry.key)) return entry.value;
+  }
+  return friendlyError(error);
+}
+
+class _EditProductResult {
+  const _EditProductResult(this.name, this.description, this.price);
+  final String name;
+  final String? description;
+  final num price;
+}
+
+/// Modifier le nom, le prix et la description d'un article.
+class _EditProductDialog extends StatefulWidget {
+  const _EditProductDialog({required this.product});
+  final Map<String, dynamic> product;
+
+  @override
+  State<_EditProductDialog> createState() => _EditProductDialogState();
+}
+
+class _EditProductDialogState extends State<_EditProductDialog> {
+  late final TextEditingController _name;
+  late final TextEditingController _price;
+  late final TextEditingController _description;
+  String? _nameError;
+  String? _priceError;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.product['name']?.toString() ?? '');
+    _price = TextEditingController(text: widget.product['price']?.toString() ?? '');
+    _description = TextEditingController(
+      text: widget.product['description']?.toString() ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _price.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    final price = num.tryParse(_price.text.trim().replaceAll(' ', ''));
+    setState(() {
+      _nameError = name.length < 2 || name.length > 180
+          ? 'Le nom doit contenir entre 2 et 180 caractères.'
+          : null;
+      _priceError = price == null || price < 0 ? 'Indiquez un prix en FCFA.' : null;
+    });
+    if (_nameError != null || _priceError != null || price == null) return;
+    final description = _description.text.trim();
+    Navigator.pop(
+      context,
+      _EditProductResult(name, description.isEmpty ? null : description, price),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onSale = widget.product['status']?.toString() == 'ACTIVE';
+    return AlertDialog(
+      title: const Text('Modifier l’article'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _name,
+              maxLength: 180,
+              decoration: InputDecoration(labelText: 'Nom', errorText: _nameError),
+            ),
+            TextField(
+              controller: _price,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Prix (FCFA)',
+                errorText: _priceError,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _description,
+              maxLines: 4,
+              decoration: const InputDecoration(labelText: 'Description'),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Un nouveau prix demande votre code personnel.',
+              style: TextStyle(fontSize: 12),
+            ),
+            if (onSale)
+              const Text(
+                'Si vous changez le nom ou la description, l’article repasse '
+                'en validation par l’équipe avant d’être de nouveau visible.',
+                style: TextStyle(fontSize: 12),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Enregistrer')),
       ],
     );
   }
