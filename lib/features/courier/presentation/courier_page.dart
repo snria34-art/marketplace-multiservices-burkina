@@ -396,7 +396,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
         if (!mounted) return;
         var confirmed = false;
         while (!confirmed) {
-          final code = await _askCode('Code de retrait (donné par le vendeur)', 4);
+          final code = await _askCode('Code de retrait (donné par le vendeur)', 6);
           if (!mounted || code == null) return;
           confirmed = await repo.confirmPickup(packageId: packageId, pickupCode: code);
           if (!mounted) return;
