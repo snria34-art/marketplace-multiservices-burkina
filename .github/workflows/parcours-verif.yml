@@ -1,0 +1,125 @@
+name: Vérification du parcours de commande (de l'article à la livraison)
+
+# Sur une base Supabase LOCALE et jetable (jamais la base en ligne), avec des
+# comptes fictifs : une cliente commande dans l'App, la boutique accepte,
+# le livreur prend, retire, livre et scanne le code QR.
+#   en-ligne  = le code de main (ce que les clients ont aujourd'hui)
+#   apres-53  = main + les corrections de la PR n° 53 (pas encore en ligne)
+on:
+  push:
+    branches:
+      - 'claude/parcours-verif'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [en-ligne, apres-53]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Code de main pour la version en ligne
+        if: matrix.version == 'en-ligne'
+        run: |
+          rm -rf lib supabase/migrations
+          git checkout origin/main -- lib supabase/migrations pubspec.yaml pubspec.lock
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: Migration de démo compatible base vide
+        run: |
+          python3 - <<'PY'
+          p = 'supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql'
+          s = open(p).read()
+          old = "if not exists (select 1 from public.shops where id = v_shop) then"
+          new = ("if not exists (select 1 from public.shops where id = v_shop)\n"
+                 "     and exists (select 1 from public.sellers where id = 'de300000-0000-4000-8000-000000000002') then")
+          open(p, 'w').write(s.replace(old, new, 1))
+          PY
+
+      - name: Base locale
+        run: |
+          supabase start -x studio,logflare,vector,imgproxy,supavisor,edge-runtime
+          supabase db reset
+
+      - name: Données et comptes de test
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          M=tools/qr_livraison/map_categories.py; T=tools/qr_livraison/categories.tsv
+          python3 $M $T supabase/seed/demo_catalog.sql /tmp/demo_catalog_local.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/demo_catalog_local.sql
+          python3 $M $T supabase/migrations/20261204203542_product_specs.sql /tmp/specs.sql
+          python3 $M $T supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql /tmp/photos.sql
+          psql "$DB" -f /tmp/specs.sql || true
+          psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/photos.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f tools/parcours_verif/demo_boutiques.sql
+          supabase status -o env > supa.env
+          set -a; . ./supa.env; set +a
+          for who in 'awa.demo@marketplace.test|Awa (cliente test)' 'fatou.demo@marketplace.test|Fatou (cliente test)' \
+                     'vendeur.demo@marketplace.test|Vendeur (test)' 'livreur.demo@marketplace.test|Issa (livreur test)'; do
+            email="${who%%|*}"; name="${who#*|}"
+            curl -sS -X POST "$API_URL/auth/v1/admin/users" \
+              -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+              -H "Content-Type: application/json" \
+              -d "{\"email\":\"$email\",\"password\":\"DemoOnly-2026!\",\"email_confirm\":true,\"user_metadata\":{\"display_name\":\"$name\"}}" | head -c 120; echo
+          done
+          psql "$DB" -v ON_ERROR_STOP=1 -f tools/parcours_verif/setup.sql
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+
+      - name: Version web branchée sur la base locale
+        run: |
+          set -a; . ./supa.env; set +a
+          flutter pub get
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$API_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$ANON_KEY"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Parcours complet
+        run: |
+          set -a; . ./supa.env; set +a
+          pip install playwright==1.48.0 qrcode==8.0 pillow==11.0.0
+          python -m playwright install --with-deps chromium
+          (cd build/web && python -m http.server 8080 >/dev/null 2>&1 &)
+          sleep 2
+          mkdir -p captures
+          python tools/parcours_verif/verif.py "$API_URL" "$ANON_KEY" captures 2>&1 | tee captures/journal.txt
+
+      - name: État final de la base
+        if: always()
+        run: |
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -c "
+            select o.id, o.status, o.total, og.status as sous_commande, op.status as colis, da.status as mission
+              from public.orders o join public.order_groups og on og.order_id = o.id
+              left join public.order_packages op on op.order_group_id = og.id
+              left join public.delivery_assignments da on da.package_id = op.id
+             order by o.created_at" | tee -a captures/journal.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parcours-${{ matrix.version }}
+          path: captures/
+
+      - name: Arrêt de la base locale
+        if: always()
+        run: supabase stop || true
