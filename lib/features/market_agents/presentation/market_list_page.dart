@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../data/market_agent_repository.dart';
 import '../market_agent_labels.dart';
 import 'market_dialogs.dart';
+import '../../../core/format/error_text.dart';
 
 /// Côté client : envoyer une liste de condiments à un agent d'achat au marché,
 /// puis suivre ses listes (réponse de l'agent, livreur, total, note).
@@ -77,7 +78,7 @@ class _MarketListPageState extends ConsumerState<MarketListPage> with SingleTick
       if (!mounted) return;
       setState(() => _position = (latitude: p.latitude, longitude: p.longitude));
     } catch (error) {
-      _snack('Position impossible : $error');
+      _snack('Position impossible. ${friendlyError(error)}');
     }
   }
 

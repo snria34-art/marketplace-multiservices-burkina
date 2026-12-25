@@ -24,6 +24,7 @@ import 'courier_labels.dart';
 import 'delivery_scan_page.dart';
 import 'courier_map.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 final courierRepositoryProvider = Provider<CourierRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -180,7 +181,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Localisation indisponible : $error'),
+          content: Text('Localisation indisponible. ${friendlyError(error)}'),
           action: SnackBarAction(
             label: 'Paramètres',
             onPressed: () async {

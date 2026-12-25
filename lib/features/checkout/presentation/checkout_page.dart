@@ -11,6 +11,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
@@ -297,7 +298,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Impossible de calculer la livraison : $error',
+            'Impossible de calculer la livraison. ${friendlyError(error)}',
           ),
         ),
       );
@@ -362,7 +363,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Création de l’adresse impossible : $error',
+            'Création de l’adresse impossible. ${friendlyError(error)}',
           ),
         ),
       );
@@ -460,7 +461,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             content: Text('Commande confirmée : vous payerez à la livraison.'),
           ),
         );
-        context.go('/orders/$orderId');
+        context.pushReplacement('/orders/$orderId');
         return;
       }
 
@@ -501,7 +502,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           ),
         ),
       );
-      context.go('/orders/$orderId');
+      context.pushReplacement('/orders/$orderId');
     } catch (error) {
       if (!mounted) return;
 
@@ -561,7 +562,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       if (!mounted) return;
       setState(() {
         _couponPreview = null;
-        _couponError = _couponMessage(error) ?? 'Coupon refusé : $error';
+        _couponError = _couponMessage(error) ?? 'Coupon refusé. ${friendlyError(error)}';
       });
     } finally {
       if (mounted) setState(() => _couponLoading = false);
@@ -636,7 +637,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           if (snapshot.hasError) {
             return Center(
               child: Text(
-                'Erreur des adresses : ${snapshot.error}',
+                friendlyError(snapshot.error),
               ),
             );
           }
@@ -1000,7 +1001,7 @@ class _AddressDialogState extends State<_AddressDialog> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Position indisponible : $error')),
+        SnackBar(content: Text('Position indisponible. ${friendlyError(error)}')),
       );
     }
   }

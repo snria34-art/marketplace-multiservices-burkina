@@ -11,6 +11,7 @@ import '../data/vertical_repository.dart';
 import '../../../core/format/fcfa_text.dart';
 import 'package:go_router/go_router.dart';
 import '../../transport_agents/data/transport_agent_repository.dart';
+import '../../../core/format/error_text.dart';
 
 final verticalRepositoryProvider = Provider<VerticalRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -189,7 +190,7 @@ class _VerticalDiscoveryPageState
           break;
       }
     } catch (error) {
-      _info('Opération impossible : $error');
+      _info('Opération impossible. ${friendlyError(error)}');
     }
   }
 
@@ -341,7 +342,7 @@ class _VerticalDiscoveryPageState
                               _success('Demande immobilière annulée.');
                               await _showMyRealEstateVisitRequests();
                             } catch (error) {
-                              _info('Annulation impossible : $error');
+                              _info('Annulation impossible. ${friendlyError(error)}');
                             }
                           },
                         )
@@ -359,7 +360,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement des demandes immobilières impossible : $error');
+      _info('Chargement des demandes immobilières impossible. ${friendlyError(error)}');
     }
   }
 
@@ -424,7 +425,7 @@ class _VerticalDiscoveryPageState
                                   _success('Demande immobilière refusée.');
                                   await _showProviderRealEstateVisitRequests();
                                 } catch (error) {
-                                  _info('Refus impossible : $error');
+                                  _info('Refus impossible. ${friendlyError(error)}');
                                 }
                               },
                             ),
@@ -448,7 +449,7 @@ class _VerticalDiscoveryPageState
                                   _success('Demande acceptée. Coordonnez l’heure exacte avec le demandeur.');
                                   await _showProviderRealEstateVisitRequests();
                                 } catch (error) {
-                                  _info('Acceptation impossible : $error');
+                                  _info('Acceptation impossible. ${friendlyError(error)}');
                                 }
                               },
                             ),
@@ -468,7 +469,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement des demandes reçues impossible : $error');
+      _info('Chargement des demandes reçues impossible. ${friendlyError(error)}');
     }
   }
 
@@ -774,7 +775,7 @@ class _VerticalDiscoveryPageState
       _success('Annonce agricole créée : $id');
       await _showMyAgricultureListings();
     } catch (error) {
-      _info('Publication impossible : $error');
+      _info('Publication impossible. ${friendlyError(error)}');
     }
   }
 
@@ -826,7 +827,7 @@ class _VerticalDiscoveryPageState
                               _success('Annonce agricole mise à jour.');
                               await _showMyAgricultureListings();
                             } catch (error) {
-                              _info('Modification impossible : $error');
+                              _info('Modification impossible. ${friendlyError(error)}');
                             }
                           },
                         ),
@@ -848,7 +849,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement des annonces impossible : $error');
+      _info('Chargement des annonces impossible. ${friendlyError(error)}');
     }
   }
 
@@ -893,7 +894,7 @@ class _VerticalDiscoveryPageState
                               _success('Commande annulée et stock libéré.');
                               await _showMyAgricultureOrderRequests();
                             } catch (error) {
-                              _info('Annulation impossible : $error');
+                              _info('Annulation impossible. ${friendlyError(error)}');
                             }
                           },
                         )
@@ -908,7 +909,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement des commandes impossible : $error');
+      _info('Chargement des commandes impossible. ${friendlyError(error)}');
     }
   }
 
@@ -959,7 +960,7 @@ class _VerticalDiscoveryPageState
                                   _success('Commande refusée ; stock libéré.');
                                   await _showSellerAgricultureOrderRequests();
                                 } catch (error) {
-                                  _info('Refus impossible : $error');
+                                  _info('Refus impossible. ${friendlyError(error)}');
                                 }
                               },
                             ),
@@ -977,7 +978,7 @@ class _VerticalDiscoveryPageState
                                   _success('Commande acceptée. Le stock reste réservé.');
                                   await _showSellerAgricultureOrderRequests();
                                 } catch (error) {
-                                  _info('Acceptation impossible : $error');
+                                  _info('Acceptation impossible. ${friendlyError(error)}');
                                 }
                               },
                             ),
@@ -995,7 +996,7 @@ class _VerticalDiscoveryPageState
                                   _success('Commande clôturée ; stock vendu déduit.');
                                   await _showSellerAgricultureOrderRequests();
                                 } catch (error) {
-                                  _info('Clôture impossible : $error');
+                                  _info('Clôture impossible. ${friendlyError(error)}');
                                 }
                               },
                             )
@@ -1010,7 +1011,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement des commandes reçues impossible : $error');
+      _info('Chargement des commandes reçues impossible. ${friendlyError(error)}');
     }
   }
 
@@ -1036,7 +1037,7 @@ class _VerticalDiscoveryPageState
       );
       _success('Stock réservé. En attente de la réponse du vendeur : $id');
     } catch (error) {
-      _info('Réservation impossible : $error');
+      _info('Réservation impossible. ${friendlyError(error)}');
     }
   }
 
@@ -1224,7 +1225,7 @@ class _VerticalDiscoveryPageState
       );
       await _showMyHealthOrders();
     } catch (error) {
-      _info('Demande de santé impossible : $error');
+      _info('Demande de santé impossible. ${friendlyError(error)}');
     }
   }
 
@@ -1283,7 +1284,7 @@ class _VerticalDiscoveryPageState
                               _success('Demande annulée ; le stock réservé a été libéré.');
                               await _showMyHealthOrders();
                             } catch (error) {
-                              _info('Annulation impossible : $error');
+                              _info('Annulation impossible. ${friendlyError(error)}');
                             }
                           },
                         )
@@ -1301,7 +1302,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement des demandes de santé impossible : $error');
+      _info('Chargement des demandes de santé impossible. ${friendlyError(error)}');
     }
   }
 
@@ -1405,7 +1406,7 @@ class _VerticalDiscoveryPageState
       );
       await _showPharmacyHealthOrders();
     } catch (error) {
-      _info('Décision impossible : $error');
+      _info('Décision impossible. ${friendlyError(error)}');
     }
   }
 
@@ -1420,7 +1421,7 @@ class _VerticalDiscoveryPageState
       );
       if (!opened) _info('Impossible d’ouvrir l’ordonnance.');
     } catch (error) {
-      _info('Accès à l’ordonnance refusé ou indisponible : $error');
+      _info('Accès à l’ordonnance refusé ou indisponible. ${friendlyError(error)}');
     }
   }
 
@@ -1533,7 +1534,7 @@ class _VerticalDiscoveryPageState
                               _success('Remise enregistrée ; stock déduit.');
                               await _showPharmacyHealthOrders();
                             } catch (error) {
-                              _info('Clôture impossible : $error');
+                              _info('Clôture impossible. ${friendlyError(error)}');
                             }
                           },
                           icon: const Icon(Icons.inventory_2_outlined),
@@ -1554,7 +1555,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement des demandes pharmacie impossible : $error');
+      _info('Chargement des demandes pharmacie impossible. ${friendlyError(error)}');
     }
   }
 
@@ -1706,7 +1707,7 @@ class _VerticalDiscoveryPageState
       await _showMyHealthProducts();
     } catch (error) {
       _info(
-        'Publication impossible. La gestion est réservée aux pharmacies vérifiées et actives : $error',
+        'Publication impossible. La gestion est réservée aux pharmacies vérifiées et actives. ${friendlyError(error)}',
       );
     }
   }
@@ -1763,7 +1764,7 @@ class _VerticalDiscoveryPageState
                               _success('Produit de santé mis à jour.');
                               await _showMyHealthProducts();
                             } catch (error) {
-                              _info('Modification impossible : $error');
+                              _info('Modification impossible. ${friendlyError(error)}');
                             }
                           },
                         ),
@@ -1788,7 +1789,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement du catalogue pharmacie impossible : $error');
+      _info('Chargement du catalogue pharmacie impossible. ${friendlyError(error)}');
     }
   }
 
@@ -1830,7 +1831,7 @@ class _VerticalDiscoveryPageState
                                 _success('Demande annulée.');
                                 await _showMyProfessionalRequests();
                               } catch (error) {
-                                _info('Annulation impossible : $error');
+                                _info('Annulation impossible. ${friendlyError(error)}');
                               }
                             },
                           )
@@ -1867,7 +1868,7 @@ class _VerticalDiscoveryPageState
                                               _success('Devis refusé.');
                                               await _showMyProfessionalRequests();
                                             } catch (error) {
-                                              _info('Refus impossible : $error');
+                                              _info('Refus impossible. ${friendlyError(error)}');
                                             }
                                           },
                                         ),
@@ -1897,7 +1898,7 @@ class _VerticalDiscoveryPageState
                                               _success('Devis accepté. Organisez maintenant la prestation avec le professionnel.');
                                               await _showMyProfessionalRequests();
                                             } catch (error) {
-                                              _info('Acceptation impossible : $error');
+                                              _info('Acceptation impossible. ${friendlyError(error)}');
                                             }
                                           },
                                         ),
@@ -1918,7 +1919,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement des demandes impossible : $error');
+      _info('Chargement des demandes impossible. ${friendlyError(error)}');
     }
   }
 
@@ -1971,7 +1972,7 @@ class _VerticalDiscoveryPageState
                               _success('Devis envoyé : $quoteId');
                               await _showProviderProfessionalRequests();
                             } catch (error) {
-                              _info('Envoi du devis impossible : $error');
+                              _info('Envoi du devis impossible. ${friendlyError(error)}');
                             }
                           },
                         )
@@ -1986,7 +1987,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement des demandes reçues impossible : $error');
+      _info('Chargement des demandes reçues impossible. ${friendlyError(error)}');
     }
   }
 
@@ -2058,7 +2059,7 @@ class _VerticalDiscoveryPageState
                               _success('Demande créative annulée.');
                               await _showMyCreativeBookings();
                             } catch (error) {
-                              _info('Annulation impossible : $error');
+                              _info('Annulation impossible. ${friendlyError(error)}');
                             }
                           },
                         )
@@ -2076,7 +2077,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Chargement de vos demandes impossible : $error');
+      _info('Chargement de vos demandes impossible. ${friendlyError(error)}');
     }
   }
 
@@ -2138,7 +2139,7 @@ class _VerticalDiscoveryPageState
                                   _success('Demande refusée.');
                                   await _showProviderCreativeBookings();
                                 } catch (error) {
-                                  _info('Refus impossible : $error');
+                                  _info('Refus impossible. ${friendlyError(error)}');
                                 }
                               },
                             ),
@@ -2159,7 +2160,7 @@ class _VerticalDiscoveryPageState
                                   _success('Réservation confirmée.');
                                   await _showProviderCreativeBookings();
                                 } catch (error) {
-                                  _info('Confirmation impossible : $error');
+                                  _info('Confirmation impossible. ${friendlyError(error)}');
                                 }
                               },
                             ),
@@ -2179,7 +2180,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Accès aux demandes prestataire impossible : $error');
+      _info('Accès aux demandes prestataire impossible. ${friendlyError(error)}');
     }
   }
 
@@ -2333,7 +2334,7 @@ class _VerticalDiscoveryPageState
         ),
       );
     } catch (error) {
-      _info('Suivi impossible : $error');
+      _info('Suivi impossible. ${friendlyError(error)}');
     }
   }
 
@@ -2399,7 +2400,7 @@ class _VerticalDiscoveryPageState
       _success('Demande de fret créée : les transporteurs vont envoyer leurs devis.');
       if (mounted && id.isNotEmpty) context.push('/mes-transports');
     } catch (error) {
-      _info('Demande de fret impossible : $error');
+      _info('Demande de fret impossible. ${friendlyError(error)}');
     }
   }
 
@@ -2494,7 +2495,7 @@ class _VerticalDiscoveryPageState
       _success('Colis créé : les transporteurs sont prévenus.');
       if (mounted && id.isNotEmpty) context.push('/mes-transports');
     } catch (error) {
-      _info('Création du colis impossible : $error');
+      _info('Création du colis impossible. ${friendlyError(error)}');
     }
   }
 
@@ -2538,7 +2539,7 @@ class _VerticalDiscoveryPageState
       _success('Course demandée : les chauffeurs sont prévenus.');
       context.push('/mes-transports');
     } catch (error) {
-      _info(error.toString());
+      _info(friendlyError(error));
     }
   }
 
@@ -3123,7 +3124,7 @@ class _VerticalDiscoveryPageState
           }
           if (snapshot.hasError) {
             return Center(
-              child: Text('Erreur : ${snapshot.error}'),
+              child: Text(friendlyError(snapshot.error)),
             );
           }
 

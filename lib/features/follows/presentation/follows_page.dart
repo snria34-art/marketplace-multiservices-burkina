@@ -10,6 +10,8 @@ import '../../../core/providers/repository_providers.dart';
 import '../data/follows_repository.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_back_button.dart';
+import '../../../core/format/error_text.dart';
 
 final followsRepositoryProvider = Provider<FollowsRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -84,7 +86,7 @@ class _MyFollowsPageState extends ConsumerState<MyFollowsPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Opération impossible : $error',
+          'Opération impossible. ${friendlyError(error)}',
         ),
       ),
     );
@@ -95,10 +97,9 @@ class _MyFollowsPageState extends ConsumerState<MyFollowsPage> {
     final signedIn = ref.watch(supabaseProvider)?.auth.currentUser != null;
 
     if (!signedIn) {
-      return const Scaffold(
-        body: Center(
-          child: Text('Connectez-vous pour voir vos favoris et suivis.'),
-        ),
+      return const SignInRequiredScaffold(
+        title: 'Suivis',
+        message: 'Connectez-vous pour voir vos favoris et suivis.',
       );
     }
 
@@ -142,7 +143,7 @@ class _MyFollowsPageState extends ConsumerState<MyFollowsPage> {
                 if (snapshot.hasError) {
                   return Center(
                     child: Text(
-                      'Erreur : ${snapshot.error}',
+                      friendlyError(snapshot.error),
                     ),
                   );
                 }

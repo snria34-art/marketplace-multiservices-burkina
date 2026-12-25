@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import 'admin_missions_labels.dart';
+import '../../../core/format/error_text.dart';
 
 typedef _DispatchData = (
   List<Map<String, dynamic>>,
@@ -99,7 +100,7 @@ class _AdminDispatchPageState extends ConsumerState<AdminDispatchPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Affectation impossible : $error')));
+          .showSnackBar(SnackBar(content: Text('Affectation impossible. ${friendlyError(error)}')));
     }
   }
 
@@ -132,7 +133,7 @@ class _AdminDispatchPageState extends ConsumerState<AdminDispatchPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Chargement impossible : ${snapshot.error}'));
+            return Center(child: Text('Chargement impossible. ${friendlyError(snapshot.error)}'));
           }
           final (packages, couriers, missions) = snapshot.data!;
           final late = missions.where((m) => adminMissionLateLabel(m['late_reason']?.toString()) != null).length;

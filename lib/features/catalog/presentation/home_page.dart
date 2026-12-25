@@ -17,6 +17,7 @@ import 'widgets/price_filter_bar.dart';
 import 'widgets/home_special_tabs.dart';
 import 'widgets/product_grid.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 /// Couleurs de l'accueil « vitrine » : rouge pour les prix et l'onglet actif,
 /// vert pour les offres spéciales (commande groupée, anti-gaspillage).
@@ -238,7 +239,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       });
     } catch (error) {
       if (!mounted || requestId != _productRequestId) return;
-      setState(() => _productsError = error.toString());
+      setState(() => _productsError = friendlyError(error));
     } finally {
       if (mounted && requestId == _productRequestId) {
         setState(() => _loadingProducts = false);
@@ -303,7 +304,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Impossible d’ajouter le produit : $error')),
+        SnackBar(content: Text('Impossible d’ajouter le produit. ${friendlyError(error)}')),
       );
     }
   }
@@ -348,8 +349,8 @@ class _HomePageState extends ConsumerState<HomePage> {
             }
             if (snapshot.hasError) {
               return AppErrorView(
-                message: 'Impossible de charger le catalogue : '
-                    '${snapshot.error}',
+                message: 'Impossible de charger le catalogue. '
+                    '${friendlyError(snapshot.error)}',
                 onRetry: () =>
                     setState(() => _metadataFuture = _loadMetadata()),
               );

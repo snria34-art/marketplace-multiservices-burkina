@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../messaging/presentation/inbox.dart';
+import '../../../core/widgets/app_back_button.dart';
+import '../../../core/format/error_text.dart';
 
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key, this.category});
@@ -133,7 +135,7 @@ class _NotificationsPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Lecture de la notification impossible : $error')),
+        SnackBar(content: Text('Lecture de la notification impossible. ${friendlyError(error)}')),
       );
     }
   }
@@ -160,15 +162,15 @@ class _NotificationsPageState
   @override
   Widget build(BuildContext context) {
     if (ref.watch(supabaseProvider)?.auth.currentUser == null) {
-      return const Scaffold(
-        body: Center(
-          child: Text('Connectez-vous pour voir vos notifications.'),
-        ),
+      return const SignInRequiredScaffold(
+        title: 'Notifications',
+        message: 'Connectez-vous pour voir vos notifications.',
       );
     }
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: Text(inboxCategoryByKey(widget.category)?.title ?? 'Notifications'),
         actions: [
           IconButton(

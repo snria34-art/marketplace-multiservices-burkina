@@ -361,7 +361,7 @@ class _SellerProductsPageState
                 trailing: IconButton(
                   tooltip: 'Modifier ce stock',
                   icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => _setVariantStock(variant),
+                  onPressed: () => _setVariantStock(variant, dialogContext),
                 ),
               );
             },
@@ -377,7 +377,7 @@ class _SellerProductsPageState
     );
   }
 
-  Future<void> _setVariantStock(Map<String, dynamic> variant) async {
+  Future<void> _setVariantStock(Map<String, dynamic> variant, BuildContext listContext) async {
     final controller = TextEditingController(
       text: variant['quantity']?.toString() ?? '0',
     );
@@ -425,8 +425,9 @@ class _SellerProductsPageState
       );
       if (!mounted) return;
       _show('Stock de la variante mis à jour.');
-      // Close the variant list so it is reopened with fresh server values.
-      Navigator.of(context).pop();
+      // Ferme la liste des variantes (si encore ouverte) pour la rouvrir à jour,
+      // sans jamais fermer la page des produits.
+      if (listContext.mounted) Navigator.of(listContext).pop();
       setState(() => _future = _loadProducts());
     } catch (error) {
       final message = error.toString().contains('stock_below_reserved')

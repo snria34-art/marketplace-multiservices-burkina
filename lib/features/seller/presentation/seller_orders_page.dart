@@ -9,6 +9,7 @@ import 'widgets/ready_packages_card.dart';
 import 'widgets/returned_packages_card.dart';
 import '../../cart/domain/cart_line.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/widgets/app_back_button.dart';
 
 /// Règle affichée au vendeur pour une commande à payer à la livraison.
 String? sellerCodLine(Map<String, dynamic> group) {
@@ -158,10 +159,9 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
     final signedIn = ref.watch(supabaseProvider)?.auth.currentUser != null;
 
     if (!signedIn) {
-      return const Scaffold(
-        body: Center(
-          child: Text('Connectez-vous à votre compte vendeur.'),
-        ),
+      return const SignInRequiredScaffold(
+        title: 'Commandes reçues',
+        message: 'Connectez-vous à votre compte vendeur.',
       );
     }
 

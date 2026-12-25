@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 class LegalTextPage extends StatelessWidget {
   const LegalTextPage({super.key, required this.title, required this.text});
@@ -234,7 +235,7 @@ class _AdminAccountDeletionsPageState extends ConsumerState<AdminAccountDeletion
           if (snap.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snap.hasError) return Center(child: Text('Erreur : ${snap.error}'));
+          if (snap.hasError) return Center(child: Text(friendlyError(snap.error)));
           final list = snap.data ?? const [];
           if (list.isEmpty) return const Center(child: Text('Aucune demande en attente.'));
           return ListView(

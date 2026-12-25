@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/error_text.dart';
 
 class SellerClientsPage extends ConsumerStatefulWidget {
   const SellerClientsPage({super.key});
@@ -45,7 +46,7 @@ class _SellerClientsPageState extends ConsumerState<SellerClientsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}'));
+            return Center(child: Text(friendlyError(snapshot.error)));
           }
           final s = snapshot.data ?? const <String, dynamic>{};
           return ListView(

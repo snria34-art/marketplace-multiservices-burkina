@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/error_text.dart';
 
 class SellerReviewsPage extends ConsumerStatefulWidget {
   const SellerReviewsPage({super.key});
@@ -113,7 +114,7 @@ class _SellerReviewsPageState extends ConsumerState<SellerReviewsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}'));
+            return Center(child: Text(friendlyError(snapshot.error)));
           }
           final rows = snapshot.data ?? const <Map<String, dynamic>>[];
           if (rows.isEmpty) {

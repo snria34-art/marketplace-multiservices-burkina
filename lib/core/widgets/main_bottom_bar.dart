@@ -19,10 +19,12 @@ class MainBottomBar extends StatelessWidget {
     switch (tab) {
       case MainTab.home:
         context.go('/');
+      // Les onglets remplacent l'écran au lieu de s'empiler.
       case MainTab.follows:
-        context.push('/follows');
+        context.go('/follows');
       case MainTab.deals:
-        context.push('/promotions');
+        context.go('/promotions');
+      // Messages n'a pas la barre d'onglets : on l'ouvre par-dessus (flèche retour).
       case MainTab.messages:
         context.push('/messages');
       case MainTab.account:

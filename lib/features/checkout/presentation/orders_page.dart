@@ -7,6 +7,8 @@ import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import 'unpaid_countdown.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/widgets/app_back_button.dart';
+import '../../../core/format/error_text.dart';
 
 /// Étapes affichées dans « Moi › Mes commandes ».
 enum OrderBucket {
@@ -129,15 +131,15 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     final client = ref.watch(supabaseProvider);
 
     if (client?.auth.currentUser == null) {
-      return const Scaffold(
-        body: Center(
-          child: Text('Connectez-vous pour voir vos commandes.'),
-        ),
+      return const SignInRequiredScaffold(
+        title: 'Mes commandes',
+        message: 'Connectez-vous pour voir vos commandes.',
       );
     }
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: Text(widget.bucket == null
             ? 'Mes commandes'
             : 'Mes commandes · ${widget.bucket!.label}'),
@@ -152,7 +154,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
           if (snapshot.hasError) {
             return Center(
               child: Text(
-                'Erreur des commandes : ${snapshot.error}',
+                friendlyError(snapshot.error),
               ),
             );
           }

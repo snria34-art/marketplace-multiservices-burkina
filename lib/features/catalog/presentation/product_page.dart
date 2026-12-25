@@ -25,6 +25,8 @@ import '../../shop/presentation/shop_logo.dart';
 import '../../samples/presentation/sample_pages.dart' show SampleRequestCard;
 import '../../resellers/presentation/reseller_pages.dart' show ResellerPickCard;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_back_button.dart';
+import '../../../core/format/error_text.dart';
 
 class _C {
   static const red = AppColors.red;
@@ -512,15 +514,16 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator(color: _C.red)),
+          return Scaffold(
+            appBar: AppBar(leading: const AppBackButton()),
+            body: const Center(child: CircularProgressIndicator(color: _C.red)),
           );
         }
         if (snapshot.hasError) {
           return Scaffold(
             appBar: AppBar(),
             body: AppErrorView(
-              message: 'Impossible de charger ce produit : ${snapshot.error}',
+              message: 'Impossible de charger ce produit. ${friendlyError(snapshot.error)}',
               onRetry: () => setState(() => _future = _load()),
             ),
           );

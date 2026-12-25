@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show OtpType;
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/routing/route_access.dart';
+import '../../../core/format/error_text.dart';
 
 class SignInPage extends ConsumerStatefulWidget {
   const SignInPage({super.key});
@@ -97,7 +98,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           final returnTo = sanitizeInternalLocation(
             GoRouterState.of(context).uri.queryParameters['from'],
           );
-          context.go(returnTo ?? '/');
+          openAfterSignIn(context, returnTo);
         }
       }
     } catch (error) {
@@ -154,7 +155,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         final returnTo = sanitizeInternalLocation(
           GoRouterState.of(context).uri.queryParameters['from'],
         );
-        context.go(returnTo ?? '/');
+        openAfterSignIn(context, returnTo);
       }
     } catch (error) {
       _show(phoneAuthError('$error'));
@@ -360,7 +361,7 @@ String phoneAuthError(String error) {
   if (e.contains('sms') || e.contains('hook') || e.contains('provider')) {
     return 'Le SMS n’a pas pu partir. Réessayez dans un instant.';
   }
-  return 'Connexion impossible : $error';
+  return 'Connexion impossible. ${friendlyError(error)}';
 }
 
 
@@ -384,5 +385,15 @@ String emailAuthError(String error) {
   if (e.contains('signup') && e.contains('disabled')) {
     return 'Les inscriptions sont fermées pour le moment.';
   }
-  return 'Échec de l’authentification : $error';
+  return 'Échec de l’authentification. ${friendlyError(error)}';
+}
+
+/// Après la connexion : ouvre la page demandée en gardant l'écran d'avant,
+/// pour que la flèche retour fonctionne.
+void openAfterSignIn(BuildContext context, String? returnTo) {
+  if (returnTo == null || returnTo == '/' || !context.canPop()) {
+    context.go(returnTo ?? '/');
+  } else {
+    context.pushReplacement(returnTo);
+  }
 }

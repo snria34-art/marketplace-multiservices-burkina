@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/notifications/push_notification_service.dart';
+import '../../../core/widgets/app_back_button.dart';
 
 class NotificationPreferencesPage extends ConsumerStatefulWidget {
   const NotificationPreferencesPage({super.key});
@@ -96,16 +97,16 @@ class _NotificationPreferencesPageState
   Widget build(BuildContext context) {
     final user = ref.watch(supabaseProvider)?.auth.currentUser;
     if (user == null) {
-      return const Scaffold(
-        body: Center(
-          child: Text('Connectez-vous pour gérer vos notifications.'),
-        ),
+      return const SignInRequiredScaffold(
+        title: 'Préférences de notifications',
+        message: 'Connectez-vous pour gérer vos notifications.',
       );
     }
 
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: AppBar(leading: const AppBackButton(), title: const Text('Préférences de notifications')),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 

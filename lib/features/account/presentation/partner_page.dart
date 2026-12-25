@@ -16,6 +16,7 @@ import '../../transport_agents/transport_agent_labels.dart';
 import '../seller_request_view.dart';
 import 'kyc_page.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 /// Devenir fournisseur ou livreur : demande + pièce d'identité, puis validation
 /// par l'administration. Les vendeurs sont ajoutés par le fournisseur lui-même.
@@ -360,7 +361,7 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Chargement impossible : ${snapshot.error}'));
+            return Center(child: Text('Chargement impossible. ${friendlyError(snapshot.error)}'));
           }
           final data = snapshot.data ?? const {};
           final seller = data['seller'] is Map ? Map<String, dynamic>.from(data['seller'] as Map) : null;

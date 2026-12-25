@@ -25,8 +25,11 @@ class PersonalCodeRepository {
 
   final SupabaseClient client;
 
+  /// Limite d'attente : sur un réseau très lent, l'App ne reste pas bloquée.
+  static const timeout = Duration(seconds: 15);
+
   Future<Map<String, dynamic>> status() async =>
-      Map<String, dynamic>.from(await client.rpc('personal_code_status') as Map);
+      Map<String, dynamic>.from(await client.rpc('personal_code_status').timeout(timeout) as Map);
 
   Future<void> setCode(String newCode, {String? currentCode}) async {
     await client.rpc('set_personal_code', params: {
@@ -249,6 +252,10 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
   StreamSubscription<AuthState>? _authSubscription;
   Timer? _closeTimer;
   DateTime? _closedAt;
+  // Dernière réponse connue : ce compte doit-il saisir un code ? (null = pas encore su)
+  bool? _required;
+  // La vérification n'a pas pu se faire (réseau) : écran « Réessayer ».
+  bool _checkFailed = false;
 
   void _onRelock() => _refresh(force: true);
 
@@ -294,7 +301,8 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
       if (paused != null &&
           DateTime.now().difference(paused) > _relockAfter &&
           _mode == _GateMode.open &&
-          _userId != null) {
+          _userId != null &&
+          _required == true) {
         _refresh(force: true);
       }
     }
@@ -315,13 +323,21 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
       return;
     }
     if (!force && user.id == _userId && _mode != _GateMode.loading) return;
+    if (user.id != _userId) _required = null;
     _userId = user.id;
-    if (mounted) setState(() => _mode = _GateMode.loading);
+    if (mounted) {
+      setState(() {
+        _checkFailed = false;
+        // Un client sans code garde l'App ouverte pendant la vérification.
+        if (_required != false) _mode = _GateMode.loading;
+      });
+    }
 
     try {
       final status = await repo.status();
       if (!mounted) return;
       _scheduleClose(status['closes_at']);
+      _required = status['required'] == true;
       setState(() {
         _error = status['locked_until'] != null
             ? _lockMessage(status['locked_until'])
@@ -337,11 +353,18 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
                     : _GateMode.setup;
       });
     } catch (_) {
-      // Sans vérification possible, on reste verrouillé (fermé par défaut).
       if (!mounted) return;
       setState(() {
-        _mode = _GateMode.unlock;
-        _error = 'Vérification impossible. Vérifiez votre connexion.';
+        if (_required == false) {
+          // Compte client sans code : rien à verrouiller.
+          _mode = _GateMode.open;
+        } else {
+          // Compte pro ou pas encore su : fermé par défaut, mais avec
+          // « Réessayer » au lieu d'un clavier de code inutile.
+          _checkFailed = true;
+          _mode = _GateMode.unlock;
+          _error = null;
+        }
       });
     }
   }
@@ -458,6 +481,52 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
   @override
   Widget build(BuildContext context) {
     if (_mode == _GateMode.open) return widget.child;
+
+    if (_checkFailed) {
+      return Stack(
+        children: [
+          ExcludeSemantics(child: AbsorbPointer(child: widget.child)),
+          Positioned.fill(
+            child: Material(
+              color: Colors.white,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.wifi_off, size: 52, color: AppColors.red),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Connexion impossible',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Vérifiez votre connexion internet, puis réessayez.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 16, color: Color(0xFF555555)),
+                      ),
+                      const SizedBox(height: 24),
+                      FilledButton.icon(
+                        onPressed: _busy ? null : () => _refresh(force: true),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Réessayer'),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _busy ? null : _signOut,
+                        child: const Text('Se déconnecter'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     if (_mode == _GateMode.dayClosed) {
       final at = _closedAt;

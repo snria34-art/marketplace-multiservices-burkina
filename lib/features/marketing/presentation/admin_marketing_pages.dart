@@ -7,6 +7,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../data/whatsapp_links.dart';
 import 'seller_marketing_pages.dart' show adStatusLabels, clickRate, formatFcfa, marketingError;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -130,7 +131,7 @@ class _AdminBannersPageState extends ConsumerState<AdminBannersPage> {
                                     );
                                 setLocal(() => image = client.storage.from('marketing-media').getPublicUrl(path));
                               } catch (e) {
-                                if (d.mounted) _snack(d, 'Envoi de l’image impossible : $e');
+                                if (d.mounted) _snack(d, 'Envoi de l’image impossible. ${friendlyError(e)}');
                               } finally {
                                 setLocal(() => uploading = false);
                               }

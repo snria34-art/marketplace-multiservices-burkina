@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/seller_products_repository.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 /// Vrai si la boutique est en vacances maintenant.
 bool shopOnVacation(Map<String, dynamic>? shop, {DateTime? now}) {
@@ -56,7 +57,7 @@ class _SellerVacationPageState extends ConsumerState<SellerVacationPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur : $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
   }
 
@@ -108,7 +109,7 @@ class _SellerVacationPageState extends ConsumerState<SellerVacationPage> {
           content: Text(until == null ? 'Boutique rouverte.' : 'Boutique en pause.')));
       await _load();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Erreur : $e')));
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
   }
 

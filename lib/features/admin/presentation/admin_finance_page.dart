@@ -5,6 +5,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 /// Finances plateforme : soldes du grand livre, rapprochement, taux de commission.
 class AdminFinancePage extends ConsumerStatefulWidget {
@@ -41,7 +42,7 @@ class _AdminFinancePageState extends ConsumerState<AdminFinancePage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Rapprochement impossible : $error')));
+          .showSnackBar(SnackBar(content: Text('Rapprochement impossible. ${friendlyError(error)}')));
     } finally {
       if (mounted) setState(() => _running = false);
     }
@@ -78,7 +79,7 @@ class _AdminFinancePageState extends ConsumerState<AdminFinancePage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+          .showSnackBar(SnackBar(content: Text('Enregistrement impossible. ${friendlyError(error)}')));
     }
   }
 
@@ -157,7 +158,7 @@ class _AdminFinancePageState extends ConsumerState<AdminFinancePage> {
                   );
                 }
                 if (snapshot.hasError) {
-                  return Text('Chargement impossible : ${snapshot.error}');
+                  return Text('Chargement impossible. ${friendlyError(snapshot.error)}');
                 }
                 final rows = snapshot.data ?? const <Map<String, dynamic>>[];
                 return Column(

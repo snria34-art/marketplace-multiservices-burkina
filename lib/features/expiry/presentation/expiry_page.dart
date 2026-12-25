@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 class ExpiryPage extends ConsumerStatefulWidget {
   const ExpiryPage({super.key});
@@ -64,7 +65,7 @@ class _ExpiryPageState extends ConsumerState<ExpiryPage> {
           if (snapshot.hasError) {
             return Center(
               child: Text(
-                'Erreur : ${snapshot.error}',
+                friendlyError(snapshot.error),
               ),
             );
           }

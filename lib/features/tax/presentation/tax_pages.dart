@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/monthly_csv.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 String _fcfa(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -289,7 +290,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
         messenger.showSnackBar(const SnackBar(content: Text('Fichier créé, mais impossible de l’ouvrir.')));
       }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Export impossible : $e')));
+      messenger.showSnackBar(SnackBar(content: Text('Export impossible. ${friendlyError(e)}')));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }

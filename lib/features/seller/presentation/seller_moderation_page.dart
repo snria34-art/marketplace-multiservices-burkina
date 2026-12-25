@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/media/video_preview_controller_factory.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/error_text.dart';
 
 class SellerModerationPage extends ConsumerStatefulWidget {
   const SellerModerationPage({super.key});
@@ -80,7 +81,7 @@ class _SellerModerationPageState extends ConsumerState<SellerModerationPage> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                'Capture photo impossible : $error',
+                                'Capture photo impossible. ${friendlyError(error)}',
                               ),
                             ),
                           );
@@ -132,7 +133,7 @@ class _SellerModerationPageState extends ConsumerState<SellerModerationPage> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                'Lecture de la vidéo impossible : $error',
+                                'Lecture de la vidéo impossible. ${friendlyError(error)}',
                               ),
                             ),
                           );
@@ -252,7 +253,7 @@ class _SellerModerationPageState extends ConsumerState<SellerModerationPage> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Envoi impossible : $error')),
+        SnackBar(content: Text('Envoi impossible. ${friendlyError(error)}')),
       );
     }
   }
@@ -276,7 +277,7 @@ class _SellerModerationPageState extends ConsumerState<SellerModerationPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}'));
+            return Center(child: Text(friendlyError(snapshot.error)));
           }
           final rows = snapshot.data ?? const [];
           if (rows.isEmpty) {

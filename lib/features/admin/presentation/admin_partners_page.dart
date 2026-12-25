@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../transport_agents/transport_agent_labels.dart';
 import '../../account/seller_request_view.dart';
+import '../../../core/format/error_text.dart';
 
 /// Validation des vendeurs (et de leurs boutiques) et des livreurs.
 class AdminPartnersPage extends ConsumerStatefulWidget {
@@ -96,7 +97,7 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Photo indisponible : $e')));
+            .showSnackBar(SnackBar(content: Text('Photo indisponible. ${friendlyError(e)}')));
       }
       return;
     }
@@ -391,7 +392,7 @@ class _List extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return Center(child: Text('Chargement impossible : ${snapshot.error}'));
+          return Center(child: Text('Chargement impossible. ${friendlyError(snapshot.error)}'));
         }
         final rows = snapshot.data ?? const <Map<String, dynamic>>[];
         if (rows.isEmpty) return Center(child: Text(empty));
@@ -467,7 +468,7 @@ Future<void> showPartnerIdentity(BuildContext context, WidgetRef ref, String use
       }
     }
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Fiche indisponible : $e')));
+    messenger.showSnackBar(SnackBar(content: Text('Fiche indisponible. ${friendlyError(e)}')));
     return;
   }
   if (!context.mounted) return;

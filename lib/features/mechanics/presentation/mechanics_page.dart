@@ -5,6 +5,7 @@ import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/mechanic_repository.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 final mechanicRepositoryProvider = Provider<MechanicRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -174,7 +175,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Mise à jour refusée : $error')),
+        SnackBar(content: Text('Mise à jour refusée. ${friendlyError(error)}')),
       );
     }
   }
@@ -224,7 +225,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Impossible d’envoyer la demande : $error',
+            'Impossible d’envoyer la demande. ${friendlyError(error)}',
           ),
         ),
       );
@@ -242,7 +243,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Devis indisponible : $error')),
+        SnackBar(content: Text('Devis indisponible. ${friendlyError(error)}')),
       );
     }
   }

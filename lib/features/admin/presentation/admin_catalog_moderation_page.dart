@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/error_text.dart';
 
 class AdminCatalogModerationPage extends ConsumerStatefulWidget {
   const AdminCatalogModerationPage({super.key});
@@ -125,7 +126,7 @@ class _AdminCatalogModerationPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Décision refusée : $error')),
+        SnackBar(content: Text('Décision refusée. ${friendlyError(error)}')),
       );
     }
   }
@@ -153,7 +154,7 @@ class _AdminCatalogModerationPageState
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Accès impossible : ${snapshot.error}\n\n'
+                  'Accès impossible. ${friendlyError(snapshot.error)}\n\n'
                   'Vérifiez que votre compte possède un rôle administrateur actif.',
                   textAlign: TextAlign.center,
                 ),

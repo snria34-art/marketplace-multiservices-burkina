@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/error_text.dart';
 
 class SellerSettingsPage extends ConsumerStatefulWidget {
   const SellerSettingsPage({super.key});
@@ -103,7 +104,7 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Modification refusée : $error')),
+        SnackBar(content: Text('Modification refusée. ${friendlyError(error)}')),
       );
     }
   }
@@ -127,7 +128,7 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}'));
+            return Center(child: Text(friendlyError(snapshot.error)));
           }
           final seller = snapshot.data;
           if (seller == null) return const SizedBox.shrink();
