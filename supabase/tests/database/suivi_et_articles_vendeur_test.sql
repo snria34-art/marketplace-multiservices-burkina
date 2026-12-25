@@ -1,6 +1,6 @@
 -- Suivi : le client voit son livreur. Vendeur : modifier, retirer, remettre en vente.
 begin;
-select plan(24);
+select plan(27);
 
 -- Client démo (…0001), vendeur démo (…0002), livreur démo (…0003),
 -- second vendeur (restaurant démo …0004), autre client (…0005).
@@ -84,6 +84,26 @@ select is((select courier_phone from public.my_order_delivery_tracking((select o
   '+22670000003', 'with the courier phone');
 select is((select package_id from public.my_order_delivery_tracking((select order_id from t_ids))),
   (select pkg from t_ids), 'for the right package');
+
+-- 3 bis. La position du livreur se lit sans erreur (la règle se lisait elle-même) :
+-- le client de la commande voit la dernière position, un autre client non.
+select pg_temp.as_system();
+insert into public.courier_locations(courier_id, location, recorded_at)
+values ('10000000-0000-4000-8000-000000000003', st_setsrid(st_makepoint(-1.52, 12.37), 4326)::geography, now() - interval '1 minute'),
+       ('10000000-0000-4000-8000-000000000003', st_setsrid(st_makepoint(-1.53, 12.36), 4326)::geography, now());
+select pg_temp.as_user('10000000-0000-4000-8000-000000000001');
+set local role authenticated;
+select lives_ok($$select count(*) from public.courier_locations$$, 'reading courier positions no longer fails');
+select is((select count(*)::int from public.courier_locations
+            where courier_id = '10000000-0000-4000-8000-000000000003'), 1,
+  'the customer sees only the latest position of their courier');
+reset role;
+select pg_temp.as_user('10000000-0000-4000-8000-000000000005');
+set local role authenticated;
+select is((select count(*)::int from public.courier_locations
+            where courier_id = '10000000-0000-4000-8000-000000000003'), 0,
+  'another customer sees no position');
+reset role;
 
 -- 4. Un autre client ne voit rien.
 select pg_temp.as_user('10000000-0000-4000-8000-000000000005');

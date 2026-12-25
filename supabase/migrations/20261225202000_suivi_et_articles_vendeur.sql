@@ -362,3 +362,49 @@ $function$;
 
 revoke all on function public.seller_set_product_on_sale(uuid, boolean) from public, anon;
 grant execute on function public.seller_set_product_on_sale(uuid, boolean) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3. Position du livreur : la règle de lecture se lisait elle-même
+--    (« infinite recursion detected in policy for relation courier_locations »),
+--    donc toute lecture des positions échouait, et le client ne pouvait de toute
+--    façon pas lire les affectations utilisées dans la règle. Le contrôle passe
+--    par une fonction du serveur : dernière position seulement, livreur en cours
+--    sur une commande non annulée du client.
+-- ---------------------------------------------------------------------------
+create or replace function private.can_see_courier_location(p_courier_id uuid, p_location_id bigint)
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select p_courier_id = auth.uid()
+      or (
+        p_location_id = (
+          select cl.id from public.courier_locations cl
+           where cl.courier_id = p_courier_id
+           order by cl.recorded_at desc, cl.id desc
+           limit 1
+        )
+        and exists (
+          select 1
+            from public.delivery_assignments da
+            join public.order_packages op on op.id = da.package_id
+            join public.order_groups og on og.id = op.order_group_id
+            join public.orders o on o.id = og.order_id
+           where da.courier_id = p_courier_id
+             and o.customer_id = auth.uid()
+             and da.status::text in ('ACCEPTED', 'PICKED_UP', 'IN_TRANSIT')
+             and op.status::text in ('READY_FOR_PICKUP', 'PICKED_UP', 'IN_TRANSIT')
+             and og.status::text <> 'CANCELLED'
+             and o.status::text not in ('CANCELLED', 'REFUNDED')
+        )
+      );
+$function$;
+revoke all on function private.can_see_courier_location(uuid, bigint) from public, anon;
+grant execute on function private.can_see_courier_location(uuid, bigint) to authenticated;
+
+drop policy if exists courier_locations_read on public.courier_locations;
+create policy courier_locations_read on public.courier_locations
+  for select to authenticated
+  using (private.can_see_courier_location(courier_id, id));

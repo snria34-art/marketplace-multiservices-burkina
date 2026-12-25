@@ -48,17 +48,22 @@ class DeliveryRepository {
     // This avoids sequential N+1 requests when an order contains several
     // packages assigned to the same courier or to different couriers.
     final latestLocations = <String, Map<String, dynamic>>{};
+    // Facultatif : sans position, le suivi s'affiche quand même.
     await Future.wait(courierIds.map((courierId) async {
-      final rows = await client
-          .from('courier_locations')
-          .select('id,location,accuracy_m,recorded_at')
-          .eq('courier_id', courierId)
-          .order('recorded_at', ascending: false)
-          .limit(1);
+      try {
+        final rows = await client
+            .from('courier_locations')
+            .select('id,location,accuracy_m,recorded_at')
+            .eq('courier_id', courierId)
+            .order('recorded_at', ascending: false)
+            .limit(1);
 
-      if (rows.isNotEmpty) {
-        latestLocations[courierId] =
-            Map<String, dynamic>.from(rows.first as Map);
+        if (rows.isNotEmpty) {
+          latestLocations[courierId] =
+              Map<String, dynamic>.from(rows.first as Map);
+        }
+      } catch (_) {
+        // Position momentanément illisible : on garde le reste du suivi.
       }
     }));
 
