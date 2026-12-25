@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/providers/repository_providers.dart';
 import 'company_labels.dart';
 import '../../core/theme/app_colors.dart';
+import '../common/presentation/handover_code.dart';
 
 /// Espace du Chef des livreurs : entreprise, livreurs, commandes de livraison.
 class DeliveryCompanyPage extends ConsumerStatefulWidget {
@@ -666,6 +667,13 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
                               Text('Prix : ${companyFeeLabel(o['agreed_fee'])}'),
                               if ((num.tryParse('${o['cash_to_collect']}') ?? 0) > 0)
                                 Text('À encaisser : ${companyFeeLabel(o['cash_to_collect'])}'),
+                              if (const ['ASSIGNED', 'ACCEPTED', 'PICKED_UP'].contains(status))
+                                HandoverCodeTile(
+                                  key: ValueKey('handover-${o['id']}'),
+                                  type: 'COMPANY_ORDER',
+                                  id: '${o['id']}',
+                                  hint: 'Transmettez ce code au destinataire : le livreur le lui demandera à la remise.',
+                                ),
                               Wrap(
                                 spacing: 8,
                                 children: [

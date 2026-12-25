@@ -449,7 +449,12 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           await repo.dropAtRelay(packageId);
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Colis déposé au point relais ${relay['name']}. Le client est prévenu.')),
+            SnackBar(
+              content: Text(
+                'Colis déposé au point relais ${relay['name']}, en attente de confirmation du relais. '
+                'Votre gain sera enregistré après sa confirmation.',
+              ),
+            ),
           );
         } else {
           // Le client montre son code QR (à usage unique) : le livreur le scanne.

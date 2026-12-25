@@ -1,5 +1,5 @@
 begin;
-select plan(46);
+select plan(50);
 
 -- Client démo (…0001), mécanicien démo (…0005), transport démo (…0006), équipe (…0009).
 update public.profiles set status = 'ACTIVE'::public.account_status, phone = '70000001'
@@ -174,7 +174,20 @@ select lives_ok(format($$select public.agent_take_parcel(%L)$$, (select id from 
 select throws_ok(format($$select public.agent_update_parcel(%L, 'DELIVERED')$$, (select id from t_parcel)), 'P0001',
   'status_invalid', 'a parcel is picked up before delivery');
 select public.agent_update_parcel((select id from t_parcel), 'PICKED_UP');
-select public.agent_update_parcel((select id from t_parcel), 'DELIVERED');
+select pg_temp.as_user('10000000-0000-4000-8000-000000000001');
+select is(public.my_handover_code('PARCEL', (select id from t_parcel)),
+  (select code from private.handover_codes where source_type = 'PARCEL' and source_id = (select id from t_parcel)),
+  'the sender sees the 4-digit code to give to the recipient');
+select pg_temp.as_user('10000000-0000-4000-8000-000000000005');
+select is(public.agent_update_parcel((select id from t_parcel), 'DELIVERED', null, null,
+  (select lpad(((code::integer + 1) % 10000)::text, 4, '0') from private.handover_codes
+    where source_type = 'PARCEL' and source_id = (select id from t_parcel))), false,
+  'a parcel is not delivered with a wrong code');
+select is((select status from public.parcels where id = (select id from t_parcel)), 'PICKED_UP',
+  'the parcel waits for the right code');
+select is(public.agent_update_parcel((select id from t_parcel), 'DELIVERED', null, null,
+  (select code from private.handover_codes where source_type = 'PARCEL' and source_id = (select id from t_parcel))), true,
+  'the recipient code confirms the delivery');
 select is((select status from public.parcels where id = (select id from t_parcel)), 'DELIVERED', 'the parcel is delivered');
 
 -- 7. Location : véhicule, demande, confirmation, fin.

@@ -44,6 +44,8 @@ void main() {
     expect(courier, ['/courier', '/identite']);
     final agent = proSpaceTiles(roles: {}, marketAgent: true).map((t) => t.$3).toList();
     expect(agent, ['/agent-marche', '/identite']);
+    final relay = proSpaceTiles(roles: {'CUSTOMER'}, relayOperator: true).map((t) => t.$3).toList();
+    expect(relay, ['/relais']);
   });
 
   test('changer son code personnel : contrôles avant envoi', () {

@@ -241,6 +241,7 @@ class _ProSpacesTilesState extends ConsumerState<_ProSpacesTiles> {
     final roles = <String>{};
     var market = false;
     var transport = false;
+    var relay = false;
     try {
       final rows = await client.from('user_roles').select('role').eq('user_id', user.id);
       roles.addAll(rows.map((r) => '${r['role']}'));
@@ -254,7 +255,16 @@ class _ProSpacesTilesState extends ConsumerState<_ProSpacesTiles> {
       transport = t is List &&
           t.any((a) => a is Map && a['status'] == 'APPROVED' && a['kind'] != 'MARKET');
     } catch (_) {}
-    return proSpaceTiles(roles: roles, marketAgent: market, transportAgent: transport);
+    try {
+      final r = await client.rpc('my_relay_point');
+      relay = r is Map && r['id'] != null;
+    } catch (_) {}
+    return proSpaceTiles(
+      roles: roles,
+      marketAgent: market,
+      transportAgent: transport,
+      relayOperator: relay,
+    );
   }
 
   @override
@@ -284,6 +294,7 @@ List<(IconData, String, String)> proSpaceTiles({
   required Set<String> roles,
   bool marketAgent = false,
   bool transportAgent = false,
+  bool relayOperator = false,
 }) {
   final pro = roles.contains('SELLER') || roles.contains('COURIER') ||
       roles.contains('DELIVERY_CHIEF') || marketAgent || transportAgent;
@@ -294,6 +305,7 @@ List<(IconData, String, String)> proSpaceTiles({
       (Icons.local_shipping_outlined, 'Mon entreprise de livraison', '/entreprise-livraison'),
     if (marketAgent) (Icons.shopping_basket_outlined, 'Espace agent marché', '/agent-marche'),
     if (transportAgent) (Icons.directions_car_outlined, 'Espace agent transport', '/agent-transport'),
+    if (relayOperator) (Icons.inventory_2_outlined, 'Espace point relais', '/relais'),
     if (pro) (Icons.badge_outlined, 'Vérification d’identité', '/identite'),
   ];
 }

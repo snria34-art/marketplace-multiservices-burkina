@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../delivery_company/company_labels.dart';
+import '../../common/presentation/handover_code.dart';
 
 /// Espace « entreprise » du livreur : son code, les invitations et les courses
 /// confiées par le Chef des livreurs. Le prix est fixé par le livreur.
@@ -63,7 +64,23 @@ class _CourierCompanySectionState extends ConsumerState<CourierCompanySection> {
     if (mounted) _reload();
   }
 
+  /// Colis livré : le destinataire donne le code à 4 chiffres reçu de l'entreprise.
+  Future<void> _deliver(Map<String, dynamic> o) async {
+    final code = await askHandoverCode(context, from: 'du destinataire');
+    if (code == null || !mounted) return;
+    if (!isHandoverCode(code)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(handoverCodeFormatError)));
+      return;
+    }
+    await _run(() async {
+      final r = await ref.read(supabaseProvider)!.rpc('courier_company_order_step',
+          params: {'p_order_id': o['id'], 'p_step': 'deliver', 'p_code': code});
+      if (r == null) throw StateError('handover_code_wrong');
+    }, ok: 'Colis livré.');
+  }
+
   Future<void> _step(Map<String, dynamic> o, String step) async {
+    if (step == 'deliver') return _deliver(o);
     final title = switch (step) {
       'accept' => 'Accepter cette course ?',
       'pickup' => 'Colis récupéré ?',
@@ -183,6 +200,9 @@ class _CourierCompanySectionState extends ConsumerState<CourierCompanySection> {
                         Text('Prix : ${companyFeeLabel(o['agreed_fee'])}'),
                         if ((num.tryParse('${o['cash_to_collect']}') ?? 0) > 0)
                           Text('À encaisser : ${companyFeeLabel(o['cash_to_collect'])}'),
+                        if (o['status'] == 'PICKED_UP')
+                          const Text('À la remise, demandez au destinataire le code à 4 chiffres.',
+                              style: TextStyle(fontSize: 12)),
                         Wrap(
                           spacing: 8,
                           children: [

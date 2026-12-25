@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../data/market_agent_repository.dart';
 import '../market_agent_labels.dart';
 import 'market_dialogs.dart';
+import '../../common/presentation/handover_code.dart';
 import '../../../core/format/error_text.dart';
 
 /// Côté client : envoyer une liste de condiments à un agent d'achat au marché,
@@ -281,6 +282,13 @@ class _MarketListPageState extends ConsumerState<MarketListPage> with SingleTick
             ],
             if (e['courier_status'] != null && status != 'DELIVERED')
               Text(marketCourierLabel('${e['courier_status']}')),
+            if (const {'ACCEPTED', 'BOUGHT', 'PICKED_UP'}.contains(status))
+              HandoverCodeTile(
+                key: ValueKey('handover-$id'),
+                type: 'MARKET_ERRAND',
+                id: id,
+                hint: 'Donnez ce code au livreur seulement quand vous recevez vos achats.',
+              ),
             Wrap(
               spacing: 8,
               children: [

@@ -81,6 +81,17 @@ class TransportAgentRepository {
   Future<void> quoteMechanic(String id, num amount, String? diagnosis) =>
       client.rpc('agent_quote_mechanic', params: {'p_request_id': id, 'p_amount': amount, 'p_diagnosis': diagnosis});
 
+  /// Colis remis contre le code à 4 chiffres du destinataire.
+  /// Lève « handover_code_wrong » si le code est faux (essai compté).
+  Future<void> deliverParcel(String id, String code) async {
+    final ok = await client.rpc('agent_update_parcel', params: {
+      'p_parcel_id': id,
+      'p_status': 'DELIVERED',
+      'p_code': code,
+    });
+    if (ok != true) throw StateError('handover_code_wrong');
+  }
+
   /// Étape suivante d'une course, d'un fret, d'un colis, d'une location ou d'un dépannage.
   Future<void> updateJob(String kind, String id, String status) {
     switch (kind) {

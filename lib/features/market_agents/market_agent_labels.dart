@@ -161,6 +161,8 @@ String marketDateParam(DateTime d) {
 }
 
 const _errors = <String, String>{
+  'handover_code_wrong': 'Code incorrect. Demandez à nouveau le code à 4 chiffres.',
+  'code_attempts_locked': 'Trop de codes faux : réessayez dans 30 minutes.',
   'agent_not_approved': 'Votre compte d’agent d’achat n’est pas encore validé.',
   'courier_not_approved': 'Votre compte de livreur n’est pas encore validé.',
   'market_days_required': 'Choisissez au moins un jour de marché.',

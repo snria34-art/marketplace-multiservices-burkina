@@ -103,6 +103,17 @@ class MarketAgentRepository {
   Future<void> courierUpdate(String id, String status) =>
       client.rpc('courier_market_update', params: {'p_errand_id': id, 'p_status': status});
 
+  /// Achats remis contre le code à 4 chiffres du client.
+  /// Lève « handover_code_wrong » si le code est faux (essai compté).
+  Future<void> courierDeliver(String id, String code) async {
+    final ok = await client.rpc('courier_market_update', params: {
+      'p_errand_id': id,
+      'p_status': 'DELIVERED',
+      'p_code': code,
+    });
+    if (ok != true) throw StateError('handover_code_wrong');
+  }
+
   // Équipe -----------------------------------------------------------------------
   Future<Map<String, dynamic>> adminOverview() async => _map(await client.rpc('admin_market_overview'));
 

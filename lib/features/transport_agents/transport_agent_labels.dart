@@ -155,6 +155,8 @@ bool transportCanCancel(String kind, String? status) {
 }
 
 const _errors = <String, String>{
+  'handover_code_wrong': 'Code incorrect. Demandez à nouveau le code à 4 chiffres.',
+  'code_attempts_locked': 'Trop de codes faux : réessayez dans 30 minutes.',
   'agent_not_approved': 'Votre compte d’agent n’est pas encore validé.',
   'kind_invalid': 'Type d’agent inconnu.',
   'display_name_invalid': 'Nom invalide (2 à 120 caractères).',
