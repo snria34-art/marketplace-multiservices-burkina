@@ -1,0 +1,145 @@
+name: Captures avant / après (corrections)
+
+# Sur une base Supabase LOCALE de démonstration (jamais la base en ligne),
+# le même scénario tourne sur main (avant) et sur la branche des corrections (après).
+on:
+  push:
+    branches:
+      - 'outil/avant-apres'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cote: avant
+            ref: main
+          - cote: apres
+            ref: claude/analyse-12-graves
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: outils
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: app
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: Migration de démo compatible base vide
+        working-directory: app
+        run: |
+          python3 - <<'PY'
+          p = 'supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql'
+          s = open(p).read()
+          old = "if not exists (select 1 from public.shops where id = v_shop) then"
+          new = ("if not exists (select 1 from public.shops where id = v_shop)\n"
+                 "     and exists (select 1 from public.sellers where id = 'de300000-0000-4000-8000-000000000002') then")
+          open(p, 'w').write(s.replace(old, new, 1))
+          PY
+
+      - name: Base locale
+        working-directory: app
+        run: |
+          supabase start -x studio,logflare,vector,imgproxy,supavisor,edge-runtime
+          supabase db reset
+
+      - name: Données de démonstration
+        working-directory: app
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          Q=../outils/tools/qr_livraison
+          python3 $Q/map_categories.py $Q/categories.tsv supabase/seed/demo_catalog.sql /tmp/demo_catalog_local.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/demo_catalog_local.sql
+          python3 $Q/map_categories.py $Q/categories.tsv supabase/migrations/20261204203542_product_specs.sql /tmp/specs.sql
+          python3 $Q/map_categories.py $Q/categories.tsv supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql /tmp/photos.sql
+          psql "$DB" -f /tmp/specs.sql || true
+          psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/photos.sql
+          supabase status -o env > ../supa.env
+          set -a; . ../supa.env; set +a
+          for who in 'awa.demo@marketplace.test|Awa (cliente démo)' 'livreur.demo@marketplace.test|Issa (livreur démo)'; do
+            email="${who%%|*}"; name="${who#*|}"
+            curl -sS -X POST "$API_URL/auth/v1/admin/users" \
+              -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+              -H "Content-Type: application/json" \
+              -d "{\"email\":\"$email\",\"password\":\"DemoOnly-2026!\",\"email_confirm\":true,\"user_metadata\":{\"display_name\":\"$name\"}}" | head -c 200; echo
+          done
+          psql "$DB" -v ON_ERROR_STOP=1 -f ../outils/tools/avant_apres/comptes.sql
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+
+      - name: Version web branchée sur la base locale
+        working-directory: app
+        run: |
+          set -a; . ../supa.env; set +a
+          flutter pub get
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$API_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$ANON_KEY"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Captures
+        run: |
+          set -a; . ./supa.env; set +a
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          S=outils/tools/avant_apres
+          O=captures/${{ matrix.cote }}
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+          (cd app/build/web && python -m http.server 8080 >/dev/null 2>&1 &)
+          sleep 2
+          mkdir -p $O
+          python $S/shot.py "$API_URL" "$ANON_KEY" $O client || true
+          psql "$DB" -v ON_ERROR_STOP=1 -v oid="$(cat $O/order_cod.txt)" -f $S/en_route.sql || true
+          python $S/shot.py "$API_URL" "$ANON_KEY" $O suivi || true
+          psql "$DB" -v ON_ERROR_STOP=1 -v oid="$(cat $O/order_two.txt)" -f $S/deux_boutiques.sql | tee $O/etat-deux-boutiques.txt || true
+          python $S/shot.py "$API_URL" "$ANON_KEY" $O deux || true
+          python $S/shot.py "$API_URL" "$ANON_KEY" $O vendeur || true
+          ls -la $O
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-${{ matrix.cote }}
+          path: captures/${{ matrix.cote }}/
+
+      - name: Arrêt de la base locale
+        if: always()
+        working-directory: app
+        run: supabase stop || true
+
+  assembler:
+    needs: captures
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: brut
+      - run: |
+          pip install pillow==11.0.0
+          python tools/avant_apres/combine.py brut/captures-avant brut/captures-apres cote-a-cote
+          cp brut/captures-*/etat-deux-boutiques.txt cote-a-cote/ 2>/dev/null || true
+          for c in avant apres; do cp brut/captures-$c/etat-deux-boutiques.txt cote-a-cote/etat-deux-boutiques-$c.txt 2>/dev/null || true; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avant-apres
+          path: cote-a-cote/
