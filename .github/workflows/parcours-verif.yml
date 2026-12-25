@@ -120,6 +120,18 @@ jobs:
           name: parcours-${{ matrix.version }}
           path: captures/
 
+      - name: Publier les captures sur la branche apercu-parcours-${{ matrix.version }}
+        if: always()
+        run: |
+          cd captures
+          git init -q -b apercu-parcours-${{ matrix.version }}
+          # Branche d'images seulement : pas de site à construire sur Vercel.
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -qm "Parcours ${{ matrix.version }} ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apercu-parcours-${{ matrix.version }}
+
       - name: Arrêt de la base locale
         if: always()
         run: supabase stop || true

@@ -203,6 +203,8 @@ async def new_page(b, camera=False):
     # Photo du colis : le sélecteur de fichier reçoit une photo de test.
     page.on("filechooser", lambda fc: asyncio.ensure_future(fc.set_files(PHOTO)))
     page.on("dialog", lambda d: asyncio.ensure_future(d.dismiss()))
+    page.on("console", lambda m: print("console", m.type, m.text[:300]) if m.type in ("error", "warning") else None)
+    page.on("filechooser", lambda fc: print("selecteur de fichier ouvert"))
     return page
 
 
@@ -296,7 +298,7 @@ async def panier_et_commande(b, cust, label, programmer=False, expect_ok=True):
     await tap(page, "Choisir la livraison et payer", wait=7000)
     shots.append(await shot(page, f"commande-{label}-adresse"))
     txt = await visible_text(page)
-    record(f"Adresse ({label}) proposée", "Adresse de livraison" in txt and "Aucune adresse" not in txt,
+    record(f"Adresse ({label}) proposée", "Secteur 15" in txt and "Aucune adresse" not in txt,
            "adresse enregistrée affichée" if "Aucune adresse" not in txt else "aucune adresse",
            grave="grave", shots=shots[-1:])
     if programmer:
@@ -429,6 +431,9 @@ async def livreur_retire(b, courier, packages, label):
         await tap(page, "^Confirmer$", wait=2000)       # itinéraire
         await tap(page, "^Continuer$", wait=4000)       # photo obligatoire -> photo de test
         await page.wait_for_timeout(4000)
+        await shot(page, f"livreur-{label}-apres-photo")
+        print("photos de retrait en base :", sql(f"select count(*) from public.delivery_evidence where package_id='{pkg}' and evidence_type='PICKUP'"))
+        print("ecran :", " ".join((await visible_text(page)).split())[:300])
         await fill(page, "Code", code or "")
         sh = await shot(page, f"livreur-{label}-code-retrait")
         await tap(page, "^Confirmer$", wait=5000)
@@ -445,6 +450,8 @@ async def livreur_retire(b, courier, packages, label):
                 _, e2 = rpc("confirm_package_pickup", {"p_package_id": pkg, "p_pickup_code": code}, courier)
                 if e2:
                     record(f"Retrait par le serveur ({label})", False, e2, grave="grave")
+            await open_as(page, courier, "/courier")
+            await unlock(page)
         await tap(page, "^Démarrer$", wait=2000)
         await tap(page, "^Confirmer$", wait=5000)
         st = sql(f"select status from public.order_packages where id='{pkg}'")
@@ -605,6 +612,7 @@ async def main():
                 rpc("add_to_cart", {"p_product_id": plain, "p_quantity": 1, "p_variant_id": None}, fatou)
             rpc("add_to_cart", {"p_product_id": meat, "p_quantity": 1, "p_variant_id": None}, fatou)
             oid, txt = await panier_et_commande(b, fatou, "C · deux boutiques", expect_ok=False)
+            print("ecran C :", " ".join(txt.split()))
             record("Commande de deux boutiques (paiement à la livraison)", bool(oid),
                    order_state(oid) if oid else "refusée ; écran : " + " ".join(txt.split())[:240], grave="grave")
             await b.close()
