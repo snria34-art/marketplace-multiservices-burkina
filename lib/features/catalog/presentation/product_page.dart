@@ -10,6 +10,7 @@ import '../../../core/security/security_messages.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_error_view.dart';
+import 'widgets/favorite_heart.dart';
 import 'widgets/kilo_quantity_bar.dart';
 import 'widgets/quick_buy_panel.dart';
 import 'widgets/product_grid.dart';
@@ -325,6 +326,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     try {
       await client.rpc('toggle_product_favorite',
           params: {'p_product_id': widget.productId});
+      // Les cœurs des cartes produits suivent la fiche.
+      FavoriteStore.set(widget.productId, !before);
       if (!mounted) return;
       // Routeur capturé ici : le bouton « Voir » peut être touché après la fermeture de la fiche.
       final router = GoRouter.of(context);
