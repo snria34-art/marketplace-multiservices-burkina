@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   captures:
@@ -134,6 +134,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: brut
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: |
           pip install pillow==11.0.0
           python tools/avant_apres/combine.py brut/captures-avant brut/captures-apres cote-a-cote
@@ -143,3 +146,14 @@ jobs:
         with:
           name: avant-apres
           path: cote-a-cote/
+      - name: Publier sur la branche apercu-avant-apres
+        run: |
+          mkdir -p cote-a-cote/brut && cp -r brut/captures-avant cote-a-cote/brut/avant && cp -r brut/captures-apres cote-a-cote/brut/apres
+          cd cote-a-cote
+          git init -q -b apercu-avant-apres
+          # Branche d'images seulement : pas de site à construire sur Vercel.
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -qm "Avant / après ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apercu-avant-apres
