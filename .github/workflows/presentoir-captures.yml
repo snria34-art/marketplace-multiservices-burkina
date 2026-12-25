@@ -86,11 +86,12 @@ jobs:
           mkdir -p captures
           MEAT=$(cat meat_id.txt)
           for v in avant apres; do
-            (cd /tmp/web-$v && python -m http.server 8080 >/dev/null 2>&1 & echo $! > /tmp/srv.pid)
+            python -m http.server 8080 --directory /tmp/web-$v >/dev/null 2>&1 &
+            SRV=$!
             sleep 2
             python tools/presentoir/shot.py captures $v "$MEAT"
-            kill $(cat /tmp/srv.pid) || true
-            sleep 1
+            kill $SRV || true
+            sleep 2
           done
           sudo apt-get install -y fonts-dejavu-core >/dev/null 2>&1 || true
           python tools/presentoir/compare.py captures captures/comparatifs
