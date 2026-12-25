@@ -1,0 +1,117 @@
+name: Présentoir des boutiques (captures avant / après)
+
+# Base Supabase LOCALE de démonstration (jamais la base en ligne) :
+# trois boutiques fictives (fast-food, pizzeria, boucherie), captures de la
+# version de main (avant) et de la branche (après), publiées sur la branche
+# apercu-presentoir.
+on:
+  push:
+    branches:
+      - 'claude/presentoir-captures'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: avant
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: Migration de démo compatible base vide
+        run: |
+          python3 - <<'PY'
+          p = 'supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql'
+          s = open(p).read()
+          old = "if not exists (select 1 from public.shops where id = v_shop) then"
+          new = ("if not exists (select 1 from public.shops where id = v_shop)\n"
+                 "     and exists (select 1 from public.sellers where id = 'de300000-0000-4000-8000-000000000002') then")
+          open(p, 'w').write(s.replace(old, new, 1))
+          PY
+
+      - name: Base locale
+        run: |
+          supabase start -x studio,logflare,vector,imgproxy,supavisor,edge-runtime
+          supabase db reset
+
+      - name: Données de démonstration
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          M=tools/qr_livraison/map_categories.py; T=tools/qr_livraison/categories.tsv
+          python3 $M $T supabase/seed/demo_catalog.sql /tmp/demo_catalog_local.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/demo_catalog_local.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f tools/presentoir/demo.sql
+          psql "$DB" -At -c "select id from public.products where slug='presentoir-b01'" > meat_id.txt
+          cat meat_id.txt
+          supabase status -o env > supa.env
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+
+      - name: Versions web (avant = main, après = branche)
+        run: |
+          set -a; . ./supa.env; set +a
+          flutter pub get
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$API_URL" --dart-define=SUPABASE_ANON_KEY="$ANON_KEY"
+          mv build/web /tmp/web-apres
+          cd avant
+          flutter pub get
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$API_URL" --dart-define=SUPABASE_ANON_KEY="$ANON_KEY"
+          mv build/web /tmp/web-avant
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Captures
+        run: |
+          pip install playwright==1.48.0 pillow==11.0.0
+          python -m playwright install --with-deps chromium
+          mkdir -p captures
+          MEAT=$(cat meat_id.txt)
+          for v in avant apres; do
+            (cd /tmp/web-$v && python -m http.server 8080 >/dev/null 2>&1 & echo $! > /tmp/srv.pid)
+            sleep 2
+            python tools/presentoir/shot.py captures $v "$MEAT"
+            kill $(cat /tmp/srv.pid) || true
+            sleep 1
+          done
+          sudo apt-get install -y fonts-dejavu-core >/dev/null 2>&1 || true
+          python tools/presentoir/compare.py captures captures/comparatifs
+          ls -la captures captures/comparatifs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: presentoir
+          path: captures/
+
+      - name: Publier sur la branche apercu-presentoir
+        run: |
+          cd captures
+          git init -q -b apercu-presentoir
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -qm "Présentoir ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apercu-presentoir
+
+      - name: Arrêt de la base locale
+        if: always()
+        run: supabase stop || true
