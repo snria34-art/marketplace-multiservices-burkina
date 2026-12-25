@@ -10,6 +10,7 @@ import '../../../core/security/security_messages.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_error_view.dart';
+import 'widgets/kilo_quantity_bar.dart';
 import 'widgets/product_grid.dart';
 import 'widgets/rating_summary.dart';
 import 'widgets/variant_picker_sheet.dart';
@@ -762,6 +763,20 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                   _dish == null)
                 SliverToBoxAdapter(
                   child: _TierPrices(tiers: buyTiers(data.buyOptions, priceNum)),
+                ),
+              // Boucherie : prix au kg et quantité en kilos.
+              if (_dish == null &&
+                  !_needsPicker(data.buyOptions) &&
+                  isMeatProduct(p) &&
+                  (weightGrams ?? 0) > 0 &&
+                  priceNum != null)
+                SliverToBoxAdapter(
+                  child: KiloQuantityBar(
+                    productId: widget.productId,
+                    price: priceNum,
+                    weightGrams: weightGrams!,
+                    onAdded: _loadCartCount,
+                  ),
                 ),
               if (data.coupons.isNotEmpty)
                 SliverToBoxAdapter(child: _CouponStrip(coupons: data.coupons)),
