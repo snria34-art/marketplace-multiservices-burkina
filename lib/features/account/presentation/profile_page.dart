@@ -72,7 +72,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final client = ref.read(supabaseProvider);
     final user = client?.auth.currentUser;
     if (client == null || user == null) {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
       return;
     }
     try {
@@ -105,13 +105,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     try {
       String? clean(TextEditingController c) =>
           c.text.trim().isEmpty ? null : c.text.trim();
-      await client.from('profiles').update({
+      final saved = await client.from('profiles').update({
         'first_name': clean(_first),
         'last_name': clean(_last),
         'display_name': clean(_display),
         'phone': clean(_phone),
-      }).eq('id', user.id);
-      _say('Profil enregistré.');
+      }).eq('id', user.id).select('id');
+      // Aucune ligne modifiée = refusé (compte suspendu, session expirée).
+      _say(saved.isEmpty
+          ? 'Profil non enregistré. Reconnectez-vous puis réessayez.'
+          : 'Profil enregistré.');
     } catch (_) {
       _say('Enregistrement impossible. Réessayez.');
     }
@@ -140,7 +143,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 contentType: ext == 'png' ? 'image/png' : 'image/jpeg'),
           );
       final url = client.storage.from('avatars').getPublicUrl(path);
-      await client.from('profiles').update({'avatar_url': url}).eq('id', user.id);
+      final saved = await client.from('profiles').update({'avatar_url': url}).eq('id', user.id).select('id');
+      if (saved.isEmpty) throw StateError('profile_not_saved');
       _avatar = url;
       _say('Photo mise à jour.');
     } catch (_) {

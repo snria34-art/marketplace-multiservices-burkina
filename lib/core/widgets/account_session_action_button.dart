@@ -14,7 +14,10 @@ import '../providers/repository_providers.dart';
 /// clears the session. A failed server deactivation leaves the session open
 /// so the user can retry rather than silently retaining an active token.
 class AccountSessionActionButton extends ConsumerStatefulWidget {
-  const AccountSessionActionButton({super.key});
+  const AccountSessionActionButton({super.key, this.showLabel = false});
+
+  /// Bouton avec texte (« Se déconnecter ») au lieu d'une icône seule.
+  final bool showLabel;
 
   @override
   ConsumerState<AccountSessionActionButton> createState() =>
@@ -88,6 +91,16 @@ class _AccountSessionActionButtonState
   Widget build(BuildContext context) {
     final client = ref.watch(supabaseProvider);
     final isSignedIn = client?.auth.currentUser != null;
+
+    if (widget.showLabel) {
+      return OutlinedButton.icon(
+        onPressed: _busy ? null : _handlePressed,
+        icon: _busy
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : Icon(isSignedIn ? Icons.logout : Icons.login),
+        label: Text(isSignedIn ? 'Se déconnecter' : 'Se connecter'),
+      );
+    }
 
     return IconButton(
       tooltip: _busy
