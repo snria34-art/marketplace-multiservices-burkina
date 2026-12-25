@@ -201,6 +201,12 @@ List<Map<String, dynamic>> filterShowcase(
   ];
 }
 
+/// Nom court sous un rond : sans la précision entre parenthèses.
+String shortCategoryLabel(String label) {
+  final short = label.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim();
+  return short.isEmpty ? label : short;
+}
+
 /// « 11 h », « 11 h 30 » depuis « 11:30:00 ».
 String? hourText(Object? time) {
   final parts = '${time ?? ''}'.split(':');
@@ -219,7 +225,7 @@ String? openingHoursText(Object? opensAt, Object? closesAt) {
   if ('$opensAt'.startsWith('00:00') && '$closesAt'.startsWith('23:59')) {
     return 'Ouvert 24 h/24';
   }
-  return 'Ouvert de $o à $c';
+  return '$o – $c';
 }
 
 /// Textes propres à chaque type de boutique.
@@ -497,72 +503,91 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
     final logo = shop['logo_url']?.toString() ?? '';
     final description = shop['description']?.toString().trim() ?? '';
     final top = MediaQuery.paddingOf(context).top;
+    final icon = ShowcaseCopy.of(widget.kind).allIcon;
+    final hasReviews = widget.rating != null && widget.reviewsCount > 0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, top + 10, 12, 12),
-      child: Row(
+      padding: EdgeInsets.fromLTRB(12, top + 8, 12, 12),
+      child: Column(
         children: [
-          _roundIcon(
-              Icons.arrow_back,
-              () => context.canPop() ? context.pop() : context.go('/'),
-              tooltip: 'Retour'),
-          const SizedBox(width: 10),
-          ClipOval(
-            child: Container(
-              width: 46,
-              height: 46,
-              color: Colors.white,
-              child: logo.startsWith('http')
-                  ? Image.network(logo,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          Icon(ShowcaseCopy.of(widget.kind).allIcon,
-                              color: AppColors.red))
-                  : Icon(ShowcaseCopy.of(widget.kind).allIcon,
-                      color: AppColors.red),
-            ),
+          Row(
+            children: [
+              _roundIcon(
+                Icons.arrow_back,
+                () => context.canPop() ? context.pop() : context.go('/'),
+                tooltip: 'Retour',
+              ),
+              const Spacer(),
+              _roundIcon(
+                widget.following ? Icons.favorite : Icons.favorite_border,
+                widget.onFollow,
+                tooltip: widget.following ? 'Boutique suivie' : 'Suivre',
+                color: widget.following ? AppColors.red : AppColors.ink,
+              ),
+              const SizedBox(width: 8),
+              _roundIcon(Icons.chat_bubble_outline, widget.onChat,
+                  tooltip: 'Écrire à la boutique'),
+              const SizedBox(width: 8),
+              _roundIcon(Icons.shopping_bag_outlined, widget.onOpenCart,
+                  tooltip: 'Panier', badge: widget.cartCount),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Bienvenue chez',
-                    style:
-                        TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.red)),
-                InkWell(
-                  onTap: widget.onShowReviews,
-                  child: Text(
-                    widget.rating == null || widget.reviewsCount == 0
-                        ? (description.isEmpty ? 'Pas encore d’avis' : description)
-                        : '★ ${widget.rating!.toStringAsFixed(1).replaceAll('.', ',')} · ${widget.reviewsCount} avis',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: AppColors.ink),
-                  ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const SizedBox(width: 4),
+              ClipOval(
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  color: Colors.white,
+                  child: logo.startsWith('http')
+                      ? Image.network(logo,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              Icon(icon, color: AppColors.red))
+                      : Icon(icon, color: AppColors.red),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Bienvenue chez',
+                        style: TextStyle(
+                            fontSize: 12.5, color: AppColors.textMuted)),
+                    Text(name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 22,
+                            height: 1.1,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.red)),
+                    if (description.isNotEmpty)
+                      Text(description,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 12.5, color: AppColors.ink)),
+                    InkWell(
+                      onTap: widget.onShowReviews,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          hasReviews
+                              ? '★ ${widget.rating!.toStringAsFixed(1).replaceAll('.', ',')} · ${widget.reviewsCount} avis'
+                              : 'Pas encore d’avis',
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.textMuted),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 6),
-          _roundIcon(
-            widget.following ? Icons.favorite : Icons.favorite_border,
-            widget.onFollow,
-            tooltip: widget.following ? 'Boutique suivie' : 'Suivre',
-            color: widget.following ? AppColors.red : AppColors.ink,
-          ),
-          const SizedBox(width: 8),
-          _roundIcon(Icons.chat_bubble_outline, widget.onChat,
-              tooltip: 'Écrire à la boutique'),
-          const SizedBox(width: 8),
-          _roundIcon(Icons.shopping_bag_outlined, widget.onOpenCart,
-              tooltip: 'Panier', badge: widget.cartCount),
         ],
       ),
     );
@@ -769,7 +794,7 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
     }
 
     return SizedBox(
-      height: 104,
+      height: 118,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         scrollDirection: Axis.horizontal,
@@ -777,7 +802,7 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
         separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (_, i) {
           final active = i == _category && !_promoOnly;
-          final label = i == 0 ? 'Tout' : categories[i - 1].label;
+          final label = i == 0 ? 'Tout' : shortCategoryLabel(categories[i - 1].label);
           final sample = i == 0 ? null : firstOf(categories[i - 1]);
           return InkWell(
             borderRadius: BorderRadius.circular(40),
@@ -786,7 +811,7 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
               _promoOnly = false;
             }),
             child: SizedBox(
-              width: 70,
+              width: 76,
               child: Column(
                 children: [
                   Container(
@@ -811,10 +836,12 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
                   ),
                   const SizedBox(height: 6),
                   Text(label,
-                      maxLines: 1,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: 12,
+                          height: 1.15,
                           fontWeight:
                               active ? FontWeight.w800 : FontWeight.w500,
                           color: active ? AppColors.red : AppColors.ink)),
@@ -909,7 +936,7 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
               const SizedBox(height: 2),
               Text(
                 perKg != null && _num(p['weight_grams']) > 0
-                    ? 'Morceau de ${formatWeight(p['weight_grams'])} : ${fcfaText(p['price'])}'
+                    ? '${formatWeight(p['weight_grams'])} · ${amountText(p['price'])} F le morceau'
                     : description,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -1045,7 +1072,7 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
     } else {
       final hours = openingHoursText(r?['opens_at'], r?['closes_at']);
       final prep = _num(r?['preparation_time_min']).toInt();
-      if (prep > 0) items.add((Icons.timer_outlined, 'Prêt en ~$prep min'));
+      if (prep > 0) items.add((Icons.timer_outlined, 'Prêt en $prep min'));
       if (hours != null) items.add((Icons.schedule, hours));
       items.add(r?['delivery_available'] == false
           ? (Icons.storefront_outlined, 'À emporter')
@@ -1067,20 +1094,21 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
         children: [
           for (var i = 0; i < shown.length; i++) ...[
             if (i > 0)
-              Container(width: 1, height: 28, color: AppColors.border),
+              Container(width: 1, height: 36, color: AppColors.border),
             Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(shown[i].$1, size: 20, color: AppColors.green),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(shown[i].$2,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  children: [
+                    Icon(shown[i].$1, size: 22, color: AppColors.green),
+                    const SizedBox(height: 4),
+                    Text(shown[i].$2,
                         maxLines: 2,
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
                             fontSize: 11.5, fontWeight: FontWeight.w600)),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],

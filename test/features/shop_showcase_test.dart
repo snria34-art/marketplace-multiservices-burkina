@@ -132,7 +132,8 @@ void main() {
   });
 
   test('horaires', () {
-    expect(openingHoursText('11:00:00', '23:30:00'), 'Ouvert de 11 h à 23 h 30');
+    expect(openingHoursText('11:00:00', '23:30:00'), '11 h – 23 h 30');
+    expect(shortCategoryLabel('Volaille (poulets, pintades)'), 'Volaille');
     expect(openingHoursText('00:00:00', '23:59:00'), 'Ouvert 24 h/24');
     expect(openingHoursText(null, '23:00:00'), isNull);
   });
@@ -191,7 +192,7 @@ void main() {
     expect(find.text('Tout'), findsOneWidget);
     expect(find.text('Burgers'), findsWidgets);
     expect(find.text('Meilleure vente'), findsWidgets);
-    expect(find.text('Prêt en ~20 min'), findsOneWidget);
+    expect(find.text('Prêt en 20 min'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Ajouter au panier').first);
     await tester.pump();
