@@ -6,6 +6,7 @@ import '../../../core/format/weight_text.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../catalog/presentation/widgets/product_grid.dart'
     show soldCountOf;
+import '../../catalog/presentation/widgets/favorite_heart.dart';
 import '../../catalog/presentation/widgets/kilo_quantity_bar.dart'
     show isMeatProduct, pricePerKg;
 
@@ -953,6 +954,12 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
                         top: 4,
                         left: 4,
                         child: _Badge(label: badge.label, tone: badge.tone),
+                      ),
+                    if (p['id'] != null)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: FavoriteHeart(productId: '${p['id']}', size: 28),
                       ),
                   ],
                 ),
