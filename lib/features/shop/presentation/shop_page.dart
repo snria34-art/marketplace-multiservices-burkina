@@ -678,7 +678,11 @@ class _ShopPageState extends ConsumerState<ShopPage> {
           setState(() {
             _future = _load();
           });
-          await _future;
+          try {
+            await _future;
+          } catch (_) {
+            // L'écran affiche déjà « Chargement impossible. Réessayer ».
+          }
         },
         onShowReviews: _showReviews,
       ),
