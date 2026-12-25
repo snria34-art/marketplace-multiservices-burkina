@@ -48,8 +48,8 @@ begin
       insert into public.product_variants(product_id, name, price, active, sort_order)
       values (v_prod, (array['35 ml','70 ml','100 ml'])[i], round(d.price * (array[0.6,1,1.3])[i]), true, i)
       returning id into v_var;
-      insert into public.product_variant_inventory(variant_id, quantity, reserved_quantity)
-      values (v_var, case when i = 3 and d.code = 'r02' then 0 else 20 end, 0);
+      insert into public.product_variant_inventory(variant_id, product_id, quantity, reserved_quantity)
+      values (v_var, v_prod, case when i = 3 and d.code = 'r02' then 0 else 20 end, 0);
     end loop;
   end loop;
 
