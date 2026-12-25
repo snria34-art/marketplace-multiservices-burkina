@@ -385,6 +385,8 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
       child: RefreshIndicator(
         onRefresh: widget.onRefresh,
         child: CustomScrollView(
+          // Tirer pour actualiser marche même quand la page est courte.
+          physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(child: _header(context)),
             SliverToBoxAdapter(child: _searchBar(copy)),
@@ -702,7 +704,7 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
   Widget _bannerSlide(Map<String, dynamic> p) {
     final d = discountPercent(p);
     final pizzeria = widget.kind == ShowcaseKind.pizzeria;
-    final kicker = d > 0 ? 'OFFRE LIMITÉE' : 'À LA UNE';
+    final kicker = d > 0 ? 'PROMOTION' : 'À LA UNE';
     final description = p['description']?.toString().trim() ?? '';
     final perKg = widget.kind == ShowcaseKind.butcher
         ? pricePerKg(p['price'], p['weight_grams'])

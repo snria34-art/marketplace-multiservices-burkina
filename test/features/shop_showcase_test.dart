@@ -193,7 +193,7 @@ void main() {
 
     expect(find.text('Snack Démo'), findsOneWidget);
     expect(find.text('Rechercher un burger, un menu…'), findsOneWidget);
-    expect(find.text('OFFRE LIMITÉE'), findsOneWidget);
+    expect(find.text('PROMOTION'), findsOneWidget);
     expect(find.text('Menus populaires'), findsOneWidget);
     expect(find.text('Tout'), findsOneWidget);
     expect(find.text('Burgers'), findsWidgets);
