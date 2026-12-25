@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
+import '../../../core/format/error_text.dart';
 
 class AdminRefundsPage extends ConsumerStatefulWidget {
   const AdminRefundsPage({super.key});
@@ -175,7 +176,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Opération refusée : $error')),
+        SnackBar(content: Text('Opération refusée. ${friendlyError(error)}')),
       );
     } finally {
       if (mounted) setState(() => _working = false);
@@ -201,7 +202,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Accès impossible : ${snapshot.error}'));
+            return Center(child: Text('Accès impossible. ${friendlyError(snapshot.error)}'));
           }
 
           final items = snapshot.data ?? const <Map<String, dynamic>>[];

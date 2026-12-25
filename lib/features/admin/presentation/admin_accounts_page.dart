@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/security/security_messages.dart';
+import '../../../core/format/error_text.dart';
 
 class AdminAccountsPage extends ConsumerStatefulWidget {
   const AdminAccountsPage({super.key});
@@ -102,7 +103,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(securityErrorMessage(error) ?? 'Modification refusée : $error')),
+        SnackBar(content: Text(securityErrorMessage(error) ?? 'Modification refusée. ${friendlyError(error)}')),
       );
     }
   }
@@ -141,7 +142,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return Center(child: Text('Erreur : ${snapshot.error}'));
+                  return Center(child: Text(friendlyError(snapshot.error)));
                 }
 
                 final rows = (snapshot.data ?? const <Map<String, dynamic>>[])

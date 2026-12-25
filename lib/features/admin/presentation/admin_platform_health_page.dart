@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 class AdminPlatformHealthPage extends ConsumerStatefulWidget {
   const AdminPlatformHealthPage({super.key});
@@ -53,7 +54,7 @@ class _AdminPlatformHealthPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Vérification impossible : $error')),
+        SnackBar(content: Text('Vérification impossible. ${friendlyError(error)}')),
       );
     } finally {
       if (mounted) setState(() => _running = false);
@@ -78,7 +79,7 @@ class _AdminPlatformHealthPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Annulation impossible : $error')),
+        SnackBar(content: Text('Annulation impossible. ${friendlyError(error)}')),
       );
     }
   }
@@ -96,7 +97,7 @@ class _AdminPlatformHealthPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Réparation refusée : $error')),
+        SnackBar(content: Text('Réparation refusée. ${friendlyError(error)}')),
       );
     }
   }
@@ -152,7 +153,7 @@ class _AdminPlatformHealthPageState
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Accès impossible : ${snapshot.error}\n\n'
+                  'Accès impossible. ${friendlyError(snapshot.error)}\n\n'
                   'Un compte administrateur actif est nécessaire.',
                   textAlign: TextAlign.center,
                 ),

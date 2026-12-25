@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show OtpType, UserAttributes;
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/error_text.dart';
 
 class ForgotPasswordPage extends ConsumerStatefulWidget {
   const ForgotPasswordPage({super.key});
@@ -212,5 +213,5 @@ String recoveryCodeError(String error) {
   if (e.contains('rate') || e.contains('security purposes')) {
     return 'Trop d’essais. Patientez une minute.';
   }
-  return 'Impossible de changer le mot de passe : $error';
+  return 'Impossible de changer le mot de passe. ${friendlyError(error)}';
 }

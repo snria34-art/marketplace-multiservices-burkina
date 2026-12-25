@@ -6,6 +6,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/seller_products_repository.dart';
 import 'widgets/shop_categories_picker.dart';
+import '../../../core/format/error_text.dart';
 
 /// La boutique choisie, ou la première si le choix n'existe plus.
 Map<String, dynamic> pickShop(List<Map<String, dynamic>> shops, String? id) {
@@ -153,7 +154,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Enregistrement impossible : $error')),
+        SnackBar(content: Text('Enregistrement impossible. ${friendlyError(error)}')),
       );
     }
   }
@@ -249,7 +250,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Enregistrement refusé : $error')),
+        SnackBar(content: Text('Enregistrement refusé. ${friendlyError(error)}')),
       );
     }
   }
@@ -277,7 +278,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Chargement impossible : ${snapshot.error}',
+                  'Chargement impossible. ${friendlyError(snapshot.error)}',
                   textAlign: TextAlign.center,
                 ),
               ),

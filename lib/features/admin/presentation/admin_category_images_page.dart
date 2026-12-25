@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/category_visuals.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 /// Administration → Photos des catégories : une photo par rayon (onglet
 /// « Recommandés ») et par catégorie (grille de chaque rayon), comme sur
@@ -120,7 +121,7 @@ class _AdminCategoryImagesPageState
       if (mounted) setState(() => _future = _load());
     } catch (error) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Échec de l’envoi de la photo : $error')),
+        SnackBar(content: Text('Échec de l’envoi de la photo. ${friendlyError(error)}')),
       );
     } finally {
       if (mounted) setState(() => _busyId = null);

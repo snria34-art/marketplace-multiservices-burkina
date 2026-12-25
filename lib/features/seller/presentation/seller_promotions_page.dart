@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/error_text.dart';
 
 class SellerPromotionsPage extends ConsumerStatefulWidget {
   const SellerPromotionsPage({super.key});
@@ -77,7 +78,7 @@ class _SellerPromotionsPageState
     try {
       shopId = (await _loadBase()).$1;
     } catch (error) {
-      _show('Création impossible : $error');
+      _show('Création impossible. ${friendlyError(error)}');
       return;
     }
 
@@ -108,7 +109,7 @@ class _SellerPromotionsPageState
       _show('Promotion créée : $id');
       setState(() => _future = _load());
     } catch (error) {
-      _show('Promotion refusée : $error');
+      _show('Promotion refusée. ${friendlyError(error)}');
     }
   }
 
@@ -126,7 +127,7 @@ class _SellerPromotionsPageState
       );
       if (mounted) setState(() => _future = _load());
     } catch (error) {
-      _show('Modification refusée : $error');
+      _show('Modification refusée. ${friendlyError(error)}');
     }
   }
 
@@ -164,7 +165,7 @@ class _SellerPromotionsPageState
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Text(
-                  'Erreur : ${snapshot.error}',
+                  friendlyError(snapshot.error),
                   textAlign: TextAlign.center,
                 ),
               ),

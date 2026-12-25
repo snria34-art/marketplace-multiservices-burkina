@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/group_buy_repository.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 final groupBuyRepositoryProvider = Provider<GroupBuyRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -183,7 +184,7 @@ class _GroupList extends StatelessWidget {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('Chargement impossible : ${snapshot.error}'),
+              child: Text('Chargement impossible. ${friendlyError(snapshot.error)}'),
             ),
           );
         }

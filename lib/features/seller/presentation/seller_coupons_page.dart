@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/error_text.dart';
 
 class SellerCouponsPage extends ConsumerStatefulWidget {
   const SellerCouponsPage({super.key});
@@ -82,7 +83,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Coupon refusé : $error')),
+        SnackBar(content: Text('Coupon refusé. ${friendlyError(error)}')),
       );
     }
   }
@@ -101,7 +102,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Modification refusée : $error')),
+        SnackBar(content: Text('Modification refusée. ${friendlyError(error)}')),
       );
     }
   }
@@ -142,7 +143,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Envoi impossible : $error')),
+        SnackBar(content: Text('Envoi impossible. ${friendlyError(error)}')),
       );
     }
   }
@@ -160,7 +161,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Modification refusée : $error')),
+        SnackBar(content: Text('Modification refusée. ${friendlyError(error)}')),
       );
     }
   }
@@ -189,7 +190,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}'));
+            return Center(child: Text(friendlyError(snapshot.error)));
           }
 
           final coupons = snapshot.data ?? const <Map<String, dynamic>>[];

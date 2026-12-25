@@ -11,6 +11,7 @@ import '../../../core/status/feature_flags.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../checkout/presentation/orders_page.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 /// Couleurs de l'écran « Moi » : rouge, jaune et vert (mêmes valeurs que la
 /// palette de l'App en préparation, pour passer sur `AppColors` sans rien
@@ -787,7 +788,7 @@ class _StaffInvitationCardState extends ConsumerState<_StaffInvitationCard> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Réponse impossible : $error')));
+      ).showSnackBar(SnackBar(content: Text('Réponse impossible. ${friendlyError(error)}')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

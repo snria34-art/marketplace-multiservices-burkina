@@ -109,6 +109,75 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
     _reload();
   }
 
+  /// Modifier le nom, le destinataire, le téléphone ou l'adresse précise.
+  /// (Pour changer de ville ou de secteur : ajouter une nouvelle adresse.)
+  Future<void> _edit(Map<String, dynamic> row) async {
+    final label = TextEditingController(text: row['label']?.toString() ?? '');
+    final name = TextEditingController(text: row['recipient_name']?.toString() ?? '');
+    final phone = TextEditingController(text: row['phone']?.toString() ?? '');
+    final line = TextEditingController(text: row['address_line']?.toString() ?? '');
+    String? error;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) => AlertDialog(
+          title: const Text('Modifier l’adresse'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: label, decoration: const InputDecoration(labelText: 'Nom (Maison, Bureau…)')),
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du destinataire')),
+                TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Téléphone')),
+                TextField(controller: line, decoration: const InputDecoration(labelText: 'Adresse précise (rue, repère)')),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(error!, style: const TextStyle(color: AppColors.red)),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            FilledButton(
+              onPressed: () {
+                if (name.text.trim().length < 2 || line.text.trim().isEmpty) {
+                  setD(() => error = 'Destinataire et adresse sont obligatoires.');
+                  return;
+                }
+                Navigator.pop(d, true);
+              },
+              child: const Text('Enregistrer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final values = {
+      'label': label.text.trim().isEmpty ? null : label.text.trim(),
+      'recipient_name': name.text.trim(),
+      'phone': phone.text.trim().isEmpty ? null : phone.text.trim(),
+      'address_line': line.text.trim(),
+    };
+    for (final c in [label, name, phone, line]) {
+      c.dispose();
+    }
+    if (ok != true || !mounted) return;
+    try {
+      final saved = await ref
+          .read(supabaseProvider)!
+          .from('delivery_addresses')
+          .update(values)
+          .eq('id', row['id'])
+          .select('id');
+      _say(saved.isEmpty ? 'Adresse non modifiée. Réessayez.' : 'Adresse modifiée.');
+    } catch (_) {
+      _say('Modification impossible. Réessayez.');
+    }
+    _reload();
+  }
+
   Future<void> _add() async {
     final label = TextEditingController();
     final name = TextEditingController();
@@ -244,8 +313,13 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
                   ),
                   isThreeLine: true,
                   trailing: PopupMenuButton<String>(
-                    onSelected: (v) => v == 'default' ? _makeDefault(a) : _delete(a),
+                    onSelected: (v) => switch (v) {
+                      'default' => _makeDefault(a),
+                      'edit' => _edit(a),
+                      _ => _delete(a),
+                    },
                     itemBuilder: (_) => [
+                      const PopupMenuItem(value: 'edit', child: Text('Modifier')),
                       if (!isDefault)
                         const PopupMenuItem(value: 'default', child: Text('Mettre par défaut')),
                       const PopupMenuItem(value: 'delete', child: Text('Supprimer')),

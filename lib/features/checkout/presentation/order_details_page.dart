@@ -27,6 +27,8 @@ import '../../catalog/data/review_tags.dart';
 import '../../catalog/presentation/widgets/rating_summary.dart' show StarRatingPicker;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/widgets/app_back_button.dart';
+import '../../../core/format/error_text.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -439,7 +441,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Remboursement refusé : $error')),
+        SnackBar(content: Text('Remboursement refusé. ${friendlyError(error)}')),
       );
     }
   }
@@ -496,7 +498,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Litige refusé : $error')));
+          .showSnackBar(SnackBar(content: Text('Litige refusé. ${friendlyError(error)}')));
     }
   }
 
@@ -778,7 +780,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         action: added > 0 ? SnackBarAction(label: 'Panier', onPressed: () => router.push('/cart')) : null,
       ));
     } catch (e) {
-      _showReviewMessage('Impossible de recommander : $e');
+      _showReviewMessage('Impossible de recommander. ${friendlyError(e)}');
     }
   }
 
@@ -793,6 +795,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: const Text('Détail de la commande'),
         actions: [
           IconButton(
@@ -821,7 +824,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(20),
-                child: Text('Erreur : ${snapshot.error}'),
+                child: Text(friendlyError(snapshot.error)),
               ),
             );
           }
@@ -1412,7 +1415,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Sélection de la photo impossible : $error')),
+        SnackBar(content: Text('Sélection de la photo impossible. ${friendlyError(error)}')),
       );
     }
   }
@@ -1450,7 +1453,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Sélection de la vidéo impossible : $error')),
+        SnackBar(content: Text('Sélection de la vidéo impossible. ${friendlyError(error)}')),
       );
     }
   }

@@ -8,6 +8,7 @@ import '../../delivery/qr_code_view.dart';
 import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../transport_agents/presentation/bus_ticket_scan_page.dart' show busTicketQrPrefix;
 import '../../transport_agents/transport_agent_labels.dart';
+import '../../../core/format/error_text.dart';
 
 final transportRepositoryProvider = Provider<TransportRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -154,7 +155,7 @@ class _TransportPageState extends ConsumerState<TransportPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Réservation impossible : $error'),
+          content: Text('Réservation impossible. ${friendlyError(error)}'),
         ),
       );
     }

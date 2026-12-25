@@ -46,6 +46,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   final _pass = TextEditingController();
   final _pass2 = TextEditingController();
   String? _avatar;
+  bool _groupVisible = true;
   bool _loading = true;
   bool _busy = false;
 
@@ -78,7 +79,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     try {
       final row = await client
           .from('profiles')
-          .select('first_name,last_name,display_name,phone,avatar_url')
+          .select('first_name,last_name,display_name,phone,avatar_url,group_buy_visible')
           .eq('id', user.id)
           .maybeSingle();
       _first.text = row?['first_name']?.toString() ?? '';
@@ -86,6 +87,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       _display.text = row?['display_name']?.toString() ?? '';
       _phone.text = row?['phone']?.toString() ?? '';
       _avatar = row?['avatar_url']?.toString();
+      _groupVisible = row?['group_buy_visible'] != false;
     } catch (_) {
       _say('Chargement du profil impossible.');
     }
@@ -149,6 +151,29 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       _say('Photo mise à jour.');
     } catch (_) {
       _say('Photo non enregistrée. Réessayez avec une image JPG ou PNG.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _setGroupVisible(bool value) async {
+    final client = ref.read(supabaseProvider);
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    setState(() {
+      _busy = true;
+      _groupVisible = value;
+    });
+    try {
+      final saved = await client
+          .from('profiles')
+          .update({'group_buy_visible': value})
+          .eq('id', user.id)
+          .select('id');
+      if (saved.isEmpty) throw StateError('profile_not_saved');
+      _say(value ? 'Votre prénom sera visible.' : 'Votre prénom sera masqué.');
+    } catch (_) {
+      if (mounted) setState(() => _groupVisible = !value);
+      _say('Réglage non enregistré. Réessayez.');
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -221,8 +246,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
-                    labelText: 'Téléphone',
-                    helperText: 'Jamais montré aux vendeurs.',
+                    labelText: 'Téléphone de contact',
+                    helperText: 'Jamais montré aux vendeurs. Ne change pas le numéro de connexion.',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -230,6 +255,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   onPressed: _busy ? null : _save,
                   child: const Text('Enregistrer'),
                 ),
+                const Divider(height: 32),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Montrer mon prénom dans les achats groupés'),
+                  subtitle: const Text('Sinon, les autres acheteurs voient « Acheteur ».'),
+                  value: _groupVisible,
+                  onChanged: _busy ? null : _setGroupVisible,
+                ),
+                if (email.isEmpty) ...[
+                  const Divider(height: 32),
+                  const Text(
+                    'Vous vous connectez avec un code reçu par SMS : pas besoin de mot de passe.',
+                  ),
+                ] else ...[
                 const Divider(height: 32),
                 const Text('Changer le mot de passe',
                     style: TextStyle(fontWeight: FontWeight.w800)),
@@ -250,6 +289,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   onPressed: _busy ? null : _changePassword,
                   child: const Text('Changer le mot de passe'),
                 ),
+                ],
               ],
             ),
     );

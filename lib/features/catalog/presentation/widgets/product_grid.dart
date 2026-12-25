@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/providers/repository_providers.dart';
 import 'product_illustration.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/format/error_text.dart';
 
 class _P {
   static const red = AppColors.red;
@@ -97,7 +98,7 @@ String cartErrorMessage(String error) {
   }
   if (error.contains('product_unavailable')) return 'Ce produit n’est plus disponible.';
   if (error.contains('variant_required')) return 'Choisissez d’abord la taille ou le modèle.';
-  return 'Impossible d’ajouter le produit : $error';
+  return 'Impossible d’ajouter le produit. ${friendlyError(error)}';
 }
 
 /// Fil « Pour vous » à placer en fin de page (Moi, suivi, fiche produit…).

@@ -8,6 +8,7 @@ import '../../../core/widgets/account_session_action_button.dart';
 import '../data/seller_repository.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 final sellerRepositoryProvider = Provider<SellerRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -111,7 +112,7 @@ class _SellerDashboardPageState
           content: Text(
             error.toString().contains('cod_cash_not_remitted')
                 ? 'Une partie de ce solde vient de commandes à la livraison dont le cash n’est pas encore remis à la plateforme. Ce montant sera disponible après la remise.'
-                : 'Demande impossible : $error',
+                : 'Demande impossible. ${friendlyError(error)}',
           ),
         ),
       );
@@ -186,7 +187,7 @@ class _SellerDashboardPageState
 
               if (snapshot.hasError) {
                 return Text(
-                  'Erreur vendeur : ${snapshot.error}',
+                  friendlyError(snapshot.error),
                 );
               }
 

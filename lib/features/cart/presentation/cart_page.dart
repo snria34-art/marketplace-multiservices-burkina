@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../domain/cart_line.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 class CartPage extends ConsumerStatefulWidget {
   const CartPage({super.key});
@@ -53,7 +54,7 @@ class _CartPageState extends ConsumerState<CartPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Mise à jour impossible : $error',
+            'Mise à jour impossible. ${friendlyError(error)}',
           ),
         ),
       );
@@ -88,7 +89,7 @@ class _CartPageState extends ConsumerState<CartPage> {
       if (mounted) setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Note non enregistrée : $error')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Note non enregistrée. ${friendlyError(error)}')));
     }
   }
 
@@ -125,7 +126,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                 if (snapshot.hasError) {
                   return Center(
                     child: Text(
-                      'Erreur du panier : ${snapshot.error}',
+                      friendlyError(snapshot.error),
                     ),
                   );
                 }

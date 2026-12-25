@@ -82,5 +82,11 @@ void openNotificationRoute(Map<String, dynamic> data) {
   final context = appNavigatorKey.currentContext;
   if (context == null) return;
   final route = pushNotificationRoute(data);
-  GoRouter.of(context).go(route);
+  // « push » garde l'écran d'avant : la flèche retour ramène dans l'App.
+  final router = GoRouter.of(context);
+  if (route == '/' || route == '/moi') {
+    router.go(route);
+  } else {
+    router.push(route);
+  }
 }

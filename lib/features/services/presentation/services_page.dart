@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/service_repository.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 final serviceRepositoryProvider = Provider<ServiceRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -112,7 +113,7 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erreur : $error')),
+        SnackBar(content: Text(friendlyError(error))),
       );
     }
   }
@@ -191,7 +192,7 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
                     if (snapshot.hasError) {
                       return Center(
                         child: Text(
-                          'Erreur : ${snapshot.error}',
+                          friendlyError(snapshot.error),
                         ),
                       );
                     }

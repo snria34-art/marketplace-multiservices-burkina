@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'courier_labels.dart';
+import '../../../core/format/error_text.dart';
 
 /// Missions disponibles : colis prêts sans livreur. Le premier qui prend la mission l'obtient.
 Future<bool> showAvailableMissions(BuildContext context) async {
@@ -132,7 +133,7 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return Center(child: Text('Erreur : ${snapshot.error}'));
+                return Center(child: Text(friendlyError(snapshot.error)));
               }
               final rows = snapshot.data ?? const <Map<String, dynamic>>[];
               if (rows.isEmpty) {

@@ -1,0 +1,117 @@
+import '../security/security_messages.dart';
+
+/// Phrase claire à montrer à l'écran pour une erreur.
+///
+/// Les textes techniques (codes de la base, noms de fonctions, messages en
+/// anglais) ne sont jamais affichés : ils ne disent rien au client et
+/// dévoilent le fonctionnement interne de l'App.
+String friendlyError(Object? error) {
+  if (error == null) return _generic;
+  final security = securityErrorMessage(error);
+  if (security != null) return security;
+
+  final raw = error.toString();
+  final lower = raw.toLowerCase();
+
+  if (_networkHints.any(lower.contains)) {
+    return 'Pas de connexion internet. Vérifiez la connexion et réessayez.';
+  }
+  if (lower.contains('jwt expired') ||
+      lower.contains('invalid jwt') ||
+      lower.contains('refresh_token') ||
+      lower.contains('not_authenticated') ||
+      lower.contains('session_not_found')) {
+    return 'Votre session a expiré. Reconnectez-vous puis réessayez.';
+  }
+
+  final message = _serverMessage(raw);
+  final known = _codes[message];
+  if (known != null) return known;
+  for (final entry in _codes.entries) {
+    if (message.contains(entry.key)) return entry.value;
+  }
+  if (lower.contains('42501') || lower.contains('permission denied')) {
+    return 'Cette action n’est pas autorisée pour votre compte.';
+  }
+  // Message déjà rédigé en français par le serveur : on peut le montrer.
+  if (_looksFrench(message)) return message;
+  return _generic;
+}
+
+/// Même chose, précédée d'une courte phrase (« Envoi impossible. … »).
+String friendlyErrorWith(String lead, Object? error) => '$lead. ${friendlyError(error)}';
+
+const _generic = 'Une erreur est survenue. Réessayez dans un instant.';
+
+const _networkHints = [
+  'socketexception',
+  'clientexception',
+  'timeoutexception',
+  'failed host lookup',
+  'connection refused',
+  'connection reset',
+  'connection closed',
+  'network is unreachable',
+  'xmlhttprequest',
+  'failed to fetch',
+];
+
+/// Garde seulement le message d'une PostgrestException ou autre exception.
+String _serverMessage(String raw) {
+  final m = RegExp(r'message: ([^,)]*)').firstMatch(raw);
+  final text = (m?.group(1) ?? raw).trim();
+  return text.replaceFirst(RegExp(r'^(Exception|StateError|Bad state): ?'), '').trim();
+}
+
+bool _looksFrench(String text) {
+  if (text.isEmpty || text.length > 220) return false;
+  if (RegExp(r'[a-z]_[a-z]').hasMatch(text)) return false;
+  return RegExp(r'[éèêàâçôûî’]').hasMatch(text);
+}
+
+const _codes = <String, String>{
+  'admin_required': 'Réservé à l’équipe de l’App.',
+  'admin_access_required': 'Réservé à l’équipe de l’App.',
+  'owner_only': 'Réservé à la propriétaire de l’App.',
+  'not_authorized': 'Cette action n’est pas autorisée pour votre compte.',
+  'not_allowed': 'Cette action n’est pas autorisée pour votre compte.',
+  'forbidden': 'Cette action n’est pas autorisée pour votre compte.',
+  'courier_role_required': 'Réservé aux livreurs validés.',
+  'seller_required': 'Réservé aux boutiques validées.',
+  'seller_not_found': 'Boutique introuvable.',
+  'shop_not_owned': 'Cette boutique n’est pas la vôtre.',
+  'product_not_owned': 'Cet article n’est pas le vôtre.',
+  'order_not_owned': 'Cette commande n’est pas la vôtre.',
+  'order_not_found': 'Commande introuvable.',
+  'order_group_not_found': 'Commande introuvable.',
+  'product_not_found': 'Article introuvable.',
+  'product_unavailable': 'Cet article n’est plus disponible.',
+  'payment_not_found': 'Paiement introuvable.',
+  'refund_not_found': 'Remboursement introuvable.',
+  'request_not_found': 'Demande introuvable.',
+  'application_not_found': 'Demande introuvable.',
+  'ticket_not_found': 'Demande introuvable.',
+  'not_found': 'Élément introuvable. Actualisez la page.',
+  'status_invalid': 'Cette étape n’est plus possible. Actualisez la page.',
+  'invalid_status': 'Cette étape n’est plus possible. Actualisez la page.',
+  'invalid_group_transition': 'Cette étape n’est plus possible. Actualisez la page.',
+  'invalid_variant': 'Choisissez une taille ou un modèle valable.',
+  'invalid_quantity': 'Quantité invalide.',
+  'quantity_must_be_positive': 'Quantité invalide.',
+  'stock_below_reserved': 'Le stock ne peut pas être inférieur aux articles déjà réservés.',
+  'variant_stock_not_configured': 'Le stock de cette variante n’est pas encore réglé.',
+  'reason_required': 'Indiquez un motif.',
+  'message_invalid': 'Écrivez un message (4 000 caractères au plus).',
+  'phone_invalid': 'Numéro de téléphone invalide.',
+  'price_invalid': 'Prix invalide.',
+  'amount_invalid': 'Montant invalide.',
+  'invalid_fee': 'Montant invalide.',
+  'zone_required': 'Indiquez votre zone.',
+  'shop_name_invalid': 'Nom de boutique invalide.',
+  'shop_name_taken': 'Ce nom de boutique est déjà pris.',
+  'restaurant_required': 'Réservé aux restaurants.',
+  'agent_not_approved': 'Votre demande d’agent n’est pas encore validée.',
+  'agent_day_not_open': 'Ouvrez d’abord votre journée.',
+  'active_authentication_required': 'Reconnectez-vous puis réessayez.',
+  'duplicate key': 'Cet élément existe déjà.',
+};

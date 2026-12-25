@@ -111,7 +111,7 @@ class _AuthRecoveryPageState extends ConsumerState<AuthRecoveryPage> {
                 ),
                 const SizedBox(height: 20),
                 FilledButton(
-                  onPressed: () => context.go('/auth/forgot-password'),
+                  onPressed: () => context.push('/auth/forgot-password'),
                   child: const Text('Demander un nouveau lien'),
                 ),
               ],

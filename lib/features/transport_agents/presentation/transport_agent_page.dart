@@ -10,6 +10,7 @@ import '../../../core/location/device_location_service.dart';
 import '../data/transport_agent_repository.dart';
 import '../transport_agent_labels.dart';
 import 'bus_ticket_scan_page.dart';
+import '../../../core/format/error_text.dart';
 
 /// Espace des agents de transport : un onglet par compte validé
 /// (taxi, bus, fret, colis, location, mécanicien).
@@ -83,7 +84,7 @@ class _TransportAgentPageState extends ConsumerState<TransportAgentPage> {
         if (snapshot.hasError) {
           return Scaffold(
             appBar: AppBar(title: const Text('Espace transport')),
-            body: Center(child: Text('Chargement impossible : ${snapshot.error}')),
+            body: Center(child: Text('Chargement impossible. ${friendlyError(snapshot.error)}')),
           );
         }
         final (agents, earnings) = snapshot.data!;

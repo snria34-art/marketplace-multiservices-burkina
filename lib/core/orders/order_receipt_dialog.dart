@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/repository_providers.dart';
+import '../../core/format/error_text.dart';
 
 String _f(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -76,7 +77,7 @@ Future<void> showOrderReceipt(BuildContext context, WidgetRef ref, String orderI
     );
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reçu indisponible : $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reçu indisponible. ${friendlyError(e)}')));
     }
   }
 }

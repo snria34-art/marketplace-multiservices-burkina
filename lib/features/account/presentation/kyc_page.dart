@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 /// Les trois photos demandées, toujours prises avec l'appareil photo du
 /// téléphone (pas d'import depuis la galerie) : recto, verso, visage.
@@ -43,7 +44,7 @@ String kycError(String error) {
   if (error.contains('kyc_already_approved')) return 'Votre identité est déjà vérifiée.';
   final security = securityErrorMessage(error);
   if (security != null) return security;
-  return 'Envoi impossible : $error';
+  return 'Envoi impossible. ${friendlyError(error)}';
 }
 
 /// Vérification d'identité d'un fournisseur ou d'un livreur.

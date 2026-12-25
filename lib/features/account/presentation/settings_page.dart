@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
@@ -40,7 +39,7 @@ class SettingsPage extends ConsumerWidget {
                 tile(Icons.receipt_long_outlined, 'Mes commandes', '/orders'),
                 tile(Icons.support_agent, 'Service client', '/aide'),
                 // Seulement pour une boutique validée : sinon la page refuse l'accès.
-                if (user != null) const _SellerSpaceTile(),
+                if (user != null) const _ProSpacesTiles(),
                 tile(Icons.handshake_outlined, 'Devenir fournisseur ou livreur', '/partenaire'),
                 tile(Icons.apps, 'Tous les services', '/modules'),
                 tile(Icons.privacy_tip_outlined, 'Confidentialité et conditions', '/confidentialite'),
@@ -92,6 +91,74 @@ class _EndDayTileState extends ConsumerState<_EndDayTile> {
     }
   }
 
+  Future<void> _changeCode() async {
+    final current = TextEditingController();
+    final next = TextEditingController();
+    final again = TextEditingController();
+    String? error;
+    final codes = await showDialog<(String, String)>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) {
+          InputDecoration deco(String label) => InputDecoration(labelText: label, counterText: '');
+          Widget field(TextEditingController c, String label) => TextField(
+                controller: c,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: deco(label),
+              );
+          return AlertDialog(
+            title: const Text('Changer mon code personnel'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                field(current, 'Code actuel'),
+                field(next, 'Nouveau code (6 chiffres)'),
+                field(again, 'Répéter le nouveau code'),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(error!, style: const TextStyle(color: AppColors.red)),
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
+              FilledButton(
+                onPressed: () {
+                  final problem = newPersonalCodeProblem(current.text, next.text, again.text);
+                  if (problem != null) {
+                    setD(() => error = problem);
+                    return;
+                  }
+                  Navigator.pop(d, (current.text.trim(), next.text.trim()));
+                },
+                child: const Text('Changer'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    current.dispose();
+    next.dispose();
+    again.dispose();
+    if (codes == null || !mounted) return;
+    try {
+      await ref.read(personalCodeRepositoryProvider)?.setCode(codes.$2, currentCode: codes.$1);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Code personnel changé.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(personalCodeError(error))),
+      );
+    }
+  }
+
   Future<void> _endDay() async {
     final sure = await showDialog<bool>(
       context: context,
@@ -132,11 +199,21 @@ class _EndDayTileState extends ConsumerState<_EndDayTile> {
         if (snapshot.data?['required'] != true) return const SizedBox.shrink();
         return Material(
           color: Colors.white,
-          child: ListTile(
-            leading: const Icon(Icons.logout, color: AppColors.red),
-            title: const Text('Terminer ma journée'),
-            subtitle: const Text('Enregistre votre heure de départ'),
-            onTap: _endDay,
+          child: Column(
+            children: [
+              if (snapshot.data?['has_code'] == true)
+                ListTile(
+                  leading: const Icon(Icons.password),
+                  title: const Text('Changer mon code personnel'),
+                  onTap: _changeCode,
+                ),
+              ListTile(
+                leading: const Icon(Icons.logout, color: AppColors.red),
+                title: const Text('Terminer ma journée'),
+                subtitle: const Text('Enregistre votre heure de départ'),
+                onTap: _endDay,
+              ),
+            ],
           ),
         );
       },
@@ -144,47 +221,89 @@ class _EndDayTileState extends ConsumerState<_EndDayTile> {
   }
 }
 
-/// Vrai si le compte a une boutique validée (rôle vendeur).
-Future<bool> hasSellerSpace(SupabaseClient client, String userId) async {
-  final rows = await client.from('user_roles').select('role').eq('user_id', userId);
-  return rows.any((row) => row['role'] == 'SELLER');
-}
 
-/// « Espace vendeur » : affiché seulement aux vendeurs validés.
-class _SellerSpaceTile extends ConsumerStatefulWidget {
-  const _SellerSpaceTile();
+/// Espaces professionnels du compte (vendeur, livreur, agents) et
+/// vérification d'identité : affichés seulement à ceux qui y ont droit.
+class _ProSpacesTiles extends ConsumerStatefulWidget {
+  const _ProSpacesTiles();
 
   @override
-  ConsumerState<_SellerSpaceTile> createState() => _SellerSpaceTileState();
+  ConsumerState<_ProSpacesTiles> createState() => _ProSpacesTilesState();
 }
 
-class _SellerSpaceTileState extends ConsumerState<_SellerSpaceTile> {
-  late final Future<bool> _isSeller = _load();
+class _ProSpacesTilesState extends ConsumerState<_ProSpacesTiles> {
+  late final Future<List<(IconData, String, String)>> _tiles = _load();
 
-  Future<bool> _load() async {
+  Future<List<(IconData, String, String)>> _load() async {
     final client = ref.read(supabaseProvider);
     final user = client?.auth.currentUser;
-    if (client == null || user == null) return false;
+    if (client == null || user == null) return const [];
+    final roles = <String>{};
+    var market = false;
+    var transport = false;
     try {
-      return await hasSellerSpace(client, user.id);
-    } catch (_) {
-      return false;
-    }
+      final rows = await client.from('user_roles').select('role').eq('user_id', user.id);
+      roles.addAll(rows.map((r) => '${r['role']}'));
+    } catch (_) {}
+    try {
+      final m = await client.rpc('my_market_agent');
+      market = m is Map && m['status'] == 'APPROVED';
+    } catch (_) {}
+    try {
+      final t = await client.rpc('my_transport_agents');
+      transport = t is List &&
+          t.any((a) => a is Map && a['status'] == 'APPROVED' && a['kind'] != 'MARKET');
+    } catch (_) {}
+    return proSpaceTiles(roles: roles, marketAgent: market, transportAgent: transport);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<bool>(
-      future: _isSeller,
+    return FutureBuilder<List<(IconData, String, String)>>(
+      future: _tiles,
       builder: (context, snapshot) {
-        if (snapshot.data != true) return const SizedBox.shrink();
-        return ListTile(
-          leading: const Icon(Icons.storefront_outlined),
-          title: const Text('Espace vendeur'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.push('/seller'),
+        final tiles = snapshot.data ?? const [];
+        return Column(
+          children: [
+            for (final t in tiles)
+              ListTile(
+                leading: Icon(t.$1),
+                title: Text(t.$2),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(t.$3),
+              ),
+          ],
         );
       },
     );
   }
+}
+
+/// Lignes « espace pro » à montrer selon les rôles du compte.
+List<(IconData, String, String)> proSpaceTiles({
+  required Set<String> roles,
+  bool marketAgent = false,
+  bool transportAgent = false,
+}) {
+  final pro = roles.contains('SELLER') || roles.contains('COURIER') ||
+      roles.contains('DELIVERY_CHIEF') || marketAgent || transportAgent;
+  return [
+    if (roles.contains('SELLER')) (Icons.storefront_outlined, 'Espace vendeur', '/seller'),
+    if (roles.contains('COURIER')) (Icons.two_wheeler, 'Espace livreur', '/courier'),
+    if (roles.contains('DELIVERY_CHIEF'))
+      (Icons.local_shipping_outlined, 'Mon entreprise de livraison', '/entreprise-livraison'),
+    if (marketAgent) (Icons.shopping_basket_outlined, 'Espace agent marché', '/agent-marche'),
+    if (transportAgent) (Icons.directions_car_outlined, 'Espace agent transport', '/agent-transport'),
+    if (pro) (Icons.badge_outlined, 'Vérification d’identité', '/identite'),
+  ];
+}
+
+/// Contrôle avant d'envoyer un changement de code personnel ; null = valide.
+String? newPersonalCodeProblem(String current, String next, String again) {
+  final six = RegExp(r'^\d{6}$');
+  if (!six.hasMatch(current.trim())) return 'Saisissez votre code actuel (6 chiffres).';
+  if (!six.hasMatch(next.trim())) return 'Le nouveau code doit contenir 6 chiffres.';
+  if (next.trim() != again.trim()) return 'Les deux nouveaux codes sont différents.';
+  if (next.trim() == current.trim()) return 'Choisissez un code différent de l’ancien.';
+  return null;
 }

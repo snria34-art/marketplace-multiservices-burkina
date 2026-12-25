@@ -50,7 +50,7 @@ class AccessStatusPage extends ConsumerWidget {
                 const SizedBox(height: 24),
                 if (reason == 'seller_required' || reason == 'courier_required') ...[
                   FilledButton(
-                    onPressed: () => context.go('/partenaire'),
+                    onPressed: () => context.push('/partenaire'),
                     child: const Text('Devenir vendeur ou livreur'),
                   ),
                   const SizedBox(height: 8),

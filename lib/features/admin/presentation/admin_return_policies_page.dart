@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/error_text.dart';
 
 class AdminReturnPoliciesPage extends ConsumerStatefulWidget {
   const AdminReturnPoliciesPage({super.key});
@@ -49,7 +50,7 @@ class _AdminReturnPoliciesPageState extends ConsumerState<AdminReturnPoliciesPag
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Modification refusée : $error')),
+        SnackBar(content: Text('Modification refusée. ${friendlyError(error)}')),
       );
     } finally {
       if (mounted) setState(() => _saving.remove(id));
@@ -70,7 +71,7 @@ class _AdminReturnPoliciesPageState extends ConsumerState<AdminReturnPoliciesPag
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Accès impossible : ${snapshot.error}'),
+                child: Text('Accès impossible. ${friendlyError(snapshot.error)}'),
               ),
             );
           }

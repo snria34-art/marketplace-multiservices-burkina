@@ -7,6 +7,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 class AdminDashboardPage extends ConsumerStatefulWidget {
   const AdminDashboardPage({super.key});
@@ -79,7 +80,7 @@ class _AdminDashboardPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Modification refusée : $error',
+            'Modification refusée. ${friendlyError(error)}',
           ),
         ),
       );
@@ -105,7 +106,7 @@ class _AdminDashboardPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Test push impossible : $error')),
+        SnackBar(content: Text('Test push impossible. ${friendlyError(error)}')),
       );
     }
   }
@@ -292,7 +293,7 @@ class _AdminDashboardPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Activation refusée : $error')),
+        SnackBar(content: Text('Activation refusée. ${friendlyError(error)}')),
       );
     }
   }
@@ -323,7 +324,7 @@ class _AdminDashboardPageState
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Accès ou chargement impossible : ${snapshot.error}',
+                  'Accès ou chargement impossible. ${friendlyError(snapshot.error)}',
                   textAlign: TextAlign.center,
                 ),
               ),

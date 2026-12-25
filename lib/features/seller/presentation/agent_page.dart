@@ -11,6 +11,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import 'seller_staff_page.dart' show staffRoleLabels;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_back_button.dart';
 
 const _orderStatusLabels = {
   'PENDING_PAYMENT': 'En attente de paiement',
@@ -87,7 +88,10 @@ class _AgentPageState extends ConsumerState<AgentPage> {
       builder: (context, snapshot) {
         final ctx = snapshot.data;
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return Scaffold(
+            appBar: AppBar(leading: const AppBackButton(), title: const Text('Espace agent')),
+            body: const Center(child: CircularProgressIndicator()),
+          );
         }
         if (ctx == null) {
           return Scaffold(

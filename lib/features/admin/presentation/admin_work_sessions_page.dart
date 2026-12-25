@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 const _roleLabels = {
   'SELLER': 'Fournisseur',
@@ -118,7 +119,7 @@ class _AdminWorkSessionsPageState extends ConsumerState<AdminWorkSessionsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Réinitialisation impossible : $error')),
+        SnackBar(content: Text('Réinitialisation impossible. ${friendlyError(error)}')),
       );
     }
   }
@@ -155,7 +156,7 @@ class _AdminWorkSessionsPageState extends ConsumerState<AdminWorkSessionsPage> {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text('Chargement impossible : ${snapshot.error}'),
+                      child: Text('Chargement impossible. ${friendlyError(snapshot.error)}'),
                     ),
                   );
                 }

@@ -56,7 +56,7 @@ class _AdminStatsPageState extends ConsumerState<AdminStatsPage> {
             return Center(
               child: TextButton(
                 onPressed: () => setState(() => _future = _load()),
-                child: Text('Erreur : ${snap.error}. Réessayer'),
+                child: const Text('Chargement impossible. Toucher pour réessayer'),
               ),
             );
           }

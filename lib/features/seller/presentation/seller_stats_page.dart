@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/seller_repository.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 final sellerStatsRepositoryProvider = Provider<SellerRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -51,7 +52,7 @@ class _SellerStatsPageState extends ConsumerState<SellerStatsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}'));
+            return Center(child: Text(friendlyError(snapshot.error)));
           }
 
           final shops = snapshot.data ?? const <Map<String, dynamic>>[];

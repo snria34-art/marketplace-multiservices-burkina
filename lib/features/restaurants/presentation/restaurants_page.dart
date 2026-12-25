@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../data/restaurant_repository.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 final restaurantRepositoryProvider = Provider<RestaurantRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -45,7 +46,7 @@ class _RestaurantsPageState extends ConsumerState<RestaurantsPage> {
 
           if (snapshot.hasError) {
             return Center(
-              child: Text('Erreur : ${snapshot.error}'),
+              child: Text(friendlyError(snapshot.error)),
             );
           }
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/error_text.dart';
 
 /// Emoji de secours quand le restaurant n'a pas mis de photo.
 String foodEmoji(String name) {
@@ -192,7 +193,7 @@ class _OptionGroupEditorState extends ConsumerState<_OptionGroupEditor> {
           fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
       if (mounted) setState(() => option.imageUrl = bucket.getPublicUrl(path));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Envoi de la photo impossible : $e')));
+      messenger.showSnackBar(SnackBar(content: Text('Envoi de la photo impossible. ${friendlyError(e)}')));
     } finally {
       if (mounted) setState(() => option.uploading = false);
     }
@@ -239,7 +240,7 @@ class _OptionGroupEditorState extends ConsumerState<_OptionGroupEditor> {
       });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Enregistrement impossible : $e')));
+      messenger.showSnackBar(SnackBar(content: Text('Enregistrement impossible. ${friendlyError(e)}')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

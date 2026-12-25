@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 const disputeStatusLabels = {
   'OPEN': 'Ouvert',
@@ -86,7 +87,7 @@ class _DisputeThreadPageState extends ConsumerState<DisputeThreadPage> {
       setState(() => _future = _load());
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Envoi impossible : $e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Envoi impossible. ${friendlyError(e)}')));
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -105,7 +106,7 @@ class _DisputeThreadPageState extends ConsumerState<DisputeThreadPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snap.hasError) {
-            return Center(child: Text('Litige introuvable ou accès refusé.\n${snap.error}',
+            return Center(child: Text('Litige introuvable ou accès refusé.',
                 textAlign: TextAlign.center));
           }
           final (d, msgs) = snap.data!;

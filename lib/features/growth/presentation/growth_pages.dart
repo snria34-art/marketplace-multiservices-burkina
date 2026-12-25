@@ -11,6 +11,7 @@ import '../../catalog/presentation/widgets/product_grid.dart';
 import '../../seller/data/seller_products_repository.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../courier/presentation/courier_labels.dart' show payoutLabel;
+import '../../../core/format/error_text.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -1014,7 +1015,7 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
       await client.rpc('admin_mark_courier_earnings_paid', params: {'p_courier_id': c['courier_id']});
       if (mounted) setState(() => _future = _load());
     } catch (e) {
-      if (mounted) _snack(context, 'Erreur : $e');
+      if (mounted) _snack(context, friendlyError(e));
     }
   }
 
@@ -1064,7 +1065,7 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
       await client.rpc('admin_set_cod', params: {'p_enabled': enabled, 'p_max_amount': m, 'p_max_open_orders': o});
       if (mounted) setState(() => _future = _load());
     } catch (e) {
-      if (mounted) _snack(context, 'Erreur : $e');
+      if (mounted) _snack(context, friendlyError(e));
     }
   }
 
@@ -1087,7 +1088,7 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
       await client.rpc('admin_mark_cod_remitted', params: {'p_courier_id': c['courier_id'] ?? ''});
       if (mounted) setState(() => _future = _load());
     } catch (e) {
-      if (mounted) _snack(context, 'Erreur : $e');
+      if (mounted) _snack(context, friendlyError(e));
     }
   }
 

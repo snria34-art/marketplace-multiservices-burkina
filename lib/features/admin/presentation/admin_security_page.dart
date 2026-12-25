@@ -5,6 +5,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/security/security_messages.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 /// Couleur d'un niveau d'alerte.
 Color fraudSeverityColor(String? severity) => switch (severity) {
@@ -58,7 +59,7 @@ class _AdminSecurityPageState extends ConsumerState<AdminSecurityPage> {
       messenger.showSnackBar(const SnackBar(content: Text('Alerte marquée comme traitée.')));
       _reload();
     } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text('Action refusée : $error')));
+      messenger.showSnackBar(SnackBar(content: Text('Action refusée. ${friendlyError(error)}')));
     }
   }
 
@@ -99,7 +100,7 @@ class _AdminSecurityPageState extends ConsumerState<AdminSecurityPage> {
       messenger.showSnackBar(const SnackBar(content: Text('Compte suspendu.')));
       _reload();
     } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(securityErrorMessage(error) ?? 'Suspension refusée : $error')));
+      messenger.showSnackBar(SnackBar(content: Text(securityErrorMessage(error) ?? 'Suspension refusée. ${friendlyError(error)}')));
     }
   }
 
@@ -135,7 +136,7 @@ class _AdminSecurityPageState extends ConsumerState<AdminSecurityPage> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snap.hasError) {
-                  return Center(child: Text('Chargement impossible : ${snap.error}'));
+                  return Center(child: Text('Chargement impossible. ${friendlyError(snap.error)}'));
                 }
                 final events = snap.data ?? const [];
                 if (events.isEmpty) {

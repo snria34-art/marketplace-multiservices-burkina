@@ -9,6 +9,7 @@ import 'inbox.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
 import '../data/messaging_repository.dart';
+import '../../../core/format/error_text.dart';
 
 final messagingRepositoryProvider = Provider<MessagingRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -102,7 +103,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Conversation ouverte, mais lecture non confirmée : $error'),
+          content: Text('Conversation ouverte, mais lecture non confirmée. ${friendlyError(error)}'),
         ),
       );
     }
@@ -140,7 +141,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Impossible de contacter l’administration : $error',
+            'Impossible de contacter l’administration. ${friendlyError(error)}',
           ),
         ),
       );
@@ -284,7 +285,7 @@ class _ConversationViewState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            securityErrorMessage(error) ?? 'Envoi impossible : $error',
+            securityErrorMessage(error) ?? 'Envoi impossible. ${friendlyError(error)}',
           ),
         ),
       );
