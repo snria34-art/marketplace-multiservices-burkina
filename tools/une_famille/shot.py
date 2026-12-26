@@ -6,13 +6,14 @@ Compte fictif demo.seller@marketplace.test, jamais la base en ligne.
 import asyncio
 import json
 import sys
+import urllib.error
 import urllib.request
 
 from playwright.async_api import async_playwright
 
 API, KEY, OUT, PHASE = sys.argv[1:5]
 WEB = "http://localhost:8080"
-SELLER = "demo.seller@marketplace.test"
+SELLER = "vendeuse.demo@marketplace.test"
 PASSWORD = "DemoOnly-2026!"
 CODE = "482917"
 
@@ -26,6 +27,9 @@ def http(method, path, body=None, token=None):
     try:
         with urllib.request.urlopen(req) as r:
             return json.loads(r.read().decode() or "null")
+    except urllib.error.HTTPError as e:
+        print(method, path, e.code, e.read().decode()[:400])
+        return None
     except Exception as e:  # noqa
         print(method, path, e)
         return None

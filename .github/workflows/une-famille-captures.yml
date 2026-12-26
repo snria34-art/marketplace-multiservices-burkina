@@ -32,6 +32,11 @@ jobs:
           supabase start -x studio,logflare,vector,imgproxy,supavisor,edge-runtime
           supabase db reset
           supabase status -o env > supa.env
+          set -a; . ./supa.env; set +a
+          curl -sS -X POST "$API_URL/auth/v1/admin/users" \
+            -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"vendeuse.demo@marketplace.test","password":"DemoOnly-2026!","email_confirm":true,"user_metadata":{"display_name":"Mariam (vendeuse démo)"}}' | head -c 200; echo
 
       - name: Tests de la base (une famille par boutique)
         run: supabase test db supabase/tests/database/une_famille_par_boutique_test.sql supabase/tests/database/shop_categories_test.sql
