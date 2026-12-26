@@ -520,7 +520,19 @@ class _ChipSection extends StatelessWidget {
                   label: Text(c['name']?.toString() ?? 'Catégorie'),
                   selected: selected.contains(c['id'].toString()),
                   showCheckmark: false,
-                  selectedColor: AppColors.greenSoft,
+                  color: WidgetStatePropertyAll(
+                    selected.contains(c['id'].toString())
+                        ? AppColors.greenSoft
+                        : AppColors.surface,
+                  ),
+                  labelStyle: TextStyle(
+                    color: selected.contains(c['id'].toString())
+                        ? AppColors.greenDark
+                        : AppColors.textMuted,
+                    fontWeight: selected.contains(c['id'].toString())
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                  ),
                   side: BorderSide(
                     color: selected.contains(c['id'].toString())
                         ? AppColors.green
