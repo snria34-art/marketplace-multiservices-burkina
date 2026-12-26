@@ -124,6 +124,8 @@ async def main():
             await shot(page, "3-choix-suite")
             await search(page, "Beauté")
             await tap(page, "Beauté, hygiène et soins", wait=2500)
+            await tap(page, "Rasage", wait=1200)
+            await tap(page, "Ongles et manucure", wait=1200)
             await shot(page, "4-catalogue")
             await scroll(page, 4)
             await shot(page, "4b-catalogue-suite")
@@ -132,7 +134,8 @@ async def main():
             await tap(page, "Mode femme", wait=2500)
             await shot(page, "5-mode-femme")
             await scroll(page, 4)
-            await tap(page, "Mode homme", exact=True, wait=2000)
+            await tap(page, "Parfums", wait=1500) if False else None
+            await tap(page, "Mode homme", wait=2000)
             await shot(page, "6-mode-femme-et-homme")
             await tap(page, "Enregistrer", wait=5000)
             await shot(page, "7-ma-boutique-apres")
