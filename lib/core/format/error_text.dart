@@ -106,6 +106,8 @@ const _codes = <String, String>{
   'invalid_hours': 'Horaires ou durée invalides.',
   'invalid_start': 'Date de début invalide : 30 jours au plus à l’avance.',
   'product_not_allowed': 'Cet article n’est pas le vôtre.',
+  'category_not_in_family': 'Cette catégorie n’est pas dans la famille de votre boutique.',
+  'family_invalid': 'Famille de produits introuvable. Actualisez la page.',
   'category_in_use': 'Cette catégorie contient encore des articles : elle ne peut pas être supprimée.',
   'delivery_qr_expired': 'Ce code de livraison a expiré. Demandez-en un nouveau.',
   'delivery_already_done': 'Cette livraison est déjà faite.',

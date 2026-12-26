@@ -77,7 +77,7 @@ class _SellerProductsPageState
     }
 
     if (shopCategories.values.every((ids) => ids.isEmpty)) {
-      _show('Choisissez d’abord les catégories de votre boutique : Ma boutique › Catégories.');
+      _show('Choisissez d’abord la famille de votre boutique : Ma boutique › Famille de produits.');
       return;
     }
 
@@ -179,7 +179,7 @@ class _SellerProductsPageState
       final code = error.toString();
       final message = createdProductId == null
           ? code.contains('category_not_allowed_for_shop')
-              ? 'Cette catégorie n’est pas dans les catégories de votre boutique.'
+              ? 'Cette catégorie n’est pas dans la famille de votre boutique.'
               : code.contains('weight_required') || code.contains('weight_invalid')
                   ? 'Indiquez le poids exact de l’article.'
                   : 'Création impossible. Vérifiez les informations et réessayez.'

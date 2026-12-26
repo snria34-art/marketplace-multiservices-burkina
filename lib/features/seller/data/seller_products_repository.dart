@@ -40,7 +40,7 @@ class SellerProductsRepository {
     final rows = await client
         .from('categories')
         .select(
-            'id,name,slug,sort_order,weight_must_be_exact,category_types(name,slug,sort_order)')
+            'id,name,slug,sort_order,weight_must_be_exact,category_type_id,category_types(id,name,slug,sort_order)')
         .eq('is_active', true)
         .limit(1000);
 
@@ -66,11 +66,60 @@ class SellerProductsRepository {
       final name = row['name']?.toString() ?? 'Catégorie';
       row['label'] = family.isEmpty ? name : '$family › $name';
       row['family'] = family;
+      row['family_id'] = row['category_type_id']?.toString() ??
+          (t is Map ? t['id']?.toString() : null);
       final t = row['category_types'];
       row['needs_weight'] =
           !(t is Map && t['slug']?.toString() == 'produits-numeriques');
     }
     return list;
+  }
+
+  /// Familles de produits actives (Cosmétique, Mode femme…), dans l'ordre.
+  Future<List<Map<String, dynamic>>> families() async {
+    final rows = await client
+        .from('category_types')
+        .select('id,name,slug,sort_order')
+        .eq('is_active', true)
+        .order('sort_order')
+        .limit(200);
+    return _maps(rows);
+  }
+
+  /// Familles qui peuvent se mélanger : famille -> familles permises avec elle.
+  Future<Map<String, Set<String>>> familyMixes() async {
+    final rows = await client
+        .from('category_type_mixes')
+        .select('type_id,other_type_id')
+        .limit(1000);
+    final out = <String, Set<String>>{};
+    for (final r in _maps(rows)) {
+      out
+          .putIfAbsent(r['type_id'].toString(), () => <String>{})
+          .add(r['other_type_id'].toString());
+    }
+    return out;
+  }
+
+  /// Famille principale d'une boutique (null si pas encore choisie).
+  Future<String?> shopFamilyId(String shopId) async {
+    final row = await client
+        .from('shops')
+        .select('product_family_id')
+        .eq('id', shopId)
+        .maybeSingle();
+    final id = row?['product_family_id'];
+    return id == null ? null : id.toString();
+  }
+
+  /// Enregistre la famille de la boutique et les catégories cochées.
+  Future<void> setShopFamily(
+      String shopId, String familyId, Set<String> categoryIds) async {
+    await client.rpc('seller_set_shop_family', params: {
+      'p_shop_id': shopId,
+      'p_family_id': familyId,
+      'p_category_ids': categoryIds.toList(),
+    });
   }
 
   /// Catégories choisies par une boutique (identifiants).

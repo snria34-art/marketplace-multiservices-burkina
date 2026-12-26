@@ -5,7 +5,7 @@ import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/seller_products_repository.dart';
-import 'widgets/shop_categories_picker.dart';
+import 'widgets/shop_family_picker.dart';
 import '../../../core/format/error_text.dart';
 
 const _shopStatusLabels = <String, String>{
@@ -49,6 +49,9 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
 
   /// Catégories choisies par la boutique affichée.
   Set<String> _categoryIds = const {};
+
+  /// Famille de produits de la boutique affichée (nom), si elle est choisie.
+  String? _familyName;
 
   @override
   void initState() {
@@ -97,6 +100,19 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
           .shopCategoryIds(shop['id'].toString());
     } catch (_) {
       _categoryIds = const {};
+    }
+    try {
+      final repo = SellerProductsRepository(client);
+      final familyId = await repo.shopFamilyId(shop['id'].toString());
+      _familyName = null;
+      if (familyId != null) {
+        final families = await repo.families();
+        for (final f in families) {
+          if (f['id'].toString() == familyId) _familyName = f['name']?.toString();
+        }
+      }
+    } catch (_) {
+      _familyName = null;
     }
     return shop;
   }
@@ -174,41 +190,50 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
     }
   }
 
-  /// Ouvre le choix des catégories et l'enregistre.
+  /// Ouvre le choix de la famille et de son catalogue, et l'enregistre.
   Future<void> _editCategories(String shopId, {bool firstTime = false}) async {
     final client = ref.read(supabaseProvider);
     if (client == null) return;
     final repo = SellerProductsRepository(client);
     final messenger = ScaffoldMessenger.of(context);
     try {
+      final families = await repo.families();
       final categories = await repo.categories();
+      final mixes = await repo.familyMixes();
       final current = await repo.shopCategoryIds(shopId);
+      final familyId = await repo.shopFamilyId(shopId);
       if (!mounted) return;
-      final picked = await showShopCategoriesPicker(
+      final picked = await showShopFamilyPicker(
         context,
+        families: families,
         categories: categories,
+        mixes: mixes,
+        currentFamilyId: familyId,
         initial: current,
         firstTime: firstTime,
       );
       if (picked == null) {
         if (firstTime) {
           messenger.showSnackBar(const SnackBar(
-            content: Text('Choisissez vos catégories dans Ma boutique pour pouvoir publier.'),
+            content: Text('Choisissez la famille de votre boutique dans Ma boutique pour pouvoir publier.'),
           ));
         }
         return;
       }
-      await repo.setShopCategories(shopId, picked);
+      await repo.setShopFamily(shopId, picked.familyId, picked.categoryIds);
       if (!mounted) return;
       setState(() => _future = _load());
       messenger.showSnackBar(SnackBar(
-        content: Text('Catégories enregistrées (${picked.length}).'),
+        content: Text('Famille enregistrée : ${picked.categoryIds.length} types d’articles.'),
       ));
     } catch (error) {
+      final code = '$error';
       messenger.showSnackBar(SnackBar(
-        content: Text('$error'.contains('category_in_use')
-            ? 'Une catégorie décochée a encore des articles : archivez-les d’abord.'
-            : 'Enregistrement des catégories impossible. Réessayez.'),
+        content: Text(code.contains('category_in_use')
+            ? 'Un type d’article décoché a encore des articles : archivez-les d’abord.'
+            : code.contains('category_not_in_family')
+                ? 'Un type d’article coché n’est pas dans cette famille.'
+                : 'Enregistrement impossible. ${friendlyError(error)}'),
       ));
     }
   }
@@ -389,14 +414,15 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
                   Icons.category_outlined,
                   color: _categoryIds.isEmpty ? AppColors.warning : null,
                 ),
-                title: Text(_categoryIds.isEmpty
-                    ? 'Catégories : à choisir'
-                    : 'Catégories : ${_categoryIds.length}'),
-                subtitle: const Text(
-                    'Ce que vend la boutique. Vous publiez seulement dans ces catégories.'),
+                title: Text(_familyName == null || _categoryIds.isEmpty
+                    ? 'Famille de produits : à choisir'
+                    : 'Famille : $_familyName'),
+                subtitle: Text(_familyName == null || _categoryIds.isEmpty
+                    ? 'Une seule famille par boutique, avec tout son catalogue.'
+                    : '${_categoryIds.length} types d’articles. Vous publiez seulement dans ceux-ci.'),
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: () => _editCategories(shop['id'].toString(),
-                    firstTime: _categoryIds.isEmpty),
+                    firstTime: _categoryIds.isEmpty || _familyName == null),
               ),
               ListTile(
                 leading: const Icon(Icons.local_shipping_outlined),

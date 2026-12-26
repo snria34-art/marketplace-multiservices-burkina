@@ -429,8 +429,8 @@ void main() {
   });
 
   group('visuels des nouveaux onglets', () {
-    test('20 pages dans la barre', () {
-      expect(homeStripSlugs.length + 3, 20);
+    test('21 pages dans la barre', () {
+      expect(homeStripSlugs.length + 3, 21);
       expect(homeStripSlugs.toSet().length, homeStripSlugs.length);
     });
     test('libelles et images', () {
