@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/repository_providers.dart';
+import 'favorite_heart.dart';
 import 'product_illustration.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/format/error_text.dart';
@@ -294,22 +295,17 @@ class ProductTile extends StatelessWidget {
           children: [
             AspectRatio(
               aspectRatio: 1,
-              child: FutureBuilder<String?>(
-                future: imageUrl,
-                builder: (context, snapshot) {
-                  final url = snapshot.data;
-                  final name = product['name']?.toString() ?? '';
-                  if (url == null || url.isEmpty) {
-                    return ProductIllustration(name: name);
-                  }
-                  return Image.network(
-                    url,
-                    fit: BoxFit.cover,
-                    // Décodage réduit : évite de charger en mémoire les photos complètes de la grille.
-                    cacheWidth: 600,
-                    errorBuilder: (_, _, _) => ProductIllustration(name: name),
-                  );
-                },
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _tileImage(),
+                  if (product['id'] != null)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: FavoriteHeart(productId: '${product['id']}'),
+                    ),
+                ],
               ),
             ),
             Padding(
@@ -409,6 +405,25 @@ class ProductTile extends StatelessWidget {
       ),
     );
   }
+
+  /// Photo de la carte (ou illustration si elle manque).
+  Widget _tileImage() => FutureBuilder<String?>(
+                future: imageUrl,
+                builder: (context, snapshot) {
+                  final url = snapshot.data;
+                  final name = product['name']?.toString() ?? '';
+                  if (url == null || url.isEmpty) {
+                    return ProductIllustration(name: name);
+                  }
+                  return Image.network(
+                    url,
+                    fit: BoxFit.cover,
+                    // Décodage réduit : évite de charger en mémoire les photos complètes de la grille.
+                    cacheWidth: 600,
+                    errorBuilder: (_, _, _) => ProductIllustration(name: name),
+                  );
+                },
+              );
 
   static num? _toNum(Object? value) {
     if (value is num) return value;

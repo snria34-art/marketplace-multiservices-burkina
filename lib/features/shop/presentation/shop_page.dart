@@ -10,6 +10,9 @@ import '../../follows/presentation/follows_page.dart'
 import '../../shop_chat/presentation/shop_chat_pages.dart' show contactShop;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../restaurants/presentation/dish_order_sheet.dart'
+    show showDishOrderSheet;
+import 'shop_showcase.dart';
 
 /// Page publique d'une boutique : présentation, produits, suivre, écrire.
 /// Aucun numéro de téléphone n'est affiché : on écrit à la boutique par la
@@ -183,8 +186,18 @@ List<String> shopTrustLabels(Map<String, dynamic>? trust) {
 
 class _ShopData {
   const _ShopData(this.shop, this.products, this.following,
-      [this.trust, this.reviewSummary]);
+      [this.trust, this.reviewSummary, this.restaurant, this.menus = const [],
+      this.kind]);
   final Map<String, dynamic>? shop;
+
+  /// Fiche restaurant (type, horaires, préparation), null sinon.
+  final Map<String, dynamic>? restaurant;
+
+  /// Menus actifs du restaurant, dans l'ordre choisi par la boutique.
+  final List<Map<String, dynamic>> menus;
+
+  /// Présentoir (fast-food, pizzeria, restaurant, boucherie), null sinon.
+  final ShowcaseKind? kind;
   final Map<String, dynamic>? trust;
 
   /// Avis de toute la boutique (shop_review_summary), pas seulement des
@@ -238,9 +251,10 @@ class _ShopPageState extends ConsumerState<ShopPage> {
         .from('products')
         .select(
           'id,shop_id,category_id,name,slug,description,price,compare_at_price,'
-          'group_price,group_target,status,is_expirable,expiry_date,created_at,'
+          'group_price,group_target,status,is_expirable,expiry_date,created_at,weight_grams,'
           'shops(name,status),product_images(storage_path,sort_order,alt_text,image_role),'
-          'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg)',
+          'product_sales_stats(sold_total,sold_7d,reviews_count,rating_avg),'
+          'categories(slug,name)',
         )
         .eq('shop_id', widget.shopId)
         .eq('status', 'ACTIVE')
@@ -268,12 +282,93 @@ class _ShopPageState extends ConsumerState<ShopPage> {
       if (r is Map) reviewSummary = Map<String, dynamic>.from(r);
     } catch (_) {}
 
+    Map<String, dynamic>? restaurant;
+    var menus = const <Map<String, dynamic>>[];
+    try {
+      final r = await client
+          .from('restaurant_profiles')
+          .select(
+            'id,restaurant_type,preparation_time_min,delivery_available,opens_at,closes_at,'
+            'restaurant_menus(id,name,active,sort_order,restaurant_menu_items(product_id,active,sort_order))',
+          )
+          .eq('shop_id', widget.shopId)
+          .maybeSingle();
+      if (r != null) {
+        restaurant = Map<String, dynamic>.from(r);
+        final raw = restaurant['restaurant_menus'];
+        menus = [
+          if (raw is List)
+            for (final m in raw.whereType<Map>())
+              if (m['active'] != false) Map<String, dynamic>.from(m),
+        ]..sort((a, b) => ((a['sort_order'] as num?) ?? 0)
+            .compareTo((b['sort_order'] as num?) ?? 0));
+      }
+    } catch (_) {}
+
+    final products = [
+      for (final r in rows as List) Map<String, dynamic>.from(r as Map)
+    ];
     return _ShopData(
       Map<String, dynamic>.from(shop),
-      [for (final r in rows as List) Map<String, dynamic>.from(r as Map)],
+      products,
       following,
       trust,
       reviewSummary,
+      restaurant,
+      menus,
+      showcaseKindFor(
+        restaurantType: restaurant?['restaurant_type']?.toString(),
+        shopName: shop['name']?.toString() ?? '',
+        description: shop['description']?.toString() ?? '',
+        products: products,
+      ),
+    );
+  }
+
+  /// Bouton « + » du présentoir : un plat à ingrédients ouvre son choix,
+  /// un article simple va au panier.
+  Future<void> _showcaseAdd(Map<String, dynamic> product) async {
+    final client = ref.read(supabaseProvider);
+    if (client?.auth.currentUser == null) {
+      context.push('/auth');
+      return;
+    }
+    Map<String, dynamic>? dish;
+    try {
+      final d = await client!
+          .rpc('restaurant_dish', params: {'p_product_id': product['id']});
+      if (d is Map) dish = Map<String, dynamic>.from(d);
+    } catch (_) {}
+    if (!mounted) return;
+    // Plat de restaurant : même choix que sur la fiche (ingrédients,
+    // horaires, portions restantes).
+    if (dish != null) {
+      await showDishOrderSheet(
+        context,
+        ref,
+        productName: product['name']?.toString() ?? 'Plat',
+        basePrice: num.tryParse('${product['price']}') ?? 0,
+        dish: dish,
+      );
+    } else {
+      await addProductToCart(context, ref, product);
+    }
+    await _loadCart();
+  }
+
+  void _showReviews() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        builder: (_, controller) => SingleChildScrollView(
+          controller: controller,
+          child: _ShopReviews(future: _reviews ??= _loadReviews()),
+        ),
+      ),
     );
   }
 
@@ -357,51 +452,18 @@ class _ShopPageState extends ConsumerState<ShopPage> {
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(catalogRepositoryProvider);
-    return Scaffold(
-      bottomNavigationBar: FutureBuilder<_ShopData>(
-        future: _future,
-        builder: (context, snap) {
-          final ids = {for (final p in snap.data?.products ?? const <Map<String, dynamic>>[]) '${p['id']}'};
-          final summary = shopCartSummary(_cartItems, ids);
-          if (summary.count == 0) return const SizedBox.shrink();
-          return Material(
-            color: Colors.white,
-            elevation: 8,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-                child: Row(
-                  children: [
-                    Badge(
-                      backgroundColor: AppColors.red,
-                      label: Text('${summary.count}'),
-                      child: const Icon(Icons.shopping_cart_outlined, size: 28),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'De cette boutique : ${fcfaText(summary.total)}',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.red),
-                      onPressed: () async {
-                        await context.push('/cart');
-                        _loadCart();
-                      },
-                      child: const Text('Voir le panier'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-      appBar: AppBar(title: const Text('Boutique'), actions: [IconButton(tooltip: 'Rechercher', icon: const Icon(Icons.search), onPressed: () => context.go('/'))]),
-      body: FutureBuilder<_ShopData>(
+    return FutureBuilder<_ShopData>(
+      future: _future,
+      builder: (context, snap) {
+        final data = snap.hasError ? null : snap.data;
+        final kind = data?.shop == null ? null : data?.kind;
+        if (kind != null) {
+          return _showcaseScaffold(data!, kind, catalog);
+        }
+        return Scaffold(
+          bottomNavigationBar: _cartBar(),
+          appBar: AppBar(title: const Text('Boutique'), actions: [IconButton(tooltip: 'Rechercher', icon: const Icon(Icons.search), onPressed: () => context.go('/'))]),
+          body: FutureBuilder<_ShopData>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -520,6 +582,109 @@ class _ShopPageState extends ConsumerState<ShopPage> {
             ),
           );
         },
+      ),
+        );
+      },
+    );
+  }
+
+  Widget _cartBar() => FutureBuilder<_ShopData>(
+        future: _future,
+        builder: (context, snap) {
+          final ids = {for (final p in snap.data?.products ?? const <Map<String, dynamic>>[]) '${p['id']}'};
+          final summary = shopCartSummary(_cartItems, ids);
+          if (summary.count == 0) return const SizedBox.shrink();
+          return Material(
+            color: Colors.white,
+            elevation: 8,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+                child: Row(
+                  children: [
+                    Badge(
+                      backgroundColor: AppColors.red,
+                      label: Text('${summary.count}'),
+                      child: const Icon(Icons.shopping_cart_outlined, size: 28),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'De cette boutique : ${fcfaText(summary.total)}',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+                      onPressed: () async {
+                        await context.push('/cart');
+                        _loadCart();
+                      },
+                      child: const Text('Voir le panier'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
+
+  Widget _showcaseScaffold(
+      _ShopData data, ShowcaseKind kind, dynamic catalog) {
+    final shop = data.shop!;
+    final ids = {for (final p in data.products) '${p['id']}'};
+    final cart = shopCartSummary(_cartItems, ids);
+    final reviews = shopHeaderReviewCount(data.reviewSummary, data.products);
+    return Scaffold(
+      bottomNavigationBar: _cartBar(),
+      body: ShopShowcaseView(
+        kind: kind,
+        shop: shop,
+        products: data.products,
+        restaurant: data.restaurant,
+        menus: data.menus,
+        following: data.following,
+        cartCount: cart.count,
+        rating: shopHeaderRating(data.reviewSummary, data.products),
+        reviewsCount: reviews,
+        vacation: shopOnVacation(shop['vacation_until'], DateTime.now())
+            ? (shop['vacation_message']?.toString() ?? 'Boutique en vacances.')
+            : null,
+        imageUrl: (p) {
+          final path = firstProductImagePath(p);
+          return path == null || catalog == null
+              ? Future.value(null)
+              : catalog.productImageUrl(path);
+        },
+        onAdd: _showcaseAdd,
+        onOpenProduct: (p) async {
+          await context.push('/product/${p['id']}');
+          _loadCart();
+        },
+        onOpenCart: () async {
+          await context.push('/cart');
+          _loadCart();
+        },
+        onFollow: _toggleFollow,
+        onChat: () {
+          if (!_loggedIn()) return;
+          contactShop(context, ref,
+              shopId: widget.shopId,
+              shopName: shop['name']?.toString() ?? 'Boutique');
+        },
+        onRefresh: () async {
+          setState(() {
+            _future = _load();
+          });
+          try {
+            await _future;
+          } catch (_) {
+            // L'écran affiche déjà « Chargement impossible. Réessayer ».
+          }
+        },
+        onShowReviews: _showReviews,
       ),
     );
   }
