@@ -1,0 +1,92 @@
+name: Une famille par boutique (captures avant / après)
+
+# Base Supabase LOCALE de démonstration (jamais la base en ligne) :
+# compte vendeur fictif, captures de main (avant) et de la branche (après).
+on:
+  push:
+    branches:
+      - 'claude/une-famille-captures'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: avant
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: Base locale
+        run: |
+          supabase start -x studio,logflare,vector,imgproxy,supavisor,edge-runtime
+          supabase db reset
+          supabase status -o env > supa.env
+
+      - name: Tests de la base (une famille par boutique)
+        run: supabase test db supabase/tests/database/une_famille_par_boutique_test.sql supabase/tests/database/shop_categories_test.sql
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+
+      - name: Versions web (avant = main, après = branche)
+        run: |
+          set -a; . ./supa.env; set +a
+          flutter pub get
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$API_URL" --dart-define=SUPABASE_ANON_KEY="$ANON_KEY"
+          mv build/web /tmp/web-apres
+          cd avant
+          flutter pub get
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$API_URL" --dart-define=SUPABASE_ANON_KEY="$ANON_KEY"
+          mv build/web /tmp/web-avant
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Captures
+        run: |
+          set -a; . ./supa.env; set +a
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          pip install playwright==1.48.0 pillow==11.0.0
+          python -m playwright install --with-deps chromium
+          mkdir -p captures
+          for v in avant apres; do
+            psql "$DB" -v ON_ERROR_STOP=1 -f tools/une_famille/vider.sql
+            python -m http.server 8080 --directory /tmp/web-$v >/dev/null 2>&1 &
+            SRV=$!
+            sleep 2
+            python tools/une_famille/shot.py "$API_URL" "$ANON_KEY" captures $v || true
+            kill $SRV || true
+            sleep 2
+          done
+          psql "$DB" -c "select s.name, t.name famille, (select count(*) from public.shop_categories sc where sc.shop_id = s.id) n
+                         from public.shops s left join public.category_types t on t.id = s.product_family_id" | tee captures/etat-base.txt
+          sudo apt-get install -y fonts-dejavu-core >/dev/null 2>&1 || true
+          python tools/une_famille/compare.py captures captures/comparatifs || true
+          ls -la captures captures/comparatifs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: une-famille
+          path: captures/
+
+      - name: Arrêt de la base locale
+        if: always()
+        run: supabase stop || true
