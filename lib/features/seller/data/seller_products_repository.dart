@@ -81,7 +81,7 @@ class SellerProductsRepository {
         .from('category_types')
         .select('id,name,slug,sort_order')
         .eq('is_active', true)
-        .order('sort_order')
+        .order('sort_order', ascending: true)
         .limit(200);
     return _maps(rows);
   }

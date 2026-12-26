@@ -269,6 +269,7 @@ class _ShopFamilyPickerState extends State<ShopFamilyPicker> {
           onPressed: () => setState(() {
             _familyId = null;
             _catalogue = null;
+            _query = '';
           }),
         ),
         title: Text(name),
@@ -303,6 +304,7 @@ class _ShopFamilyPickerState extends State<ShopFamilyPicker> {
               onPressed: () => setState(() {
                 _familyId = null;
                 _catalogue = null;
+                _query = '';
               }),
               icon: const Icon(Icons.swap_horiz),
               label: const Text('Changer de famille'),
