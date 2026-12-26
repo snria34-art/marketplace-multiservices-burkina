@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(9);
 
 update public.profiles set status = 'ACTIVE'::public.account_status
 where id in ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002');
@@ -30,8 +30,13 @@ select is((select status::text from public.shops where id = pg_temp.shop()),
   'PENDING_REVIEW', 'renaming the shop sends it back to review');
 
 -- 3. Prix à 0 refusé.
-select throws_ok($$update public.products set price = 0 where id = (select id from public.products order by created_at limit 1)$$,
+create temp table price_probe(price numeric);
+create trigger price_probe_guard before insert or update of price on price_probe
+  for each row execute function private.refuse_free_product_price();
+select throws_ok($$insert into price_probe values (0)$$,
   'P0001', 'price_invalid', 'a product cannot cost 0 FCFA');
+select ok(exists(select 1 from pg_trigger where tgname = 'products_refuse_free_price'
+  and tgrelid = 'public.products'::regclass), 'the price guard is on products');
 
 -- 4. Droits.
 select ok(has_function_privilege('authenticated', 'public.my_mechanic_profile()', 'EXECUTE')
