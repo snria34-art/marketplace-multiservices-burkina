@@ -28,7 +28,7 @@ select 'seller', public.create_seller_coupon('EDITVENDEUR26', 'PERCENT', 10, 0, 
 select lives_ok($$select public.update_seller_coupon((select id from t_ids where k = 'seller'),
     15, 5000, 20, now(), now() + interval '20 days')$$,
   'the seller edits their own coupon');
-select is((select discount_value || '/' || min_order_amount || '/' || max_uses || '/' || code::text || '/' || discount_type
+select is((select discount_value::int || '/' || min_order_amount::int || '/' || max_uses || '/' || code::text || '/' || discount_type
              from public.coupons where id = (select id from t_ids where k = 'seller')),
   '15/5000/20/EDITVENDEUR26/PERCENT', 'value, minimum and max uses change; code and type stay');
 select ok((select ends_at > now() + interval '19 days' from public.coupons where id = (select id from t_ids where k = 'seller')),
@@ -73,7 +73,7 @@ on conflict (user_id) do update set expires_at = excluded.expires_at;
 
 select lives_ok($$select public.admin_update_platform_coupon((select id from t_ids where k = 'platform'), 1500, 6000, 30, null, now() + interval '40 days')$$,
   'the team edits a platform coupon');
-select is((select discount_value || '/' || min_order_amount || '/' || max_uses from public.coupons where id = (select id from t_ids where k = 'platform')),
+select is((select discount_value::int || '/' || min_order_amount::int || '/' || max_uses from public.coupons where id = (select id from t_ids where k = 'platform')),
   '1500/6000/30', 'the platform coupon is updated');
 select throws_ok($$select public.admin_update_platform_coupon((select id from t_ids where k = 'platform'), 7000, 6000, null, null, null)$$,
   'P0001', 'discount_above_minimum', 'a fixed discount must stay under the minimum');

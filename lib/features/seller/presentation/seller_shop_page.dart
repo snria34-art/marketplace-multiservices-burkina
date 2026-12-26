@@ -219,7 +219,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
   }
 
   /// Envoie une photo choisie dans « shop-media », dossier de la boutique
-  /// (shops/<id>/…, exigé par les règles du stockage). Renvoie son chemin.
+  /// (`shops/<id>/…`, exigé par les règles du stockage). Renvoie son chemin.
   Future<String> _uploadPhoto(
       SupabaseClient client, String shopId, String kind, _PickedPhoto photo) async {
     final path =
