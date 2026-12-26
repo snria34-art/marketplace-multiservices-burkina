@@ -9,6 +9,7 @@ import '../data/seller_repository.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 final sellerRepositoryProvider = Provider<SellerRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -309,6 +310,7 @@ class _PayoutDialog extends StatefulWidget {
 
 class _PayoutDialogState extends State<_PayoutDialog> {
   String _provider = 'ORANGE_MONEY';
+  String? _error;
 
   @override
   Widget build(BuildContext context) {
@@ -320,9 +322,10 @@ class _PayoutDialogState extends State<_PayoutDialog> {
           TextField(
             controller: widget.controller,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Montant',
               suffixText: 'FCFA',
+              errorText: _error,
             ),
           ),
           const SizedBox(height: 12),
@@ -358,10 +361,15 @@ class _PayoutDialogState extends State<_PayoutDialog> {
         ),
         FilledButton(
           onPressed: () {
+            final amount = parseFcfa(widget.controller.text);
+            if (amount == null) {
+              setState(() => _error = 'Indiquez un montant en FCFA, ex. 25 000.');
+              return;
+            }
             Navigator.pop(
               context,
               {
-                'amount': widget.controller.text.trim(),
+                'amount': amount,
                 'provider': _provider,
               },
             );

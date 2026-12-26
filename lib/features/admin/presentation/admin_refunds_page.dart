@@ -4,6 +4,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/fcfa_text.dart';
+
+/// Statuts de la table refunds (contrainte refunds_status_valid), en français.
+const _refundStatusLabels = <String, String>{
+  'REQUESTED': 'Demandé',
+  'PENDING': 'En attente',
+  'APPROVED': 'Approuvé',
+  'PROCESSING': 'En cours',
+  'COMPLETED': 'Remboursé',
+  'SUCCEEDED': 'Remboursé',
+  'PARTIALLY_REFUNDED': 'Remboursé en partie',
+  'FAILED': 'Échec',
+  'REJECTED': 'Refusé',
+  'CANCELLED': 'Annulé',
+};
+
+const _refundProviderLabels = <String, String>{
+  'CASH_ON_DELIVERY': 'paiement à la livraison',
+  'CINETPAY': 'CinetPay',
+  'WAVE': 'Wave',
+};
 
 class AdminRefundsPage extends ConsumerStatefulWidget {
   const AdminRefundsPage({super.key});
@@ -96,17 +117,23 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
     );
   }
 
-  Future<void> _completeManual(String refundId) async {
+  /// [cash] : commande payée à la livraison, remboursée en espèces ou par
+  /// Mobile Money hors de l'App. La référence reste obligatoire.
+  Future<void> _completeManual(String refundId, {bool cash = false}) async {
     final controller = TextEditingController();
     final reference = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Confirmer le remboursement fournisseur'),
+        title: Text(cash
+            ? 'Remboursé en espèces ou Mobile Money'
+            : 'Confirmer le remboursement fournisseur'),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Référence fournisseur',
-            hintText: 'Référence CinetPay / opérateur',
+          decoration: InputDecoration(
+            labelText: cash ? 'Référence (obligatoire)' : 'Référence fournisseur',
+            hintText: cash
+                ? 'N° de transaction Mobile Money ou de reçu'
+                : 'Référence CinetPay / opérateur',
           ),
         ),
         actions: [
@@ -136,7 +163,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
           },
         );
       },
-      'Remboursement fournisseur confirmé.',
+      cash ? 'Remboursement enregistré.' : 'Remboursement fournisseur confirmé.',
     );
   }
   Future<void> _execute(String refundId) async {
@@ -218,7 +245,10 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
               final row = items[index];
               final status = row['refund_status']?.toString() ?? '-';
               final provider = row['provider']?.toString() ?? '-';
-              final amount = row['amount']?.toString() ?? '0';
+              final currency = row['currency']?.toString() ?? 'XOF';
+              final amount = currency == 'XOF'
+                  ? fcfaText(row['amount'])
+                  : '${row['amount'] ?? 0} $currency';
               final reason = row['reason']?.toString() ?? '';
               final id = row['refund_id']?.toString() ?? '';
 
@@ -233,10 +263,11 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                     ),
                   ),
                   title: Text(
-                    '${row['customer_name']?.toString() ?? 'Client'} • $amount ${row['currency']?.toString() ?? 'XOF'}',
+                    '${row['customer_name']?.toString() ?? 'Client'} • $amount',
                   ),
                   subtitle: Text(
-                    'Statut : $status • Fournisseur : $provider\n$reason',
+                    'Statut : ${_refundStatusLabels[status] ?? 'Inconnu'} • Fournisseur : '
+                    '${_refundProviderLabels[provider] ?? provider}\n$reason',
                   ),
                   trailing: PopupMenuButton<String>(
                     enabled: !_working && id.isNotEmpty,
@@ -245,6 +276,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                       if (value == 'reject') _reject(id);
                       if (value == 'execute') _execute(id);
                       if (value == 'manual_complete') _completeManual(id);
+                      if (value == 'cash_complete') _completeManual(id, cash: true);
                     },
                     itemBuilder: (_) => [
                       if (status == 'REQUESTED')
@@ -257,7 +289,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                           value: 'reject',
                           child: Text('Refuser'),
                         ),
-                      if (status == 'APPROVED' || status == 'FAILED' || status == 'PROCESSING')
+                      if (provider != 'CASH_ON_DELIVERY' && status == 'APPROVED')
                         const PopupMenuItem(
                           value: 'execute',
                           child: Text('Exécuter'),
@@ -269,6 +301,14 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                         const PopupMenuItem(
                           value: 'manual_complete',
                           child: Text('Confirmer remboursement manuel'),
+                        ),
+                      if (provider == 'CASH_ON_DELIVERY' &&
+                          (status == 'APPROVED' ||
+                              status == 'PROCESSING' ||
+                              status == 'FAILED'))
+                        const PopupMenuItem(
+                          value: 'cash_complete',
+                          child: Text('Remboursé en espèces ou Mobile Money'),
                         ),
                     ],
                   ),

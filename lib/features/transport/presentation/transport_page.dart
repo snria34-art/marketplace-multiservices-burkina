@@ -9,6 +9,7 @@ import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../transport_agents/presentation/bus_ticket_scan_page.dart' show busTicketQrPrefix;
 import '../../transport_agents/transport_agent_labels.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/date_text.dart';
 
 final transportRepositoryProvider = Provider<TransportRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -46,6 +47,18 @@ class _TransportPageState extends ConsumerState<TransportPage> {
   Future<void> _cancelBooking(String id) async {
     final repo = ref.read(transportAgentRepositoryProvider);
     if (repo == null) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Annuler cette réservation ?'),
+        content: const Text('Votre place sera libérée pour un autre voyageur.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Garder')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Annuler la réservation')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
     try {
       await repo.cancelBusBooking(id);
       if (!mounted) return;
@@ -180,6 +193,13 @@ class _TransportPageState extends ConsumerState<TransportPage> {
                 return const Center(child: CircularProgressIndicator());
               }
 
+              if (snapshot.hasError) {
+                return _LoadError(
+                  text: 'Impossible de charger les départs. ${friendlyError(snapshot.error)}',
+                  onRetry: () => setState(() => _tripsFuture = _loadTrips()),
+                );
+              }
+
               final trips =
                   snapshot.data ?? const <Map<String, dynamic>>[];
 
@@ -215,7 +235,7 @@ class _TransportPageState extends ConsumerState<TransportPage> {
                         '${departure['name']?.toString() ?? '?'} → ${arrival['name']?.toString() ?? '?'}',
                       ),
                       subtitle: Text(
-                        '${company['name']?.toString() ?? 'Compagnie'}\nDépart : ${trip['departure_at']?.toString() ?? ''}\nPrix : ${fcfaText(trip['price'])}',
+                        '${company['name']?.toString() ?? 'Compagnie'}\nDépart : ${frDateTime(trip['departure_at'])}\nPrix : ${fcfaText(trip['price'])}',
                       ),
                       trailing: FilledButton(
                         onPressed: () => _reserve(trip),
@@ -236,6 +256,15 @@ class _TransportPageState extends ConsumerState<TransportPage> {
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _bookingsFuture,
             builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return _LoadError(
+                  text: 'Impossible de charger vos réservations. ${friendlyError(snapshot.error)}',
+                  onRetry: () => setState(() => _bookingsFuture = _loadBookings()),
+                );
+              }
               final bookings = snapshot.data ?? const <Map<String, dynamic>>[];
               if (bookings.isEmpty) return const Text('Aucune réservation.');
               return Column(
@@ -245,7 +274,7 @@ class _TransportPageState extends ConsumerState<TransportPage> {
                       child: ListTile(
                         leading: const Icon(Icons.event_seat_outlined),
                         title: Text('${b['quantity']} place(s) • ${fcfaText(b['total_amount'])}'),
-                        subtitle: Text(transportStatusLabel(b['status']?.toString())),
+                        subtitle: Text(_bookingDetails(b)),
                         trailing: b['status'] == 'RESERVED'
                             ? TextButton(
                                 onPressed: () => _cancelBooking('${b['id']}'),
@@ -267,6 +296,15 @@ class _TransportPageState extends ConsumerState<TransportPage> {
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _ticketsFuture,
             builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return _LoadError(
+                  text: 'Impossible de charger vos billets. ${friendlyError(snapshot.error)}',
+                  onRetry: () => setState(() => _ticketsFuture = _loadTickets()),
+                );
+              }
               final tickets =
                   snapshot.data ?? const <Map<String, dynamic>>[];
 
@@ -295,6 +333,50 @@ class _TransportPageState extends ConsumerState<TransportPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+Map<String, dynamic> _asMap(Object? value) =>
+    value is Map ? Map<String, dynamic>.from(value) : const <String, dynamic>{};
+
+/// « Ouaga → Bobo · 19/12/2026 à 07 h 30 » puis l'état de la réservation.
+String _bookingDetails(Map<String, dynamic> booking) {
+  final trip = _asMap(booking['transport_trips']);
+  final route = _asMap(trip['transport_routes']);
+  final from = _asMap(route['departure'])['name']?.toString() ?? '';
+  final to = _asMap(route['arrival'])['name']?.toString() ?? '';
+  final company = _asMap(route['transport_companies'])['name']?.toString() ?? '';
+  final date = frDateTime(trip['departure_at']);
+  final lines = <String>[
+    if (from.isNotEmpty || to.isNotEmpty)
+      '${from.isEmpty ? '?' : from} → ${to.isEmpty ? '?' : to}',
+    if (company.isNotEmpty) company,
+    if (date.isNotEmpty) 'Départ : $date',
+    transportStatusLabel(booking['status']?.toString()),
+  ];
+  return lines.join('\n');
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.text, required this.onRetry});
+
+  final String text;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(text),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Réessayer'),
+        ),
+      ],
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 /// Emoji de secours quand le restaurant n'a pas mis de photo.
 String foodEmoji(String name) {
@@ -39,13 +40,8 @@ const optionPresets = <String, (String, int, int, List<String>)>{
 };
 
 /// Lit le prix saisi par le restaurant. null = champ vide ou invalide.
-num? parseOptionPrice(String text) {
-  final t = text.trim().replaceAll(' ', '').replaceAll('\u00a0', '');
-  if (t.isEmpty) return null;
-  final v = num.tryParse(t);
-  if (v == null || v < 0) return null;
-  return v;
-}
+/// Accepte « 0 » (inclus), « 2 500 », « 2.500 » ou « 500 F ».
+num? parseOptionPrice(String text) => parseFcfa(text, allowZero: true);
 
 /// Badge affiché au client : « 1 à 2 choix », « 1 choix », « Plusieurs choix »…
 String selectionBadge(String type, int min, int max) {

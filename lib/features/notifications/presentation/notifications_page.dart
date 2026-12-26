@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/navigation/app_navigation.dart' show notificationRoute;
 import '../../../core/providers/repository_providers.dart';
 import '../../messaging/presentation/inbox.dart';
 import '../../../core/widgets/app_back_button.dart';
@@ -155,8 +156,15 @@ class _NotificationsPageState
       await _markRead(item['id'].toString());
     }
     if (!mounted) return;
-    final route = notificationRouteFor(item);
-    if (route != null) context.push(route);
+    // Même choix que les notifications du téléphone : les types connus
+    // seulement de la notification du téléphone s'ouvrent aussi ici.
+    final data = item['data'] is Map
+        ? Map<String, dynamic>.from(item['data'] as Map)
+        : <String, dynamic>{};
+    final route = notificationRouteFor(item) ??
+        notificationRoute({...data, 'type': item['type']?.toString() ?? ''});
+    // « /notifications » : on y est déjà, rien à ouvrir.
+    if (route != '/notifications') context.push(route);
   }
 
   @override
@@ -362,6 +370,14 @@ List<Map<String, dynamic>> orderStepsInOrder(List<Map<String, dynamic>> items) {
 }
 
 /// Écran à ouvrir pour une notification (null = rester ici).
+const sellerOrderNotificationTypes = {
+  'order_cancelled_by_customer',
+  'order_cancelled_by_admin',
+  'order_auto_cancelled',
+  'order_confirm_reminder',
+  'package_return_closed',
+};
+
 String? notificationRouteFor(Map<String, dynamic> item) {
   final type = item['type']?.toString() ?? '';
   final data = item['data'] is Map
@@ -395,6 +411,8 @@ String? notificationRouteFor(Map<String, dynamic> item) {
   if (type == 'group_buy_seller_ready' || type == 'new_order') {
     return '/seller/orders';
   }
+  // Messages adressés à la boutique : commande annulée, rappel, retour clos.
+  if (sellerOrderNotificationTypes.contains(type)) return '/seller/orders';
   if (type == 'coupon_granted') return '/mes-coupons';
   if (type == 'referral_joined') return '/parrainage';
   if (type == 'low_stock') return '/seller/products';
@@ -442,6 +460,16 @@ String? notificationRouteFor(Map<String, dynamic> item) {
   if (type.startsWith('group_buy_')) return '/group-buy?onglet=mes';
   if (type.startsWith('market_agent_')) return '/agent-marche';
   if (type == 'market_list_update') return '/marche';
+  if (type == 'CATALOG_MODERATION') {
+    // Réponse d'un vendeur : pour l'équipe ; sinon, décision pour le vendeur.
+    final action = data['action']?.toString();
+    if (action == 'SELLER_RESPONSE') return '/admin/catalog-moderation';
+    if (action != null && action.isNotEmpty) return '/seller/moderation';
+  }
+  if (type == 'sample_request') return '/seller/echantillons';
+  if (type == 'sample_update') return '/mes-echantillons';
   if (orderId != null && orderId.isNotEmpty) return '/orders/$orderId';
+  // Suivi d'un colis sans numéro de commande : la liste des commandes.
+  if (type == 'delivery_update') return '/orders';
   return null;
 }

@@ -1,3 +1,5 @@
+import '../../core/format/error_text.dart';
+
 // Textes et règles simples de l'espace des agents de transport
 // (taxi, bus, fret, colis, location, mécanicien). Sans dépendance à Flutter
 // pour être testés facilement.
@@ -155,6 +157,8 @@ bool transportCanCancel(String kind, String? status) {
 }
 
 const _errors = <String, String>{
+  'handover_code_wrong': 'Code incorrect. Demandez à nouveau le code à 4 chiffres.',
+  'code_attempts_locked': 'Trop de codes faux : réessayez dans 30 minutes.',
   'agent_not_approved': 'Votre compte d’agent n’est pas encore validé.',
   'kind_invalid': 'Type d’agent inconnu.',
   'display_name_invalid': 'Nom invalide (2 à 120 caractères).',
@@ -191,7 +195,7 @@ String transportErrorMessage(Object error) {
   for (final e in _errors.entries) {
     if (text.contains(e.key)) return e.value;
   }
-  return 'Action impossible : $text';
+  return friendlyErrorWith('Action impossible', error);
 }
 
 /// Lien vers une carte (OpenStreetMap) pour une position.

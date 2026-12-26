@@ -8,6 +8,7 @@ import '../data/whatsapp_links.dart';
 import 'seller_marketing_pages.dart' show adStatusLabels, clickRate, formatFcfa, marketingError;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -468,9 +469,13 @@ class _AdminAdsPageState extends ConsumerState<AdminAdsPage> {
         ],
       ),
     );
-    final value = num.tryParse(ctrl.text.trim().replaceAll(' ', ''));
+    final value = parseFcfa(ctrl.text);
     ctrl.dispose();
-    if (ok != true || value == null) return;
+    if (ok != true) return;
+    if (value == null) {
+      if (mounted) _snack(context, 'Prix invalide. Indiquez un montant en FCFA, ex. 500.');
+      return;
+    }
     try {
       await client.rpc('admin_set_ad_price', params: {'p_daily_price': value});
       if (mounted) setState(() => _future = _load());

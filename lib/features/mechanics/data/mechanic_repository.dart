@@ -48,7 +48,7 @@ class MechanicRepository {
     final rows = await client
         .from('mechanic_quotes')
         .select(
-          'id,request_id,mechanic_id,amount,currency,diagnosis,status,expires_at,created_at,mechanics(display_name,phone)',
+          'id,request_id,mechanic_id,amount,currency,diagnosis,status,expires_at,created_at,mechanics(display_name)',
         )
         .order('created_at', ascending: false)
         .limit(50);

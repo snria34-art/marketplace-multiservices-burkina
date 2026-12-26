@@ -6,6 +6,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../domain/cart_line.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/theme/app_colors.dart';
 
 class CartPage extends ConsumerStatefulWidget {
   const CartPage({super.key});
@@ -149,6 +150,10 @@ class _CartPageState extends ConsumerState<CartPage> {
                     if (index == items.length) {
                       return ListTile(
                         title: const Text('Sous-total'),
+                        subtitle: const Text(
+                          'Prix actuels. Livraison, prix de gros et réductions : '
+                          'total exact à l’étape suivante.',
+                        ),
                         trailing: Text(
                           fcfaText(cartTotal(items)),
                           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -158,12 +163,16 @@ class _CartPageState extends ConsumerState<CartPage> {
 
                     if (index == items.length + 1) {
                       return FilledButton.icon(
-                        onPressed: () =>
-                            context.push('/checkout/${cart!['id']}'),
+                        onPressed: () async {
+                          await context.push('/checkout/${cart!['id']}');
+                          // Au retour (commande passée, refusée ou abandonnée),
+                          // on relit le panier actif : jamais l'ancien panier
+                          // déjà commandé.
+                          if (mounted) setState(() => _future = _load());
+                        },
                         icon: const Icon(Icons.lock_outline),
                         label: const Text('Choisir la livraison et payer'),
                       );
-                      // Les prix de gros éventuels sont appliqués au paiement.
                     }
 
                     final item =
@@ -197,6 +206,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                                         '${fcfaText(cartLineUnitPrice(item) * quantity)}'
                                     : fcfaText(cartLineUnitPrice(item)),
                                 style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (cartLinePriceUpdated(item))
+                              Text(
+                                'Prix mis à jour (avant : ${fcfaText(item['unit_price'])})',
+                                style: const TextStyle(fontSize: 12, color: AppColors.warning),
+                              ),
                             if (cartLineIsRestaurant(item))
                               TextButton.icon(
                                 style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),

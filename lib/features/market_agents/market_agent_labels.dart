@@ -1,3 +1,5 @@
+import '../../core/format/error_text.dart';
+
 // Textes et règles simples des courses au marché (client, agent d'achat,
 // livreur). Sans dépendance à Flutter pour être testés facilement.
 
@@ -161,6 +163,8 @@ String marketDateParam(DateTime d) {
 }
 
 const _errors = <String, String>{
+  'handover_code_wrong': 'Code incorrect. Demandez à nouveau le code à 4 chiffres.',
+  'code_attempts_locked': 'Trop de codes faux : réessayez dans 30 minutes.',
   'agent_not_approved': 'Votre compte d’agent d’achat n’est pas encore validé.',
   'courier_not_approved': 'Votre compte de livreur n’est pas encore validé.',
   'market_days_required': 'Choisissez au moins un jour de marché.',
@@ -197,5 +201,5 @@ String marketErrorMessage(Object error) {
   for (final e in _errors.entries) {
     if (text.contains(e.key)) return e.value;
   }
-  return 'Action impossible : $text';
+  return friendlyErrorWith('Action impossible', error);
 }

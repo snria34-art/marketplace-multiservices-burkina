@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,6 +12,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/input_parse.dart';
 import '../../../core/location/device_location_service.dart';
 import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/providers/repository_providers.dart';
@@ -449,7 +451,12 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           await repo.dropAtRelay(packageId);
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Colis déposé au point relais ${relay['name']}. Le client est prévenu.')),
+            SnackBar(
+              content: Text(
+                'Colis déposé au point relais ${relay['name']}, en attente de confirmation du relais. '
+                'Votre gain sera enregistré après sa confirmation.',
+              ),
+            ),
           );
         } else {
           // Le client montre son code QR (à usage unique) : le livreur le scanne.
@@ -494,34 +501,45 @@ class _CourierPageState extends ConsumerState<CourierPage> {
 
   Future<String?> _askCode(String title, int length) async {
     final controller = TextEditingController();
+    String? errorText;
     final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          maxLength: length,
-          decoration: InputDecoration(
-            labelText: 'Code à $length chiffres',
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (value.length == length && RegExp(r'^\d+$').hasMatch(value)) {
-                Navigator.pop(dialogContext, value);
-              }
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            maxLength: length,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) {
+              if (errorText != null) setLocal(() => errorText = null);
             },
-            child: const Text('Confirmer'),
+            decoration: InputDecoration(
+              labelText: 'Code à $length chiffres',
+              errorText: errorText,
+              border: const OutlineInputBorder(),
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = controller.text.replaceAll(RegExp(r'\D'), '');
+                if (value.length == length) {
+                  Navigator.pop(dialogContext, value);
+                } else {
+                  setLocal(() => errorText = 'Le code doit avoir $length chiffres.');
+                }
+              },
+              child: const Text('Confirmer'),
+            ),
+          ],
+        ),
       ),
     );
     controller.dispose();
@@ -562,7 +580,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
 
   Future<void> _reportIssue(Map<String, dynamic> item) async {
     final packageId = item['package_id']?.toString();
-    if (packageId == null) return;
+    if (packageId == null || _busy) return;
     String reason = 'CUSTOMER_ABSENT';
     final note = TextEditingController();
     final send = await showDialog<bool>(
@@ -614,7 +632,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
     );
     final text = note.text.trim();
     note.dispose();
-    if (send != true || !mounted) return;
+    if (send != true || !mounted || _busy) return;
+    setState(() => _busy = true);
     try {
       await ref.read(supabaseProvider)?.rpc('courier_report_delivery_issue', params: {
         'p_package_id': packageId,
@@ -625,11 +644,14 @@ class _CourierPageState extends ConsumerState<CourierPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Problème signalé au client et à l’équipe.')),
       );
+      setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(deliveryIssueError(error))),
       );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -1251,33 +1273,58 @@ class _CourierProfileCardState extends ConsumerState<_CourierProfileCard> {
   Future<void> _editContact(Map<String, dynamic> data) async {
     final zone = TextEditingController(text: data['zone']?.toString() ?? '');
     final phone = TextEditingController(text: data['phone']?.toString() ?? '');
+    String? zoneError;
+    String? phoneError;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('Ma zone et mon téléphone'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: zone,
-              maxLength: 120,
-              decoration: const InputDecoration(labelText: 'Zone (ville, secteur ou quartier)'),
-            ),
-            TextField(
-              controller: phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Téléphone'),
+      builder: (d) => StatefulBuilder(
+        builder: (d, setLocal) => AlertDialog(
+          title: const Text('Ma zone et mon téléphone'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: zone,
+                maxLength: 120,
+                decoration: InputDecoration(
+                  labelText: 'Zone (ville, secteur ou quartier)',
+                  errorText: zoneError,
+                ),
+              ),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: 'Téléphone',
+                  helperText: phoneHelpText,
+                  errorText: phoneError,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            FilledButton(
+              onPressed: () {
+                final zoneOk = zone.text.trim().length >= 2;
+                final phoneOk = normalizeBurkinaPhone(phone.text) != null;
+                if (zoneOk && phoneOk) {
+                  Navigator.pop(d, true);
+                } else {
+                  setLocal(() {
+                    zoneError = zoneOk ? null : 'Indiquez votre zone (2 caractères au moins).';
+                    phoneError = phoneOk ? null : phoneHelpText;
+                  });
+                }
+              },
+              child: const Text('Enregistrer'),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
-        ],
       ),
     );
     final z = zone.text.trim();
-    final p = phone.text.trim();
+    final p = normalizeBurkinaPhone(phone.text) ?? phone.text.trim();
     zone.dispose();
     phone.dispose();
     if (ok != true || !mounted) return;
@@ -1290,6 +1337,7 @@ class _CourierProfileCardState extends ConsumerState<_CourierProfileCard> {
         : 'ORANGE_MONEY';
     final phone = TextEditingController(
         text: data['payout_phone']?.toString() ?? data['phone']?.toString() ?? '');
+    String? phoneError;
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
@@ -1310,7 +1358,11 @@ class _CourierProfileCardState extends ConsumerState<_CourierProfileCard> {
               TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Numéro du compte'),
+                decoration: InputDecoration(
+                  labelText: 'Numéro du compte',
+                  helperText: phoneHelpText,
+                  errorText: phoneError,
+                ),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -1321,12 +1373,21 @@ class _CourierProfileCardState extends ConsumerState<_CourierProfileCard> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+            FilledButton(
+              onPressed: () {
+                if (normalizeBurkinaPhone(phone.text) != null) {
+                  Navigator.pop(d, true);
+                } else {
+                  setLocal(() => phoneError = phoneHelpText);
+                }
+              },
+              child: const Text('Enregistrer'),
+            ),
           ],
         ),
       ),
     );
-    final p = phone.text.trim();
+    final p = normalizeBurkinaPhone(phone.text) ?? phone.text.trim();
     phone.dispose();
     if (ok != true || !mounted) return;
     await _save((repo) => repo.setPayout(provider: provider, phone: p), 'Numéro Mobile Money enregistré.');

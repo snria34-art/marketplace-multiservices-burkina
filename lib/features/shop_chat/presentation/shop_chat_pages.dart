@@ -9,6 +9,7 @@ import '../../../core/security/security_messages.dart';
 import '../../ai/presentation/ai_pages.dart' show callAssistant, aiErrorMessage;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 import '../../catalog/presentation/widgets/product_grid.dart' show ProductThumb;
 
 /// Questions rapides proposées au client (comme les boutons de Pinduoduo) :
@@ -51,7 +52,7 @@ String _chatError(Object e) {
   if (t.contains('agent_day_not_open')) return 'Ouvrez d’abord votre journée.';
   final security = securityErrorMessage(e);
   if (security != null) return security;
-  return 'Erreur : $t';
+  return friendlyError(e);
 }
 
 /// Écrire à une boutique depuis une fiche produit ; ouvre la discussion.

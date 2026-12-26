@@ -12,6 +12,14 @@ String cancelReasonText(String? reason) {
           'Les articles ont été remis en vente. Vous pouvez recommander.';
     case 'CUSTOMER':
       return 'Vous avez annulé cette commande avant le paiement.';
+    case 'CUSTOMER_COD':
+      return 'Vous avez annulé cette commande avant la livraison. Vous n’avez rien à payer.';
+    case 'SHOP_NO_ANSWER':
+      return 'Commande annulée automatiquement : la boutique ne l’a pas confirmée à temps. '
+          'Si vous aviez payé en ligne, vous êtes remboursé(e).';
+    case 'SUPPORT':
+      return 'Commande annulée par le service client. '
+          'Si vous aviez payé en ligne, vous êtes remboursé(e).';
     default:
       return 'Cette commande a été annulée.';
   }

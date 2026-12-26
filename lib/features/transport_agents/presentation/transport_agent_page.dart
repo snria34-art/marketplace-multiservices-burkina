@@ -11,6 +11,7 @@ import '../data/transport_agent_repository.dart';
 import '../transport_agent_labels.dart';
 import 'bus_ticket_scan_page.dart';
 import '../../../core/format/error_text.dart';
+import '../../common/presentation/handover_code.dart';
 
 /// Espace des agents de transport : un onglet par compte validé
 /// (taxi, bus, fret, colis, location, mécanicien).
@@ -342,6 +343,19 @@ class _AgentKindTabState extends ConsumerState<_AgentKindTab> {
     );
   }
 
+  /// Colis livré : le destinataire donne le code à 4 chiffres reçu de l'expéditeur.
+  Future<void> _deliverParcel(Map<String, dynamic> job) async {
+    final repo = ref.read(transportAgentRepositoryProvider);
+    if (repo == null) return;
+    final code = await askHandoverCode(context, from: 'du destinataire');
+    if (code == null || !mounted) return;
+    if (!isHandoverCode(code)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(handoverCodeFormatError)));
+      return;
+    }
+    await _run(() => repo.deliverParcel('${job['id']}', code), 'Service terminé.');
+  }
+
   Widget _jobCard(Map<String, dynamic> job) {
     final repo = ref.read(transportAgentRepositoryProvider);
     final status = '${job['status']}';
@@ -364,6 +378,11 @@ class _AgentKindTabState extends ConsumerState<_AgentKindTab> {
             if (job['customer_name'] != null) Text('Client : ${job['customer_name']}'),
             if (job['recipient_name'] != null) Text('Destinataire : ${job['recipient_name']}'),
             if (job['description'] != null) Text('${job['description']}', style: const TextStyle(fontSize: 12)),
+            if (_kind == 'PARCEL' && (status == 'PICKED_UP' || status == 'IN_TRANSIT'))
+              const Text(
+                'À la remise, demandez au destinataire le code à 4 chiffres (donné par l’expéditeur).',
+                style: TextStyle(fontSize: 12),
+              ),
             Wrap(
               spacing: 8,
               children: [
@@ -396,7 +415,9 @@ class _AgentKindTabState extends ConsumerState<_AgentKindTab> {
                       : FilledButton(
                           onPressed: _busy || repo == null
                               ? null
-                              : () => _run(
+                              : (_kind == 'PARCEL' && next == 'DELIVERED')
+                                  ? () => _deliverParcel(job)
+                                  : () => _run(
                                     () => repo.updateJob(_kind, '${job['id']}', next),
                                     const {'COMPLETED', 'DELIVERED'}.contains(next)
                                         ? 'Service terminé.'

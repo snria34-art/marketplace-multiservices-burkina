@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/format/error_text.dart';
 
 /// Mouvement de stock (propriétaire, gérant, préparateur) + historique + seuil
 /// d'alerte. Renvoie true si le stock a changé.
@@ -112,7 +113,7 @@ class _StockSheetState extends ConsumerState<_StockSheet> {
     for (final e in map.entries) {
       if (t.contains(e.key)) return e.value;
     }
-    return 'Erreur : $t';
+    return friendlyError(e);
   }
 
   Future<void> _save() async {

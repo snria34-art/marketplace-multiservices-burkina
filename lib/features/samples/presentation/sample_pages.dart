@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../seller/presentation/seller_products_page.dart' show sellerProductsRepositoryProvider;
+import '../../../core/format/input_parse.dart';
 
 const sampleStatusLabels = <String, String>{
   'REQUESTED': 'En attente du vendeur',
@@ -31,6 +32,18 @@ List<Map<String, dynamic>> _maps(dynamic r) =>
 void _say(BuildContext c, String t) {
   if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(t)));
 }
+
+/// Liste non chargée : message clair et bouton pour réessayer.
+Widget _loadError(Object? error, VoidCallback onRetry) => Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(sampleErrorLabel(error ?? ''), textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: onRetry, child: const Text('Réessayer')),
+        ]),
+      ),
+    );
 
 /// Bouton « Demander un échantillon » sur la fiche produit (invisible si non proposé).
 class SampleRequestCard extends ConsumerStatefulWidget {
@@ -143,6 +156,9 @@ class _MySamplesPageState extends ConsumerState<MySamplesPage> {
           if (snap.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
+          if (snap.hasError) {
+            return _loadError(snap.error, () => setState(() => _future = _load()));
+          }
           final list = snap.data ?? const [];
           if (list.isEmpty) return const Center(child: Text('Aucune demande d’échantillon.'));
           return ListView(padding: const EdgeInsets.all(12), children: [
@@ -234,11 +250,20 @@ class _SellerSamplesPageState extends ConsumerState<SellerSamplesPage> {
         ),
       ),
     );
-    if (go != true || chosen == null || !mounted) return;
+    if (go != true || !mounted) return;
+    if (chosen == null) {
+      _say(context, 'Choisissez un article.');
+      return;
+    }
+    final samplePrice = parseFcfa(price.text, allowZero: true);
+    if (samplePrice == null) {
+      _say(context, 'Prix invalide. Indiquez un montant en FCFA, ex. 500 (0 si gratuit).');
+      return;
+    }
     try {
       await ref.read(supabaseProvider)!.rpc('seller_set_sample', params: {
         'p_product_id': chosen,
-        'p_price': num.tryParse(price.text.trim()),
+        'p_price': samplePrice,
         'p_active': true,
       });
       _say(context, 'Échantillon proposé.');
@@ -261,6 +286,9 @@ class _SellerSamplesPageState extends ConsumerState<SellerSamplesPage> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            return _loadError(snap.error, () => setState(() => _future = _load()));
           }
           final list = snap.data ?? const [];
           if (list.isEmpty) return const Center(child: Text('Aucune demande pour le moment.'));

@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
 
 /// Message clair pour les erreurs des écrans de point relais.
@@ -9,7 +11,12 @@ String relayErrorLabel(Object error) {
   const known = {
     'not_relay_operator': 'Ce compte n’est pas responsable d’un point relais.',
     'relay_hand_over_not_allowed': 'Ce colis n’est pas prêt à être remis ici.',
+    'relay_confirm_not_allowed': 'Ce colis n’attend plus de confirmation. Actualisez la page.',
+    'relay_refuse_not_allowed': 'Ce colis n’attend plus de confirmation. Actualisez la page.',
     'delivery_code_invalid': 'Le code doit avoir 6 chiffres.',
+    'delivery_qr_expired': 'Le code a expiré. Demandez au client d’afficher un nouveau code.',
+    'delivery_already_done': 'Ce colis a déjà été remis : ce code a déjà servi.',
+    'code_attempts_locked': 'Trop d’essais faux : ce code est bloqué 30 minutes.',
     'owner_only': 'Réservé au propriétaire.',
     'name_required': 'Donnez un nom au point relais.',
     'pickup_point_not_found': 'Point relais introuvable.',
@@ -21,10 +28,12 @@ String relayErrorLabel(Object error) {
 }
 
 /// Où en est un colis du point de vue du relais : 'ready' (à remettre),
+/// 'to_confirm' (déposé par le livreur, réception à confirmer),
 /// 'incoming' (en route vers le relais) ou 'done' (remis).
 String relayPackageGroup(Map<String, dynamic> p) {
   if (p['collected_at'] != null) return 'done';
   if (p['received_at'] != null) return 'ready';
+  if (p['dropped_at'] != null) return 'to_confirm';
   return 'incoming';
 }
 
@@ -76,23 +85,42 @@ class _RelayOperatorPageState extends ConsumerState<RelayOperatorPage> {
 
   Future<void> _handOver(Map<String, dynamic> p) async {
     final controller = TextEditingController();
+    String? errorText;
     final code = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Remettre ${p['order_ref']}'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          decoration: const InputDecoration(
-            labelText: 'Code de livraison du client (6 chiffres)',
-            border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('Remettre ${p['order_ref']}'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) {
+              if (errorText != null) setLocal(() => errorText = null);
+            },
+            decoration: InputDecoration(
+              labelText: 'Code de livraison du client (6 chiffres)',
+              errorText: errorText,
+              border: const OutlineInputBorder(),
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+            FilledButton(
+              onPressed: () {
+                final value = controller.text.replaceAll(RegExp(r'\D'), '');
+                if (value.length == 6) {
+                  Navigator.pop(ctx, value);
+                } else {
+                  setLocal(() => errorText = 'Le code doit avoir 6 chiffres.');
+                }
+              },
+              child: const Text('Valider'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Valider')),
-        ],
       ),
     );
     controller.dispose();
@@ -116,11 +144,81 @@ class _RelayOperatorPageState extends ConsumerState<RelayOperatorPage> {
     }
   }
 
+  /// Le relais confirme avoir reçu le colis du livreur : le client est prévenu.
+  Future<void> _confirm(Map<String, dynamic> p) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Confirmer la réception de ${p['order_ref']} ?'),
+        content: const Text('Vérifiez que le colis est bien là et en bon état.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Retour')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmer')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await _call('relay_confirm_received', {'p_package_id': p['id']}, 'Réception confirmée. Le client est prévenu.');
+  }
+
+  /// Le relais refuse le colis : il retourne au livreur, l'équipe est prévenue.
+  Future<void> _refuse(Map<String, dynamic> p) async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Refuser ${p['order_ref']} ?'),
+        content: TextField(
+          controller: controller,
+          maxLength: 300,
+          decoration: const InputDecoration(
+            labelText: 'Motif (colis abîmé, absent…)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Retour')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Refuser')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || !mounted) return;
+    await _call(
+      'relay_refuse_package',
+      {'p_package_id': p['id'], 'p_reason': reason.isEmpty ? null : reason},
+      'Colis refusé. Le livreur et l’équipe sont prévenus.',
+    );
+  }
+
+  Future<void> _call(String fn, Map<String, dynamic> params, String ok) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      await client.rpc(fn, params: params);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
+      _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(relayErrorLabel(e))));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final toConfirm = [for (final p in _packages) if (relayPackageGroup(p) == 'to_confirm') p];
     final ready = [for (final p in _packages) if (relayPackageGroup(p) == 'ready') p];
     final incoming = [for (final p in _packages) if (relayPackageGroup(p) == 'incoming') p];
     final done = [for (final p in _packages) if (relayPackageGroup(p) == 'done') p];
+    String subtitle(Map<String, dynamic> p) {
+      final cash = num.tryParse('${p['cash_to_collect']}') ?? 0;
+      return [
+        if ('${p['shop'] ?? ''}'.isNotEmpty) '${p['shop']}',
+        if (cash > 0 && p['collected_at'] == null) 'À encaisser : ${fcfaText(cash)}',
+      ].join(' · ');
+    }
     Widget section(String title, List<Map<String, dynamic>> list, {bool action = false}) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -134,7 +232,7 @@ class _RelayOperatorPageState extends ConsumerState<RelayOperatorPage> {
               ListTile(
                 leading: const Icon(Icons.inventory_2_outlined),
                 title: Text('${p['order_ref']}'),
-                subtitle: Text('${p['shop'] ?? ''}'),
+                subtitle: Text(subtitle(p)),
                 trailing: action
                     ? FilledButton(onPressed: () => _handOver(p), child: const Text('Remettre'))
                     : null,
@@ -151,6 +249,38 @@ class _RelayOperatorPageState extends ConsumerState<RelayOperatorPage> {
                   onRefresh: _load,
                   child: ListView(
                     children: [
+                      if (toConfirm.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                          child: Text('Déposés par le livreur : à confirmer (${toConfirm.length})',
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                        ),
+                        for (final p in toConfirm)
+                          Card(
+                            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('${p['order_ref']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  if (subtitle(p).isNotEmpty) Text(subtitle(p)),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    children: [
+                                      FilledButton(
+                                        onPressed: () => _confirm(p),
+                                        child: const Text('Confirmer la réception'),
+                                      ),
+                                      OutlinedButton(onPressed: () => _refuse(p), child: const Text('Refuser')),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
                       section('À remettre aux clients', ready, action: true),
                       section('En route vers le relais', incoming),
                       section('Remis ces 7 derniers jours', done),

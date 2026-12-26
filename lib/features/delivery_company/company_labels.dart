@@ -50,6 +50,8 @@ String companyFeeLabel(Object? fee) {
 String companyError(Object error) {
   final text = error.toString();
   const known = {
+    'handover_code_wrong': 'Code incorrect. Demandez à nouveau le code à 4 chiffres.',
+    'code_attempts_locked': 'Trop de codes faux : réessayez dans 30 minutes.',
     'company_not_approved': 'Votre entreprise n’est pas encore validée.',
     'company_already_registered': 'Vous avez déjà une entreprise.',
     'courier_code_invalid': 'Le code livreur doit avoir 8 caractères.',

@@ -24,6 +24,9 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
   late Future<List<Map<String, dynamic>>> _quotesFuture;
   late Future<bool> _isMechanicFuture;
 
+  /// Dernière demande tapée et pas encore envoyée (gardée si l'envoi échoue).
+  Map<String, String>? _requestDraft;
+
   @override
   void initState() {
     super.initState();
@@ -41,12 +44,10 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
     final client = ref.read(supabaseProvider);
     final user = client?.auth.currentUser;
     if (client == null || user == null) return false;
-    final rows = await client
-        .from('mechanics')
-        .select('id,display_name,active,verification_status')
-        .eq('user_id', user.id)
-        .limit(1);
-    return (rows as List).isNotEmpty;
+    // Lecture par une fonction du serveur : le mécanicien voit sa fiche même
+    // tant qu'elle n'est pas encore validée.
+    final row = await client.rpc('my_mechanic_profile');
+    return row is Map && row['id'] != null;
   }
 
   Future<void> _manageAvailability() async {
@@ -190,10 +191,12 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
   Future<void> _request() async {
     final result = await showDialog<Map<String, String>>(
       context: context,
-      builder: (_) => const _MechanicRequestDialog(),
+      builder: (_) => _MechanicRequestDialog(initial: _requestDraft),
     );
 
     if (!mounted || result == null) return;
+    // Gardée tant que la demande n'est pas partie (GPS refusé, réseau...).
+    _requestDraft = result;
 
     try {
       final pos = await DeviceLocationService.current();
@@ -211,12 +214,15 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
 
       if (!mounted) return;
 
+      _requestDraft = null;
       setState(() => _quotesFuture = _loadQuotes());
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Demande envoyée. Référence : $id',
+            id.isEmpty
+                ? 'Demande envoyée.'
+                : 'Demande envoyée. Les devis des mécaniciens apparaîtront ci-dessous.',
           ),
         ),
       );
@@ -225,7 +231,8 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Impossible d’envoyer la demande. ${friendlyError(error)}',
+            'Impossible d’envoyer la demande. ${friendlyError(error)} '
+            'Votre texte est gardé pour le prochain essai.',
           ),
         ),
       );
@@ -391,7 +398,10 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
 }
 
 class _MechanicRequestDialog extends StatefulWidget {
-  const _MechanicRequestDialog();
+  const _MechanicRequestDialog({this.initial});
+
+  /// Réponses déjà tapées lors d'un essai précédent.
+  final Map<String, String>? initial;
 
   @override
   State<_MechanicRequestDialog> createState() =>
@@ -399,9 +409,12 @@ class _MechanicRequestDialog extends StatefulWidget {
 }
 
 class _MechanicRequestDialogState extends State<_MechanicRequestDialog> {
-  String _vehicle = 'CAR';
-  final _problem = TextEditingController();
-  final _description = TextEditingController();
+  late String _vehicle = widget.initial?['vehicle_type'] ?? 'CAR';
+  late final _problem =
+      TextEditingController(text: widget.initial?['problem_type'] ?? '');
+  late final _description =
+      TextEditingController(text: widget.initial?['description'] ?? '');
+  String? _problemError;
 
   @override
   void dispose() {
@@ -437,9 +450,13 @@ class _MechanicRequestDialogState extends State<_MechanicRequestDialog> {
           ),
           TextField(
             controller: _problem,
-            decoration: const InputDecoration(
+            onChanged: (_) {
+              if (_problemError != null) setState(() => _problemError = null);
+            },
+            decoration: InputDecoration(
               labelText: 'Problème',
               hintText: 'Pneu crevé, plus d’essence…',
+              errorText: _problemError,
             ),
           ),
           TextField(
@@ -458,7 +475,10 @@ class _MechanicRequestDialogState extends State<_MechanicRequestDialog> {
         ),
         FilledButton(
           onPressed: () {
-            if (_problem.text.trim().isEmpty) return;
+            if (_problem.text.trim().isEmpty) {
+              setState(() => _problemError = 'Dites quel est le problème.');
+              return;
+            }
             Navigator.pop(
               context,
               {

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../seller/data/seller_products_repository.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 String formatFcfa(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -32,7 +33,7 @@ String marketingError(Object e) {
   for (final x in _errors.entries) {
     if (t.contains(x.key)) return x.value;
   }
-  return 'Erreur : $t';
+  return friendlyError(e);
 }
 
 const adStatusLabels = {

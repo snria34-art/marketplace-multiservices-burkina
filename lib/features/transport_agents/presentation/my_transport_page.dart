@@ -6,6 +6,7 @@ import '../../../core/format/fcfa_text.dart';
 import '../data/transport_agent_repository.dart';
 import '../transport_agent_labels.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../common/presentation/handover_code.dart';
 
 /// Côté client : mes courses de taxi, mon fret, mes colis et mes locations,
 /// avec l'agent, sa position, les devis, l'annulation et la note.
@@ -78,6 +79,13 @@ class _MyTransportPageState extends ConsumerState<MyTransportPage> {
                 if (agent['plate_number'] != null) '${agent['plate_number']}',
                 if ((int.tryParse('${rating?['count']}') ?? 0) > 0) '${rating!['average']}/5',
               ].join(' • ')),
+            if (kind == 'PARCEL' && const {'READY', 'PICKED_UP', 'IN_TRANSIT'}.contains(status))
+              HandoverCodeTile(
+                key: ValueKey('handover-${item['id']}'),
+                type: 'PARCEL',
+                id: '${item['id']}',
+                hint: 'Donnez ce code au destinataire : le transporteur le lui demandera à la remise du colis.',
+              ),
             if (map != null)
               Text('Position vue à ${_timeText(item['agent_location'] is Map ? (item['agent_location'] as Map)['recorded_at'] : null)}',
                   style: const TextStyle(fontSize: 12)),

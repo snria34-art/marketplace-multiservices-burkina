@@ -1,3 +1,5 @@
+import '../../../core/format/input_parse.dart';
+export '../../../core/format/input_parse.dart' show normalizeBurkinaPhone;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../legal/legal_texts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -340,15 +342,6 @@ class _SignInPageState extends ConsumerState<SignInPage> {
 /// Inscription avec un e-mail déjà enregistré : Supabase répond « succès »
 /// mais sans aucune identité attachée.
 bool isRepeatedSignUp(int? identitiesCount) => identitiesCount == 0;
-
-/// « 70 12 34 56 », « 0022670123456 », « +226 70123456 » → « +22670123456 ».
-String? normalizeBurkinaPhone(String raw) {
-  var d = raw.replaceAll(RegExp(r'\D'), '');
-  if (d.startsWith('00')) d = d.substring(2);
-  if (d.length == 8) d = '226$d';
-  if (!RegExp(r'^226\d{8}$').hasMatch(d)) return null;
-  return '+$d';
-}
 
 String phoneAuthError(String error) {
   final e = error.toLowerCase();

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 class SellerPromotionsPage extends ConsumerStatefulWidget {
   const SellerPromotionsPage({super.key});
@@ -94,7 +95,7 @@ class _SellerPromotionsPageState
     if (client == null) return;
 
     try {
-      final id = await client.rpc(
+      await client.rpc(
         'create_seller_promotion',
         params: {
           'p_shop_id': shopId,
@@ -106,7 +107,7 @@ class _SellerPromotionsPageState
         },
       );
       if (!mounted) return;
-      _show('Promotion créée : $id');
+      _show('Promotion créée.');
       setState(() => _future = _load());
     } catch (error) {
       _show('Promotion refusée. ${friendlyError(error)}');
@@ -231,6 +232,7 @@ class _PromotionDialogState extends State<_PromotionDialog> {
   final name = TextEditingController();
   final value = TextEditingController();
   String type = 'PERCENT';
+  String? error;
 
   @override
   void dispose() {
@@ -270,6 +272,14 @@ class _PromotionDialogState extends State<_PromotionDialog> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(labelText: 'Valeur'),
           ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
         ],
       ),
       actions: [
@@ -279,9 +289,23 @@ class _PromotionDialogState extends State<_PromotionDialog> {
         ),
         FilledButton(
           onPressed: () async {
-            final parsed = num.tryParse(value.text.trim());
+            final parsed = type == 'PERCENT'
+                ? num.tryParse(value.text.trim().replaceAll(',', '.'))
+                : parseFcfa(value.text);
             final title = name.text.trim();
-            if (title.length < 2 || parsed == null) return;
+            String? problem;
+            if (title.length < 2) {
+              problem = 'Le nom doit contenir au moins 2 caractères.';
+            } else if (parsed == null || parsed <= 0) {
+              problem = type == 'PERCENT'
+                  ? 'Valeur invalide. Indiquez un pourcentage, ex. 10.'
+                  : 'Valeur invalide. Indiquez un montant en FCFA, ex. 1 000.';
+            }
+            if (problem != null) {
+              setState(() => error = problem);
+              return;
+            }
+            setState(() => error = null);
 
             final range = await showDateRangePicker(
               context: context,
@@ -299,7 +323,7 @@ class _PromotionDialogState extends State<_PromotionDialog> {
               _PromotionForm(
                 name: title,
                 type: type,
-                value: parsed,
+                value: parsed!,
                 startsAt: DateTime(
                   range.start.year,
                   range.start.month,

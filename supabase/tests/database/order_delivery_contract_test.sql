@@ -45,8 +45,10 @@ select ok(
 
 select ok(
   position('CANCELLED_BY_SELLER' in pg_get_functiondef('public.transition_order_group_status(uuid,public.order_status,text)'::regprocedure)) > 0
-  and position('v_parent_status := ''PARTIALLY_FULFILLED''' in pg_get_functiondef('public.transition_order_group_status(uuid,public.order_status,text)'::regprocedure)) > 0
-  and position('v_parent_status := ''CANCELLED''' in pg_get_functiondef('public.transition_order_group_status(uuid,public.order_status,text)'::regprocedure)) > 0,
+  and position('private.order_status_after_group_cancel' in pg_get_functiondef('public.transition_order_group_status(uuid,public.order_status,text)'::regprocedure)) > 0
+  and position('PARTIALLY_FULFILLED' in pg_get_functiondef('private.order_status_after_group_cancel(uuid)'::regprocedure)) > 0
+  and position('''CANCELLED''' in pg_get_functiondef('private.order_status_after_group_cancel(uuid)'::regprocedure)) > 0
+  and position('''DELIVERED''' in pg_get_functiondef('private.order_status_after_group_cancel(uuid)'::regprocedure)) > 0,
   'seller group cancellation records assignment events and synchronizes the parent order status'
 );
 

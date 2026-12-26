@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../geo/geo_picker.dart';
 import '../../geo/geo_repository.dart';
@@ -117,6 +119,10 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
     final phone = TextEditingController(text: row['phone']?.toString() ?? '');
     final line = TextEditingController(text: row['address_line']?.toString() ?? '');
     String? error;
+    String? phoneError;
+    var saving = false;
+    // Enregistré depuis la fenêtre : en cas d'échec elle reste ouverte avec
+    // ce qui a été tapé.
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
@@ -128,7 +134,11 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
               children: [
                 TextField(controller: label, decoration: const InputDecoration(labelText: 'Nom (Maison, Bureau…)')),
                 TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du destinataire')),
-                TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Téléphone')),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(labelText: 'Téléphone', errorText: phoneError),
+                ),
                 TextField(controller: line, decoration: const InputDecoration(labelText: 'Adresse précise (rue, repère)')),
                 if (error != null)
                   Padding(
@@ -139,42 +149,66 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(d, false),
+              child: const Text('Annuler'),
+            ),
             FilledButton(
-              onPressed: () {
-                if (name.text.trim().length < 2 || line.text.trim().isEmpty) {
-                  setD(() => error = 'Destinataire et adresse sont obligatoires.');
-                  return;
-                }
-                Navigator.pop(d, true);
-              },
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final cleanPhone = normalizeBurkinaPhone(phone.text);
+                      final missing =
+                          name.text.trim().length < 2 || line.text.trim().isEmpty;
+                      if (missing || cleanPhone == null) {
+                        setD(() {
+                          phoneError = cleanPhone == null ? phoneHelpText : null;
+                          error = missing
+                              ? 'Destinataire, téléphone et adresse sont obligatoires.'
+                              : null;
+                        });
+                        return;
+                      }
+                      setD(() {
+                        saving = true;
+                        error = null;
+                        phoneError = null;
+                      });
+                      try {
+                        final saved = await ref
+                            .read(supabaseProvider)!
+                            .from('delivery_addresses')
+                            .update({
+                              'label': label.text.trim().isEmpty ? null : label.text.trim(),
+                              'recipient_name': name.text.trim(),
+                              'phone': cleanPhone,
+                              'address_line': line.text.trim(),
+                            })
+                            .eq('id', row['id'])
+                            .select('id');
+                        if (saved.isEmpty) {
+                          throw StateError('Reconnectez-vous puis réessayez.');
+                        }
+                        if (d.mounted) Navigator.pop(d, true);
+                      } catch (e) {
+                        if (!d.mounted) return;
+                        setD(() {
+                          saving = false;
+                          error = 'Modification impossible. ${friendlyError(e)}';
+                        });
+                      }
+                    },
               child: const Text('Enregistrer'),
             ),
           ],
         ),
       ),
     );
-    final values = {
-      'label': label.text.trim().isEmpty ? null : label.text.trim(),
-      'recipient_name': name.text.trim(),
-      'phone': phone.text.trim().isEmpty ? null : phone.text.trim(),
-      'address_line': line.text.trim(),
-    };
     for (final c in [label, name, phone, line]) {
       c.dispose();
     }
     if (ok != true || !mounted) return;
-    try {
-      final saved = await ref
-          .read(supabaseProvider)!
-          .from('delivery_addresses')
-          .update(values)
-          .eq('id', row['id'])
-          .select('id');
-      _say(saved.isEmpty ? 'Adresse non modifiée. Réessayez.' : 'Adresse modifiée.');
-    } catch (_) {
-      _say('Modification impossible. Réessayez.');
-    }
+    _say('Adresse modifiée.');
     _reload();
   }
 
@@ -187,6 +221,10 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
     final quartier = TextEditingController();
     GeoSelection? geo;
     String? error;
+    String? phoneError;
+    var saving = false;
+    // Enregistré depuis la fenêtre : en cas d'échec elle reste ouverte avec
+    // ce qui a été tapé.
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
@@ -198,7 +236,11 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
               children: [
                 TextField(controller: label, decoration: const InputDecoration(labelText: 'Nom (Maison, Bureau…)')),
                 TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du destinataire')),
-                TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Téléphone')),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(labelText: 'Téléphone', errorText: phoneError),
+                ),
                 TextField(controller: line, decoration: const InputDecoration(labelText: 'Adresse précise (rue, repère)')),
                 GeoPicker(onChanged: (v) => setD(() => geo = v)),
                 if (geo == null)
@@ -220,44 +262,66 @@ class _AddressesPageState extends ConsumerState<AddressesPage> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(d, false),
+              child: const Text('Annuler'),
+            ),
             FilledButton(
-              onPressed: () {
-                if (name.text.trim().length < 2 ||
-                    line.text.trim().isEmpty ||
-                    (geo == null && city.text.trim().isEmpty)) {
-                  setD(() => error = 'Destinataire, adresse et ville sont obligatoires.');
-                  return;
-                }
-                Navigator.pop(d, true);
-              },
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final cleanPhone = normalizeBurkinaPhone(phone.text);
+                      final missing = name.text.trim().length < 2 ||
+                          line.text.trim().isEmpty ||
+                          (geo == null && city.text.trim().isEmpty);
+                      if (missing || cleanPhone == null) {
+                        setD(() {
+                          phoneError = cleanPhone == null ? phoneHelpText : null;
+                          error = missing
+                              ? 'Destinataire, téléphone, adresse et ville sont obligatoires.'
+                              : null;
+                        });
+                        return;
+                      }
+                      final repo = ref.read(checkoutRepositoryProvider);
+                      if (repo == null) return;
+                      setD(() {
+                        saving = true;
+                        error = null;
+                        phoneError = null;
+                      });
+                      try {
+                        await repo.createAddress(
+                          label: label.text.trim().isEmpty ? null : label.text.trim(),
+                          recipientName: name.text.trim(),
+                          phone: cleanPhone,
+                          addressLine: line.text.trim(),
+                          city: geo?.commune.name ?? city.text.trim(),
+                          region: geo?.region.name,
+                          province: geo?.province.name,
+                          sector: geo?.sector?.name ??
+                              (quartier.text.trim().isEmpty ? null : quartier.text.trim()),
+                        );
+                        if (d.mounted) Navigator.pop(d, true);
+                      } catch (e) {
+                        if (!d.mounted) return;
+                        setD(() {
+                          saving = false;
+                          error = 'Ajout impossible. ${friendlyError(e)}';
+                        });
+                      }
+                    },
               child: const Text('Enregistrer'),
             ),
           ],
         ),
       ),
     );
-    final values = [label.text, name.text, phone.text, line.text, city.text, quartier.text];
     for (final c in [label, name, phone, line, city, quartier]) {
       c.dispose();
     }
     if (ok != true || !mounted) return;
-    try {
-      await ref.read(checkoutRepositoryProvider)!.createAddress(
-            label: values[0].trim().isEmpty ? null : values[0].trim(),
-            recipientName: values[1].trim(),
-            phone: values[2].trim().isEmpty ? null : values[2].trim(),
-            addressLine: values[3].trim(),
-            city: geo?.commune.name ?? values[4].trim(),
-            region: geo?.region.name,
-            province: geo?.province.name,
-            sector: geo?.sector?.name ??
-                (values[5].trim().isEmpty ? null : values[5].trim()),
-          );
-      _say('Adresse ajoutée.');
-    } catch (_) {
-      _say('Ajout impossible. Réessayez.');
-    }
+    _say('Adresse ajoutée.');
     _reload();
   }
 

@@ -12,6 +12,7 @@ import '../../../core/format/fcfa_text.dart';
 import 'package:go_router/go_router.dart';
 import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 final verticalRepositoryProvider = Provider<VerticalRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -78,21 +79,21 @@ class _VerticalDiscoveryPageState
         case VerticalModule.events:
           final quantity = await _quantityDialog('Nombre de billets');
           if (!mounted || quantity == null) return;
-          final id = await repo.reserveEvent(
+          await repo.reserveEvent(
             eventId: item['id'].toString(),
             quantity: quantity,
           );
-          _success('Réservation créée : $id');
+          _success('Réservation créée.');
           break;
         case VerticalModule.rentals:
           final range = await _dateRangeDialog();
           if (!mounted || range == null) return;
-          final id = await repo.bookRental(
+          await repo.bookRental(
             rentalId: item['id'].toString(),
             startsAt: range.start,
             endsAt: range.end,
           );
-          _success('Demande de location créée : $id');
+          _success('Demande de location créée.');
           break;
         case VerticalModule.accommodations:
           final rawUnits = item['accommodation_units'];
@@ -109,46 +110,46 @@ class _VerticalDiscoveryPageState
           if (!mounted || stay == null) return;
           final guests = await _quantityDialog('Nombre de personnes');
           if (!mounted || guests == null) return;
-          final id = await repo.bookAccommodation(
+          await repo.bookAccommodation(
             unitId: selected['id'].toString(),
             checkIn: stay.start,
             checkOut: stay.end,
             guests: guests,
           );
-          _success('Demande d’hébergement créée : $id');
+          _success('Demande d’hébergement créée.');
           break;
         case VerticalModule.jobs:
-          final id = await repo.applyToJob(item['id'].toString());
-          _success('Candidature envoyée : $id');
+          await repo.applyToJob(item['id'].toString());
+          _success('Candidature envoyée.');
           break;
         case VerticalModule.training:
-          final id = await repo.enrollTraining(item['id'].toString());
-          _success('Inscription créée : $id');
+          await repo.enrollTraining(item['id'].toString());
+          _success('Inscription créée.');
           break;
         case VerticalModule.digital:
-          final id = await repo.orderDigital(item['id'].toString());
-          _success('Commande numérique créée : $id');
+          await repo.orderDigital(item['id'].toString());
+          _success('Commande numérique créée.');
           break;
         case VerticalModule.beauty:
           final dateTime = await _pickDateTime();
           if (!mounted || dateTime == null) return;
-          final id = await repo.bookBeauty(
+          await repo.bookBeauty(
             serviceId: item['id'].toString(),
             scheduledAt: dateTime,
           );
-          _success('Rendez-vous demandé : $id');
+          _success('Rendez-vous demandé.');
           break;
         case VerticalModule.homeServices:
           final dateTime = await _pickDateTime();
           if (!mounted || dateTime == null) return;
           final address = await _addressDialog();
           if (!mounted || address == null) return;
-          final id = await repo.requestHomeService(
+          await repo.requestHomeService(
             serviceId: item['id'].toString(),
             scheduledAt: dateTime,
             address: {'label': address},
           );
-          _success('Demande à domicile créée : $id');
+          _success('Demande à domicile créée.');
           break;
         case VerticalModule.freight:
           await _createFreight(repo);
@@ -165,28 +166,28 @@ class _VerticalDiscoveryPageState
         case VerticalModule.professionals:
           final draft = await _professionalRequestDialog();
           if (!mounted || draft == null) return;
-          final id = await repo.createProfessionalServiceRequest(
+          await repo.createProfessionalServiceRequest(
             professionalProfileId: item['id'].toString(),
             description: draft['description'].toString(),
             scheduledAt: draft['scheduled_at'] as DateTime?,
           );
-          _success('Demande de devis envoyée au professionnel : $id');
+          _success('Demande de devis envoyée au professionnel.');
           break;
         case VerticalModule.realEstate:
           final draft = await _realEstateVisitDialog();
           if (!mounted || draft == null) return;
-          final id = await repo.requestRealEstateVisit(
+          await repo.requestRealEstateVisit(
             listingId: item['id'].toString(),
             preferredVisitAt: draft['preferred_at'] as DateTime?,
             message: draft['message'] as String?,
           );
-          _success('Demande de visite envoyée au propriétaire : $id');
+          _success('Demande de visite envoyée au propriétaire.');
           break;
         case VerticalModule.creative:
-          final id = await repo.requestCreativeBooking(
+          await repo.requestCreativeBooking(
             serviceId: item['id'].toString(),
           );
-          _success('Demande envoyée au prestataire : $id');
+          _success('Demande envoyée au prestataire.');
           break;
       }
     } catch (error) {
@@ -675,9 +676,12 @@ class _VerticalDiscoveryPageState
     final editing = initial != null;
     final name = TextEditingController(text: initial?['name']?.toString() ?? '');
     final description = TextEditingController(text: initial?['description']?.toString() ?? '');
-    final price = TextEditingController(text: initial?['price']?.toString() ?? '');
+    final initialPrice = num.tryParse('${initial?['price']}');
+    final price = TextEditingController(text: initialPrice == null ? '' : '${initialPrice.round()}');
     final unit = TextEditingController(text: initial?['unit']?.toString() ?? 'kg');
     final quantity = TextEditingController(text: initial?['quantity']?.toString() ?? '');
+    num? readQuantity() =>
+        num.tryParse(quantity.text.trim().replaceAll(RegExp(r'[\s\u00A0\u202F]'), '').replaceAll(',', '.'));
     var listingType = initial?['listing_type']?.toString() ?? 'PRODUCE';
     var active = initial?['active'] == true;
 
@@ -709,7 +713,7 @@ class _VerticalDiscoveryPageState
                   const SizedBox(height: 8),
                   TextField(controller: name, maxLength: 160, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(labelText: 'Nom du produit ou matériel')),
                   TextField(controller: description, maxLines: 3, maxLength: 2000, decoration: const InputDecoration(labelText: 'Description (facultatif)')),
-                  TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(labelText: 'Prix unitaire en FCFA')),
+                  TextField(controller: price, keyboardType: TextInputType.number, onChanged: (_) => setDialogState(() {}), decoration: InputDecoration(labelText: 'Prix unitaire en FCFA', errorText: price.text.trim().isNotEmpty && parseFcfa(price.text) == null ? 'Prix invalide, ex. 2 500.' : null)),
                   TextField(controller: unit, maxLength: 32, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(labelText: 'Unité (kg, sac, tête, pièce...)')),
                   TextField(controller: quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(labelText: 'Quantité totale en stock')),
                   if (editing)
@@ -731,17 +735,17 @@ class _VerticalDiscoveryPageState
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Annuler')),
             FilledButton(
               onPressed: name.text.trim().isEmpty ||
-                      num.tryParse(price.text.trim()) == null ||
-                      num.tryParse(quantity.text.trim()) == null ||
+                      parseFcfa(price.text) == null ||
+                      readQuantity() == null ||
                       unit.text.trim().isEmpty
                   ? null
                   : () => Navigator.pop(dialogContext, {
                         'listing_type': listingType,
                         'name': name.text.trim(),
                         'description': description.text.trim(),
-                        'price': num.parse(price.text.trim()),
+                        'price': parseFcfa(price.text)!,
                         'unit': unit.text.trim(),
-                        'quantity': num.parse(quantity.text.trim()),
+                        'quantity': readQuantity()!,
                         'active': active,
                       }),
               child: Text(editing ? 'Enregistrer' : 'Publier'),
@@ -764,7 +768,7 @@ class _VerticalDiscoveryPageState
     final draft = await _agricultureListingDialog();
     if (!mounted || draft == null) return;
     try {
-      final id = await repo.createAgricultureListing(
+      await repo.createAgricultureListing(
         listingType: draft['listing_type'].toString(),
         name: draft['name'].toString(),
         description: draft['description'].toString(),
@@ -772,7 +776,7 @@ class _VerticalDiscoveryPageState
         unit: draft['unit'].toString(),
         quantity: draft['quantity'] as num,
       );
-      _success('Annonce agricole créée : $id');
+      _success('Annonce agricole créée.');
       await _showMyAgricultureListings();
     } catch (error) {
       _info('Publication impossible. ${friendlyError(error)}');
@@ -1031,11 +1035,11 @@ class _VerticalDiscoveryPageState
     final requested = await _agricultureOrderQuantityDialog(available: available, unit: unit);
     if (!mounted || requested == null) return;
     try {
-      final id = await repo.createAgricultureOrderRequest(
+      await repo.createAgricultureOrderRequest(
         listingId: item['id'].toString(),
         quantity: requested,
       );
-      _success('Stock réservé. En attente de la réponse du vendeur : $id');
+      _success('Stock réservé. En attente de la réponse du vendeur.');
     } catch (error) {
       _info('Réservation impossible. ${friendlyError(error)}');
     }
@@ -1212,7 +1216,7 @@ class _VerticalDiscoveryPageState
               ? 'image/png'
               : 'image/jpeg';
 
-      final id = await repo.createHealthOrderRequest(
+      await repo.createHealthOrderRequest(
         productId: item['id'].toString(),
         quantity: draft['quantity'] as int,
         prescriptionBytes: bytes,
@@ -1220,8 +1224,8 @@ class _VerticalDiscoveryPageState
       );
       _success(
         item['requires_prescription'] == true
-            ? 'Demande envoyée. La pharmacie doit examiner l’ordonnance avant toute délivrance : $id'
-            : 'Demande envoyée à la pharmacie : $id',
+            ? 'Demande envoyée. La pharmacie doit examiner l’ordonnance avant toute délivrance.'
+            : 'Demande envoyée à la pharmacie.',
       );
       await _showMyHealthOrders();
     } catch (error) {
@@ -1569,8 +1573,9 @@ class _VerticalDiscoveryPageState
     final description = TextEditingController(
       text: initial?['description']?.toString() ?? '',
     );
+    final initialPrice = num.tryParse('${initial?['price']}');
     final price = TextEditingController(
-      text: initial?['price']?.toString() ?? '',
+      text: initialPrice == null ? '' : '${initialPrice.round()}',
     );
     final stock = TextEditingController(
       text: initial?['stock_quantity']?.toString() ?? '0',
@@ -1613,11 +1618,14 @@ class _VerticalDiscoveryPageState
                   const SizedBox(height: 8),
                   TextField(
                     controller: price,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: TextInputType.number,
                     onChanged: (_) => setDialogState(() {}),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Prix en FCFA',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
+                      errorText: price.text.trim().isNotEmpty && parseFcfa(price.text) == null
+                          ? 'Prix invalide, ex. 2 500.'
+                          : null,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -1665,14 +1673,14 @@ class _VerticalDiscoveryPageState
             ),
             FilledButton(
               onPressed: name.text.trim().isEmpty ||
-                      num.tryParse(price.text.trim()) == null ||
-                      int.tryParse(stock.text.trim()) == null
+                      parseFcfa(price.text) == null ||
+                      parseWholeNumber(stock.text) == null
                   ? null
                   : () => Navigator.pop(dialogContext, {
                         'name': name.text.trim(),
                         'description': description.text.trim(),
-                        'price': num.parse(price.text.trim()),
-                        'stock_quantity': int.parse(stock.text.trim()),
+                        'price': parseFcfa(price.text)!,
+                        'stock_quantity': parseWholeNumber(stock.text)!,
                         'requires_prescription': requiresPrescription,
                         'active': active,
                       }),
@@ -1696,14 +1704,14 @@ class _VerticalDiscoveryPageState
     final draft = await _healthProductDialog();
     if (!mounted || draft == null) return;
     try {
-      final id = await repo.createHealthProduct(
+      await repo.createHealthProduct(
         name: draft['name'].toString(),
         description: draft['description'].toString(),
         price: draft['price'] as num,
         requiresPrescription: draft['requires_prescription'] == true,
         stockQuantity: draft['stock_quantity'] as int,
       );
-      _success('Produit de santé ajouté : $id');
+      _success('Produit de santé ajouté.');
       await _showMyHealthProducts();
     } catch (error) {
       _info(
@@ -1962,14 +1970,14 @@ class _VerticalDiscoveryPageState
                             final draft = await _professionalQuoteDialog();
                             if (!mounted || draft == null) return;
                             try {
-                              final quoteId = await repo.createProfessionalServiceQuote(
+                              await repo.createProfessionalServiceQuote(
                                 requestId: request['request_id'].toString(),
                                 amount: draft['amount'] as num,
                                 message: draft['message']?.toString(),
                               );
                               if (!mounted || !dialogContext.mounted) return;
                               Navigator.pop(dialogContext);
-                              _success('Devis envoyé : $quoteId');
+                              _success('Devis envoyé.');
                               await _showProviderProfessionalRequests();
                             } catch (error) {
                               _info('Envoi du devis impossible. ${friendlyError(error)}');

@@ -14,7 +14,8 @@ class TransportRepository {
           'id,departure_at,arrival_at,price,status,transport_routes(id,base_price,duration_minutes,transport_companies(id,name,phone),departure:transport_stations!transport_routes_departure_station_id_fkey(id,name,address),arrival:transport_stations!transport_routes_arrival_station_id_fkey(id,name,address))',
         )
         .gte('departure_at', now)
-        .inFilter('status', ['SCHEDULED', 'BOARDING'])
+        // Seuls les départs « SCHEDULED » acceptent une réservation.
+        .eq('status', 'SCHEDULED')
         .order('departure_at', ascending: true)
         .limit(100);
 

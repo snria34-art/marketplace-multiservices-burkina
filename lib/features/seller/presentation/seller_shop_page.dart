@@ -8,6 +8,21 @@ import '../data/seller_products_repository.dart';
 import 'widgets/shop_categories_picker.dart';
 import '../../../core/format/error_text.dart';
 
+const _shopStatusLabels = <String, String>{
+  'DRAFT': 'Brouillon',
+  'PENDING_REVIEW': 'En cours de vérification',
+  'ACTIVE': 'Ouverte',
+  'SUSPENDED': 'Suspendue',
+  'CLOSED': 'Fermée',
+};
+
+const _shopVerificationLabels = <String, String>{
+  'UNVERIFIED': 'Non vérifiée',
+  'PENDING': 'En attente',
+  'VERIFIED': 'Vérifiée',
+  'REJECTED': 'Refusée',
+};
+
 /// La boutique choisie, ou la première si le choix n'existe plus.
 Map<String, dynamic> pickShop(List<Map<String, dynamic>> shops, String? id) {
   for (final s in shops) {
@@ -239,7 +254,7 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Boutique enregistrée : $result')),
+        const SnackBar(content: Text('Boutique enregistrée.')),
       );
       setState(() => _future = _load());
       // À l'ouverture, la boutique choisit tout de suite ce qu'elle vend.
@@ -334,7 +349,8 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
                   ),
                   title: Text(shop['name']?.toString() ?? 'Boutique'),
                   subtitle: Text(
-                    'Statut : ${shop['status']?.toString() ?? '-'}\nValidation : ${shop['verification_status']?.toString() ?? '-'}',
+                    'Statut : ${_shopStatusLabels[shop['status']?.toString()] ?? 'Inconnu'}\n'
+                    'Validation : ${_shopVerificationLabels[shop['verification_status']?.toString()] ?? 'Inconnue'}',
                   ),
                 ),
               ),
@@ -444,6 +460,7 @@ class _ShopDialogState extends State<_ShopDialog> {
   late final TextEditingController _address;
   late final TextEditingController _logo;
   late final TextEditingController _cover;
+  String? _nameError;
 
   @override
   void initState() {
@@ -481,8 +498,12 @@ class _ShopDialogState extends State<_ShopDialog> {
             TextField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
+              onChanged: (_) {
+                if (_nameError != null) setState(() => _nameError = null);
+              },
+              decoration: InputDecoration(
                 labelText: 'Nom unique de la boutique',
+                errorText: _nameError,
               ),
             ),
             const SizedBox(height: 8),
@@ -523,7 +544,10 @@ class _ShopDialogState extends State<_ShopDialog> {
         FilledButton(
           onPressed: () {
             final name = _name.text.trim();
-            if (name.length < 2) return;
+            if (name.length < 2) {
+              setState(() => _nameError = 'Le nom doit contenir au moins 2 caractères.');
+              return;
+            }
             Navigator.pop(
               context,
               _ShopForm(

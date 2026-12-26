@@ -304,10 +304,11 @@ select ok(
 
 select ok(
   (
-    select position('da.status = ANY' in qual)>0
-       and position('op.status = ANY' in qual)>0
-       and position('og.status <> ''CANCELLED''' in qual)>0
-       and position('o.status <> ALL' in qual)>0
+    select position('can_see_courier_location' in qual)>0
+       and position('da.status' in pg_get_functiondef('private.can_see_courier_location(uuid,bigint)'::regprocedure))>0
+       and position('op.status' in pg_get_functiondef('private.can_see_courier_location(uuid,bigint)'::regprocedure))>0
+       and position('og.status::text <> ''CANCELLED''' in pg_get_functiondef('private.can_see_courier_location(uuid,bigint)'::regprocedure))>0
+       and position('o.status::text not in' in pg_get_functiondef('private.can_see_courier_location(uuid,bigint)'::regprocedure))>0
     from pg_policies
     where schemaname='public' and tablename='courier_locations'
       and policyname='courier_locations_read'

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -103,43 +104,55 @@ class _DeliveryScanPageState extends ConsumerState<DeliveryScanPage> {
 
   Future<void> _typeBackupCode() async {
     final controller = TextEditingController();
+    String? errorText;
     final code = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Code de secours du client'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Si le code QR ne se lit pas, le client peut afficher un code de '
-              'secours à 6 chiffres dans sa commande (« Le livreur ne peut pas scanner ? »).',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              decoration: const InputDecoration(
-                labelText: 'Code à 6 chiffres',
-                border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Code de secours du client'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Si le code QR ne se lit pas, le client peut afficher un code de '
+                'secours à 6 chiffres dans sa commande (« Le livreur ne peut pas scanner ? »).',
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (_) {
+                  if (errorText != null) setLocal(() => errorText = null);
+                },
+                decoration: InputDecoration(
+                  labelText: 'Code à 6 chiffres',
+                  errorText: errorText,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = controller.text.replaceAll(RegExp(r'\D'), '');
+                if (isDeliveryBackupCode(value)) {
+                  Navigator.pop(ctx, value);
+                } else {
+                  setLocal(() => errorText = 'Le code doit avoir 6 chiffres.');
+                }
+              },
+              child: const Text('Valider'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (isDeliveryBackupCode(value)) Navigator.pop(ctx, value);
-            },
-            child: const Text('Valider'),
-          ),
-        ],
       ),
     );
     controller.dispose();

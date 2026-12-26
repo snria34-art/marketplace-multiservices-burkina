@@ -104,6 +104,9 @@ String courierActionError(Object error) {
       text.contains('delivery_photo_required')) {
     return 'La photo du colis est obligatoire avant le code.';
   }
+  if (text.contains('relay_drop_not_allowed')) {
+    return 'Ce colis est déjà déposé au point relais, en attente de confirmation du relais.';
+  }
   if (text.contains('assignment_not_releasable')) {
     return 'Cette mission ne peut plus être rendue : le colis a déjà été pris.';
   }
@@ -124,6 +127,24 @@ String courierActionError(Object error) {
   if (text.contains('active_courier_assignment_required') ||
       text.contains('assignment_not_found')) {
     return 'Cette mission n’est plus active. Actualisez la liste.';
+  }
+  if (text.contains('assignment_not_available')) {
+    return 'Cette mission n’est plus disponible. Actualisez la liste.';
+  }
+  if (text.contains('package_not_in_courier_possession')) {
+    return 'Prenez d’abord le colis à la boutique (code de retrait) avant de démarrer la livraison.';
+  }
+  if (text.contains('package_not_ready')) {
+    return 'Le colis n’est pas encore prêt à la boutique. Attendez que le vendeur le prépare.';
+  }
+  if (text.contains('La preuve doit faire au maximum 5 Mo')) {
+    return 'La photo est trop lourde (5 Mo au maximum). Reprenez une photo.';
+  }
+  if (text.contains('Format de preuve non pris en charge')) {
+    return 'Format de photo non pris en charge. Utilisez une photo JPG ou PNG.';
+  }
+  if (text.contains('Authentification requise')) {
+    return 'Votre session a expiré. Reconnectez-vous puis réessayez.';
   }
   return 'Action impossible pour le moment. Réessayez.';
 }
@@ -193,7 +214,8 @@ String? missionIssueLabel(Map<String, dynamic> row) {
   final reason = row['issue_reason']?.toString();
   if (reason == null || reason.isEmpty) return null;
   final label = deliveryIssueReasons[reason] ?? 'Problème';
-  return switch (row['issue_resolution']?.toString()) {
+  final note = row['issue_note']?.toString().trim() ?? '';
+  final decision = switch (row['issue_resolution']?.toString()) {
     null || '' => 'Problème signalé ($label) : l’équipe décide de la suite. '
         'Gardez le colis et restez joignable.',
     'REDELIVER' => 'Décision de l’équipe : livrez de nouveau ce colis.',
@@ -202,6 +224,7 @@ String? missionIssueLabel(Map<String, dynamic> row) {
       'Le service client a joint le client. Appelez-le avant de repasser.',
     _ => 'Le problème signalé est clos.',
   };
+  return note.isEmpty ? decision : '$decision\nMessage de l’équipe : $note';
 }
 
 /// L'équipe a demandé de rapporter ce colis à la boutique.

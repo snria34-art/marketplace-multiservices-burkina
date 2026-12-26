@@ -6,6 +6,8 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import 'seller_products_page.dart' show sellerProductsRepositoryProvider;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 /// Vendeur : conditionnements (variantes avec photo, prix, stock),
 /// minimum de commande et prix dégressifs par quantité.
@@ -116,7 +118,7 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
         t.contains('seller_move_product_image') || t.contains('seller_delete_product_image')) {
       return 'Cette fonction n’est pas encore activée sur le serveur.';
     }
-    return 'Erreur : $t';
+    return friendlyError(e);
   }
 
   Future<void> _run(Future<void> Function() action, String ok) async {
@@ -629,13 +631,12 @@ class _VariantEditorState extends State<_VariantEditor> {
       setState(() => _error = 'Nom trop court.');
       return;
     }
-    final priceText = _price.text.trim().replaceAll(' ', '');
-    final price = priceText.isEmpty ? null : num.tryParse(priceText);
-    if (priceText.isNotEmpty && (price == null || price < 0)) {
-      setState(() => _error = 'Prix invalide.');
+    final price = parseOptionalFcfa(_price.text, allowZero: false);
+    if (price == -1) {
+      setState(() => _error = 'Prix invalide. Indiquez un montant en FCFA, ex. 2 500.');
       return;
     }
-    final stock = int.tryParse(_stock.text.trim()) ?? -1;
+    final stock = parseWholeNumber(_stock.text) ?? -1;
     if (_isNew && stock < 0) {
       setState(() => _error = 'Stock invalide.');
       return;

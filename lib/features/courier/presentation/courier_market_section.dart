@@ -8,6 +8,7 @@ import '../../market_agents/data/market_agent_repository.dart';
 import '../../market_agents/market_agent_labels.dart';
 import '../../market_agents/presentation/market_dialogs.dart';
 import '../../transport_agents/transport_agent_labels.dart' show transportMapLink;
+import '../../common/presentation/handover_code.dart';
 
 /// Courses du marché dans l'espace livreur : un agent d'achat appelle le
 /// livreur ; il accepte ou refuse, récupère les achats et les livre.
@@ -55,6 +56,19 @@ class _CourierMarketSectionState extends ConsumerState<CourierMarketSection> {
         });
       }
     }
+  }
+
+  /// Achats livrés : le client donne son code à 4 chiffres.
+  Future<void> _deliver(String id) async {
+    final repo = ref.read(marketAgentRepositoryProvider);
+    if (repo == null) return;
+    final code = await askHandoverCode(context);
+    if (code == null || !mounted) return;
+    if (!isHandoverCode(code)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(handoverCodeFormatError)));
+      return;
+    }
+    await _run(() => repo.courierDeliver(id, code), 'Achats livrés.');
   }
 
   Widget _job(Map<String, dynamic> e) {
@@ -121,11 +135,17 @@ class _CourierMarketSectionState extends ConsumerState<CourierMarketSection> {
                 if (repo != null)
                   for (final (next, label) in marketCourierSteps(status, courier))
                     FilledButton(
-                      onPressed: _busy ? null : () => _run(() => repo.courierUpdate(id, next), '$label.'),
+                      onPressed: _busy
+                          ? null
+                          : next == 'DELIVERED'
+                              ? () => _deliver(id)
+                              : () => _run(() => repo.courierUpdate(id, next), '$label.'),
                       child: Text(label),
                     ),
               ],
             ),
+            if (courier == 'ACCEPTED' && status == 'PICKED_UP')
+              const Text('À la remise, demandez au client son code à 4 chiffres.', style: TextStyle(fontSize: 12)),
             if (courier == 'ACCEPTED' && status == 'ACCEPTED')
               const Text('L’agent fait encore les achats. Il vous appellera.', style: TextStyle(fontSize: 12)),
           ],

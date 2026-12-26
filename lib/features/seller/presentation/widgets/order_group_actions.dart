@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/repository_providers.dart';
 import '../../../../core/security/personal_code.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/format/error_text.dart';
 
 /// Boutons d'avancement d'une sous-commande (propriétaire ou agent).
 /// Le serveur décide qui a le droit : un agent sans droit reçoit un refus clair.
@@ -45,7 +46,7 @@ class _OrderGroupActionsState extends ConsumerState<OrderGroupActions> {
     for (final e in _errors.entries) {
       if (text.contains(e.key)) return e.value;
     }
-    return 'Action impossible : $text';
+    return friendlyError(error);
   }
 
   Future<void> _move(String next, {String? note}) async {
