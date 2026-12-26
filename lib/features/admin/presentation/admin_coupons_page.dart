@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/widgets/coupon_edit_dialog.dart';
 
 /// Coupons plateforme : la remise est payée par la plateforme (charge),
 /// utilisable dans toutes les boutiques.
@@ -194,7 +195,9 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
     'coupon_code_taken': 'Ce code existe déjà.',
     'percent_too_high': 'Remise en % : 90 % maximum.',
     'discount_above_minimum': 'La remise doit être inférieure au minimum d’achat.',
-    'coupon_dates_invalid': 'Dates invalides.',
+    'coupon_dates_invalid': 'La date de fin doit être après la date de début.',
+    'max_uses_below_used': 'Le maximum ne peut pas être inférieur aux utilisations déjà faites.',
+    'coupon_not_found': 'Coupon introuvable. Actualisez la page.',
     'personal_code_required': 'Code personnel requis.',
     'admin_required': 'Réservé aux administrateurs.',
   };
@@ -242,6 +245,29 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(_message(e))));
     }
+  }
+
+  /// Modifie la remise, le minimum, le maximum d'utilisations et les dates.
+  /// Le code personnel est demandé au moment d'enregistrer.
+  Future<void> _edit(Map<String, dynamic> c) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final saved = await showCouponEditDialog(
+      context,
+      coupon: c,
+      maxPercent: 90,
+      fixedBelowMinimum: true,
+      onSave: (values) async {
+        final ok = await confirmWithPersonalCode(context, ref,
+            reason: 'Un coupon plateforme est payé par la plateforme. Confirmez avec votre code.');
+        if (!ok) throw StateError('personal_code_required');
+        await client.rpc('admin_update_platform_coupon', params: values.toParams(c['id']));
+      },
+    );
+    if (saved != true || !mounted) return;
+    setState(() => _future = _load());
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Coupon modifié.')));
   }
 
   Future<void> _toggle(Map<String, dynamic> c, bool active) async {
@@ -433,6 +459,11 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
                                 label: const Text('1re commande'),
                                 selected: c['first_order_only'] == true,
                                 onSelected: (v) => _setOptions(c, firstOrder: v),
+                              ),
+                              ActionChip(
+                                avatar: const Icon(Icons.edit_outlined, size: 18),
+                                label: const Text('Modifier'),
+                                onPressed: () => _edit(c),
                               ),
                               if (c['active'] == true)
                                 ActionChip(

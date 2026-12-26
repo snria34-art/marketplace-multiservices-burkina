@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
@@ -7,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../data/seller_products_repository.dart';
 import 'widgets/shop_categories_picker.dart';
 import '../../../core/format/error_text.dart';
+import '../../shop/presentation/shop_logo.dart';
 
 const _shopStatusLabels = <String, String>{
   'DRAFT': 'Brouillon',
@@ -213,60 +218,130 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
     }
   }
 
-  Future<void> _edit(Map<String, dynamic>? current) async {
-    final form = await showDialog<_ShopForm>(
-      context: context,
-      builder: (_) => _ShopDialog(current: current),
-    );
-    if (!mounted || form == null) return;
+  /// Envoie une photo choisie dans « shop-media », dossier de la boutique
+  /// (shops/<id>/…, exigé par les règles du stockage). Renvoie son chemin.
+  Future<String> _uploadPhoto(
+      SupabaseClient client, String shopId, String kind, _PickedPhoto photo) async {
+    final path =
+        'shops/$shopId/$kind-${DateTime.now().microsecondsSinceEpoch}.${photo.extension}';
+    try {
+      await client.storage.from('shop-media').uploadBinary(
+            path,
+            photo.bytes,
+            fileOptions: FileOptions(contentType: photo.mime, upsert: false),
+          );
+    } catch (_) {
+      throw StateError(
+          'Photo non envoyée. Vérifiez la connexion et réessayez.');
+    }
+    return path;
+  }
 
+  /// Supprime sans bruit une photo de la boutique qui ne sert plus.
+  Future<void> _removePhoto(SupabaseClient client, String shopId, String? path) async {
+    if (path == null || !path.startsWith('shops/$shopId/')) return;
+    try {
+      await client.storage.from('shop-media').remove([path]);
+    } catch (_) {
+      // Une photo oubliée dans le stockage ne gêne pas le vendeur.
+    }
+  }
+
+  Future<void> _edit(Map<String, dynamic>? current) async {
     final client = ref.read(supabaseProvider);
     if (client == null) return;
 
-    try {
-      final dynamic result;
-      if (current == null) {
-        result = await client.rpc(
-          'create_seller_shop',
-          params: {
-            'p_name': form.name,
-            'p_description': form.description,
-            'p_phone': form.phone,
-            'p_address': form.address,
-            'p_logo_url': form.logoUrl,
-            'p_cover_url': form.coverUrl,
-          },
-        );
-      } else {
-        result = await client.rpc(
-          'update_seller_shop',
-          params: {
-            'p_shop_id': current['id'],
-            'p_name': form.name,
-            'p_description': form.description,
-            'p_phone': form.phone,
-            'p_address': form.address,
-            'p_logo_url': form.logoUrl,
-            'p_cover_url': form.coverUrl,
-          },
-        );
-      }
+    // À la création, si l'envoi d'une photo échoue après la création de la
+    // boutique, le nouvel essai modifie la boutique au lieu d'en recréer une.
+    String? createdId;
 
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Boutique enregistrée.')),
-      );
-      setState(() => _future = _load());
-      // À l'ouverture, la boutique choisit tout de suite ce qu'elle vend.
-      if (current == null && result != null && '$result'.isNotEmpty) {
-        _shopId = '$result';
-        await _editCategories('$result', firstTime: true);
-      }
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Enregistrement refusé. ${friendlyError(error)}')),
-      );
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _ShopDialog(
+        current: current,
+        onSave: (form) async {
+          final String shopId;
+          if (current == null) {
+            if (createdId == null) {
+              final result = await client.rpc(
+                'create_seller_shop',
+                params: {
+                  'p_name': form.name,
+                  'p_description': form.description,
+                  'p_phone': form.phone,
+                  'p_address': form.address,
+                  'p_logo_url': null,
+                  'p_cover_url': null,
+                },
+              );
+              if (result == null || '$result'.isEmpty) {
+                throw StateError('Boutique non créée. Réessayez.');
+              }
+              createdId = '$result';
+              _shopId = createdId;
+            }
+            shopId = createdId!;
+          } else {
+            shopId = current['id'].toString();
+          }
+
+          final oldLogo = current?['logo_url']?.toString();
+          final oldCover = current?['cover_url']?.toString();
+          final uploaded = <String>[];
+          String? logo = form.logo.keptValue;
+          String? cover = form.cover.keptValue;
+          try {
+            if (form.logo.picked != null) {
+              logo = await _uploadPhoto(client, shopId, 'logo', form.logo.picked!);
+              uploaded.add(logo);
+            }
+            if (form.cover.picked != null) {
+              cover = await _uploadPhoto(client, shopId, 'cover', form.cover.picked!);
+              uploaded.add(cover);
+            }
+            if (current != null || uploaded.isNotEmpty) {
+              await client.rpc(
+                'update_seller_shop',
+                params: {
+                  'p_shop_id': shopId,
+                  'p_name': form.name,
+                  'p_description': form.description,
+                  'p_phone': form.phone,
+                  'p_address': form.address,
+                  'p_logo_url': logo,
+                  'p_cover_url': cover,
+                },
+              );
+            }
+          } catch (_) {
+            for (final path in uploaded) {
+              await _removePhoto(client, shopId, path);
+            }
+            rethrow;
+          }
+          // Les anciennes photos remplacées ou retirées ne servent plus.
+          if (current != null) {
+            if (logo != oldLogo) await _removePhoto(client, shopId, oldLogo);
+            if (cover != oldCover) await _removePhoto(client, shopId, oldCover);
+          }
+        },
+      ),
+    );
+
+    if (!mounted) return;
+    if (saved != true) {
+      // Boutique créée mais photo non envoyée puis fenêtre fermée : on l'affiche.
+      if (createdId != null) setState(() => _future = _load());
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Boutique enregistrée.')),
+    );
+    setState(() => _future = _load());
+    // À l'ouverture, la boutique choisit tout de suite ce qu'elle vend.
+    if (current == null && createdId != null) {
+      await _editCategories(createdId!, firstTime: true);
     }
   }
 
@@ -344,8 +419,19 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
               ],
               Card(
                 child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.storefront_outlined),
+                  leading: ClipOval(
+                    child: SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: ShopLogoImage(
+                        raw: shop['logo_url']?.toString() ?? '',
+                        width: 40,
+                        height: 40,
+                        fallback: const CircleAvatar(
+                          child: Icon(Icons.storefront_outlined),
+                        ),
+                      ),
+                    ),
                   ),
                   title: Text(shop['name']?.toString() ?? 'Boutique'),
                   subtitle: Text(
@@ -426,28 +512,81 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
   }
 }
 
+/// Photo choisie dans la galerie, prête à être envoyée.
+class _PickedPhoto {
+  const _PickedPhoto({required this.bytes, required this.mime, required this.extension});
+
+  final Uint8List bytes;
+  final String mime;
+  final String extension;
+}
+
+/// Logo ou couverture : la photo déjà enregistrée, une nouvelle photo, ou rien.
+class _PhotoChoice {
+  const _PhotoChoice({this.current, this.picked, this.removed = false});
+
+  /// Valeur enregistrée (chemin du stockage ou ancienne adresse web).
+  final String? current;
+  final _PickedPhoto? picked;
+  final bool removed;
+
+  /// Valeur à garder quand aucune nouvelle photo n'est envoyée.
+  String? get keptValue => removed ? null : current;
+
+  bool get changed => picked != null || (removed && current != null);
+}
+
 class _ShopForm {
   const _ShopForm({
     required this.name,
     required this.description,
     required this.phone,
     required this.address,
-    required this.logoUrl,
-    required this.coverUrl,
+    required this.logo,
+    required this.cover,
   });
 
   final String name;
   final String description;
   final String phone;
   final String address;
-  final String logoUrl;
-  final String coverUrl;
+  final _PhotoChoice logo;
+  final _PhotoChoice cover;
+}
+
+const _maxPhotoBytes = 5 * 1024 * 1024;
+
+/// Lit la photo choisie et vérifie son format et sa taille.
+Future<_PickedPhoto> _readPhoto(XFile file) async {
+  const types = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'};
+  final reported = (file.mimeType ?? '').toLowerCase().trim();
+  final ext = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : '';
+  final mime = types.containsKey(reported)
+      ? reported
+      : switch (ext) {
+          'jpg' || 'jpeg' => 'image/jpeg',
+          'png' => 'image/png',
+          'webp' => 'image/webp',
+          _ => '',
+        };
+  final extension = types[mime];
+  if (extension == null) {
+    throw StateError('Format non pris en charge. Choisissez une photo JPEG, PNG ou WebP.');
+  }
+  final bytes = await file.readAsBytes();
+  if (bytes.isEmpty || bytes.length > _maxPhotoBytes) {
+    throw StateError('La photo doit faire au maximum 5 Mo.');
+  }
+  return _PickedPhoto(bytes: bytes, mime: mime, extension: extension);
 }
 
 class _ShopDialog extends StatefulWidget {
-  const _ShopDialog({this.current});
+  const _ShopDialog({this.current, required this.onSave});
 
   final Map<String, dynamic>? current;
+
+  /// Enregistre la boutique ; lève une erreur en cas de refus.
+  final Future<void> Function(_ShopForm form) onSave;
 
   @override
   State<_ShopDialog> createState() => _ShopDialogState();
@@ -458,9 +597,12 @@ class _ShopDialogState extends State<_ShopDialog> {
   late final TextEditingController _description;
   late final TextEditingController _phone;
   late final TextEditingController _address;
-  late final TextEditingController _logo;
-  late final TextEditingController _cover;
+  late _PhotoChoice _logo;
+  late _PhotoChoice _cover;
   String? _nameError;
+  String? _error;
+  bool _busy = false;
+  bool _picking = false;
 
   @override
   void initState() {
@@ -471,8 +613,13 @@ class _ShopDialogState extends State<_ShopDialog> {
         TextEditingController(text: c?['description']?.toString() ?? '');
     _phone = TextEditingController(text: c?['phone']?.toString() ?? '');
     _address = TextEditingController(text: c?['address']?.toString() ?? '');
-    _logo = TextEditingController(text: c?['logo_url']?.toString() ?? '');
-    _cover = TextEditingController(text: c?['cover_url']?.toString() ?? '');
+    String? stored(String key) {
+      final v = c?[key]?.toString().trim() ?? '';
+      return v.isEmpty ? null : v;
+    }
+
+    _logo = _PhotoChoice(current: stored('logo_url'));
+    _cover = _PhotoChoice(current: stored('cover_url'));
   }
 
   @override
@@ -481,9 +628,157 @@ class _ShopDialogState extends State<_ShopDialog> {
     _description.dispose();
     _phone.dispose();
     _address.dispose();
-    _logo.dispose();
-    _cover.dispose();
     super.dispose();
+  }
+
+  bool get _sendsBackToReview {
+    final c = widget.current;
+    if (c == null) return false;
+    return _logo.changed ||
+        _cover.changed ||
+        _name.text.trim() != (c['name']?.toString() ?? '').trim();
+  }
+
+  Future<void> _pick({required bool logo}) async {
+    if (_busy || _picking) return;
+    setState(() {
+      _picking = true;
+      _error = null;
+    });
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: logo ? 800 : 1600,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      final photo = await _readPhoto(file);
+      if (!mounted) return;
+      setState(() {
+        if (logo) {
+          _logo = _PhotoChoice(current: _logo.current, picked: photo);
+        } else {
+          _cover = _PhotoChoice(current: _cover.current, picked: photo);
+        }
+      });
+    } on StateError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error =
+            'Photo non ouverte. Autorisez l’accès aux photos puis réessayez.');
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  void _remove({required bool logo}) {
+    setState(() {
+      if (logo) {
+        _logo = _PhotoChoice(current: _logo.current, removed: true);
+      } else {
+        _cover = _PhotoChoice(current: _cover.current, removed: true);
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    if (_busy) return;
+    final name = _name.text.trim();
+    if (name.length < 2) {
+      setState(() => _nameError = 'Le nom doit contenir au moins 2 caractères.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(_ShopForm(
+        name: name,
+        description: _description.text.trim(),
+        phone: _phone.text.trim(),
+        address: _address.text.trim(),
+        logo: _logo,
+        cover: _cover,
+      ));
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on StateError catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Enregistrement refusé. ${friendlyError(e)}';
+      });
+    }
+  }
+
+  Widget _photoRow({required bool logo}) {
+    final choice = logo ? _logo : _cover;
+    final size = logo ? const Size(64, 64) : const Size(112, 64);
+    final placeholder = Container(
+      width: size.width,
+      height: size.height,
+      color: Colors.black12,
+      alignment: Alignment.center,
+      child: Icon(logo ? Icons.storefront_outlined : Icons.image_outlined,
+          color: Colors.black45),
+    );
+    final Widget preview;
+    if (choice.picked != null) {
+      preview = Image.memory(choice.picked!.bytes,
+          width: size.width, height: size.height, fit: BoxFit.cover);
+    } else if (choice.keptValue != null) {
+      preview = ShopLogoImage(
+        raw: choice.keptValue!,
+        width: size.width,
+        height: size.height,
+        fallback: placeholder,
+      );
+    } else {
+      preview = placeholder;
+    }
+    final hasPhoto = choice.picked != null || choice.keptValue != null;
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(logo ? 32 : 8),
+          child: SizedBox(width: size.width, height: size.height, child: preview),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(logo ? 'Logo' : 'Photo de couverture',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              Wrap(
+                spacing: 4,
+                children: [
+                  TextButton.icon(
+                    onPressed: _busy || _picking ? null : () => _pick(logo: logo),
+                    icon: const Icon(Icons.photo_library_outlined, size: 18),
+                    label: Text(hasPhoto ? 'Changer' : 'Choisir une photo'),
+                  ),
+                  if (hasPhoto)
+                    TextButton(
+                      onPressed: _busy || _picking ? null : () => _remove(logo: logo),
+                      child: const Text('Retirer'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -494,12 +789,14 @@ class _ShopDialogState extends State<_ShopDialog> {
       ),
       content: SingleChildScrollView(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: _name,
+              enabled: !_busy,
               textCapitalization: TextCapitalization.words,
               onChanged: (_) {
-                if (_nameError != null) setState(() => _nameError = null);
+                setState(() => _nameError = null);
               },
               decoration: InputDecoration(
                 labelText: 'Nom unique de la boutique',
@@ -509,58 +806,66 @@ class _ShopDialogState extends State<_ShopDialog> {
             const SizedBox(height: 8),
             TextField(
               controller: _description,
+              enabled: !_busy,
               maxLines: 3,
               decoration: const InputDecoration(labelText: 'Description'),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _phone,
+              enabled: !_busy,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(labelText: 'Téléphone'),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _address,
+              enabled: !_busy,
               decoration: const InputDecoration(labelText: 'Adresse'),
             ),
+            const SizedBox(height: 12),
+            _photoRow(logo: true),
             const SizedBox(height: 8),
-            TextField(
-              controller: _logo,
-              decoration: const InputDecoration(labelText: 'URL du logo'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _cover,
-              decoration: const InputDecoration(labelText: 'URL de couverture'),
-            ),
+            _photoRow(logo: false),
+            if (_picking)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: LinearProgressIndicator(),
+              ),
+            if (_sendsBackToReview)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'Nouveau nom ou nouvelle photo : la boutique repasse en '
+                  'vérification par l’équipe après l’enregistrement.',
+                  style: TextStyle(color: AppColors.warning),
+                ),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
           ],
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _busy ? null : () => Navigator.pop(context, false),
           child: const Text('Annuler'),
         ),
         FilledButton(
-          onPressed: () {
-            final name = _name.text.trim();
-            if (name.length < 2) {
-              setState(() => _nameError = 'Le nom doit contenir au moins 2 caractères.');
-              return;
-            }
-            Navigator.pop(
-              context,
-              _ShopForm(
-                name: name,
-                description: _description.text.trim(),
-                phone: _phone.text.trim(),
-                address: _address.text.trim(),
-                logoUrl: _logo.text.trim(),
-                coverUrl: _cover.text.trim(),
-              ),
-            );
-          },
-          child: const Text('Enregistrer'),
+          onPressed: _busy || _picking ? null : _save,
+          child: _busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Enregistrer'),
         ),
       ],
     );
