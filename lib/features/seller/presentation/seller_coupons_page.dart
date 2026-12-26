@@ -5,6 +5,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/widgets/coupon_edit_dialog.dart';
 
 /// « 26/01/2027 » ; chaîne vide si la date est absente ou illisible.
 String _shortDate(Object? value) {
@@ -158,6 +159,24 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
     }
   }
 
+  /// Modifie la remise, le minimum, le maximum d'utilisations et les dates.
+  Future<void> _edit(Map<String, dynamic> coupon) async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    final saved = await showCouponEditDialog(
+      context,
+      coupon: coupon,
+      onSave: (values) async {
+        await client.rpc('update_seller_coupon', params: values.toParams(coupon['id']));
+      },
+    );
+    if (saved != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Coupon modifié.')),
+    );
+    setState(() => _future = _load());
+  }
+
   Future<void> _toggle(Map<String, dynamic> coupon, bool active) async {
     final client = ref.read(supabaseProvider);
     if (client == null) return;
@@ -253,6 +272,11 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
                             label: const Text('1re commande'),
                             selected: coupon['first_order_only'] == true,
                             onSelected: (v) => _setOptions(coupon, firstOrder: v),
+                          ),
+                          ActionChip(
+                            avatar: const Icon(Icons.edit_outlined, size: 18),
+                            label: const Text('Modifier'),
+                            onPressed: () => _edit(coupon),
                           ),
                           if (coupon['active'] == true)
                             ActionChip(

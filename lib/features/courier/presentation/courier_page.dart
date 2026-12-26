@@ -891,6 +891,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                           '${courierGainLabel(item) == null ? '' : ' · ${courierGainLabel(item)}'}\n'
                           'De ${pickupPlaceLabel(item)}\n'
                           'À ${deliveryPlaceLabel(item)}\n'
+                          '${wishedDeliveryLabel(item) == null ? '' : '${wishedDeliveryLabel(item)}\n'}'
                           'Affecté le ${courierDate(item['assigned_at'])}',
                         ),
                         isThreeLine: true,
