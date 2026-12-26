@@ -1,0 +1,7 @@
+           name            |  famille   |  n  
+---------------------------+------------+-----
+ Cosmétiques Mariam (démo) | Mode femme |   6
+ Restaurant Démo           |            | 264
+ Boutique Démo Locale      |            | 264
+(3 rows)
+
