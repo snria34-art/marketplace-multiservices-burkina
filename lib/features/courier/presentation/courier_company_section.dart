@@ -84,6 +84,7 @@ class _CourierCompanySectionState extends ConsumerState<CourierCompanySection> {
     final title = switch (step) {
       'accept' => 'Accepter cette course ?',
       'pickup' => 'Colis récupéré ?',
+      'return' => 'Colis rapporté à l’adresse de départ ?',
       _ => 'Colis livré ?',
     };
     final yes = await showDialog<bool>(
@@ -200,6 +201,9 @@ class _CourierCompanySectionState extends ConsumerState<CourierCompanySection> {
                         Text('Prix : ${companyFeeLabel(o['agreed_fee'])}'),
                         if ((num.tryParse('${o['cash_to_collect']}') ?? 0) > 0)
                           Text('À encaisser : ${companyFeeLabel(o['cash_to_collect'])}'),
+                        if (o['status'] == 'RETURNING')
+                          const Text('Livraison impossible : rapportez le colis à l’adresse de départ.',
+                              style: TextStyle(fontSize: 12)),
                         if (o['status'] == 'PICKED_UP')
                           const Text('À la remise, demandez au destinataire le code à 4 chiffres.',
                               style: TextStyle(fontSize: 12)),
@@ -214,6 +218,8 @@ class _CourierCompanySectionState extends ConsumerState<CourierCompanySection> {
                               FilledButton(onPressed: () => _step(o, 'pickup'), child: const Text('Colis récupéré')),
                             if (o['status'] == 'PICKED_UP')
                               FilledButton(onPressed: () => _step(o, 'deliver'), child: const Text('Colis livré')),
+                            if (o['status'] == 'RETURNING')
+                              FilledButton(onPressed: () => _step(o, 'return'), child: const Text('Colis rapporté')),
                           ],
                         ),
                       ],
