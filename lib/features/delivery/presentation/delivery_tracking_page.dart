@@ -33,53 +33,112 @@ class DeliveryTrackingPage extends ConsumerStatefulWidget {
 
 class _DeliveryTrackingPageState
     extends ConsumerState<DeliveryTrackingPage> {
-  late Future<List<Map<String, dynamic>>> _future;
+  // Dernières données reçues : elles restent affichées pendant chaque
+  // rechargement (pas de rond de chargement à la place de la carte).
+  List<Map<String, dynamic>>? _packages;
+  Object? _error;
+  bool _loading = false;
+  bool _reloadAgain = false;
   RealtimeChannel? _channel;
+  Set<String>? _watchedCouriers;
+  int _channelVersion = 0;
   Timer? _timer;
-  Map<String, Map<String, dynamic>> _contacts = const {};
   List<Map<String, dynamic>> _route = const [];
 
   @override
   void initState() {
     super.initState();
-    _future = _load();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _subscribeRealtime();
+      _refresh();
 
       _timer = Timer.periodic(
         const Duration(seconds: 15),
         (_) {
           if (!mounted) return;
-          setState(() => _future = _load());
+          _refresh();
         },
       );
     });
   }
 
-  Future<void> _subscribeRealtime() async {
+  /// Recharge le suivi sans effacer ce qui est déjà affiché.
+  Future<void> _refresh() async {
+    if (_loading) {
+      // Un changement est arrivé pendant le chargement : on recharge ensuite.
+      _reloadAgain = true;
+      return;
+    }
+    _loading = true;
+    if (_packages == null && _error != null && mounted) {
+      setState(() => _error = null);
+    }
+    try {
+      final packages = await _load();
+      if (!mounted) return;
+      setState(() {
+        _packages = packages;
+        _error = null;
+      });
+      final couriers = deliveryCourierIds(packages);
+      final watched = _watchedCouriers;
+      if (watched == null ||
+          watched.length != couriers.length ||
+          !watched.containsAll(couriers)) {
+        unawaited(_subscribeRealtime(couriers));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error);
+    } finally {
+      _loading = false;
+      if (_reloadAgain && mounted) {
+        _reloadAgain = false;
+        unawaited(_refresh());
+      }
+    }
+  }
+
+  /// (Ré)abonne le temps réel aux livreurs actuels de la commande : un livreur
+  /// qui accepte après l'ouverture de la page est suivi aussi.
+  Future<void> _subscribeRealtime(Set<String> courierIds) async {
     final client = ref.read(supabaseProvider);
     final repo = ref.read(deliveryRepositoryProvider);
     if (client == null || repo == null) return;
+
+    _watchedCouriers = courierIds;
+    final version = ++_channelVersion;
+    final previous = _channel;
+    _channel = null;
+    if (previous != null) {
+      await _removeChannelSafely(previous);
+    }
 
     try {
       final channel = await repo.watchOrder(
         widget.orderId,
         () {
           if (!mounted) return;
-          setState(() => _future = _load());
+          _refresh();
         },
+        courierIds: courierIds,
+        channelSuffix: '-$version',
       );
 
-      if (!mounted) {
-        await client.removeChannel(channel);
+      if (!mounted || version != _channelVersion) {
+        try {
+          await client.removeChannel(channel);
+        } catch (_) {
+          // Best-effort cleanup of a subscription that is no longer needed.
+        }
         return;
       }
       _channel = channel;
     } catch (_) {
       // The existing periodic refresh remains as a fallback if Realtime
       // subscription setup is temporarily unavailable.
+      if (version == _channelVersion) _watchedCouriers = null;
     }
   }
 
@@ -87,16 +146,11 @@ class _DeliveryTrackingPageState
     final repo = ref.read(deliveryRepositoryProvider);
     if (repo == null) return const [];
     final packages = await repo.packagesForOrder(widget.orderId);
-    // Contact du livreur et trajet : facultatifs, jamais bloquants.
-    try {
-      _contacts = await repo.courierContacts(widget.orderId);
-    } catch (_) {
-      _contacts = const {};
-    }
+    // Trajet : facultatif, jamais bloquant.
     try {
       _route = await repo.routePoints(widget.orderId);
     } catch (_) {
-      _route = const [];
+      // On garde le dernier trajet connu.
     }
     return packages;
   }
@@ -104,6 +158,7 @@ class _DeliveryTrackingPageState
   @override
   void dispose() {
     _timer?.cancel();
+    _channelVersion++;
     final channel = _channel;
     _channel = null;
     if (channel != null) {
@@ -126,81 +181,87 @@ class _DeliveryTrackingPageState
       appBar: AppBar(
         title: const Text('Suivi de livraison'),
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      body: _body(),
+    );
+  }
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.location_off_outlined, size: 40),
-                    const SizedBox(height: 8),
-                    const Text('Le suivi de livraison est momentanément indisponible.'),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: () => setState(() => _future = _load()),
-                      child: const Text('Réessayer'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          final packages =
-              snapshot.data ?? const <Map<String, dynamic>>[];
-
-          if (packages.isEmpty) {
-            return const Center(
-              child: Text('Aucun colis de livraison trouvé.'),
-            );
-          }
-
-          // Carte en tête : livreur, boutique et adresse de livraison.
-          LatLng? mapPoint;
-          for (final package in packages) {
-            final location = package['latest_location'];
-            if (location is Map) {
-              mapPoint = _parsePoint(location['location']);
-              if (mapPoint != null) break;
-            }
-          }
-          LatLng? shopPoint;
-          LatLng? destPoint;
-          for (final row in _route) {
-            shopPoint ??= _latLng(row['shop_latitude'], row['shop_longitude']);
-            destPoint ??= _latLng(row['dest_latitude'], row['dest_longitude']);
-          }
-
-          return CustomScrollView(
-            slivers: [
-              SliverList.list(
+  Widget _body() {
+    final packages = _packages;
+    if (packages == null) {
+      if (_error == null) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              if (mapPoint != null || shopPoint != null || destPoint != null)
-                _TrackingMap(
-                  courier: mapPoint,
-                  shop: shopPoint,
-                  dest: destPoint,
-                ),
-              for (final package in packages)
-                _PackageCard(
-                  package: package,
-                  contact: _contacts[package['id']?.toString() ?? ''],
-                ),
-            ],
+              const Icon(Icons.location_off_outlined, size: 40),
+              const SizedBox(height: 8),
+              const Text('Le suivi de livraison est momentanément indisponible.'),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _refresh,
+                child: const Text('Réessayer'),
               ),
-              const RecommendedProductsSliver(),
             ],
-          );
-        },
-      ),
+          ),
+        ),
+      );
+    }
+
+    if (packages.isEmpty) {
+      return const Center(
+        child: Text('Aucun colis de livraison trouvé.'),
+      );
+    }
+
+    // Carte en tête : livreur, boutique et adresse de livraison.
+    LatLng? mapPoint;
+    for (final package in packages) {
+      final location = package['latest_location'];
+      if (location is Map) {
+        mapPoint = _parsePoint(location['location']);
+        if (mapPoint != null) break;
+      }
+    }
+    LatLng? shopPoint;
+    LatLng? destPoint;
+    for (final row in _route) {
+      shopPoint ??= _latLng(row['shop_latitude'], row['shop_longitude']);
+      destPoint ??= _latLng(row['dest_latitude'], row['dest_longitude']);
+    }
+
+    return CustomScrollView(
+      slivers: [
+        SliverList.list(
+          children: [
+            if (_error != null)
+              Container(
+                color: const Color(0xFFFFF4E5),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: const Text(
+                  'Mise à jour impossible pour le moment. Les dernières informations restent affichées.',
+                  style: TextStyle(fontSize: 14),
+                ),
+              ),
+            if (mapPoint != null || shopPoint != null || destPoint != null)
+              _TrackingMap(
+                key: const ValueKey('tracking-map'),
+                courier: mapPoint,
+                shop: shopPoint,
+                dest: destPoint,
+              ),
+            for (final package in packages)
+              _PackageCard(
+                key: ValueKey('package-${package['id']}'),
+                package: package,
+              ),
+          ],
+        ),
+        const RecommendedProductsSliver(),
+      ],
     );
   }
 
@@ -341,11 +402,47 @@ Object? deliveryStepTime(Map<String, dynamic> package, String step) {
   }
 }
 
+/// Ligne « Livreur » d'un colis (livreur visible après son acceptation).
+String deliveryCourierLine(Map<String, dynamic> package) {
+  if (package['assignment'] is! Map) {
+    return 'Livreur : en attente d’affectation';
+  }
+  final courier = package['courier'];
+  final name =
+      courier is Map ? (courier['name']?.toString() ?? '').trim() : '';
+  return name.isEmpty ? 'Livreur affecté' : 'Livreur : $name';
+}
+
+/// Véhicule du livreur (« Moto · 11 AB 2233 »), ou null s'il n'est pas connu.
+String? deliveryVehicleLine(Map<String, dynamic> package) {
+  if (package['assignment'] is! Map) return null;
+  final courier = package['courier'];
+  if (courier is! Map) return null;
+  final type = (courier['vehicle_type']?.toString() ?? '').trim();
+  final plate = (courier['plate_number']?.toString() ?? '').trim();
+  const labels = {
+    'MOTO': 'Moto',
+    'TRICYCLE': 'Tricycle',
+    'VOITURE': 'Voiture',
+    'VELO': 'Vélo',
+    'PIETON': 'À pied',
+  };
+  final upper = type.toUpperCase();
+  final label = labels[upper] ??
+      (type.isEmpty
+          ? ''
+          : '${upper[0]}${upper.substring(1).toLowerCase().replaceAll('_', ' ')}');
+  final parts = [
+    if (label.isNotEmpty) label,
+    if (plate.isNotEmpty) plate,
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
 class _PackageCard extends StatelessWidget {
-  const _PackageCard({required this.package, this.contact});
+  const _PackageCard({super.key, required this.package});
 
   final Map<String, dynamic> package;
-  final Map<String, dynamic>? contact;
 
   Future<void> _call(BuildContext context, String phone) async {
     final opened = await launchUrl(Uri(scheme: 'tel', path: phone));
@@ -371,9 +468,11 @@ class _PackageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final id = package['id']?.toString() ?? '';
     final status = package['status']?.toString().toUpperCase() ?? '';
-    final assignment = package['assignment'] is Map
-        ? Map<String, dynamic>.from(package['assignment'] as Map)
+    final courier = package['courier'] is Map
+        ? Map<String, dynamic>.from(package['courier'] as Map)
         : null;
+    final phone = (courier?['phone']?.toString() ?? '').trim();
+    final vehicle = deliveryVehicleLine(package);
     final current = _steps.indexWhere((step) => step.$1 == status);
     final incident = _incidents[status];
     final delivered = status == 'DELIVERED';
@@ -423,19 +522,27 @@ class _PackageCard extends StatelessWidget {
               const Icon(Icons.person_outline, size: 30),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  assignment == null
-                      ? 'Livreur : en attente d’affectation'
-                      : contact == null
-                          ? 'Livreur affecté'
-                          : 'Livreur : ${contact!['courier_name'] ?? 'affecté'}',
-                  style: const TextStyle(fontSize: 17),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      deliveryCourierLine(package),
+                      style: const TextStyle(fontSize: 17),
+                    ),
+                    if (vehicle != null)
+                      Text(
+                        vehicle,
+                        style: const TextStyle(
+                          color: _TrackingColors.muted,
+                          fontSize: 14,
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if ((contact?['courier_phone']?.toString() ?? '').isNotEmpty)
+              if (phone.isNotEmpty)
                 FilledButton.icon(
-                  onPressed: () =>
-                      _call(context, contact!['courier_phone'].toString()),
+                  onPressed: () => _call(context, phone),
                   icon: const Icon(Icons.call, size: 18),
                   label: const Text('Appeler'),
                 ),
@@ -537,6 +644,7 @@ class _PackageCard extends StatelessWidget {
 /// l'agrandir ou l'ouvrir en plein écran.
 class _TrackingMap extends StatefulWidget {
   const _TrackingMap({
+    super.key,
     this.courier,
     this.shop,
     this.dest,

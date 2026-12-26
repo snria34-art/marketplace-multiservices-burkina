@@ -104,6 +104,9 @@ String courierActionError(Object error) {
       text.contains('delivery_photo_required')) {
     return 'La photo du colis est obligatoire avant le code.';
   }
+  if (text.contains('relay_drop_not_allowed')) {
+    return 'Ce colis est déjà déposé au point relais, en attente de confirmation du relais.';
+  }
   if (text.contains('assignment_not_releasable')) {
     return 'Cette mission ne peut plus être rendue : le colis a déjà été pris.';
   }

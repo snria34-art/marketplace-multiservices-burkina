@@ -95,6 +95,21 @@ const _codes = <String, String>{
   'status_invalid': 'Cette étape n’est plus possible. Actualisez la page.',
   'invalid_status': 'Cette étape n’est plus possible. Actualisez la page.',
   'invalid_group_transition': 'Cette étape n’est plus possible. Actualisez la page.',
+  'order_not_cancellable': 'Cette commande ne peut plus être annulée.',
+  'order_already_shipped': 'Le colis est déjà parti : la commande ne peut plus être annulée. Contactez le service client.',
+  'group_cancellation_after_dispatch_not_allowed':
+      'Le colis est déjà parti : la commande ne peut plus être annulée. Contactez le service client.',
+  'group_inventory_already_consumed':
+      'Le colis est déjà parti : la commande ne peut plus être annulée. Contactez le service client.',
+  'order_payment_already_settled': 'Cette commande est déjà payée : demandez plutôt un remboursement.',
+  'only_cash_on_delivery_cancellable': 'Seules les commandes payées à la livraison peuvent être annulées ici.',
+  'group_buy_order_not_cancellable': 'Une commande d’achat groupé ne peut pas être annulée ici.',
+  'return_not_open': 'Ce retour est déjà clos. Actualisez la page.',
+  'redeliver_not_available': 'Une nouvelle livraison n’est pas possible pour un colis rapporté.',
+  'manual_completion_not_for_provider': 'Ce remboursement ne peut pas être clos à la main.',
+  'refund_allocations_required_or_unbalanced':
+      'Répartissez d’abord le remboursement entre les boutiques concernées.',
+  'provider_reference_required': 'Indiquez une référence.',
   'invalid_variant': 'Choisissez une taille ou un modèle valable.',
   'invalid_quantity': 'Quantité invalide.',
   'quantity_must_be_positive': 'Quantité invalide.',
@@ -113,5 +128,16 @@ const _codes = <String, String>{
   'agent_not_approved': 'Votre demande d’agent n’est pas encore validée.',
   'agent_day_not_open': 'Ouvrez d’abord votre journée.',
   'active_authentication_required': 'Reconnectez-vous puis réessayez.',
+  'coupon_not_applicable': 'Ce code promo ne concerne aucun article de votre panier.',
+  'coupon_invalid': 'Code promo inconnu ou désactivé.',
+  'coupon_expired': 'Ce code promo a expiré.',
+  'coupon_minimum_not_reached': 'Montant minimum du code promo non atteint.',
+  'cod_amount_too_high': 'Montant trop élevé pour le paiement à la livraison.',
+  'cod_too_many_open': 'Vous avez déjà des commandes à payer à la livraison en cours.',
+  'cod_single_shop_only': 'Paiement à la livraison : une seule boutique par commande.',
+  'cod_disabled': 'Le paiement à la livraison est momentanément indisponible.',
+  'cod_blocked_failed_deliveries':
+      'Le paiement à la livraison n’est plus proposé après plusieurs livraisons refusées ou manquées.',
+  'cart_not_active_or_not_owned': 'Ce panier a déjà été commandé ou a changé : retournez au panier.',
   'duplicate key': 'Cet élément existe déjà.',
 };

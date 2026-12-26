@@ -111,10 +111,21 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   // Prestataire par défaut ; le routage définitif doit venir du serveur.
   static const _paymentProvider = 'CINETPAY';
   final TextEditingController _couponController = TextEditingController();
-  Map<String, dynamic>? _couponPreview;
   String? _couponError;
-  bool _couponLoading = false;
   bool _loading = false;
+
+  /// Total calculé par le serveur (`checkout_preview`) exactement comme à la
+  /// commande : articles, suppléments, livraison, réduction.
+  Map<String, dynamic>? _preview;
+  bool _previewLoading = false;
+  String? _previewError;
+  int _previewRequestId = 0;
+
+  /// Code promo demandé au dernier « Appliquer » (null : aucun).
+  String? _appliedCoupon;
+
+  /// Code promo utilisé pour calculer [_preview].
+  String? _previewCoupon;
 
   /// Paiement à la livraison (réglages de l'admin : activé, plafond).
   bool _cashOnDelivery = false;
@@ -141,7 +152,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         'checkout-${DateTime.now().toUtc().microsecondsSinceEpoch}';
 
     _addressesFuture = _loadAddresses();
-    if (!widget.isGroupBuy) _loadCod();
+    _loadCod();
     _loadMobileMoney();
   }
 
@@ -178,9 +189,27 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     });
   }
 
-  Future<String?> _codBlockReason(num fee) async {
+  num get _codMaxAmount => num.tryParse('${_cod['max_amount'] ?? 50000}') ?? 50000;
+
+  Future<String?> _codBlockReason(num fee, String? couponCode) async {
+    final maxAmount = _codMaxAmount;
+    if (widget.isGroupBuy) {
+      // Achat groupé : une seule boutique ; le devis donne le total exact.
+      return codBlockReason(
+        items: const [],
+        fee: 0,
+        discount: 0,
+        maxAmount: maxAmount,
+        total: num.tryParse('${_quote?['total']}'),
+      );
+    }
     final client = ref.read(supabaseProvider);
     if (client == null) return null;
+    // Total exact (suppléments compris) quand l'aperçu correspond à ce qui
+    // sera commandé.
+    final previewTotal = _previewCoupon == couponCode
+        ? num.tryParse('${_preview?['total']}')
+        : null;
     try {
       final rows = await client
           .from('cart_items')
@@ -189,8 +218,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       return codBlockReason(
         items: [for (final r in rows as List) Map<String, dynamic>.from(r as Map)],
         fee: fee,
-        discount: num.tryParse('${_couponPreview?['discount'] ?? 0}') ?? 0,
-        maxAmount: num.tryParse('${_cod['max_amount'] ?? 50000}') ?? 50000,
+        discount: couponCode == null
+            ? 0
+            : num.tryParse('${_preview?['discount'] ?? 0}') ?? 0,
+        maxAmount: maxAmount,
+        total: previewTotal,
       );
     } catch (_) {
       // Vérification de confort : le serveur refuse de toute façon.
@@ -206,7 +238,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     );
   }
 
-  bool get _codAvailable => !widget.isGroupBuy && _cod['enabled'] == true;
+  // Aussi pour l'achat groupé : choose_cash_on_delivery le gère (groupe
+  // encore ouvert vérifié ; groupe incomplet = commande annulée, rien à payer).
+  bool get _codAvailable => _cod['enabled'] == true;
 
   Future<List<Map<String, dynamic>>> _loadAddresses() async {
     final repo = ref.read(checkoutRepositoryProvider);
@@ -222,6 +256,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       _selectedAddress = first;
       _quoteLoading = true;
       _quoteError = false;
+      _refreshPreview();
 
       try {
         final quote = await _calculateQuote(first);
@@ -278,6 +313,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       _quoteLoading = true;
       _quoteError = false;
     });
+    _refreshPreview();
 
     try {
       final quote = await _calculateQuote(address);
@@ -385,6 +421,39 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       return;
     }
 
+    // Code promo : envoyé seulement s'il a été vérifié et qu'il est valable,
+    // pour que le client voie la réduction (et le total) avant de commander.
+    String? couponCode;
+    final typedCoupon = _couponController.text.trim();
+    if (!widget.isGroupBuy && typedCoupon.isNotEmpty) {
+      if (_appliedCoupon != typedCoupon || _previewCoupon != typedCoupon) {
+        await _applyCoupon();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _couponValid
+                  ? 'Code promo appliqué : vérifiez le total, puis validez la commande.'
+                  : _couponError ?? 'Code promo non valable : corrigez-le ou effacez-le.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (!_couponValid) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${_couponError ?? 'Code promo non valable.'} '
+              'Effacez-le pour commander sans réduction.',
+            ),
+          ),
+        );
+        return;
+      }
+      couponCode = typedCoupon;
+    }
+
     setState(() => _loading = true);
 
     try {
@@ -397,10 +466,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         await repo.ensurePaymentProviderConfigured(
           provider: _paymentProvider,
         );
-      } else if (!widget.isGroupBuy) {
+      } else {
         // Même règles que le serveur (une boutique, plafond) vérifiées AVANT de
         // créer la commande : sinon elle resterait « en attente de paiement ».
-        final reason = await _codBlockReason(fee);
+        final reason = await _codBlockReason(fee, couponCode);
         if (reason != null) {
           if (mounted) {
             setState(() => _loading = false);
@@ -431,9 +500,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           cartId: widget.cartId,
           addressId: addressId,
           deliveryFee: fee,
-          couponCode: _couponController.text.trim().isEmpty
-              ? null
-              : _couponController.text.trim(),
+          couponCode: couponCode,
           idempotencyKey: _idempotencyKey,
         );
       }
@@ -445,20 +512,44 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         try {
           await client?.rpc('choose_cash_on_delivery',
               params: {'p_order_id': orderId});
-        } catch (_) {
+        } catch (error) {
           // Refusé par le serveur (plafond, commandes déjà en cours…) : la
           // commande vient d'être créée et le panier vidé. On l'annule, on
           // remet les articles dans le panier et la prochaine tentative crée
           // une nouvelle commande, au lieu d'en laisser une « à payer ».
-          await undoCashOnDeliveryOrder(client, orderId, refillCart: !widget.isGroupBuy);
+          final undone = await undoCashOnDeliveryOrder(
+              client, orderId, refillCart: !widget.isGroupBuy);
           _idempotencyKey =
               'checkout-${DateTime.now().toUtc().microsecondsSinceEpoch}';
-          rethrow;
+          if (widget.isGroupBuy) rethrow;
+          if (!mounted) return;
+          // Les articles sont maintenant dans un NOUVEAU panier : cette page
+          // garde l'ancien. On revient au panier, qui se recharge, avec le motif.
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 8),
+              content: Text(
+                '${_checkoutError(error)} '
+                '${undone ? 'Rien n’a été commandé : vos articles sont de nouveau dans votre panier.' : 'Vérifiez votre panier et « Mes commandes ».'}',
+              ),
+            ),
+          );
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/cart');
+          }
+          return;
         }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Commande confirmée : vous payerez à la livraison.'),
+          SnackBar(
+            content: Text(
+              widget.isGroupBuy
+                  ? 'Vous participez à l’achat groupé : vous payerez au livreur, '
+                      'seulement si le groupe est complet.'
+                  : 'Commande confirmée : vous payerez à la livraison.',
+            ),
           ),
         );
         context.pushReplacement('/orders/$orderId');
@@ -509,6 +600,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_checkoutError(error))),
       );
+      // Panier déjà commandé ou remplacé : cette page ne peut plus servir.
+      if (!widget.isGroupBuy &&
+          error.toString().contains('cart_not_active_or_not_owned')) {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/cart');
+        }
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -525,6 +625,68 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     'coupon_first_order_only': 'Ce coupon est réservé à la première commande.',
   };
 
+  /// Le code promo tapé a été vérifié par l'aperçu et il est valable.
+  bool get _couponValid {
+    final p = _preview;
+    return _appliedCoupon != null &&
+        p != null &&
+        _previewCoupon == _appliedCoupon &&
+        p['coupon_error'] == null;
+  }
+
+  /// Motif du refus du coupon renvoyé par l'aperçu, en clair.
+  String? _previewCouponError(Map<String, dynamic> preview) {
+    final code = preview['coupon_error']?.toString();
+    if (code == null || code.isEmpty) return null;
+    final text = _couponErrors[code] ?? 'Ce code promo ne peut pas être utilisé.';
+    final min = preview['coupon_min_amount'];
+    if (code == 'coupon_minimum_not_reached' && min != null) {
+      return '$text (minimum ${fcfaText(min)} d’achat)';
+    }
+    return text;
+  }
+
+  /// Recalcule le total exact (adresse et code promo actuels).
+  Future<void> _refreshPreview() async {
+    if (widget.isGroupBuy || !mounted) return;
+    final client = ref.read(supabaseProvider);
+    final addressId = _selectedAddressId;
+    if (client == null || addressId == null) return;
+    final code = _appliedCoupon;
+    final requestId = ++_previewRequestId;
+    setState(() {
+      _previewLoading = true;
+      _previewError = null;
+    });
+    try {
+      final data = await client.rpc('checkout_preview', params: {
+        'p_cart_id': widget.cartId,
+        'p_address_id': addressId,
+        'p_coupon_code': code,
+      });
+      if (!mounted || requestId != _previewRequestId) return;
+      final preview = data is Map ? Map<String, dynamic>.from(data) : null;
+      setState(() {
+        _preview = preview;
+        _previewCoupon = code;
+        _previewError = preview == null ? 'Le total n’a pas pu être calculé.' : null;
+        _couponError =
+            code == null || preview == null ? null : _previewCouponError(preview);
+      });
+    } catch (error) {
+      if (!mounted || requestId != _previewRequestId) return;
+      setState(() {
+        _preview = null;
+        _previewCoupon = null;
+        _previewError = _checkoutError(error);
+      });
+    } finally {
+      if (mounted && requestId == _previewRequestId) {
+        setState(() => _previewLoading = false);
+      }
+    }
+  }
+
   String? _couponMessage(Object error) {
     final text = error.toString();
     for (final e in _couponErrors.entries) {
@@ -540,33 +702,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   Future<void> _applyCoupon() async {
     final code = _couponController.text.trim();
-    if (code.isEmpty) {
-      setState(() {
-        _couponPreview = null;
-        _couponError = null;
-      });
+    if (code.isNotEmpty && _selectedAddressId == null) {
+      setState(() => _couponError = 'Choisissez d’abord une adresse de livraison.');
       return;
     }
-    final client = ref.read(supabaseProvider);
-    if (client == null) return;
-    setState(() => _couponLoading = true);
-    try {
-      final data = await client.rpc('preview_coupon',
-          params: {'p_cart_id': widget.cartId, 'p_code': code});
-      if (!mounted) return;
-      setState(() {
-        _couponPreview = data is Map ? Map<String, dynamic>.from(data) : null;
-        _couponError = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _couponPreview = null;
-        _couponError = _couponMessage(error) ?? 'Coupon refusé. ${friendlyError(error)}';
-      });
-    } finally {
-      if (mounted) setState(() => _couponLoading = false);
-    }
+    setState(() {
+      _appliedCoupon = code.isEmpty ? null : code;
+      _couponError = null;
+    });
+    await _refreshPreview();
   }
 
   static const _groupErrors = {
@@ -579,21 +723,51 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     'group_buy_variant_not_eligible':
         'Cette variante n’est pas disponible au prix groupé.',
     'insufficient_inventory': 'Stock insuffisant pour ce produit.',
-    'cod_amount_too_high': 'Montant trop élevé pour le paiement à la livraison : payez par Mobile Money.',
-    'cod_single_shop_only': 'Paiement à la livraison : une seule boutique par commande.',
-    'cod_too_many_open': 'Vous avez déjà des commandes à payer à la livraison en cours.',
-    'cod_blocked_failed_deliveries': 'Le paiement à la livraison n’est plus disponible après plusieurs livraisons échouées : payez par Mobile Money.',
-    'cod_disabled': 'Le paiement à la livraison est momentanément indisponible.',
     'shop_on_vacation': 'Une boutique de votre panier est en pause. Retirez ses produits pour continuer.',
+    'cart_not_active_or_not_owned':
+        'Ce panier a déjà été commandé ou a changé : retournez au panier.',
+    'product_unavailable': 'Un article du panier n’est plus disponible : retirez-le pour continuer.',
+    'product_expired': 'Un article du panier a dépassé sa date limite : retirez-le pour continuer.',
     'variant_required': 'Choisissez la taille ou le modèle d’un produit du panier.',
     'delivery_pricing_not_configured':
         'La livraison n’est pas encore configurée pour cette zone.',
   };
 
+  /// Refus du paiement à la livraison (codes de choose_cash_on_delivery).
+  String? _codError(String text) {
+    if (text.contains('cod_amount_too_high')) {
+      return 'Le paiement à la livraison est limité à ${fcfaText(_codMaxAmount)} '
+          'par commande (suppléments et livraison compris). Retirez des articles '
+          'pour passer sous ce montant.';
+    }
+    if (text.contains('cod_too_many_open')) {
+      final open = _cod['max_open_orders'] ?? 2;
+      return 'Vous avez déjà $open commande(s) à payer à la livraison en cours. '
+          'Attendez qu’elles soient livrées avant d’en passer une autre de cette façon.';
+    }
+    if (text.contains('cod_single_shop_only')) {
+      return 'Le paiement à la livraison n’est possible que pour une seule boutique : '
+          'passez une commande par boutique.';
+    }
+    if (text.contains('cod_blocked_failed_deliveries')) {
+      return 'Le paiement à la livraison n’est plus proposé sur votre compte après '
+          'plusieurs livraisons refusées ou manquées.';
+    }
+    if (text.contains('cod_disabled')) {
+      return 'Le paiement à la livraison est momentanément indisponible.';
+    }
+    if (text.contains('order_not_payable')) {
+      return 'Cette commande ne peut plus être payée à la livraison.';
+    }
+    return null;
+  }
+
   String _checkoutError(Object error) {
     final security = securityErrorMessage(error);
     if (security != null) return security;
     final text = error.toString();
+    final cod = _codError(text);
+    if (cod != null) return cod;
     if (text.contains('invalid_delivery_time')) {
       return 'Heure de livraison trop proche ou trop lointaine : choisissez '
           'au moins 30 minutes plus tard (7 jours au maximum).';
@@ -610,7 +784,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     for (final entry in _groupErrors.entries) {
       if (text.contains(entry.key)) return entry.value;
     }
-    return 'Commande impossible : $text';
+    return 'Commande impossible. ${friendlyError(error)}';
   }
 
   @override
@@ -650,6 +824,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             children: [
               if (widget.isGroupBuy) _GroupBuyNotice(
                 joining: widget.groupBuyId != null,
+                cashOnDelivery: _cashOnDelivery,
                 unitPrice: _quote?['unit_price'],
                 total: _quote?['total'],
               ),
@@ -807,12 +982,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 controller: _couponController,
                 enabled: !_loading,
                 textCapitalization: TextCapitalization.characters,
-                onChanged: (_) {
-                  if (_couponPreview != null || _couponError != null) {
+                onChanged: (text) {
+                  if (_appliedCoupon != null && text.trim() != _appliedCoupon) {
+                    // Code modifié : la réduction précédente ne compte plus.
                     setState(() {
-                      _couponPreview = null;
+                      _appliedCoupon = null;
                       _couponError = null;
                     });
+                    _refreshPreview();
+                  } else if (_couponError != null) {
+                    setState(() => _couponError = null);
                   }
                 },
                 onSubmitted: (_) => _applyCoupon(),
@@ -822,12 +1001,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   prefixIcon: const Icon(Icons.local_offer_outlined),
                   errorText: _couponError,
                   suffixIcon: TextButton(
-                    onPressed: _loading || _couponLoading ? null : _applyCoupon,
-                    child: Text(_couponLoading ? '…' : 'Appliquer'),
+                    onPressed: _loading || _previewLoading ? null : _applyCoupon,
+                    child: Text(_previewLoading && _appliedCoupon != null ? '…' : 'Appliquer'),
                   ),
                 ),
               ),
-              if (_couponPreview != null)
+              if (_couponValid)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Row(
@@ -836,9 +1015,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Remise ${_couponPreview!['scope'] == 'PLATFORM' ? 'plateforme' : 'boutique'} : '
-                          '−${fcfaText(_couponPreview!['discount'])}'
-                          '${_quote?['customer_fee'] == null ? '' : '\nÀ payer : ${(num.tryParse('${_couponPreview!['subtotal']}') ?? 0) + (num.tryParse('${_quote!['customer_fee']}') ?? 0) - (num.tryParse('${_couponPreview!['discount']}') ?? 0)} FCFA (livraison comprise)'}',
+                          'Remise ${_preview!['coupon_scope'] == 'PLATFORM' ? 'plateforme' : 'boutique'} : '
+                          '−${fcfaText(_preview!['discount'])}',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -880,24 +1058,40 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         title: const Text('Payer à la livraison'),
                         subtitle: Text(
                           'En espèces ou Mobile Money au livreur. Commandes d’une seule '
-                          'boutique jusqu’à ${_cod['max_amount'] ?? 50000} FCFA.',
+                          'boutique jusqu’à ${fcfaText(_codMaxAmount)} (livraison comprise).',
                         ),
                       ),
                   ],
                 ),
               ),
+              if (!widget.isGroupBuy) ...[
+                const SizedBox(height: 18),
+                _OrderSummary(
+                  preview: _preview,
+                  loading: _previewLoading,
+                  error: _previewError,
+                  onRetry: _previewLoading || _loading || address == null
+                      ? null
+                      : _refreshPreview,
+                ),
+              ],
               const SizedBox(height: 18),
               FilledButton.icon(
-                onPressed:
-                    _loading || address == null || _quote == null
-                        ? null
-                        : _checkout,
+                onPressed: _loading ||
+                        address == null ||
+                        _quote == null ||
+                        // Pas de commande sans total exact affiché.
+                        (!widget.isGroupBuy && (_preview == null || _previewLoading))
+                    ? null
+                    : _checkout,
                 icon: const Icon(Icons.lock_outline),
                 label: Text(
                   _loading
                       ? 'Traitement…'
                       : widget.isGroupBuy
-                          ? 'Payer et participer'
+                          ? _cashOnDelivery
+                              ? 'Participer · payer à la livraison'
+                              : 'Payer et participer'
                           : _cashOnDelivery
                               ? 'Commander · payer à la livraison'
                               : 'Créer la commande et le paiement',
@@ -915,11 +1109,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 class _GroupBuyNotice extends StatelessWidget {
   const _GroupBuyNotice({
     required this.joining,
+    required this.cashOnDelivery,
     required this.unitPrice,
     required this.total,
   });
 
   final bool joining;
+  final bool cashOnDelivery;
   final Object? unitPrice;
   final Object? total;
 
@@ -944,18 +1140,130 @@ class _GroupBuyNotice extends StatelessWidget {
             if (total != null) Text('Total avec livraison : $total FCFA'),
             const SizedBox(height: 6),
             Text(
-              joining
-                  ? 'Vous comptez dans le groupe dès que votre paiement est confirmé.'
-                  : 'S’il n’y a pas de groupe ouvert, vous en lancez un : '
-                      'partagez-le après le paiement. Seuls les acheteurs '
-                      'qui ont payé comptent.',
+              cashOnDelivery
+                  ? (joining
+                      ? 'Vous comptez dans le groupe dès que votre commande est confirmée.'
+                      : 'S’il n’y a pas de groupe ouvert, vous en lancez un : '
+                          'partagez-le après la commande.')
+                  : joining
+                      ? 'Vous comptez dans le groupe dès que votre paiement est confirmé.'
+                      : 'S’il n’y a pas de groupe ouvert, vous en lancez un : '
+                          'partagez-le après le paiement. Seuls les acheteurs '
+                          'qui ont payé comptent.',
             ),
-            const Text(
-              'Le groupe dure 24 heures. S’il n’est pas complet, vous êtes '
-              'remboursé intégralement.',
+            Text(
+              cashOnDelivery
+                  ? 'Le groupe dure 24 heures. S’il n’est pas complet, la commande '
+                      'est annulée et vous ne payez rien. S’il l’est, vous payez au livreur.'
+                  : 'Le groupe dure 24 heures. S’il n’est pas complet, vous êtes '
+                      'remboursé intégralement.',
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Récapitulatif du total à payer, calculé par le serveur comme à la commande.
+class _OrderSummary extends StatelessWidget {
+  const _OrderSummary({
+    required this.preview,
+    required this.loading,
+    required this.error,
+    required this.onRetry,
+  });
+
+  final Map<String, dynamic>? preview;
+  final bool loading;
+  final String? error;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = preview;
+    final extras = num.tryParse('${p?['extras_total']}') ?? 0;
+    final discount = num.tryParse('${p?['discount']}') ?? 0;
+    final fee = num.tryParse('${p?['delivery_fee']}') ?? 0;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Récapitulatif',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            if (p == null && loading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(8),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else if (p == null) ...[
+              Text(error ?? 'Choisissez une adresse pour voir le total à payer.'),
+              if (error != null && onRetry != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Recalculer le total'),
+                  ),
+                ),
+            ] else ...[
+              _SummaryRow(label: 'Articles', value: fcfaText(p['items_total'])),
+              if (extras > 0)
+                _SummaryRow(label: 'Suppléments', value: fcfaText(extras)),
+              _SummaryRow(
+                label: 'Livraison',
+                value: fee > 0 ? fcfaText(fee) : 'Gratuite',
+              ),
+              if (discount > 0)
+                _SummaryRow(label: 'Réduction', value: fcfaText(-discount)),
+              const Divider(),
+              _SummaryRow(
+                label: 'Total à payer',
+                value: fcfaText(p['total']),
+                bold: true,
+              ),
+              if (loading) const LinearProgressIndicator(),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    required this.label,
+    required this.value,
+    this.bold = false,
+  });
+
+  final String label;
+  final String value;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = bold
+        ? const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)
+        : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          Text(value, style: style),
+        ],
       ),
     );
   }
@@ -1127,11 +1435,16 @@ bool defaultCashOnDelivery({
 
 /// Raison pour laquelle ce panier ne peut pas être payé à la livraison
 /// (mêmes règles que `choose_cash_on_delivery`), ou null s'il le peut.
+///
+/// [total] : total exact à payer quand il est connu (aperçu du serveur,
+/// suppléments compris, ou devis de l'achat groupé) ; sinon il est estimé
+/// avec les articles, la livraison et la réduction.
 String? codBlockReason({
   required List<Map<String, dynamic>> items,
   required num fee,
   required num discount,
   required num maxAmount,
+  num? total,
 }) {
   final shops = <String>{};
   num subtotal = 0;
@@ -1146,8 +1459,8 @@ String? codBlockReason({
     return 'Le paiement à la livraison n’est possible que pour une seule boutique. '
         'Passez une commande par boutique.';
   }
-  final total = subtotal + fee - discount;
-  if (total > maxAmount) {
+  final amount = total ?? subtotal + fee - discount;
+  if (amount > maxAmount) {
     return 'Le paiement à la livraison est limité à $maxAmount FCFA par commande. '
         'Retirez des articles pour passer sous ce montant.';
   }
@@ -1155,14 +1468,17 @@ String? codBlockReason({
 }
 
 /// Annule une commande dont le paiement à la livraison a été refusé et remet
-/// ses articles dans le panier. Ne lève jamais d'erreur : le client voit le
-/// motif du refus.
-Future<void> undoCashOnDeliveryOrder(SupabaseClient? client, String orderId, {bool refillCart = true}) async {
-  if (client == null) return;
+/// ses articles dans le panier (un nouveau panier). Ne lève jamais d'erreur :
+/// le client voit le motif du refus. Renvoie false si l'annulation ou la
+/// remise au panier n'a pas pu se faire.
+Future<bool> undoCashOnDeliveryOrder(SupabaseClient? client, String orderId, {bool refillCart = true}) async {
+  if (client == null) return false;
   try {
     await client.rpc('cancel_unpaid_order', params: {'p_order_id': orderId});
     if (refillCart) await client.rpc('reorder', params: {'p_order_id': orderId});
+    return true;
   } catch (_) {
     // La commande reste visible dans « Mes commandes », annulable à la main.
+    return false;
   }
 }

@@ -530,6 +530,7 @@ void main() {
     test('groupe des colis du relais', () {
       expect(relayPackageGroup({'received_at': null, 'collected_at': null}), 'incoming');
       expect(relayPackageGroup({'received_at': '2026-12-10', 'collected_at': null}), 'ready');
+      expect(relayPackageGroup({'dropped_at': '2026-12-10', 'received_at': null, 'collected_at': null}), 'to_confirm');
       expect(relayPackageGroup({'received_at': '2026-12-10', 'collected_at': '2026-12-11'}), 'done');
     });
     test('messages d’erreur clairs', () {

@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(44);
 
 -- Client démo (…0001), autre client (…0002), livreur démo (…0003),
 -- agent d'achat = mécanicien démo (…0005), équipe (…0009).
@@ -152,8 +152,11 @@ select throws_ok(format($$select public.courier_market_update(%L, 'DELIVERED')$$
   'P0001', 'invalid_status', 'delivery comes after pick-up');
 select lives_ok(format($$select public.courier_market_update(%L, 'PICKED_UP')$$, pg_temp.ctx('errand')),
   'the courier picks up the purchases');
-select lives_ok(format($$select public.courier_market_update(%L, 'DELIVERED')$$, pg_temp.ctx('errand')),
-  'the courier delivers');
+select is(public.courier_market_update(pg_temp.ctx('errand')::uuid, 'DELIVERED', null), false,
+  'no delivery without the customer code');
+select is(public.courier_market_update(pg_temp.ctx('errand')::uuid, 'DELIVERED',
+  (select code from private.handover_codes where source_type = 'MARKET_ERRAND' and source_id = pg_temp.ctx('errand')::uuid)),
+  true, 'the courier delivers with the customer code');
 
 -- 8. Fin : total, gains de l'agent, note.
 select pg_temp.as_user('10000000-0000-4000-8000-000000000001');

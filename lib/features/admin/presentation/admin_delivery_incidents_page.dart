@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/format/error_text.dart';
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
 import '../../courier/presentation/courier_labels.dart';
 import '../../../core/theme/app_colors.dart';
 
@@ -28,6 +31,112 @@ class _AdminDeliveryIncidentsPageState
     extends ConsumerState<AdminDeliveryIncidentsPage> {
   bool _onlyOpen = true;
   late Future<List<Map<String, dynamic>>> _future = _load();
+  late Future<List<Map<String, dynamic>>> _returns = _loadReturns();
+  bool _closing = false;
+
+  /// Colis rapportés à la boutique dont la suite n'est pas encore décidée.
+  Future<List<Map<String, dynamic>>> _loadReturns() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return const [];
+    final rows = await client.rpc('admin_returned_packages');
+    return [
+      if (rows is List)
+        for (final r in rows)
+          if (r is Map) Map<String, dynamic>.from(r),
+    ];
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _load();
+      _returns = _loadReturns();
+    });
+  }
+
+  Future<void> _closeReturn(Map<String, dynamic> row) async {
+    if (_closing) return;
+    final paid = row['paid_online'] == true;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Clore le retour ?'),
+        content: Text(
+          'Commande ${row['order_ref'] ?? ''} · ${row['shop_name'] ?? 'Boutique'}.\n'
+          'La commande est annulée pour cette boutique et l’article est remis en stock. '
+          '${paid ? 'Un remboursement de ${fcfaText(row['amount'])} (plus la livraison si plus rien n’est livré) est demandé pour le client.' : 'Le client n’a pas payé en ligne : rien à rembourser.'}',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Retour')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Clore le retour')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    final confirmed = await confirmWithPersonalCode(
+      context,
+      ref,
+      reason: 'Confirmez la clôture du retour avec votre code.',
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _closing = true);
+    try {
+      await ref.read(supabaseProvider)!.rpc(
+        'admin_close_returned_package',
+        params: {'p_package_id': row['package_id'], 'p_decision': 'REFUND'},
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Retour clos, la boutique et le client sont prévenus.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Clôture impossible. ${friendlyError(e)}')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _closing = false);
+        _reload();
+      }
+    }
+  }
+
+  Widget _returnsSection() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _returns,
+      builder: (context, snapshot) {
+        final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 280),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            children: [
+              const Text(
+                'Colis rapportés à la boutique',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+              for (final r in rows)
+                Card(
+                  child: ListTile(
+                    title: Text('${r['order_ref'] ?? ''} · ${r['shop_name'] ?? 'Boutique'}'),
+                    subtitle: Text(
+                      'Colis ${shortPackageCode(r['package_id']?.toString())} · '
+                      '${r['return_received_at'] != null ? 'reçu par la boutique' : 'pas encore confirmé par la boutique'}',
+                    ),
+                    trailing: FilledButton(
+                      onPressed: _closing ? null : () => _closeReturn(r),
+                      child: const Text('Clore le retour'),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   Future<List<Map<String, dynamic>>> _load() async {
     final client = ref.read(supabaseProvider);
@@ -120,7 +229,17 @@ class _AdminDeliveryIncidentsPageState
           ),
         ],
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
+      body: Column(
+        children: [
+          _returnsSection(),
+          Expanded(child: _incidentsList()),
+        ],
+      ),
+    );
+  }
+
+  Widget _incidentsList() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -139,7 +258,7 @@ class _AdminDeliveryIncidentsPageState
             return const Center(child: Text('Rien à traiter.'));
           }
           return RefreshIndicator(
-            onRefresh: () async => setState(() => _future = _load()),
+            onRefresh: () async => _reload(),
             child: ListView.builder(
               padding: const EdgeInsets.all(12),
               itemCount: rows.length,
@@ -214,7 +333,6 @@ class _AdminDeliveryIncidentsPageState
             ),
           );
         },
-      ),
     );
   }
 }
