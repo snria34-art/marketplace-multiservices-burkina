@@ -66,9 +66,9 @@ class SellerProductsRepository {
       final name = row['name']?.toString() ?? 'Catégorie';
       row['label'] = family.isEmpty ? name : '$family › $name';
       row['family'] = family;
+      final t = row['category_types'];
       row['family_id'] = row['category_type_id']?.toString() ??
           (t is Map ? t['id']?.toString() : null);
-      final t = row['category_types'];
       row['needs_weight'] =
           !(t is Map && t['slug']?.toString() == 'produits-numeriques');
     }
@@ -109,7 +109,7 @@ class SellerProductsRepository {
         .eq('id', shopId)
         .maybeSingle();
     final id = row?['product_family_id'];
-    return id == null ? null : id.toString();
+    return id?.toString();
   }
 
   /// Enregistre la famille de la boutique et les catégories cochées.
