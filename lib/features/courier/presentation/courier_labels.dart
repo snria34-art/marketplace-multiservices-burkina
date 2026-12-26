@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/format/date_text.dart';
 import '../../../core/format/fcfa_text.dart';
 
 /// Libellé français de l'état d'une livraison côté livreur.
@@ -257,6 +258,14 @@ String? courierGainLabel(Map<String, dynamic> row) {
   final gain = num.tryParse('${row['courier_gain']}');
   if (gain == null) return null;
   return 'Gain : ${fcfaText(gain)}';
+}
+
+/// « Livraison souhaitée : 27/12/2026 à 12 h 30 » quand le client a choisi
+/// une heure de livraison (null sinon).
+String? wishedDeliveryLabel(Map<String, dynamic> row) {
+  final when = frDateTime(row['requested_delivery_at']);
+  if (when.isEmpty) return null;
+  return 'Livraison souhaitée : $when';
 }
 
 /// Moyens Mobile Money proposés pour recevoir les gains.
