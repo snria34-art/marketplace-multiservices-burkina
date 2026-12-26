@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers/repository_providers.dart';
 import 'company_labels.dart';
+import '../../core/format/input_parse.dart';
 import '../../core/theme/app_colors.dart';
 import '../common/presentation/handover_code.dart';
 
@@ -283,6 +284,7 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
     final fee = TextEditingController();
     String? courier;
     String? error;
+    var sending = false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
@@ -293,7 +295,14 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du destinataire')),
-                TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Téléphone du destinataire')),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Téléphone du destinataire',
+                    helperText: phoneHelpText,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 TextField(controller: pickup, decoration: const InputDecoration(labelText: 'Retrait : adresse')),
                 TextField(controller: pickupCity, decoration: const InputDecoration(labelText: 'Retrait : ville')),
@@ -345,54 +354,80 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            TextButton(
+              onPressed: sending ? null : () => Navigator.pop(d, false),
+              child: const Text('Annuler'),
+            ),
             FilledButton(
-              onPressed: () {
-                if (name.text.trim().length < 2 ||
-                    pickup.text.trim().isEmpty ||
-                    line.text.trim().isEmpty) {
-                  setD(() => error = 'Destinataire, adresse de retrait et adresse de livraison sont obligatoires.');
-                  return;
-                }
-                Navigator.pop(d, true);
-              },
-              child: const Text('Créer'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      if (name.text.trim().length < 2 ||
+                          pickup.text.trim().isEmpty ||
+                          line.text.trim().isEmpty) {
+                        setD(() => error = 'Destinataire, adresse de retrait et adresse de livraison sont obligatoires.');
+                        return;
+                      }
+                      final recipientPhone = normalizeBurkinaPhone(phone.text);
+                      if (recipientPhone == null) {
+                        setD(() => error = 'Téléphone du destinataire : $phoneHelpText');
+                        return;
+                      }
+                      final weightText = weight.text.trim().replaceAll(',', '.');
+                      final weightKg = weightText.isEmpty ? null : num.tryParse(weightText);
+                      if (weightText.isNotEmpty && (weightKg == null || weightKg <= 0)) {
+                        setD(() => error = 'Poids invalide : écrivez un nombre en kg, par exemple 2,5.');
+                        return;
+                      }
+                      final client = ref.read(supabaseProvider);
+                      if (client == null) return;
+                      setD(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        // Envoi depuis la fenêtre : si le serveur refuse, ce qui a été
+                        // tapé reste à l'écran pour être corrigé.
+                        await client.rpc('company_create_order', params: {
+                          'p_recipient_name': name.text.trim(),
+                          'p_recipient_phone': recipientPhone,
+                          'p_pickup_address': {
+                            'address_line': pickup.text.trim(),
+                            'city': pickupCity.text.trim(),
+                          },
+                          'p_delivery_address': {
+                            'address_line': line.text.trim(),
+                            'sector': sector.text.trim(),
+                            'city': city.text.trim(),
+                          },
+                          'p_description': desc.text,
+                          'p_weight_kg': weightKg,
+                          'p_cash_to_collect': num.tryParse(cash.text) ?? 0,
+                          'p_agreed_fee': num.tryParse(fee.text),
+                          'p_courier_id': courier,
+                        });
+                        if (!d.mounted) return;
+                        Navigator.pop(d, true);
+                      } catch (e) {
+                        if (!d.mounted) return;
+                        setD(() {
+                          sending = false;
+                          error = companyError(e);
+                        });
+                      }
+                    },
+              child: Text(sending ? 'Envoi…' : 'Créer'),
             ),
           ],
         ),
       ),
     );
-    final values = {
-      'name': name.text, 'phone': phone.text, 'pickup': pickup.text,
-      'pickupCity': pickupCity.text, 'sector': sector.text, 'city': city.text,
-      'line': line.text, 'desc': desc.text, 'weight': weight.text,
-      'cash': cash.text, 'fee': fee.text,
-    };
     for (final c in [name, phone, pickup, pickupCity, sector, city, line, desc, weight, cash, fee]) {
       c.dispose();
     }
     if (ok != true || !mounted) return;
-    await _run(
-      () => ref.read(supabaseProvider)!.rpc('company_create_order', params: {
-        'p_recipient_name': values['name'],
-        'p_recipient_phone': values['phone'],
-        'p_pickup_address': {
-          'address_line': values['pickup']!.trim(),
-          'city': values['pickupCity']!.trim(),
-        },
-        'p_delivery_address': {
-          'address_line': values['line']!.trim(),
-          'sector': values['sector']!.trim(),
-          'city': values['city']!.trim(),
-        },
-        'p_description': values['desc'],
-        'p_weight_kg': num.tryParse(values['weight']!.replaceAll(',', '.')),
-        'p_cash_to_collect': num.tryParse(values['cash']!) ?? 0,
-        'p_agreed_fee': num.tryParse(values['fee']!),
-        'p_courier_id': courier,
-      }),
-      'Commande créée.',
-    );
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Commande créée.')));
+    _reload();
   }
 
   Future<void> _assign(Map<String, dynamic> order, List<Map<String, dynamic>> couriers) async {
@@ -424,11 +459,14 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
     );
   }
 
-  Future<void> _cancel(Map<String, dynamic> order) async {
+  Future<void> _cancel(Map<String, dynamic> order, {bool returnToSender = false}) async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Annuler cette commande ?'),
+        title: Text(returnToSender ? 'Livraison impossible ?' : 'Annuler cette commande ?'),
+        content: returnToSender
+            ? const Text('La course sera annulée et le livreur rapportera le colis à l’adresse de départ.')
+            : null,
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Non')),
           FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Annuler la commande')),
@@ -438,7 +476,7 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
     if (yes != true) return;
     await _run(
       () => ref.read(supabaseProvider)!.rpc('company_cancel_order', params: {'p_order_id': order['id']}),
-      'Commande annulée.',
+      returnToSender ? 'Course annulée : le colis revient à l’adresse de départ.' : 'Commande annulée.',
     );
   }
 
@@ -686,6 +724,11 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
                                     TextButton(onPressed: () => _setFee(o), child: const Text('Prix')),
                                   if (status == 'CREATED' || status == 'ASSIGNED' || status == 'ACCEPTED')
                                     TextButton(onPressed: () => _cancel(o), child: const Text('Annuler')),
+                                  if (status == 'PICKED_UP')
+                                    TextButton(
+                                      onPressed: () => _cancel(o, returnToSender: true),
+                                      child: const Text('Livraison impossible'),
+                                    ),
                                 ],
                               ),
                             ],

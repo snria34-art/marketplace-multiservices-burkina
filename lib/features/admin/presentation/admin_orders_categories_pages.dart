@@ -368,7 +368,7 @@ class _AdminCategoriesPageState extends ConsumerState<AdminCategoriesPage> {
     } catch (e) {
       final t = e.toString();
       messenger.showSnackBar(SnackBar(
-          content: Text(_errors.entries.where((x) => t.contains(x.key)).map((x) => x.value).firstOrNull ?? 'Erreur : $t')));
+          content: Text(_errors.entries.where((x) => t.contains(x.key)).map((x) => x.value).firstOrNull ?? friendlyError(e))));
     }
   }
 

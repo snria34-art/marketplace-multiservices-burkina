@@ -220,7 +220,7 @@ class _AdminAccountDeletionsPageState extends ConsumerState<AdminAccountDeletion
             ? 'Impossible pour l’instant : il reste des éléments en cours.'
             : t.contains('note_required')
                 ? 'Expliquez le motif au client.'
-                : 'Erreur : $t'),
+                : friendlyError(e)),
       ));
     }
   }

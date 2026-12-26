@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
 
 /// Parrainage : mon code à partager, et saisie du code d'un parrain.
 class ReferralPage extends ConsumerStatefulWidget {
@@ -63,7 +64,7 @@ class _ReferralPageState extends ConsumerState<ReferralPage> {
       if (!mounted) return;
       final t = e.toString();
       final msg = _errors.entries
-          .firstWhere((x) => t.contains(x.key), orElse: () => MapEntry('', 'Erreur : $t'))
+          .firstWhere((x) => t.contains(x.key), orElse: () => MapEntry('', friendlyError(e)))
           .value;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } finally {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/format/error_text.dart';
 import '../../../../core/providers/repository_providers.dart';
 import '../../../../core/theme/app_colors.dart';
 
@@ -188,7 +189,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
               ? 'Stock insuffisant pour une des variantes.'
               : text.contains('shop_on_vacation')
                   ? 'Cette boutique est en pause : commande impossible pour le moment.'
-                  : 'Ajout impossible : $text';
+                  : 'Ajout impossible. ${friendlyError(error)}';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _busy = false);

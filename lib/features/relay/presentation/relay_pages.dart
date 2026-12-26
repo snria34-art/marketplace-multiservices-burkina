@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +14,9 @@ String relayErrorLabel(Object error) {
     'relay_confirm_not_allowed': 'Ce colis n’attend plus de confirmation. Actualisez la page.',
     'relay_refuse_not_allowed': 'Ce colis n’attend plus de confirmation. Actualisez la page.',
     'delivery_code_invalid': 'Le code doit avoir 6 chiffres.',
+    'delivery_qr_expired': 'Le code a expiré. Demandez au client d’afficher un nouveau code.',
+    'delivery_already_done': 'Ce colis a déjà été remis : ce code a déjà servi.',
+    'code_attempts_locked': 'Trop d’essais faux : ce code est bloqué 30 minutes.',
     'owner_only': 'Réservé au propriétaire.',
     'name_required': 'Donnez un nom au point relais.',
     'pickup_point_not_found': 'Point relais introuvable.',
@@ -81,23 +85,42 @@ class _RelayOperatorPageState extends ConsumerState<RelayOperatorPage> {
 
   Future<void> _handOver(Map<String, dynamic> p) async {
     final controller = TextEditingController();
+    String? errorText;
     final code = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Remettre ${p['order_ref']}'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          decoration: const InputDecoration(
-            labelText: 'Code de livraison du client (6 chiffres)',
-            border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('Remettre ${p['order_ref']}'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) {
+              if (errorText != null) setLocal(() => errorText = null);
+            },
+            decoration: InputDecoration(
+              labelText: 'Code de livraison du client (6 chiffres)',
+              errorText: errorText,
+              border: const OutlineInputBorder(),
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+            FilledButton(
+              onPressed: () {
+                final value = controller.text.replaceAll(RegExp(r'\D'), '');
+                if (value.length == 6) {
+                  Navigator.pop(ctx, value);
+                } else {
+                  setLocal(() => errorText = 'Le code doit avoir 6 chiffres.');
+                }
+              },
+              child: const Text('Valider'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Valider')),
-        ],
       ),
     );
     controller.dispose();

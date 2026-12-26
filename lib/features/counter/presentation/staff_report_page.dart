@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
 
 /// Rapport équipe (propriétaire, gérant) : ventes comptoir, commandes traitées,
 /// écarts de caisse par personne ; caisses de la période.
@@ -62,7 +63,7 @@ class _StaffReportPageState extends ConsumerState<StaffReportPage> {
                       ? 'Rapport réservé au propriétaire et au gérant.'
                       : t.contains('agent_day_not_open')
                           ? 'Ouvrez d’abord votre journée.'
-                          : 'Erreur : $t',
+                          : friendlyError(snap.error),
                   textAlign: TextAlign.center,
                 ),
               ),

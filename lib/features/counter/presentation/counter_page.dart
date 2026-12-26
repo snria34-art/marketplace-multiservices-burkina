@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 String _f(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -42,7 +44,7 @@ String _message(Object e) {
       return hint == null ? x.value : '${x.value} : $hint';
     }
   }
-  return 'Erreur : $t';
+  return friendlyError(e);
 }
 
 class _Line {
@@ -193,9 +195,13 @@ class _CounterPageState extends ConsumerState<CounterPage> {
         ],
       ),
     );
-    final amount = num.tryParse(float.text.trim()) ?? 0;
+    final amount = parseFcfa(float.text, allowZero: true);
     float.dispose();
     if (ok != true || _shopId == null) return;
+    if (amount == null) {
+      _snack('Fond de caisse invalide. Indiquez un montant en FCFA, ex. 10 000.');
+      return;
+    }
     try {
       await _client.rpc('open_cash_session', params: {'p_shop_id': _shopId, 'p_opening_float': amount});
       await _reload();
@@ -311,11 +317,15 @@ class _CounterPageState extends ConsumerState<CounterPage> {
         ],
       ),
     );
-    final a = num.tryParse(amount.text.trim().replaceAll(' ', ''));
+    final a = parseFcfa(amount.text);
     final why = reason.text.trim();
     amount.dispose();
     reason.dispose();
     if (ok != true) return;
+    if (a == null) {
+      _snack('Montant invalide. Indiquez un montant en FCFA, ex. 2 500.');
+      return;
+    }
     try {
       await _client.rpc('record_cash_movement', params: {'p_kind': kind, 'p_amount': a, 'p_reason': why});
       _snack(kind == 'IN' ? 'Entrée enregistrée.' : 'Sortie enregistrée.');
@@ -365,13 +375,13 @@ class _CounterPageState extends ConsumerState<CounterPage> {
         ],
       ),
     );
-    final c = num.tryParse(counted.text.trim().replaceAll(' ', ''));
+    final c = parseFcfa(counted.text, allowZero: true);
     final n = note.text.trim();
     counted.dispose();
     note.dispose();
     if (ok != true) return;
     if (c == null) {
-      _snack('Saisissez le montant compté.');
+      _snack('Saisissez le montant compté en FCFA, ex. 25 000.');
       return;
     }
     try {
@@ -387,7 +397,11 @@ class _CounterPageState extends ConsumerState<CounterPage> {
 
   Future<void> _checkout() async {
     if (_cart.isEmpty || _shopId == null) return;
-    final received = num.tryParse(_received.text.trim().replaceAll(' ', ''));
+    final received = parseOptionalFcfa(_received.text);
+    if (_method == 'CASH' && received == -1) {
+      _snack('Montant reçu invalide. Indiquez un montant en FCFA, ex. 5 000.');
+      return;
+    }
     setState(() => _busy = true);
     try {
       final r = await _client.rpc('record_counter_sale', params: {
@@ -529,7 +543,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
         : _catalog
             .where((p) => '${p['name']}'.toLowerCase().contains(_search.toLowerCase()))
             .toList();
-    final change = (num.tryParse(_received.text.trim()) ?? 0) - _total;
+    final change = (parseFcfa(_received.text, allowZero: true) ?? 0) - _total;
     return DefaultTabController(
       length: 2,
       child: Scaffold(

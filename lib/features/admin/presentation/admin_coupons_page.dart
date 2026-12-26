@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/error_text.dart';
+import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/input_parse.dart';
 
 /// Coupons plateforme : la remise est payée par la plateforme (charge),
 /// utilisable dans toutes les boutiques.
@@ -17,6 +20,7 @@ class AdminCouponsPage extends ConsumerStatefulWidget {
 class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
   late Future<List<Map<String, dynamic>>> _future = _load();
   Map<String, dynamic>? _referral;
+  Object? _referralError;
 
   @override
   void initState() {
@@ -27,13 +31,32 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
   Future<void> _loadReferral() async {
     final client = ref.read(supabaseProvider);
     if (client == null) return;
+    if (_referralError != null && mounted) setState(() => _referralError = null);
     try {
       final d = await client.rpc('admin_referral_overview');
-      if (mounted && d is Map) setState(() => _referral = Map<String, dynamic>.from(d));
-    } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        if (d is Map) {
+          _referral = Map<String, dynamic>.from(d);
+        } else {
+          _referral = null;
+          _referralError = 'Réglages du parrainage introuvables.';
+        }
+      });
+    } catch (e) {
+      if (mounted) setState(() => _referralError = e);
+    }
   }
 
   Future<void> _editReferral() async {
+    // Sans réglages chargés, on n'ouvre pas le formulaire : il écraserait
+    // les vrais réglages avec des valeurs par défaut.
+    if (_referral == null || _referralError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Réglages du parrainage non chargés. Réessayez.')));
+      await _loadReferral();
+      return;
+    }
     final s = _referral?['settings'] is Map
         ? Map<String, dynamic>.from(_referral!['settings'] as Map)
         : <String, dynamic>{};
@@ -46,6 +69,19 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
       'max_rewards': TextEditingController(text: '${s['max_rewards_per_referrer'] ?? 50}'),
     };
     var active = s['active'] == true;
+    String? formError;
+    Map<String, num>? readValues() {
+      final out = <String, num>{};
+      for (final e in fields.entries) {
+        final value = e.key == 'max_rewards'
+            ? parseWholeNumber(e.value.text)
+            : parseFcfa(e.value.text, allowZero: true);
+        if (value == null) return null;
+        out[e.key] = value;
+      }
+      return out;
+    }
+
     const labels = {
       'referee_amount': 'Coupon du filleul (FCFA)',
       'referee_min_order': 'Achat minimum du filleul (FCFA)',
@@ -77,6 +113,12 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
                       decoration: InputDecoration(labelText: labels[e.key]),
                     ),
                   ),
+                if (formError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(formError!,
+                        style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+                  ),
                 const SizedBox(height: 8),
                 const Text('Les coupons de parrainage sont payés par la plateforme.',
                     style: TextStyle(fontSize: 12, color: Colors.black54)),
@@ -89,20 +131,25 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
               child: const Text('Annuler'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
+              onPressed: () {
+                if (readValues() == null) {
+                  setLocal(() => formError =
+                      'Montants invalides : indiquez des nombres en FCFA, ex. 1 000.');
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
+              },
               child: const Text('Enregistrer'),
             ),
           ],
         ),
       ),
     );
-    final values = {
-      for (final e in fields.entries) e.key: num.tryParse(e.value.text.trim()) ?? 0,
-    };
+    final values = readValues() ?? const <String, num>{};
     for (final c in fields.values) {
       c.dispose();
     }
-    if (ok != true || !mounted) return;
+    if (ok != true || !mounted || values.isEmpty) return;
     final confirmed = await confirmWithPersonalCode(context, ref,
         reason: 'Réglage du parrainage : confirmez avec votre code.');
     if (!confirmed || !mounted) return;
@@ -157,7 +204,7 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
     for (final x in _errors.entries) {
       if (t.contains(x.key)) return x.value;
     }
-    return 'Erreur : $t';
+    return friendlyError(e);
   }
 
   Future<void> _create() async {
@@ -327,14 +374,24 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
                   child: ListTile(
                     leading: const Icon(Icons.card_giftcard),
                     title: Text(
-                      'Parrainage : ${(_referral?['settings'] is Map && (_referral!['settings'] as Map)['active'] == true) ? 'ouvert' : 'fermé'}',
+                      _referralError != null
+                          ? 'Parrainage : réglages non chargés'
+                          : 'Parrainage : ${(_referral?['settings'] is Map && (_referral!['settings'] as Map)['active'] == true) ? 'ouvert' : 'fermé'}',
                     ),
                     subtitle: Text(
-                      'Filleuls ${_referral?['referrals'] ?? 0} • récompensés '
-                      '${_referral?['rewarded'] ?? 0} • coût ${_referral?['cost'] ?? 0} FCFA',
+                      _referralError != null
+                          ? friendlyError(_referralError)
+                          : _referral == null
+                              ? 'Chargement…'
+                              : 'Filleuls ${_referral?['referrals'] ?? 0} • récompensés '
+                                  '${_referral?['rewarded'] ?? 0} • coût ${fcfaText(_referral?['cost'] ?? 0)}',
                     ),
-                    trailing: const Icon(Icons.edit_outlined),
-                    onTap: _editReferral,
+                    trailing: Icon(_referralError != null ? Icons.refresh : Icons.edit_outlined),
+                    onTap: _referralError != null
+                        ? _loadReferral
+                        : _referral == null
+                            ? null
+                            : _editReferral,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -424,15 +481,19 @@ class _CouponFormState extends State<_CouponForm> {
 
   void _save() {
     final code = _code.text.trim().toUpperCase();
-    final value = num.tryParse(_value.text.trim());
-    final min = num.tryParse(_min.text.trim()) ?? 0;
-    final max = _max.text.trim().isEmpty ? null : int.tryParse(_max.text.trim());
-    final days = int.tryParse(_days.text.trim()) ?? 0;
+    final value = _type == 'FIXED'
+        ? parseFcfa(_value.text)
+        : num.tryParse(_value.text.trim().replaceAll(',', '.'));
+    final min = parseOptionalFcfa(_min.text, empty: 0) ?? 0;
+    final max = _max.text.trim().isEmpty ? null : parseWholeNumber(_max.text);
+    final days = parseWholeNumber(_days.text) ?? 0;
     String? e;
     if (!RegExp(r'^[A-Z0-9_-]{3,32}$').hasMatch(code)) {
       e = 'Code : 3 à 32 lettres, chiffres, - ou _.';
     } else if (value == null || value <= 0) {
       e = 'Valeur de remise invalide.';
+    } else if (min < 0) {
+      e = 'Achat minimum invalide. Indiquez un montant en FCFA, ex. 5 000.';
     } else if (_type == 'PERCENT' && value > 90) {
       e = '90 % maximum.';
     } else if (_type == 'FIXED' && min > 0 && value >= min) {

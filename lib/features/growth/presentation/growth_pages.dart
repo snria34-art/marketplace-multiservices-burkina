@@ -12,6 +12,8 @@ import '../../seller/data/seller_products_repository.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../courier/presentation/courier_labels.dart' show payoutLabel;
 import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
+import '../../../core/format/date_text.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -53,7 +55,7 @@ String growthError(Object e) {
   for (final x in _errors.entries) {
     if (t.contains(x.key)) return x.value;
   }
-  return 'Erreur : $t';
+  return friendlyError(e);
 }
 
 void _snack(BuildContext context, String t) =>
@@ -357,11 +359,11 @@ class _SellerFlashSalesPageState extends ConsumerState<SellerFlashSalesPage> {
         ),
       ),
     );
-    final value = num.tryParse(price.text.trim().replaceAll(' ', ''));
+    final value = parseFcfa(price.text);
     price.dispose();
     if (ok != true || !mounted) return;
     if (value == null) {
-      _snack(context, 'Indiquez le prix flash.');
+      _snack(context, 'Indiquez un prix flash valide en FCFA, ex. 2 500.');
       return;
     }
     // Changer un prix demande le code personnel du vendeur.
@@ -409,6 +411,21 @@ class _SellerFlashSalesPageState extends ConsumerState<SellerFlashSalesPage> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (snap.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(growthError(snap.error!), textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () => setState(() => _future = _load()),
+                    child: const Text('Réessayer'),
+                  ),
+                ]),
+              ),
+            );
+          }
           final items = snap.data ?? const [];
           return ListView(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
@@ -429,7 +446,7 @@ class _SellerFlashSalesPageState extends ConsumerState<SellerFlashSalesPage> {
                     leading: Icon(Icons.bolt, color: f['status'] == 'LIVE' ? AppColors.danger : Colors.grey),
                     title: Text('${f['product_name']}'),
                     subtitle: Text('${fcfa(f['flash_price'])} au lieu de ${fcfa(f['price'])}\n'
-                        '${_status[f['status']] ?? f['status']} · fin ${DateTime.tryParse('${f['ends_at']}')?.toLocal().toString().substring(0, 16) ?? ''}'),
+                        '${_status[f['status']] ?? f['status']} · fin ${frDateTime(f['ends_at'])}'),
                     isThreeLine: true,
                     trailing: f['status'] == 'LIVE' || f['status'] == 'SCHEDULED'
                         ? TextButton(onPressed: () => _cancel(f), child: const Text('Arrêter'))
@@ -712,11 +729,12 @@ class _MyRfqsPageState extends ConsumerState<MyRfqsPage> {
         ),
       ),
     );
+    final budgetValue = parseOptionalFcfa(budget.text, allowZero: false);
     final params = {
       'p_title': title.text.trim(),
       'p_description': desc.text.trim(),
       'p_quantity': qty.text.trim(),
-      'p_budget': num.tryParse(budget.text.trim().replaceAll(' ', '')),
+      'p_budget': budgetValue == -1 ? null : budgetValue,
       'p_city': city.text.trim(),
       'p_days': days,
     };
@@ -727,6 +745,10 @@ class _MyRfqsPageState extends ConsumerState<MyRfqsPage> {
     if ((params['p_title'] as String).length < 5 || (params['p_description'] as String).length < 10 ||
         (params['p_quantity'] as String).isEmpty) {
       _snack(context, 'Précisez le produit (5 caractères min.), la quantité et quelques détails.');
+      return;
+    }
+    if (budgetValue == -1) {
+      _snack(context, 'Budget invalide. Indiquez un montant en FCFA, ex. 50 000, ou laissez vide.');
       return;
     }
     try {
@@ -900,15 +922,15 @@ class _SellerRfqsPageState extends ConsumerState<SellerRfqsPage> {
         ),
       ),
     );
-    final total = num.tryParse(price.text.trim().replaceAll(' ', ''));
-    final delay = int.tryParse(days.text.trim());
+    final total = parseFcfa(price.text);
+    final delay = parseWholeNumber(days.text);
     final text = message.text.trim();
     price.dispose();
     days.dispose();
     message.dispose();
     if (ok != true || !mounted) return;
     if (total == null || total <= 0 || delay == null) {
-      _snack(context, 'Indiquez le prix et le délai.');
+      _snack(context, 'Indiquez le prix en FCFA (ex. 25 000) et le délai en jours.');
       return;
     }
     try {
@@ -1023,8 +1045,9 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
     final client = ref.read(supabaseProvider);
     if (client == null) return;
     var enabled = s['enabled'] == true;
-    final max = TextEditingController(text: '${s['max_amount'] ?? 50000}');
+    final max = TextEditingController(text: '${(num.tryParse('${s['max_amount']}') ?? 50000).round()}');
     final open = TextEditingController(text: '${s['max_open_orders'] ?? 2}');
+    String? error;
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
@@ -1047,20 +1070,38 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
                   controller: open,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Commandes en cours max. par client')),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(error!, style: TextStyle(color: Theme.of(d).colorScheme.error)),
+                ),
             ],
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+            FilledButton(
+              onPressed: () {
+                if (parseFcfa(max.text) == null) {
+                  setLocal(() => error = 'Montant maximum invalide, ex. 50 000.');
+                  return;
+                }
+                if (parseWholeNumber(open.text, min: 1) == null) {
+                  setLocal(() => error = 'Nombre de commandes invalide, ex. 2.');
+                  return;
+                }
+                Navigator.pop(d, true);
+              },
+              child: const Text('Enregistrer'),
+            ),
           ],
         ),
       ),
     );
-    final m = num.tryParse(max.text.trim().replaceAll(' ', ''));
-    final o = int.tryParse(open.text.trim());
+    final m = parseFcfa(max.text);
+    final o = parseWholeNumber(open.text, min: 1);
     max.dispose();
     open.dispose();
-    if (ok != true || !mounted) return;
+    if (ok != true || !mounted || m == null || o == null) return;
     try {
       await client.rpc('admin_set_cod', params: {'p_enabled': enabled, 'p_max_amount': m, 'p_max_open_orders': o});
       if (mounted) setState(() => _future = _load());
@@ -1098,17 +1139,43 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
       future: _future,
       builder: (context, snap) {
         final data = snap.data ?? const {};
-        final settings = data['settings'] is Map ? Map<String, dynamic>.from(data['settings'] as Map) : <String, dynamic>{};
+        // Réglages non chargés : on ne propose pas de les modifier, sinon
+        // les valeurs par défaut écraseraient les vrais réglages.
+        final loaded = !snap.hasError && data['settings'] is Map;
+        final settings = loaded ? Map<String, dynamic>.from(data['settings'] as Map) : <String, dynamic>{};
         final couriers = _maps(data['couriers']);
         final earnings = _maps(data['courier_earnings']);
         return Scaffold(
           appBar: AppBar(
             title: const Text('Paiement à la livraison'),
-            actions: [IconButton(onPressed: () => _settings(settings), icon: const Icon(Icons.settings))],
+            actions: [
+              IconButton(
+                  onPressed: loaded ? () => _settings(settings) : null,
+                  icon: const Icon(Icons.settings)),
+            ],
           ),
           body: snap.connectionState == ConnectionState.waiting
               ? const Center(child: CircularProgressIndicator())
-              : ListView(
+              : !loaded
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(
+                            snap.hasError
+                                ? friendlyError(snap.error)
+                                : 'Réglages du paiement à la livraison introuvables.',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: () => setState(() => _future = _load()),
+                            child: const Text('Réessayer'),
+                          ),
+                        ]),
+                      ),
+                    )
+                  : ListView(
                   padding: const EdgeInsets.all(12),
                   children: [
                     Card(

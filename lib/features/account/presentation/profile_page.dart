@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/format/input_parse.dart';
 import '../../../core/providers/repository_providers.dart';
 
 /// Téléphone burkinabè : 8 chiffres, avec ou sans +226. Vide = accepté.
@@ -49,6 +50,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   bool _groupVisible = true;
   bool _loading = true;
   bool _busy = false;
+  // Profil non chargé : on n'affiche pas un formulaire vide qui effacerait
+  // les données enregistrées.
+  bool _loadFailed = false;
+  String? _phoneError;
 
   @override
   void initState() {
@@ -76,6 +81,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       if (mounted) setState(() => _loading = false);
       return;
     }
+    if (mounted && !_loading) {
+      setState(() {
+        _loading = true;
+        _loadFailed = false;
+      });
+    }
     try {
       final row = await client
           .from('profiles')
@@ -89,7 +100,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       _avatar = row?['avatar_url']?.toString();
       _groupVisible = row?['group_buy_visible'] != false;
     } catch (_) {
-      _say('Chargement du profil impossible.');
+      _loadFailed = true;
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -97,13 +108,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   Future<void> _save() async {
     final client = ref.read(supabaseProvider);
     final user = client?.auth.currentUser;
-    if (client == null || user == null) return;
-    final phoneError = validateProfilePhone(_phone.text);
-    if (phoneError != null) {
-      _say(phoneError);
+    if (client == null || user == null || _loadFailed) return;
+    final phoneText = _phone.text.trim();
+    final phone = phoneText.isEmpty ? null : normalizeBurkinaPhone(phoneText);
+    if (phoneText.isNotEmpty && phone == null) {
+      setState(() => _phoneError = phoneHelpText);
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _phoneError = null;
+      _busy = true;
+    });
     try {
       String? clean(TextEditingController c) =>
           c.text.trim().isEmpty ? null : c.text.trim();
@@ -111,7 +126,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         'first_name': clean(_first),
         'last_name': clean(_last),
         'display_name': clean(_display),
-        'phone': clean(_phone),
+        'phone': phone,
       }).eq('id', user.id).select('id');
       // Aucune ligne modifiée = refusé (compte suspendu, session expirée).
       _say(saved.isEmpty
@@ -205,7 +220,27 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       appBar: AppBar(title: const Text('Mon profil')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          : _loadFailed
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Chargement du profil impossible. Vérifiez la connexion.',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: _load,
+                          child: const Text('Réessayer'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 Center(
@@ -245,14 +280,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
+                  onChanged: (_) {
+                    if (_phoneError != null) setState(() => _phoneError = null);
+                  },
+                  decoration: InputDecoration(
                     labelText: 'Téléphone de contact',
                     helperText: 'Jamais montré aux vendeurs. Ne change pas le numéro de connexion.',
+                    errorText: _phoneError,
                   ),
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
-                  onPressed: _busy ? null : _save,
+                  onPressed: _busy || _loadFailed ? null : _save,
                   child: const Text('Enregistrer'),
                 ),
                 const Divider(height: 32),

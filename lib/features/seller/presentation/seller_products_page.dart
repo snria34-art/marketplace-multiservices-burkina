@@ -12,6 +12,7 @@ import 'seller_variants_page.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 final sellerProductsRepositoryProvider =
     Provider<SellerProductsRepository?>((ref) {
@@ -219,7 +220,7 @@ class _SellerProductsPageState
       final text = error.toString();
       _show(text.contains('products_group_offer_valid')
           ? 'Le prix groupé doit être inférieur au prix normal.'
-          : 'Enregistrement impossible : $text');
+          : friendlyError(error));
     }
   }
 
@@ -1033,8 +1034,8 @@ class _NewProductDialogState extends State<_NewProductDialog> {
         FilledButton(
           onPressed: () {
             final name = _name.text.trim();
-            final price = num.tryParse(_price.text.trim());
-            final stock = int.tryParse(_stock.text.trim());
+            final price = parseFcfa(_price.text);
+            final stock = parseWholeNumber(_stock.text);
             final category = _category;
             final needsWeight = category?['needs_weight'] != false;
             final grams = parseWeightGrams(_weight.text, kilos: _kilos);
@@ -1042,8 +1043,8 @@ class _NewProductDialogState extends State<_NewProductDialog> {
             String? error;
             if (name.length < 2) {
               error = 'Indiquez le nom de l’article.';
-            } else if (price == null || price < 0) {
-              error = 'Indiquez un prix valide.';
+            } else if (price == null) {
+              error = 'Indiquez un prix valide en FCFA, ex. 2 500.';
             } else if (stock == null || stock < 0) {
               error = 'Indiquez un stock valide.';
             } else if (category == null) {
@@ -1155,7 +1156,8 @@ class _EditProductDialogState extends State<_EditProductDialog> {
   void initState() {
     super.initState();
     _name = TextEditingController(text: widget.product['name']?.toString() ?? '');
-    _price = TextEditingController(text: widget.product['price']?.toString() ?? '');
+    final current = num.tryParse('${widget.product['price']}');
+    _price = TextEditingController(text: current == null ? '' : '${current.round()}');
     _description = TextEditingController(
       text: widget.product['description']?.toString() ?? '',
     );
@@ -1171,12 +1173,12 @@ class _EditProductDialogState extends State<_EditProductDialog> {
 
   void _save() {
     final name = _name.text.trim();
-    final price = num.tryParse(_price.text.trim().replaceAll(' ', ''));
+    final price = parseFcfa(_price.text);
     setState(() {
       _nameError = name.length < 2 || name.length > 180
           ? 'Le nom doit contenir entre 2 et 180 caractères.'
           : null;
-      _priceError = price == null || price < 0 ? 'Indiquez un prix en FCFA.' : null;
+      _priceError = price == null ? 'Indiquez un prix en FCFA, ex. 2 500.' : null;
     });
     if (_nameError != null || _priceError != null || price == null) return;
     final description = _description.text.trim();
@@ -1263,8 +1265,9 @@ class _GroupOfferDialogState extends State<_GroupOfferDialog> {
   @override
   void initState() {
     super.initState();
+    final group = num.tryParse('${widget.product['group_price']}');
     _price = TextEditingController(
-      text: widget.product['group_price']?.toString() ?? '',
+      text: group == null ? '' : '${group.round()}',
     );
     _target = int.tryParse('${widget.product['group_target']}') ?? 2;
   }
@@ -1277,13 +1280,13 @@ class _GroupOfferDialogState extends State<_GroupOfferDialog> {
 
   void _save() {
     final normal = num.tryParse('${widget.product['price']}') ?? 0;
-    final value = num.tryParse(_price.text.trim().replaceAll(' ', ''));
-    if (value == null || value <= 0) {
+    final value = parseFcfa(_price.text);
+    if (value == null) {
       setState(() => _error = 'Indiquez un prix groupé en FCFA.');
       return;
     }
     if (value >= normal) {
-      setState(() => _error = 'Le prix groupé doit être inférieur à $normal FCFA.');
+      setState(() => _error = 'Le prix groupé doit être inférieur à ${fcfaText(normal)}.');
       return;
     }
     Navigator.pop(context, _GroupOfferResult(value, _target));

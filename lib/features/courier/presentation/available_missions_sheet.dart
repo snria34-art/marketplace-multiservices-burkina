@@ -96,7 +96,7 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
     } catch (error) {
       if (!mounted) return;
       final text = error.toString();
-      var message = 'Impossible de prendre la mission : $text';
+      var message = friendlyErrorWith('Impossible de prendre la mission', error);
       for (final e in _errors.entries) {
         if (text.contains(e.key)) {
           message = e.value;

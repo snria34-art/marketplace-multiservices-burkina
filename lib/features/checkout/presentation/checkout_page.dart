@@ -12,6 +12,7 @@ import '../../../core/security/security_messages.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
@@ -352,58 +353,49 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   }
 
   Future<void> _addAddress() async {
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => const _AddressDialog(),
-    );
-
-    if (!mounted || result == null) return;
-
     final repo = ref.read(checkoutRepositoryProvider);
     if (repo == null) return;
 
-    try {
-      final createdAddress = await repo.createAddress(
-        label: result['label']?.toString(),
-        recipientName: result['recipient_name'].toString(),
-        phone: result['phone']?.toString(),
-        addressLine: result['address_line']?.toString(),
-        city: result['city']?.toString(),
-        region: result['region']?.toString(),
-        province: result['province']?.toString(),
-        sector: result['sector']?.toString(),
-        latitude: double.tryParse(result['latitude']?.toString() ?? ''),
-        longitude: double.tryParse(result['longitude']?.toString() ?? ''),
-      );
+    // L'adresse est créée depuis la fenêtre : en cas d'échec, elle reste
+    // ouverte avec ce qui a été tapé.
+    final createdAddress = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _AddressDialog(
+        onSave: (result) async {
+          final created = await repo.createAddress(
+            label: result['label']?.toString(),
+            recipientName: result['recipient_name'].toString(),
+            phone: result['phone']?.toString(),
+            addressLine: result['address_line']?.toString(),
+            city: result['city']?.toString(),
+            region: result['region']?.toString(),
+            province: result['province']?.toString(),
+            sector: result['sector']?.toString(),
+            latitude: double.tryParse(result['latitude']?.toString() ?? ''),
+            longitude: double.tryParse(result['longitude']?.toString() ?? ''),
+          );
+          final createdId = created['id']?.toString();
+          if (createdId == null || createdId.trim().isEmpty) {
+            throw StateError(
+              'L’adresse a été enregistrée sans identifiant exploitable.',
+            );
+          }
+          return created;
+        },
+      ),
+    );
 
-      final createdAddressId = createdAddress['id']?.toString();
-      if (createdAddressId == null || createdAddressId.trim().isEmpty) {
-        throw StateError(
-          'L’adresse a été enregistrée sans identifiant exploitable.',
-        );
-      }
+    if (!mounted || createdAddress == null) return;
 
-      if (!mounted) return;
-      setState(() {
-        _selectedAddressId = createdAddressId;
-        _selectedAddress = createdAddress;
-        _quote = null;
-        _quoteError = false;
-        _addressesFuture = _loadAddresses();
-      });
+    setState(() {
+      _selectedAddressId = createdAddress['id']?.toString();
+      _selectedAddress = createdAddress;
+      _quote = null;
+      _quoteError = false;
+      _addressesFuture = _loadAddresses();
+    });
 
-      await _selectAddress(createdAddress);
-    } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Création de l’adresse impossible. ${friendlyError(error)}',
-          ),
-        ),
-      );
-    }
+    await _selectAddress(createdAddress);
   }
 
   Future<void> _checkout() async {
@@ -1270,7 +1262,10 @@ class _SummaryRow extends StatelessWidget {
 }
 
 class _AddressDialog extends StatefulWidget {
-  const _AddressDialog();
+  const _AddressDialog({required this.onSave});
+
+  /// Enregistre l'adresse et renvoie la ligne créée.
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> values) onSave;
 
   @override
   State<_AddressDialog> createState() => _AddressDialogState();
@@ -1285,6 +1280,54 @@ class _AddressDialogState extends State<_AddressDialog> {
   GeoSelection? _geo;
   final _latitude = TextEditingController();
   final _longitude = TextEditingController();
+  String? _error;
+  String? _phoneError;
+  bool _saving = false;
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    final recipient = _recipient.text.trim();
+    final address = _address.text.trim();
+    final city = _geo?.commune.name ?? _city.text.trim();
+    final phone = normalizeBurkinaPhone(_phone.text);
+    if (recipient.length < 2 || address.isEmpty || city.isEmpty || phone == null) {
+      setState(() {
+        _phoneError = phone == null ? phoneHelpText : null;
+        _error = recipient.length < 2 || address.isEmpty || city.isEmpty
+            ? 'Destinataire, téléphone, adresse et ville sont obligatoires.'
+            : null;
+      });
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+      _phoneError = null;
+    });
+    try {
+      final label = _label.text.trim();
+      final created = await widget.onSave(<String, dynamic>{
+        'label': label.isEmpty ? null : label,
+        'recipient_name': recipient,
+        'phone': phone,
+        'address_line': address,
+        'city': city,
+        'region': _geo?.region.name,
+        'province': _geo?.province.name,
+        'sector': _geo?.sector?.name,
+        'latitude': _latitude.text.trim(),
+        'longitude': _longitude.text.trim(),
+      });
+      if (!mounted) return;
+      Navigator.pop(context, created);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'Création de l’adresse impossible. ${friendlyError(error)}';
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -1346,11 +1389,14 @@ class _AddressDialogState extends State<_AddressDialog> {
             TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Téléphone'),
+              decoration: InputDecoration(
+                labelText: 'Téléphone',
+                errorText: _phoneError,
+              ),
             ),
             TextField(
               controller: _address,
-              decoration: const InputDecoration(labelText: 'Adresse'),
+              decoration: const InputDecoration(labelText: 'Adresse (rue, repère)'),
             ),
             GeoPicker(onChanged: (value) => setState(() => _geo = value)),
             if (_geo == null)
@@ -1385,35 +1431,21 @@ class _AddressDialogState extends State<_AddressDialog> {
                 labelText: 'Longitude (optionnel)',
               ),
             ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_error!, style: const TextStyle(color: AppColors.red)),
+              ),
           ],
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _saving ? null : () => Navigator.pop(context),
           child: const Text('Annuler'),
         ),
         FilledButton(
-          onPressed: () {
-            final recipient = _recipient.text.trim();
-            if (recipient.isEmpty) return;
-
-            Navigator.pop(
-              context,
-              <String, dynamic>{
-                'label': _label.text.trim(),
-                'recipient_name': recipient,
-                'phone': _phone.text.trim(),
-                'address_line': _address.text.trim(),
-                'city': _geo?.commune.name ?? _city.text.trim(),
-                'region': _geo?.region.name,
-                'province': _geo?.province.name,
-                'sector': _geo?.sector?.name,
-                'latitude': _latitude.text.trim(),
-                'longitude': _longitude.text.trim(),
-              },
-            );
-          },
+          onPressed: _saving ? null : _submit,
           child: const Text('Enregistrer'),
         ),
       ],

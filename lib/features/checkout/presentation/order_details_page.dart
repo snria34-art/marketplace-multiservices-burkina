@@ -29,6 +29,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
+import '../../account/presentation/wallet_page.dart' show refundStatusLabel;
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -41,6 +43,8 @@ class OrderDetailsPage extends ConsumerStatefulWidget {
 
 class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   late Future<_OrderDetails> _future;
+  // Articles notés pendant cette visite : le bouton « Noter » disparaît.
+  final Set<String> _reviewedProducts = <String>{};
   RealtimeChannel? _orderChannel;
   // Client du canal temps réel, gardé ici : `ref` n'est plus utilisable dans dispose().
   SupabaseClient? _channelClient;
@@ -385,45 +389,64 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   }
 
   Future<void> _requestRefund(num maxAmount) async {
-    final amountController = TextEditingController(text: maxAmount.toString());
+    final amountController = TextEditingController(text: maxAmount.floor().toString());
     final reasonController = TextEditingController();
+    String? amountError;
+    int? amount;
     final values = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Demander un remboursement'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: amountController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Montant (FCFA)'),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setD) => AlertDialog(
+          title: const Text('Demander un remboursement'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: amountController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Montant (FCFA)',
+                  helperText: 'Au plus ${fcfaText(maxAmount)}',
+                  errorText: amountError,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: reasonController,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Motif'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: reasonController,
-              maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Motif'),
+            FilledButton(
+              onPressed: () {
+                final parsed = parseFcfa(amountController.text);
+                if (parsed == null || parsed <= 0) {
+                  setD(() => amountError = 'Indiquez un montant en FCFA, ex. 2 500.');
+                  return;
+                }
+                if (parsed > maxAmount) {
+                  setD(() => amountError = 'Au plus ${fcfaText(maxAmount)}.');
+                  return;
+                }
+                amount = parsed;
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Envoyer'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Envoyer'),
-          ),
-        ],
       ),
     );
-    final amount = num.tryParse(amountController.text.trim());
     final reason = reasonController.text.trim();
     amountController.dispose();
     reasonController.dispose();
-    if (!mounted || values != true || amount == null || amount <= 0 || amount > maxAmount) return;
+    if (!mounted || values != true || amount == null) return;
 
     try {
       final client = ref.read(supabaseProvider);
@@ -482,7 +505,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     try {
       final client = ref.read(supabaseProvider);
       if (client == null) throw StateError('Service indisponible.');
-      final id = await client.rpc(
+      await client.rpc(
         'open_dispute',
         params: {
           'p_order_id': widget.orderId,
@@ -492,7 +515,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Litige créé : $id')),
+        const SnackBar(content: Text('Litige créé.')),
       );
       setState(() => _future = _load());
     } catch (error) {
@@ -550,7 +573,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     try {
       final client = ref.read(supabaseProvider);
       if (client == null) throw StateError('Service indisponible.');
-      final id = await client.rpc(
+      await client.rpc(
         'open_return',
         params: {
           'p_order_id': widget.orderId,
@@ -560,7 +583,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Retour demandé : $id')),
+        const SnackBar(content: Text('Retour demandé.')),
       );
       setState(() => _future = _load());
     } catch (error) {
@@ -622,6 +645,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           'p_issue_codes': form.issueCodes,
         },
       );
+      // L'avis existe : on ne propose plus de noter cet article.
+      if (mounted) setState(() => _reviewedProducts.add(productId));
 
       if (form.praiseTags.isNotEmpty && createdReviewId != null) {
         try {
@@ -759,8 +784,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       if (!mounted) return;
       setState(() => _future = _load());
       _showReviewMessage('Commande annulée.');
-    } catch (_) {
-      _showReviewMessage('Annulation impossible : un paiement est peut-être en cours.');
+    } catch (e) {
+      _showReviewMessage('Annulation impossible. ${friendlyError(e)}');
     }
   }
 
@@ -1216,7 +1241,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   (row) => ListTile(
                     leading: const Icon(Icons.assignment_return_outlined),
                     title: Text(row['reason']?.toString() ?? '-'),
-                    subtitle: Text(row['status']?.toString() ?? '-'),
+                    subtitle: Text(returnStatusLabel(row['status']?.toString())),
                   ),
                 ),
               ],
@@ -1233,7 +1258,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       fcfaText(row['amount']),
                     ),
                     subtitle: Text(
-                      '${row['status']?.toString() ?? '-'} • ${row['reason']?.toString() ?? ''}',
+                      '${refundStatusLabel(row['status']?.toString())} • ${row['reason']?.toString() ?? ''}',
                     ),
                   ),
                 ),
@@ -1357,7 +1382,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             ? Wrap(
                 spacing: 4,
                 children: [
-                  if (reviewOpen)
+                  if (reviewOpen && !_reviewedProducts.contains(productId))
                     TextButton.icon(
                       onPressed: productId.isNotEmpty && shopId.isNotEmpty
                           ? () => onReview(productId, shopId)
@@ -1385,6 +1410,18 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     }).toList();
   }
 }
+
+/// Libellé français d'un statut de retour.
+String returnStatusLabel(String? status) => switch (status) {
+      'REQUESTED' => 'Demandé',
+      'APPROVED' => 'Accepté',
+      'REJECTED' => 'Refusé',
+      'PICKUP' => 'Enlèvement prévu',
+      'RECEIVED' => 'Article reçu par la boutique',
+      'REFUNDED' => 'Remboursé',
+      'CLOSED' => 'Clos',
+      _ => status ?? '-',
+    };
 
 class _OrderDetails {
   const _OrderDetails({

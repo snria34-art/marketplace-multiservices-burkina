@@ -41,7 +41,7 @@ String _error(Object e) {
   for (final x in _errors.entries) {
     if (t.contains(x.key)) return x.value;
   }
-  return 'Erreur : $t';
+  return friendlyError(e);
 }
 
 // ---------------------------------------------------------------------------
@@ -63,6 +63,7 @@ class _SellerTaxInfoPageState extends ConsumerState<SellerTaxInfoPage> {
   String _status = 'NONE';
   bool _loading = true;
   bool _saving = false;
+  Object? _loadError;
 
   @override
   void initState() {
@@ -96,18 +97,23 @@ class _SellerTaxInfoPageState extends ConsumerState<SellerTaxInfoPage> {
       if (!mounted) return;
       setState(() {
         _apply(r);
+        _loadError = null;
         _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_error(e))));
+      // Sans les informations actuelles, on n'affiche pas le formulaire :
+      // l'enregistrer effacerait l'IFU déjà saisi.
+      setState(() {
+        _loadError = e;
+        _loading = false;
+      });
     }
   }
 
   Future<void> _save() async {
     final client = ref.read(supabaseProvider);
-    if (client == null) return;
+    if (client == null || _loadError != null) return;
     final messenger = ScaffoldMessenger.of(context);
     if (_ifu.text.trim().isNotEmpty && !isValidIfu(_ifu.text)) {
       messenger.showSnackBar(SnackBar(content: Text(_errors['invalid_ifu']!)));
@@ -144,7 +150,27 @@ class _SellerTaxInfoPageState extends ConsumerState<SellerTaxInfoPage> {
       appBar: AppBar(title: const Text('Informations fiscales')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          : _loadError != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(
+                        'Vos informations fiscales n’ont pas pu être chargées. ${_error(_loadError!)}',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: () {
+                          setState(() => _loading = true);
+                          _load();
+                        },
+                        child: const Text('Réessayer'),
+                      ),
+                    ]),
+                  ),
+                )
+              : ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 Row(

@@ -1,3 +1,5 @@
+import '../../core/format/error_text.dart';
+
 // Textes et règles simples de l'espace des agents de transport
 // (taxi, bus, fret, colis, location, mécanicien). Sans dépendance à Flutter
 // pour être testés facilement.
@@ -193,7 +195,7 @@ String transportErrorMessage(Object error) {
   for (final e in _errors.entries) {
     if (text.contains(e.key)) return e.value;
   }
-  return 'Action impossible : $text';
+  return friendlyErrorWith('Action impossible', error);
 }
 
 /// Lien vers une carte (OpenStreetMap) pour une position.

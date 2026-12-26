@@ -7,6 +7,8 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../disputes/presentation/dispute_pages.dart' show disputeStatusLabels;
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 String _f(Object? v) => fcfaText(v);
 
@@ -23,7 +25,7 @@ String _err(Object e) {
   for (final x in m.entries) {
     if (t.contains(x.key)) return x.value;
   }
-  return 'Erreur : $t';
+  return friendlyError(e);
 }
 
 /// Admin : liste des litiges.
@@ -185,11 +187,15 @@ class _AdminDisputeDetailPageState extends ConsumerState<AdminDisputeDetailPage>
         ],
       ),
     );
-    final a = num.tryParse(amount.text.trim());
+    final a = parseFcfa(amount.text);
     final t = text.text.trim();
     amount.dispose();
     text.dispose();
     if (ok != true || !mounted) return;
+    if (decision == 'REFUND' && a == null) {
+      _snack('Montant invalide. Indiquez un montant en FCFA, ex. 5 000.');
+      return;
+    }
     final confirmed = await confirmWithPersonalCode(context, ref,
         reason: 'Décision sur un litige : confirmez avec votre code.');
     if (!confirmed || !mounted) return;

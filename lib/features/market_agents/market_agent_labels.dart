@@ -1,3 +1,5 @@
+import '../../core/format/error_text.dart';
+
 // Textes et règles simples des courses au marché (client, agent d'achat,
 // livreur). Sans dépendance à Flutter pour être testés facilement.
 
@@ -199,5 +201,5 @@ String marketErrorMessage(Object error) {
   for (final e in _errors.entries) {
     if (text.contains(e.key)) return e.value;
   }
-  return 'Action impossible : $text';
+  return friendlyErrorWith('Action impossible', error);
 }

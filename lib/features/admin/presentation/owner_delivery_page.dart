@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'admin_app_status_page.dart' show appStatusErrorLabel;
 import 'delivery_fee_mode.dart';
+import '../../../core/format/input_parse.dart';
 
 /// Résumé lisible d'une règle de prix de livraison.
 String deliveryRuleSummary(Map<String, dynamic> r) {
@@ -88,11 +89,19 @@ class _OwnerDeliveryPageState extends ConsumerState<OwnerDeliveryPage> {
   Future<void> _edit([Map<String, dynamic>? rule]) async {
     final name = TextEditingController(text: (rule?['name'] ?? '').toString());
     String v(String k, String d) => (rule?[k] ?? d).toString();
+    String fee(String k) => '${(num.tryParse('${rule?[k]}') ?? 0).round()}';
     final min = TextEditingController(text: v('min_distance_km', '0'));
     final max = TextEditingController(text: rule?['max_distance_km']?.toString() ?? '');
-    final base = TextEditingController(text: v('base_fee', '0'));
-    final perKm = TextEditingController(text: v('per_km_fee', '0'));
-    final perStop = TextEditingController(text: v('per_stop_fee', '0'));
+    final base = TextEditingController(text: fee('base_fee'));
+    final perKm = TextEditingController(text: fee('per_km_fee'));
+    final perStop = TextEditingController(text: fee('per_stop_fee'));
+    num? km(TextEditingController c) {
+      final t = c.text.trim().replaceAll(RegExp(r'[\s\u00A0\u202F]'), '').replaceAll(',', '.');
+      final value = num.tryParse(t);
+      return value == null || value < 0 ? null : value;
+    }
+
+    String? error;
     Widget field(String label, TextEditingController c, {bool text = false}) => Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: TextField(
@@ -103,35 +112,61 @@ class _OwnerDeliveryPageState extends ConsumerState<OwnerDeliveryPage> {
         );
     final go = await showDialog<bool>(
       context: context,
-      builder: (d) => AlertDialog(
-        title: Text(rule == null ? 'Nouvelle règle' : 'Modifier la règle'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            field('Nom', name, text: true),
-            field('Distance minimale (km)', min),
-            field('Distance maximale (km, vide = sans limite)', max),
-            field('Frais de base (FCFA)', base),
-            field('Frais par km (FCFA)', perKm),
-            field('Frais par boutique en plus (FCFA)', perStop),
-          ]),
+      builder: (d) => StatefulBuilder(
+        builder: (d, setDialogState) => AlertDialog(
+          title: Text(rule == null ? 'Nouvelle règle' : 'Modifier la règle'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              field('Nom', name, text: true),
+              field('Distance minimale (km)', min),
+              field('Distance maximale (km, vide = sans limite)', max),
+              field('Frais de base (FCFA)', base),
+              field('Frais par km (FCFA)', perKm),
+              field('Frais par boutique en plus (FCFA)', perStop),
+              if (error != null)
+                Text(error!, style: TextStyle(color: Theme.of(d).colorScheme.error)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            FilledButton(
+              onPressed: () {
+                String? problem;
+                final minKm = km(min);
+                final maxKm = max.text.trim().isEmpty ? null : km(max);
+                if (minKm == null) {
+                  problem = 'Distance minimale invalide, ex. 0 ou 2,5.';
+                } else if (max.text.trim().isNotEmpty && (maxKm == null || maxKm <= minKm)) {
+                  problem = 'Distance maximale invalide : elle doit dépasser la distance minimale.';
+                } else if (parseFcfa(base.text, allowZero: true) == null) {
+                  problem = 'Frais de base invalides, ex. 500.';
+                } else if (parseFcfa(perKm.text, allowZero: true) == null) {
+                  problem = 'Frais par km invalides, ex. 100.';
+                } else if (parseFcfa(perStop.text, allowZero: true) == null) {
+                  problem = 'Frais par boutique invalides, ex. 200.';
+                }
+                if (problem != null) {
+                  setDialogState(() => error = problem);
+                  return;
+                }
+                Navigator.pop(d, true);
+              },
+              child: const Text('Enregistrer'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
-        ],
       ),
     );
     if (go != true) return;
-    num? p(TextEditingController c) => num.tryParse(c.text.trim().replaceAll(',', '.'));
     await _run(
       () => ref.read(supabaseProvider)!.rpc('owner_save_delivery_rule', params: {
         'p_id': rule?['id'],
         'p_name': name.text.trim(),
-        'p_min': p(min),
-        'p_max': p(max),
-        'p_base': p(base) ?? 0,
-        'p_per_km': p(perKm) ?? 0,
-        'p_per_stop': p(perStop) ?? 0,
+        'p_min': km(min),
+        'p_max': max.text.trim().isEmpty ? null : km(max),
+        'p_base': parseFcfa(base.text, allowZero: true),
+        'p_per_km': parseFcfa(perKm.text, allowZero: true),
+        'p_per_stop': parseFcfa(perStop.text, allowZero: true),
         'p_active': rule?['active'] ?? true,
       }),
       'Règle enregistrée.',

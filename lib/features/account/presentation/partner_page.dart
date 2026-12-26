@@ -91,9 +91,12 @@ class _PartnerPageState extends ConsumerState<PartnerPage> {
     } catch (error) {
       if (!mounted) return;
       final text = error.toString();
-      var message = 'Envoi impossible : $text';
+      var message = friendlyErrorWith('Envoi impossible', error);
       for (final e in _errors.entries) {
-        if (text.contains(e.key)) message = e.value;
+        if (text.contains(e.key)) {
+          message = e.value;
+          break;
+        }
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } finally {

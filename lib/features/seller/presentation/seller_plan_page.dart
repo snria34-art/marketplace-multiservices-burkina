@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/input_parse.dart';
 
 String planErrorLabel(Object e) {
   final t = e.toString();
@@ -25,6 +26,14 @@ String? launchOfferText(num rate) => rate <= 0
 
 /// Texte court d'un forfait, utilisé dans l'espace vendeur et chez le propriétaire.
 String planLabel(String plan) => plan == 'MONTHLY' ? 'Abonnement mensuel' : 'Commission en pourcentage';
+
+/// « 2027-01-26 » → « 26/01/2027 » ; renvoie [fallback] si la date est vide.
+String _day(Object? value, [String fallback = '']) {
+  final date = DateTime.tryParse('${value ?? ''}');
+  if (date == null) return fallback;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(date.day)}/${two(date.month)}/${date.year}';
+}
 
 void _say(BuildContext c, String t) {
   if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(t)));
@@ -133,6 +142,7 @@ class OwnerPlansPage extends ConsumerStatefulWidget {
 
 class _OwnerPlansPageState extends ConsumerState<OwnerPlansPage> {
   late Future<Map<String, dynamic>> _future = _load();
+  final Set<String> _paying = {};
 
   Future<Map<String, dynamic>> _load() async {
     final r = await ref.read(supabaseProvider)!.rpc('owner_seller_plans');
@@ -143,40 +153,76 @@ class _OwnerPlansPageState extends ConsumerState<OwnerPlansPage> {
 
   Future<void> _setFee(num? current) async {
     final c = TextEditingController(text: current?.round().toString() ?? '');
+    String? error;
     final go = await showDialog<bool>(
       context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('Abonnement mensuel'),
-        content: TextField(
-          controller: c,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-              labelText: 'Montant par mois (FCFA)', helperText: '0 = ne plus proposer l’abonnement'),
+      builder: (d) => StatefulBuilder(
+        builder: (d, setDialogState) => AlertDialog(
+          title: const Text('Abonnement mensuel'),
+          content: TextField(
+            controller: c,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+                labelText: 'Montant par mois (FCFA)',
+                helperText: '0 = ne plus proposer l’abonnement',
+                errorText: error),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            FilledButton(
+              onPressed: () {
+                if (parseFcfa(c.text, allowZero: true) == null) {
+                  setDialogState(() => error = 'Montant invalide, ex. 5 000.');
+                  return;
+                }
+                Navigator.pop(d, true);
+              },
+              child: const Text('Enregistrer'),
+            ),
+          ],
         ),
+      ),
+    );
+    final amount = parseFcfa(c.text, allowZero: true);
+    c.dispose();
+    if (go != true || amount == null) return;
+    try {
+      await ref.read(supabaseProvider)!.rpc('owner_set_monthly_fee',
+          params: {'p_amount': amount});
+    } catch (e) {
+      _say(context, planErrorLabel(e));
+    }
+    if (mounted) _reload();
+  }
+
+  Future<void> _paid(String sellerId, String name) async {
+    if (_paying.contains(sellerId)) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Enregistrer 1 mois payé ?'),
+        content: Text('Confirmez que $name a bien payé 1 mois d’abonnement. '
+            'Son abonnement sera prolongé de 1 mois.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Confirmer')),
         ],
       ),
     );
-    if (go != true) return;
-    try {
-      await ref.read(supabaseProvider)!.rpc('owner_set_monthly_fee',
-          params: {'p_amount': num.tryParse(c.text.trim())});
-    } catch (e) {
-      _say(context, planErrorLabel(e));
-    }
-    _reload();
-  }
-
-  Future<void> _paid(String sellerId) async {
+    if (yes != true || !mounted || _paying.contains(sellerId)) return;
+    setState(() => _paying.add(sellerId));
     try {
       final until = await ref.read(supabaseProvider)!.rpc('owner_record_plan_payment',
           params: {'p_seller_id': sellerId, 'p_months': 1});
-      _say(context, 'Paiement enregistré : abonnement valable jusqu’au $until.');
+      final day = _day(until);
+      _say(context, day.isEmpty
+          ? 'Paiement enregistré.'
+          : 'Paiement enregistré : abonnement valable jusqu’au $day.');
     } catch (e) {
       _say(context, planErrorLabel(e));
     }
+    if (!mounted) return;
+    setState(() => _paying.remove(sellerId));
     _reload();
   }
 
@@ -211,11 +257,15 @@ class _OwnerPlansPageState extends ConsumerState<OwnerPlansPage> {
                   title: Text('${s['name'] ?? 'Vendeur'}'),
                   subtitle: Text(
                     '${planLabel('${s['plan']}')}'
-                    '${s['plan'] == 'MONTHLY' ? '\nPayé jusqu’au : ${s['paid_until'] ?? 'jamais'}' : ''}',
+                    '${s['plan'] == 'MONTHLY' ? '\nPayé jusqu’au : ${_day(s['paid_until'], 'jamais')}' : ''}',
                   ),
                   isThreeLine: s['plan'] == 'MONTHLY',
                   trailing: s['plan'] == 'MONTHLY'
-                      ? FilledButton(onPressed: () => _paid('${s['seller_id']}'), child: const Text('1 mois reçu'))
+                      ? FilledButton(
+                          onPressed: _paying.contains('${s['seller_id']}')
+                              ? null
+                              : () => _paid('${s['seller_id']}', '${s['name'] ?? 'Ce vendeur'}'),
+                          child: const Text('1 mois reçu'))
                       : null,
                 ),
               ),

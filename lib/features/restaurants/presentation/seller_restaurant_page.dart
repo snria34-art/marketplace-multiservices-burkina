@@ -8,6 +8,8 @@ import 'option_editor.dart';
 import 'restaurants_page.dart' show restaurantRepositoryProvider;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/error_text.dart';
+import '../../seller/presentation/seller_products_page.dart' show sellerProductStatusLabel;
 
 /// Espace restaurant du vendeur : restaurant, menus, plats et ingrédients.
 /// Chaque plat est un produit de la boutique (prix, photos, description) ;
@@ -50,7 +52,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
           content: Text(
             text.contains('product_not_in_restaurant_shop')
                 ? 'Ce produit n’appartient pas à la boutique du restaurant.'
-                : 'Action impossible : $text',
+                : friendlyError(error),
           ),
         ),
       );
@@ -182,7 +184,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
             for (final p in products)
               ListTile(
                 title: Text(p['name']?.toString() ?? ''),
-                subtitle: Text('${p['price']} FCFA · ${p['status']}'),
+                subtitle: Text('${fcfaText(p['price'])} · ${sellerProductStatusLabel(p['status'])}'),
                 onTap: () => Navigator.pop(sheetContext, p['id'].toString()),
               ),
           ],
@@ -206,12 +208,32 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
     }
   }
 
+  Future<void> _removeGroup(Map<String, dynamic> group) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Retirer ce groupe ?'),
+        content: Text('« ${group['name'] ?? ''} » et tous ses choix ne seront plus proposés aux clients pour ce plat.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Retirer')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await _run(
+      () => ref.read(restaurantRepositoryProvider)!.removeIngredientGroup(group['id'].toString()),
+      'Groupe retiré.',
+    );
+  }
+
   Future<void> _editHours(Map<String, dynamic> restaurant) async {
     TimeOfDay? opens = parseHm(restaurant['opens_at']?.toString());
     TimeOfDay? closes = parseHm(restaurant['closes_at']?.toString());
     final closed = <int>{
       for (final d in (restaurant['closed_days'] as List? ?? const [])) int.tryParse('$d') ?? -1,
     };
+    String? error;
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
@@ -226,9 +248,14 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                   child: OutlinedButton(
                     onPressed: () async {
                       final t = await showTimePicker(context: d, initialTime: opens ?? const TimeOfDay(hour: 8, minute: 0));
-                      if (t != null) setD(() => opens = t);
+                      if (t != null) {
+                        setD(() {
+                          opens = t;
+                          error = null;
+                        });
+                      }
                     },
-                    child: Text('Ouvre ${opens == null ? '—' : formatHm(opens!)}'),
+                    child: Text('Ouvre ${opens == null ? '--:--' : formatHm(opens!)}'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -236,9 +263,14 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                   child: OutlinedButton(
                     onPressed: () async {
                       final t = await showTimePicker(context: d, initialTime: closes ?? const TimeOfDay(hour: 22, minute: 0));
-                      if (t != null) setD(() => closes = t);
+                      if (t != null) {
+                        setD(() {
+                          closes = t;
+                          error = null;
+                        });
+                      }
                     },
-                    child: Text('Ferme ${closes == null ? '—' : formatHm(closes!)}'),
+                    child: Text('Ferme ${closes == null ? '--:--' : formatHm(closes!)}'),
                   ),
                 ),
               ]),
@@ -246,9 +278,15 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
                 onPressed: () => setD(() {
                   opens = null;
                   closes = null;
+                  error = null;
                 }),
                 child: const Text('Ouvert toute la journée'),
               ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(error!, style: TextStyle(color: Theme.of(d).colorScheme.error)),
+                ),
               const Text('Jours de fermeture :'),
               Wrap(spacing: 4, children: [
                 for (var i = 0; i < 7; i++)
@@ -262,7 +300,17 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Enregistrer')),
+            FilledButton(
+              onPressed: () {
+                if ((opens == null) != (closes == null)) {
+                  setD(() => error = 'Choisissez l’heure d’ouverture et l’heure de fermeture, '
+                      'ou « Ouvert toute la journée ».');
+                  return;
+                }
+                Navigator.pop(d, true);
+              },
+              child: const Text('Enregistrer'),
+            ),
           ],
         ),
       ),
@@ -477,12 +525,7 @@ class _SellerRestaurantPageState extends ConsumerState<SellerRestaurantPage> {
             IconButton(
               tooltip: 'Retirer ce groupe',
               visualDensity: VisualDensity.compact,
-              onPressed: _busy
-                  ? null
-                  : () => _run(
-                        () => ref.read(restaurantRepositoryProvider)!.removeIngredientGroup(group['id'].toString()),
-                        'Groupe retiré.',
-                      ),
+              onPressed: _busy ? null : () => _removeGroup(group),
               icon: const Icon(Icons.delete_outline, size: 20),
             ),
           ]),

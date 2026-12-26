@@ -239,6 +239,8 @@ class _ConversationViewState
     extends ConsumerState<_ConversationView> {
   final _controller = TextEditingController();
   late Future<List<Map<String, dynamic>>> _messagesFuture;
+  // Évite d'envoyer deux fois le même message sur un double appui.
+  bool _sending = false;
 
   @override
   void initState() {
@@ -268,12 +270,14 @@ class _ConversationViewState
   }
 
   Future<void> _send() async {
+    if (_sending) return;
     final body = _controller.text.trim();
     if (body.isEmpty) return;
 
     final repo = ref.read(messagingRepositoryProvider);
     if (repo == null) return;
 
+    setState(() => _sending = true);
     try {
       await repo.send(widget.conversationId, body);
       if (!mounted) return;
@@ -289,6 +293,8 @@ class _ConversationViewState
           ),
         ),
       );
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -310,7 +316,10 @@ class _ConversationViewState
           child: FutureBuilder<List<Map<String, dynamic>>>(
             future: _messagesFuture,
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
+              // Actualisation toutes les 8 secondes : la liste reste affichée
+              // (et garde sa position) pendant le rechargement.
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  !snapshot.hasData) {
                 return const Center(
                   child: CircularProgressIndicator(),
                 );
@@ -386,7 +395,7 @@ class _ConversationViewState
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: _send,
+                  onPressed: _sending ? null : _send,
                   icon: const Icon(Icons.send_outlined),
                 ),
               ],

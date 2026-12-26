@@ -8,6 +8,7 @@ import '../../../core/widgets/account_session_action_button.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/input_parse.dart';
 
 class AdminDashboardPage extends ConsumerStatefulWidget {
   const AdminDashboardPage({super.key});
@@ -92,7 +93,7 @@ class _AdminDashboardPageState
     if (client == null) return;
 
     try {
-      final id = await client.rpc(
+      await client.rpc(
         'admin_send_test_notification',
         params: {
           'p_title': 'Test Marketplace Burkina',
@@ -101,7 +102,7 @@ class _AdminDashboardPageState
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Notification de test créée : $id')),
+        const SnackBar(content: Text('Notification de test envoyée.')),
       );
     } catch (error) {
       if (!mounted) return;
@@ -137,6 +138,13 @@ class _AdminDashboardPageState
     String? shareClassId;
     String? shareholderId;
     final sharesController = TextEditingController(text: '1');
+    num? readShares() {
+      final value = num.tryParse(sharesController.text
+          .trim()
+          .replaceAll(RegExp(r'[\s\u00A0\u202F]'), '')
+          .replaceAll(',', '.'));
+      return value == null || value <= 0 ? null : value;
+    }
     final amountController = TextEditingController();
     final referenceController = TextEditingController();
 
@@ -210,20 +218,26 @@ class _AdminDashboardPageState
                     controller: sharesController,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setDialogState(() {}),
                     decoration: const InputDecoration(labelText: 'Nombre de parts'),
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: amountController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Montant payé',
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration: InputDecoration(
+                      labelText: 'Montant payé (FCFA)',
+                      errorText: amountController.text.trim().isNotEmpty &&
+                              parseFcfa(amountController.text) == null
+                          ? 'Montant invalide, ex. 100 000.'
+                          : null,
                     ),
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: referenceController,
+                    onChanged: (_) => setDialogState(() {}),
                     decoration: const InputDecoration(
                       labelText: 'Référence du paiement vérifié',
                     ),
@@ -240,8 +254,8 @@ class _AdminDashboardPageState
                 onPressed: companyId != null &&
                         shareClassId != null &&
                         shareholderId != null &&
-                        num.tryParse(sharesController.text.trim()) != null &&
-                        num.tryParse(amountController.text.trim()) != null &&
+                        readShares() != null &&
+                        parseFcfa(amountController.text) != null &&
                         referenceController.text.trim().isNotEmpty
                     ? () => Navigator.pop(dialogContext, true)
                     : null,
@@ -253,8 +267,8 @@ class _AdminDashboardPageState
       ),
     );
 
-    final parsedShares = num.tryParse(sharesController.text.trim());
-    final parsedAmount = num.tryParse(amountController.text.trim());
+    final parsedShares = readShares();
+    final parsedAmount = parseFcfa(amountController.text);
     final paymentReference = referenceController.text.trim();
 
     sharesController.dispose();
@@ -273,7 +287,7 @@ class _AdminDashboardPageState
     }
 
     try {
-      final holdingId = await client.rpc(
+      await client.rpc(
         'admin_add_associate_after_payment',
         params: {
           'p_company_id': companyId,
@@ -287,7 +301,7 @@ class _AdminDashboardPageState
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Associé activé : $holdingId')),
+        const SnackBar(content: Text('Associé activé.')),
       );
       setState(() => _future = _load());
     } catch (error) {

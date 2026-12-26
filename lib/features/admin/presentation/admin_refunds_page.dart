@@ -4,6 +4,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/fcfa_text.dart';
+
+/// Statuts de la table refunds (contrainte refunds_status_valid), en français.
+const _refundStatusLabels = <String, String>{
+  'REQUESTED': 'Demandé',
+  'PENDING': 'En attente',
+  'APPROVED': 'Approuvé',
+  'PROCESSING': 'En cours',
+  'COMPLETED': 'Remboursé',
+  'SUCCEEDED': 'Remboursé',
+  'PARTIALLY_REFUNDED': 'Remboursé en partie',
+  'FAILED': 'Échec',
+  'REJECTED': 'Refusé',
+  'CANCELLED': 'Annulé',
+};
+
+const _refundProviderLabels = <String, String>{
+  'CASH_ON_DELIVERY': 'paiement à la livraison',
+  'CINETPAY': 'CinetPay',
+  'WAVE': 'Wave',
+};
 
 class AdminRefundsPage extends ConsumerStatefulWidget {
   const AdminRefundsPage({super.key});
@@ -224,7 +245,10 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
               final row = items[index];
               final status = row['refund_status']?.toString() ?? '-';
               final provider = row['provider']?.toString() ?? '-';
-              final amount = row['amount']?.toString() ?? '0';
+              final currency = row['currency']?.toString() ?? 'XOF';
+              final amount = currency == 'XOF'
+                  ? fcfaText(row['amount'])
+                  : '${row['amount'] ?? 0} $currency';
               final reason = row['reason']?.toString() ?? '';
               final id = row['refund_id']?.toString() ?? '';
 
@@ -239,11 +263,11 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                     ),
                   ),
                   title: Text(
-                    '${row['customer_name']?.toString() ?? 'Client'} • $amount ${row['currency']?.toString() ?? 'XOF'}',
+                    '${row['customer_name']?.toString() ?? 'Client'} • $amount',
                   ),
                   subtitle: Text(
-                    'Statut : $status • Fournisseur : '
-                    '${provider == 'CASH_ON_DELIVERY' ? 'paiement à la livraison' : provider}\n$reason',
+                    'Statut : ${_refundStatusLabels[status] ?? 'Inconnu'} • Fournisseur : '
+                    '${_refundProviderLabels[provider] ?? provider}\n$reason',
                   ),
                   trailing: PopupMenuButton<String>(
                     enabled: !_working && id.isNotEmpty,
@@ -265,8 +289,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                           value: 'reject',
                           child: Text('Refuser'),
                         ),
-                      if (provider != 'CASH_ON_DELIVERY' &&
-                          (status == 'APPROVED' || status == 'FAILED' || status == 'PROCESSING'))
+                      if (provider != 'CASH_ON_DELIVERY' && status == 'APPROVED')
                         const PopupMenuItem(
                           value: 'execute',
                           child: Text('Exécuter'),

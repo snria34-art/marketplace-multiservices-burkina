@@ -63,43 +63,54 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
     }
 
     final controller = TextEditingController();
+    String? errorText;
 
     final description = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Demander ${service['name']?.toString() ?? 'ce service'}',
-        ),
-        content: TextField(
-          controller: controller,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'Décrivez votre besoin',
-            border: OutlineInputBorder(),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setLocal) => AlertDialog(
+          title: Text(
+            'Demander ${service['name']?.toString() ?? 'ce service'}',
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              controller.text.trim(),
+          content: TextField(
+            controller: controller,
+            maxLines: 4,
+            onChanged: (_) {
+              if (errorText != null) setLocal(() => errorText = null);
+            },
+            decoration: InputDecoration(
+              labelText: 'Décrivez votre besoin',
+              errorText: errorText,
+              border: const OutlineInputBorder(),
             ),
-            child: const Text('Envoyer'),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final text = controller.text.trim();
+                if (text.isEmpty) {
+                  setLocal(() => errorText = 'Décrivez votre besoin en quelques mots.');
+                  return;
+                }
+                Navigator.pop(dialogContext, text);
+              },
+              child: const Text('Envoyer'),
+            ),
+          ],
+        ),
       ),
     );
 
     controller.dispose();
 
-    if (!mounted || description == null) return;
+    if (!mounted || description == null || description.isEmpty) return;
 
     try {
-      final requestId = await repository.createRequest(
+      await repository.createRequest(
         serviceId: service['id'].toString(),
         description: description,
       );
@@ -107,7 +118,7 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Demande créée : $requestId')),
+        const SnackBar(content: Text('Demande envoyée.')),
       );
     } catch (error) {
       if (!mounted) return;

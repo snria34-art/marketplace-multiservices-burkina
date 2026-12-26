@@ -3,6 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/input_parse.dart';
+
+/// « 26/01/2027 » ; chaîne vide si la date est absente ou illisible.
+String _shortDate(Object? value) {
+  final date = DateTime.tryParse('${value ?? ''}')?.toLocal();
+  if (date == null) return '';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(date.day)}/${two(date.month)}/${date.year}';
+}
 
 class SellerCouponsPage extends ConsumerStatefulWidget {
   const SellerCouponsPage({super.key});
@@ -62,7 +72,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
     if (client == null) return;
 
     try {
-      final id = await client.rpc(
+      await client.rpc(
         'create_seller_coupon',
         params: {
           'p_code': form.code,
@@ -77,7 +87,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Coupon créé : $id')),
+        const SnackBar(content: Text('Coupon créé.')),
       );
       setState(() => _future = _load());
     } catch (error) {
@@ -206,8 +216,11 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
             separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (_, index) {
               final coupon = coupons[index];
-              final value = coupon['discount_value']?.toString() ?? '0';
               final type = coupon['discount_type']?.toString() ?? 'FIXED';
+              final value = type == 'PERCENT'
+                  ? '${percentText(coupon['discount_value'])} % de réduction'
+                  : '${fcfaText(coupon['discount_value'])} de réduction';
+              final ends = _shortDate(coupon['ends_at']);
               final used = coupon['used_count']?.toString() ?? '0';
               final max = coupon['max_uses']?.toString() ?? '∞';
 
@@ -218,7 +231,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
                     SwitchListTile(
                   title: Text(coupon['code']?.toString() ?? 'COUPON'),
                   subtitle: Text(
-                    '$type $value • utilisations $used/$max\nExpire : ${coupon['ends_at']?.toString() ?? '-'}',
+                    '$value • utilisations $used/$max\nExpire le ${ends.isEmpty ? '-' : ends}',
                   ),
                   value: coupon['active'] == true,
                   onChanged: (value) => _toggle(coupon, value),
@@ -294,6 +307,7 @@ class _CouponDialogState extends State<_CouponDialog> {
   final min = TextEditingController(text: '0');
   final max = TextEditingController();
   String type = 'PERCENT';
+  String? error;
 
   @override
   void dispose() {
@@ -363,6 +377,14 @@ class _CouponDialogState extends State<_CouponDialog> {
                 labelText: 'Nombre maximal d’utilisations',
               ),
             ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
           ],
         ),
       ),
@@ -373,16 +395,31 @@ class _CouponDialogState extends State<_CouponDialog> {
         ),
         FilledButton(
           onPressed: () async {
-            final parsedValue = num.tryParse(value.text.trim());
-            final parsedMin = num.tryParse(min.text.trim());
-            final parsedMax = int.tryParse(max.text.trim());
+            final parsedValue = type == 'FIXED'
+                ? parseFcfa(value.text)
+                : num.tryParse(value.text.trim().replaceAll(',', '.'));
+            final parsedMin = parseOptionalFcfa(min.text, empty: 0);
+            final parsedMax = parseWholeNumber(max.text, min: 1);
 
-            if (code.text.trim().length < 3 ||
-                parsedValue == null ||
-                parsedMin == null ||
-                (max.text.trim().isNotEmpty && parsedMax == null)) {
+            String? problem;
+            if (code.text.trim().length < 3) {
+              problem = 'Le code doit contenir au moins 3 caractères.';
+            } else if (parsedValue == null || parsedValue <= 0) {
+              problem = type == 'FIXED'
+                  ? 'Réduction invalide. Indiquez un montant en FCFA, ex. 1 000.'
+                  : 'Réduction invalide. Indiquez un pourcentage, ex. 10.';
+            } else if (type == 'PERCENT' && parsedValue > 100) {
+              problem = 'Le pourcentage ne peut pas dépasser 100.';
+            } else if (parsedMin == null || parsedMin < 0) {
+              problem = 'Commande minimale invalide. Indiquez un montant en FCFA, ex. 5 000.';
+            } else if (max.text.trim().isNotEmpty && parsedMax == null) {
+              problem = 'Nombre maximal d’utilisations invalide.';
+            }
+            if (problem != null) {
+              setState(() => error = problem);
               return;
             }
+            setState(() => error = null);
 
             final ends = await showDatePicker(
               context: context,
@@ -397,8 +434,8 @@ class _CouponDialogState extends State<_CouponDialog> {
               _CouponForm(
                 code: code.text.trim(),
                 type: type,
-                value: parsedValue,
-                minOrderAmount: parsedMin,
+                value: parsedValue!,
+                minOrderAmount: parsedMin!,
                 maxUses: parsedMax,
                 startsAt: DateTime.now(),
                 endsAt: DateTime(ends.year, ends.month, ends.day, 23, 59, 59),

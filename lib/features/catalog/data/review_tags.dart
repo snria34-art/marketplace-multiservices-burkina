@@ -2,6 +2,8 @@
 /// Mêmes codes que la contrainte `reviews_praise_tags_check` de la base.
 library;
 
+import '../../../core/format/error_text.dart';
+
 const reviewPraiseTags = <String, String>{
   'GOOD_SERVICE': 'Service fiable',
   'GOOD_VALUE': 'Bon rapport qualité-prix',
@@ -35,5 +37,5 @@ String reviewErrorMessage(Object error) {
   if (text.contains('invalid_rating')) {
     return 'Choisissez une note de 1 à 5 étoiles.';
   }
-  return 'Avis non envoyé : $text';
+  return 'Avis non envoyé. ${friendlyError(error)}';
 }
