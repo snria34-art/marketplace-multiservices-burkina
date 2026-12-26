@@ -346,6 +346,68 @@ class SellerProductsRepository {
     return status?.toString();
   }
 
+  /// Archive l'article (`archived == true`) ou le sort des archives.
+  /// Renvoie le nouveau statut : ARCHIVED, ou à la sortie ACTIVE,
+  /// PENDING_REVIEW, INACTIVE, DRAFT ou REJECTED.
+  Future<String?> archiveProduct({
+    required String productId,
+    required bool archived,
+  }) async {
+    final status = await client.rpc('seller_archive_product', params: {
+      'p_product_id': productId,
+      'p_archived': archived,
+    });
+    return status?.toString();
+  }
+
+  /// Supprime un article jamais commandé, puis ses photos (au mieux).
+  /// Refusé avec `product_has_orders` s'il a déjà été commandé.
+  Future<void> deleteProduct(String productId) async {
+    final raw = await client.rpc('seller_delete_product', params: {
+      'p_product_id': productId,
+    });
+    final paths = raw is List
+        ? raw.map((p) => p?.toString() ?? '').where((p) => p.isNotEmpty).toList()
+        : const <String>[];
+    if (paths.isEmpty) return;
+    try {
+      await client.storage.from('product-media').remove(paths);
+    } catch (_) {
+      // L'article est déjà supprimé ; les fichiers orphelins restent privés.
+    }
+  }
+
+  /// Change la catégorie d'un article (une catégorie de sa boutique), avec le
+  /// poids en grammes si la nouvelle catégorie le demande. Renvoie le statut
+  /// (PENDING_REVIEW si un article en vente change de catégorie).
+  Future<String?> setProductCategory({
+    required String productId,
+    required String categoryId,
+    int? weightGrams,
+  }) async {
+    final status = await client.rpc('seller_set_product_category', params: {
+      'p_product_id': productId,
+      'p_category_id': categoryId,
+      'p_weight_grams': weightGrams,
+    });
+    return status?.toString();
+  }
+
+  /// Date d'expiration : `isExpirable == false` l'enlève.
+  Future<void> setProductExpiry({
+    required String productId,
+    required bool isExpirable,
+    DateTime? expiryDate,
+  }) async {
+    await client.rpc('seller_set_product_expiry', params: {
+      'p_product_id': productId,
+      'p_is_expirable': isExpirable,
+      'p_expiry_date': isExpirable && expiryDate != null
+          ? expiryDate.toIso8601String().split('T').first
+          : null,
+    });
+  }
+
   Future<void> submitForReview(String productId) async {
     await client.rpc('submit_seller_product_for_review', params: {
       'p_product_id': productId,

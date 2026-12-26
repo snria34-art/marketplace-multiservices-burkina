@@ -9,27 +9,55 @@ import '../../../../core/theme/app_colors.dart';
 import 'product_grid.dart' show cartErrorMessage;
 
 // ---------------------------------------------------------------------------
-// Viande vendue au poids : prix au kilo et choix de la quantité en kg.
+// Viande, poisson, fruits et légumes vendus au poids : prix au kilo et choix
+// de la quantité en kg.
 // Le vendeur indique le poids exact du morceau (products.weight_grams) ;
 // le client choisit un nombre de morceaux, affiché en kilos.
 // ---------------------------------------------------------------------------
 
-/// Catégories de viande vendue au poids (boucherie, volaille).
+/// Catégories de viande et poisson vendus au poids (boucherie, volaille,
+/// poissonnerie).
 const meatCategorySlugs = {
   'epicerie-et-alimentation--viandes-et-poissons',
   'agriculture-elevage-et-peche--volaille',
+  'agriculture-elevage-et-peche--peche',
 };
 
-/// Slug de la catégorie d'un article (jointure `categories(slug,name)`).
-String? productCategorySlug(Map<String, dynamic> p) {
+/// Bétail (moutons, chèvres, bœufs) : poids exact demandé au vendeur, mais
+/// vendu à la tête, pas au kilo.
+const _soldPerHeadCategorySlugs = {'agriculture-elevage-et-peche--betail'};
+
+Map? _categoryRow(Map<String, dynamic> p) {
   final c = p['categories'];
   final row = c is List ? (c.isEmpty ? null : c.first) : c;
-  return row is Map ? row['slug']?.toString() : null;
+  return row is Map ? row : null;
 }
 
-/// Article de viande vendu au poids.
+/// Slug de la catégorie d'un article (jointure `categories(slug,name)`).
+String? productCategorySlug(Map<String, dynamic> p) =>
+    _categoryRow(p)?['slug']?.toString();
+
+/// Article de viande ou de poisson vendu au poids.
 bool isMeatProduct(Map<String, dynamic> p) =>
     meatCategorySlugs.contains(productCategorySlug(p));
+
+/// Article vendu au kilo : viande, poisson, volaille, et toute catégorie à
+/// poids exact (fruits, légumes…), sauf le bétail vendu à la tête.
+/// Lit `categories(slug,weight_must_be_exact)`.
+bool isSoldByWeight(Map<String, dynamic> p) {
+  final slug = productCategorySlug(p);
+  if (_soldPerHeadCategorySlugs.contains(slug)) return false;
+  return meatCategorySlugs.contains(slug) ||
+      _categoryRow(p)?['weight_must_be_exact'] == true;
+}
+
+/// Poids d'une part en grammes pour une ligne vendue au kilo, sinon null.
+/// [p] est l'article joint (`products(weight_grams,categories(...))`).
+int? soldByWeightGrams(Map<String, dynamic> p) {
+  if (!isSoldByWeight(p)) return null;
+  final g = int.tryParse('${p['weight_grams']}');
+  return g != null && g > 0 ? g : null;
+}
 
 /// Prix au kilo d'un morceau : prix × 1000 / poids en grammes (arrondi).
 /// null sans poids ou sans prix.
@@ -50,12 +78,16 @@ class KiloQuantityBar extends ConsumerStatefulWidget {
     required this.productId,
     required this.price,
     required this.weightGrams,
+    this.unitWord = 'morceau',
     this.onAdded,
   });
 
   final String productId;
   final num price;
   final int weightGrams;
+
+  /// « morceau » (viande, poisson) ou « lot » (fruits, légumes).
+  final String unitWord;
   final VoidCallback? onAdded;
 
   @override
@@ -118,8 +150,8 @@ class _KiloQuantityBarState extends ConsumerState<KiloQuantityBar> {
           ),
           const SizedBox(height: 2),
           Text(
-            'Vendu par morceau de ${formatWeight(widget.weightGrams)} '
-            '(${fcfaText(widget.price)} le morceau).',
+            'Vendu par ${widget.unitWord} de ${formatWeight(widget.weightGrams)} '
+            '(${fcfaText(widget.price)} le ${widget.unitWord}).',
             style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
           ),
           const SizedBox(height: 12),

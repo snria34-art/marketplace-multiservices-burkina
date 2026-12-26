@@ -655,7 +655,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     // Boucherie : prix au kg ; sinon achat direct (taille, quantité, total).
     final kiloShown = _dish == null &&
         !_needsPicker(data.buyOptions) &&
-        isMeatProduct(p) &&
+        isSoldByWeight(p) &&
         (weightGrams ?? 0) > 0 &&
         priceNum != null;
     final quickShown = _dish == null &&
@@ -779,13 +779,14 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                 SliverToBoxAdapter(
                   child: _TierPrices(tiers: buyTiers(data.buyOptions, priceNum)),
                 ),
-              // Boucherie : prix au kg et quantité en kilos.
+              // Vendu au poids : prix au kg et quantité en kilos.
               if (kiloShown)
                 SliverToBoxAdapter(
                   child: KiloQuantityBar(
                     productId: widget.productId,
                     price: priceNum,
                     weightGrams: weightGrams!,
+                    unitWord: isMeatProduct(p) ? 'morceau' : 'lot',
                     onAdded: _loadCartCount,
                   ),
                 ),
