@@ -1,9 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show OtpType, UserAttributes;
 
+import '../../../core/auth/auth_redirect.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/error_text.dart';
 
@@ -16,10 +16,6 @@ class ForgotPasswordPage extends ConsumerStatefulWidget {
 }
 
 class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
-  static String get _recoveryRedirect => kIsWeb
-      ? Uri.base.resolve('/auth/recovery').toString()
-      : 'marketplaceburkina://auth/recovery';
-
   final _email = TextEditingController();
   final _code = TextEditingController();
   final _password = TextEditingController();
@@ -52,7 +48,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     try {
       await client.auth.resetPasswordForEmail(
         email,
-        redirectTo: _recoveryRedirect,
+        redirectTo: authRecoveryRedirect(),
       );
 
       if (!mounted) return;

@@ -1632,21 +1632,20 @@ class _ProductDetailsDialogState extends State<_ProductDetailsDialog> {
       error = 'Poids invalide (de 1 g à 2 000 kg).';
     } else if (_categoryChanged && needsWeight && grams == null) {
       error = 'Indiquez le poids de l’article.';
-    } else if (!_archived && _expirable && _expiryDate == null) {
+    } else if (_mustCheckExpiry && _expirable && _expiryDate == null) {
       error = 'Choisissez la date d’expiration.';
-    } else if (!_archived && _expirable && _expiryDate!.isBefore(first)) {
-      error = 'La date d’expiration doit être aujourd’hui ou plus tard.';
+    } else if (_mustCheckExpiry && _expirable && _expiryDate!.isBefore(first)) {
+      error = _expiryChanged
+          ? 'La date d’expiration doit être aujourd’hui ou plus tard.'
+          : 'La date d’expiration est dépassée : choisissez une nouvelle date '
+              'pour que l’article revienne en vente.';
     }
     if (error != null) {
       setState(() => _error = error);
       return;
     }
 
-    final expiryChanged = !_archived &&
-        (_expirable != _initialExpirable ||
-            (_expirable &&
-                (_initialExpiryDate == null ||
-                    _dateText(_expiryDate!) != _dateText(_initialExpiryDate!))));
+    final expiryChanged = _expiryChanged;
     if (!_categoryChanged && !expiryChanged) {
       Navigator.pop(context);
       return;
@@ -1682,6 +1681,27 @@ class _ProductDetailsDialogState extends State<_ProductDetailsDialog> {
   /// Article archivé : seule la catégorie change (la date se modifie une
   /// fois l'article sorti des archives).
   bool get _archived => widget.product['status']?.toString() == 'ARCHIVED';
+
+  /// La personne a touché à la date (ou à « périssable »).
+  bool get _expiryChanged {
+    if (_archived) return false;
+    if (_expirable != _initialExpirable) return true;
+    if (!_expirable) return false;
+    final date = _expiryDate;
+    final initial = _initialExpiryDate;
+    if (date == null || initial == null) return date != initial;
+    return _dateText(date) != _dateText(initial);
+  }
+
+  /// La date n'est contrôlée que si elle change, ou si l'article en vente
+  /// repasse en validation (nouvelle catégorie) : comme le serveur, qui
+  /// refuse de remettre en vente un article périmé. Une date ancienne ne
+  /// bloque pas un simple changement de catégorie.
+  bool get _mustCheckExpiry =>
+      _expiryChanged ||
+      (!_archived &&
+          _categoryChanged &&
+          widget.product['status']?.toString() == 'ACTIVE');
 
   @override
   Widget build(BuildContext context) {
