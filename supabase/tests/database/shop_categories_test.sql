@@ -79,9 +79,10 @@ select lives_ok(format($$select public.seller_set_product_weight(
   'the seller can correct the weight');
 
 -- 7. Produits numériques : pas de poids.
-select lives_ok(format($$select public.seller_set_shop_categories(%L, array[%L, %L]::uuid[])$$, pg_temp.shop(),
+select lives_ok(format($$select public.seller_set_shop_family(%L,
+  (select id from public.category_types where slug = 'produits-numeriques'), array[%L, %L]::uuid[])$$, pg_temp.shop(),
   pg_temp.cat('beaute-hygiene-et-soins--cosmetiques'), pg_temp.cat('produits-numeriques--billets-electroniques')),
-  'the seller adds a digital category');
+  'the seller moves to the digital family and keeps the category that still has items');
 select lives_ok(format($$select public.create_seller_product(%L, 'Billet concert', 3000, %L)$$,
   pg_temp.shop(), pg_temp.cat('produits-numeriques--billets-electroniques')),
   'a digital item needs no weight');

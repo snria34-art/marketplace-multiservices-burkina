@@ -36,10 +36,11 @@ const _shortTypeLabels = {
   'telephones-et-accessoires': 'Téléphones',
   'meubles-et-literie': 'Meubles',
   'linge-de-maison': 'Linge',
+  'cheveux-meches-et-perruques': 'Cheveux',
 };
 
-/// Onglets de la barre d'accueil, dans l'ordre d'affichage (17 familles +
-/// Recommandés, Bientôt périmés et Restaurants = 20 pages).
+/// Onglets de la barre d'accueil, dans l'ordre d'affichage (18 familles +
+/// Recommandés, Bientôt périmés et Restaurants = 21 pages).
 const homeStripSlugs = <String>[
   'epicerie-et-alimentation',
   'mode-femme',
@@ -48,6 +49,7 @@ const homeStripSlugs = <String>[
   'sous-vetements-et-lingerie',
   'bijoux-et-accessoires',
   'beaute-hygiene-et-soins',
+  'cheveux-meches-et-perruques',
   'telephones-et-accessoires',
   'electronique-et-informatique',
   'electromenager',
@@ -93,6 +95,7 @@ const _typeEmoji = {
   'telephones-et-accessoires': '📱',
   'meubles-et-literie': '🛏️',
   'linge-de-maison': '🧺',
+  'cheveux-meches-et-perruques': '💇‍♀️',
 };
 
 /// Mots-clés (sans accents, minuscules) → image de la sous-catégorie.
