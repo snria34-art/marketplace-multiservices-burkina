@@ -60,7 +60,13 @@ def new_order(token):
                                 "p_delivery_fee": fee, "p_coupon_code": None,
                                 "p_idempotency_key": str(uuid.uuid4())}, token)
     print("commande", oid)
-    return str(oid).strip('"') if oid else None
+    return str(oid).strip('"') if isinstance(oid, str) else None
+
+
+def cancel(oid, token):
+    """Libère la place : le serveur limite le nombre de commandes non payées."""
+    if oid:
+        rpc("cancel_unpaid_order", {"p_order_id": oid}, token)
 
 
 async def shot(page, name):
@@ -137,6 +143,7 @@ async def main():
                 await open_as(page, tok, f"/orders/{o1}/payer?op=MOOV_MONEY&tel=70123456")
                 await shot(page, f"{prefix}-3b-ecran-paiement-moov")
 
+        cancel(o1, access)
         if MODE != "test":
             await b.close()
             return
@@ -147,6 +154,7 @@ async def main():
             pay("start", access, order_id=o2, operator="ORANGE_MONEY", phone="70123403", otp="123456")
             await open_as(page, tok, f"/orders/{o2}/payer", ms=5000)
             await shot(page, "test-4-orange-attente")
+            cancel(o2, access)
 
         # 4. Orange Money : paiement reçu.
         o3 = new_order(access)
@@ -168,6 +176,7 @@ async def main():
             pay("status", access, order_id=o4)
             await open_as(page, tok, f"/orders/{o4}/payer")
             await shot(page, "test-6-moov-solde-insuffisant")
+            cancel(o4, access)
 
         # 7. Wave : attente puis « Arrêter ce paiement ».
         o5 = new_order(access)
@@ -175,8 +184,9 @@ async def main():
             pay("start", access, order_id=o5, operator="WAVE", phone="70123403")
             await open_as(page, tok, f"/orders/{o5}/payer", ms=6000)
             await shot(page, "test-7-wave-attente")
-            if await tap_text(page, "Arrêter ce paiement", wait=4000):
+            if await tap_text(page, "Arrêter ce paiement", wait=5000):
                 await shot(page, "test-8-paiement-arrete")
+            cancel(o5, access)
 
         # 8. Saisie réelle à l'écran : code Orange tapé puis « Payer ».
         o6 = new_order(access)
