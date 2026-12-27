@@ -25,14 +25,20 @@ String friendlyError(Object? error) {
   }
 
   final message = _serverMessage(raw);
-  final known = _codes[message];
+  // Certains codes du serveur sont en majuscules (TIME_SLOT_UNAVAILABLE…) :
+  // la recherche ne tient pas compte des majuscules.
+  final lowerMessage = message.toLowerCase();
+  final known = _codes[message] ?? _codes[lowerMessage];
   if (known != null) return known;
   // Erreurs de connexion (Supabase Auth) : le code dit mieux que le message.
   final code = RegExp(r'code: ([a-z_]+)').firstMatch(raw)?.group(1);
   final knownCode = code == null ? null : _codes[code];
   if (knownCode != null) return knownCode;
   for (final entry in _codes.entries) {
-    if (message.contains(entry.key)) return entry.value;
+    if (message.contains(entry.key) ||
+        lowerMessage.contains(entry.key.toLowerCase())) {
+      return entry.value;
+    }
   }
   if (lower.contains('42501') || lower.contains('permission denied')) {
     return 'Cette action n’est pas autorisée pour votre compte.';
@@ -204,4 +210,39 @@ const _codes = <String, String>{
   'invalid otp': 'Code incorrect ou expiré. Demandez un nouveau code.',
   'Token has expired or is invalid': 'Code incorrect ou expiré. Demandez un nouveau code.',
   'reauthentication_needed': 'Reconnectez-vous puis réessayez.',
+  // Services (logement, beauté, location, événements…) et transport.
+  'accommodation_not_available': 'Ce logement n’est plus proposé.',
+  'accommodation_sold_out': 'Ce logement est complet pour ces dates. Choisissez d’autres dates.',
+  'invalid_stay_period': 'Dates de séjour invalides : la date de départ doit être après la date d’arrivée.',
+  'time_slot_unavailable': 'Ce créneau n’est plus libre. Choisissez une autre heure.',
+  'invalid_schedule': 'Choisissez une date et une heure à venir.',
+  'rental_already_booked': 'Déjà réservé sur cette période. Choisissez d’autres dates.',
+  'rental_not_available': 'Cette location n’est plus proposée.',
+  'invalid_rental_period': 'Période de location invalide : la fin doit être après le début.',
+  'beauty_service_not_available': 'Cette prestation n’est plus proposée.',
+  'home_service_not_available': 'Ce service n’est plus proposé.',
+  'digital_service_not_available': 'Ce service n’est plus proposé.',
+  'creative_service_not_available': 'Ce service n’est plus proposé.',
+  'course_not_available': 'Cette formation n’est plus proposée.',
+  'already_enrolled': 'Vous êtes déjà inscrit à cette formation.',
+  'job_not_available': 'Cette offre d’emploi n’est plus ouverte.',
+  'already_applied': 'Vous avez déjà postulé à cette offre.',
+  'event_not_available': 'Cet événement n’est plus proposé.',
+  'event_already_started': 'Cet événement a déjà commencé.',
+  'event_capacity_reached': 'Il n’y a plus de places pour cet événement.',
+  'capacity_exceeded': 'Il n’y a pas assez de places disponibles.',
+  'invalid_guest_count': 'Nombre de personnes invalide.',
+  'invalid_weight': 'Poids invalide.',
+  'invalid_volume': 'Volume invalide.',
+  'invalid_address': 'Adresse invalide. Vérifiez-la.',
+  'invalid_location': 'Position invalide. Choisissez le lieu sur la carte.',
+  'invalid_pickup_location': 'Lieu de départ invalide. Choisissez-le sur la carte.',
+  'invalid_destination_location': 'Lieu d’arrivée invalide. Choisissez-le sur la carte.',
+  'recipient_name_required': 'Indiquez le nom du destinataire.',
+  'creative_booking_schedule_must_be_future': 'Choisissez une date à venir.',
+  'quote_expired': 'Ce devis a expiré. Demandez un nouveau devis.',
+  'ticket_cancelled': 'Billet annulé : il n’est plus valable.',
+  'ticket_wrong_trip': 'Ce billet n’est pas pour ce départ.',
+  'trip_not_boarding': 'Ce départ n’est plus ouvert à l’embarquement.',
+  'trip_already_departed': 'Ce départ est déjà parti. Choisissez un autre horaire.',
 };

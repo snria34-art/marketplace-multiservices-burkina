@@ -45,9 +45,14 @@ class _DeliveryTrackingPageState
   Timer? _timer;
   List<Map<String, dynamic>> _route = const [];
 
+  /// Gardé dès l'ouverture : `ref` ne doit plus servir pendant la fermeture
+  /// de la page, sinon le canal de suivi du livreur resterait ouvert.
+  SupabaseClient? _client;
+
   @override
   void initState() {
     super.initState();
+    _client = ref.read(supabaseProvider);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -169,7 +174,7 @@ class _DeliveryTrackingPageState
 
   Future<void> _removeChannelSafely(RealtimeChannel channel) async {
     try {
-      await ref.read(supabaseProvider)?.removeChannel(channel);
+      await _client?.removeChannel(channel);
     } catch (_) {
       // Disposal is best-effort; no unhandled async error should escape.
     }

@@ -27,9 +27,8 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   if (!openAiKey) {
-    // Aide au réglage : noms (jamais les valeurs) des secrets qui ressemblent à OPENAI.
-    const similar = Object.keys(Deno.env.toObject()).filter((name) => name.toUpperCase().includes("OPENAI"));
-    return json(503, { error: "image_search_not_configured", expected: "OPENAI_API_KEY", similar_names: similar });
+    // Rien sur les réglages du serveur n'est renvoyé au visiteur.
+    return json(503, { error: "image_search_not_configured" });
   }
 
   const authorization = req.headers.get("Authorization") ?? "";
@@ -48,6 +47,19 @@ Deno.serve(async (req: Request) => {
   }
   if (!image || image.length > MAX_BASE64 || !/^[A-Za-z0-9+/=]+$/.test(image)) {
     return json(400, { error: "invalid_image" });
+  }
+
+  // Même limite par jour que l'assistant : une photo = un appel à l'IA payante.
+  // Compté seulement pour une vraie photo (le test « disponible ? » envoie un corps vide).
+  const quota = await fetch(supabaseUrl + "/rest/v1/rpc/ai_consume_quota", {
+    method: "POST",
+    headers: { apikey: anonKey, Authorization: authorization, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_mode: "image_search" }),
+  });
+  if (!quota.ok) {
+    const text = await quota.text();
+    if (text.includes("ai_quota_exceeded")) return json(429, { error: "ai_quota_exceeded" });
+    return json(403, { error: "image_search_not_allowed" });
   }
 
   // API « Responses » (/v1/responses) : autorisée par une clé « Restricted »

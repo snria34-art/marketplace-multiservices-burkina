@@ -124,7 +124,25 @@ class _MyTransportPageState extends ConsumerState<MyTransportPage> {
                   ),
                 if (transportCanCancel(kind, status) && repo != null)
                   TextButton(
-                    onPressed: _busy ? null : () => _run(() => repo.cancel(kind, '${item['id']}'), 'Annulé.'),
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            // Une seule touche ne suffit plus : le chauffeur
+                            // est peut-être déjà en route.
+                            final yes = await showDialog<bool>(
+                              context: context,
+                              builder: (d) => AlertDialog(
+                                title: const Text('Annuler ?'),
+                                content: const Text('Le chauffeur ou le transporteur sera prévenu de l’annulation.'),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Non')),
+                                  FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Oui, annuler')),
+                                ],
+                              ),
+                            );
+                            if (yes != true || !mounted) return;
+                            await _run(() => repo.cancel(kind, '${item['id']}'), 'Annulé.');
+                          },
                     child: const Text('Annuler'),
                   ),
                 if (transportCanRate(kind, status) && item['rated'] != true)

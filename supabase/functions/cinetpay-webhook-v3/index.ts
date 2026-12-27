@@ -98,6 +98,7 @@ Deno.serve(async (req: Request) => {
   const lookup = await supabase
     .from("payments")
     .select("id,amount,currency,provider,status")
+    .eq("provider", "CINETPAY")
     .eq("provider_reference", transactionId)
     .limit(1)
     .maybeSingle();

@@ -308,7 +308,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
       await bucket.uploadBinary(
         path,
         utf8.encode(csv),
-        fileOptions: const FileOptions(contentType: 'text/csv', upsert: true),
+        fileOptions: const FileOptions(contentType: 'text/csv', upsert: false),
       );
       final url = await bucket.createSignedUrl(path, 60 * 60);
       final opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);

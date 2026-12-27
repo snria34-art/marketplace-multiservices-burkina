@@ -57,6 +57,7 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
     setState(() => _loading = true);
     try {
       final status = AppStatus.fromJson(await client.rpc('get_app_status'));
+      _statusLoaded = true;
       _maintenance = status.maintenance;
       _paused = status.checkoutPaused;
       _message.text = status.message;
@@ -77,7 +78,15 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
     if (mounted) setState(() => _loading = false);
   }
 
+  /// Vrai une fois l'état réel lu : sans lui, « Enregistrer » écraserait
+  /// les vrais réglages avec les valeurs par défaut de l'écran.
+  bool _statusLoaded = false;
+
   Future<void> _saveStatus() async {
+    if (!_statusLoaded) {
+      _say('L’état actuel n’a pas pu être lu. Rechargez la page avant d’enregistrer.');
+      return;
+    }
     final minText = _minAndroidBuild.text.trim();
     final minBuild = minText.isEmpty ? 0 : int.tryParse(minText);
     if (minBuild == null || minBuild < 0) {
@@ -85,7 +94,9 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
       return;
     }
     try {
-      await ref.read(supabaseProvider)!.rpc('owner_set_app_status', params: {
+      final client = ref.read(supabaseProvider);
+      if (client == null) return;
+      await client.rpc('owner_set_app_status', params: {
         'p_maintenance': _maintenance,
         'p_checkout_paused': _paused,
         'p_message': _message.text.trim(),

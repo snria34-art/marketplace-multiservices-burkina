@@ -32,12 +32,18 @@ class _CartPageState extends ConsumerState<CartPage> {
     return repo.activeCart();
   }
 
+  /// Lignes en cours de mise à jour : un appui rapide sur + ou − attend que
+  /// le serveur ait répondu, sinon la quantité repart de l'ancienne valeur.
+  final Set<String> _busyItems = {};
+
   Future<void> _changeQuantity(
     Map<String, dynamic> item,
     int quantity,
   ) async {
     final repo = ref.read(cartRepositoryProvider);
-    if (repo == null) return;
+    final id = item['id'].toString();
+    if (repo == null || _busyItems.contains(id)) return;
+    _busyItems.add(id);
 
     try {
       if (quantity == 0) {
@@ -50,7 +56,9 @@ class _CartPageState extends ConsumerState<CartPage> {
       }
 
       if (!mounted) return;
-      setState(() => _future = _load());
+      final reload = _load();
+      setState(() => _future = reload);
+      await reload.then<void>((_) {}, onError: (_) {});
     } catch (error) {
       if (!mounted) return;
 
@@ -61,6 +69,8 @@ class _CartPageState extends ConsumerState<CartPage> {
           ),
         ),
       );
+    } finally {
+      _busyItems.remove(id);
     }
   }
 

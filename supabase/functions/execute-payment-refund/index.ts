@@ -21,6 +21,24 @@ function publishableKey(): string {
   return Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 }
 
+async function hmacHex(message: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const buf = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(message),
+  );
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 function secretKey(): string {
   const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
   if (raw) {
@@ -116,13 +134,60 @@ Deno.serve(async (req: Request) => {
     return json({ error: "wave_not_configured", refund_id: refundId }, 503);
   }
 
+  // Wave rembourse toujours la session entière : un remboursement partiel
+  // (une seule boutique d'une commande, par exemple) se fait à la main.
+  const { data: paymentRow } = await adminClient
+    .from("payments")
+    .select("amount")
+    .eq("id", String(refund.payment_id ?? ""))
+    .maybeSingle();
+  const { data: otherRefunds } = await adminClient
+    .from("refunds")
+    .select("id")
+    .eq("payment_id", String(refund.payment_id ?? ""))
+    .neq("id", refundId)
+    .in("status", ["PROCESSING", "COMPLETED"]);
+  if (
+    Number(paymentRow?.amount) !== amount ||
+    (otherRefunds?.length ?? 0) > 0
+  ) {
+    await adminClient
+      .from("refunds")
+      .update({
+        status: "APPROVED",
+        reason: (
+          String(refund.reason ?? "") +
+          " | Remboursement partiel : Wave rembourse la commande entière, traitement manuel requis."
+        ).slice(0, 1000),
+      })
+      .eq("id", refundId);
+    return json({
+      ok: false,
+      manual_required: true,
+      provider,
+      refund_id: refundId,
+      message: "Remboursement partiel : à faire à la main.",
+    }, 409);
+  }
+
+  const waveHeaders: Record<string, string> = {
+    Authorization: "Bearer " + waveApiKey,
+  };
+  const waveSigningSecret = Deno.env.get("WAVE_SIGNING_SECRET") ?? "";
+  if (waveSigningSecret) {
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    waveHeaders["Wave-Signature"] = `t=${timestamp},v1=${await hmacHex(
+      timestamp,
+      waveSigningSecret,
+    )}`;
+  }
   const waveResponse = await fetch(
     "https://api.wave.com/v1/checkout/sessions/" +
       encodeURIComponent(providerReference) +
       "/refund",
     {
       method: "POST",
-      headers: { Authorization: "Bearer " + waveApiKey },
+      headers: waveHeaders,
     },
   );
 

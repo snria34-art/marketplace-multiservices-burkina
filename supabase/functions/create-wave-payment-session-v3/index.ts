@@ -157,7 +157,7 @@ Deno.serve(async (req: Request) => {
 
   if (payment.status === "PROCESSING" && payment.provider_reference) {
     const existing = await waveGet(
-      `/v1/checkout/sessions/${payment.provider_reference}`,
+      `/v1/checkout/sessions/${encodeURIComponent(String(payment.provider_reference))}`,
       apiKey,
       signingSecret,
     );
