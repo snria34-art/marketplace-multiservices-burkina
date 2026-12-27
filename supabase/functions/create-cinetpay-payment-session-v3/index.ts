@@ -130,7 +130,11 @@ Deno.serve(async (req: Request) => {
     }, 409);
   }
 
-  const transactionId = "CP" + paymentId.replaceAll("-", "");
+  // Une nouvelle référence par tentative : après un refus, CinetPay refuse de
+  // réutiliser le même numéro de transaction.
+  const attempt = Number(metadata.failed_attempts ?? 0);
+  const transactionId = "CP" + paymentId.replaceAll("-", "") +
+    (Number.isInteger(attempt) && attempt > 0 ? "R" + attempt : "");
   const notifyUrl = url + "/functions/v1/cinetpay-webhook-v3";
   const checkout = await fetch("https://api-checkout.cinetpay.com/v2/payment", {
     method: "POST",
