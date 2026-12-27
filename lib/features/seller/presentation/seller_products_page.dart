@@ -785,8 +785,12 @@ class _SellerProductsPageState
     try {
       final categories = await repo.categories();
       final ids = await repo.usableCategoryIds(shopId, categories);
+      // La catégorie actuelle reste affichée, même ancienne et hors famille :
+      // le vendeur peut changer la date sans déplacer l'article.
+      final current = product['category_id']?.toString();
       allowed = categories
-          .where((c) => ids.contains(c['id'].toString()))
+          .where((c) =>
+              ids.contains(c['id'].toString()) || c['id'].toString() == current)
           .toList();
     } catch (error) {
       _show(sellerProductError(error));

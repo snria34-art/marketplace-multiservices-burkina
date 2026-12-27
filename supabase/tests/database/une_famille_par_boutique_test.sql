@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(21);
 
 update public.profiles set status = 'ACTIVE'::public.account_status
 where id in ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002');
@@ -83,6 +83,21 @@ select throws_ok(format($$select public.seller_set_shop_family(%L, %L, array[%L]
 select throws_ok(format($$update public.products set category_id = %L where shop_id = %L and name = 'Crème visage'$$,
   pg_temp.cat('beaute-hygiene-et-soins--meches-et-perruques'), pg_temp.shop()),
   '42501', 'category_not_allowed_for_shop', 'an item cannot be moved out of the family');
+
+-- 5b. Un article archivé hors famille ne revient pas une fois sa catégorie retirée.
+select set_config('request.jwt.claims', '', true);
+update public.products set status = 'ARCHIVED' where id = '20000000-0000-4000-8000-0000000000bb';
+select pg_temp.as_user('10000000-0000-4000-8000-000000000002');
+select lives_ok(format($$select public.seller_set_shop_family(%L, %L, array[%L]::uuid[])$$,
+  pg_temp.shop(), pg_temp.fam('beaute-hygiene-et-soins'), pg_temp.cat('beaute-hygiene-et-soins--cosmetiques')),
+  'an unused old category can be dropped');
+select throws_ok($$update public.products set status = 'DRAFT' where id = '20000000-0000-4000-8000-0000000000bb'$$,
+  '42501', 'category_not_allowed_for_shop', 'an archived item outside the family cannot come back');
+select set_config('request.jwt.claims', '', true);
+update public.products set status = 'DRAFT' where id = '20000000-0000-4000-8000-0000000000bb';
+insert into public.shop_categories(shop_id, category_id)
+values (pg_temp.shop(), pg_temp.cat('beaute-hygiene-et-soins--meches-et-perruques')) on conflict do nothing;
+select pg_temp.as_user('10000000-0000-4000-8000-000000000002');
 
 -- 6. Familles qui se mélangent.
 select lives_ok(format($$select public.seller_set_shop_family(%L, %L, array[%L, %L, %L, %L]::uuid[])$$,
