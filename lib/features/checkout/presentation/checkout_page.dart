@@ -13,6 +13,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../models/group_buy_variants.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
@@ -125,6 +126,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   /// Code promo demandé au dernier « Appliquer » (null : aucun).
   String? _appliedCoupon;
 
+  /// Achat groupé : options d'achat du produit (tailles, options) et choix.
+  Map<String, dynamic> _buyOptions = const {};
+  String? _groupVariantId;
+
   /// Code promo utilisé pour calculer [_preview].
   String? _previewCoupon;
 
@@ -155,6 +160,35 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     _addressesFuture = _loadAddresses();
     _loadCod();
     _loadMobileMoney();
+    if (widget.isGroupBuy) _loadGroupVariants();
+  }
+
+  /// Achat groupé : tailles ou options du produit (le choix est obligatoire
+  /// quand il en a ; le serveur le vérifie aussi : variant_required).
+  Future<void> _loadGroupVariants() async {
+    final catalog = ref.read(catalogRepositoryProvider);
+    final productId = widget.groupProductId;
+    if (catalog == null || productId == null || productId.isEmpty) return;
+    try {
+      final options = await catalog.buyOptions(productId);
+      if (!mounted) return;
+      setState(() => _buyOptions = options);
+    } catch (_) {
+      // Sans la liste, le serveur demandera la taille si besoin.
+    }
+  }
+
+  /// Tailles ou options au prix groupé (prix normal du produit d'après le devis).
+  List<Map<String, dynamic>> get _groupVariants => groupBuyVariantChoices(
+        _buyOptions,
+        regularPrice: _quote?['regular_price'],
+      );
+
+  /// Variante choisie, si elle est encore proposée.
+  String? get _chosenGroupVariantId {
+    final id = _groupVariantId;
+    if (id == null) return null;
+    return _groupVariants.any((v) => '${v['id']}' == id) ? id : null;
   }
 
   Future<void> _loadCod() async {
@@ -413,6 +447,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       return;
     }
 
+    if (widget.isGroupBuy &&
+        _groupVariants.isNotEmpty &&
+        _chosenGroupVariantId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(groupBuyVariantRequired)),
+      );
+      return;
+    }
+
     // Code promo : envoyé seulement s'il a été vérifié et qu'il est valable,
     // pour que le client voie la réduction (et le total) avant de commander.
     String? couponCode;
@@ -480,6 +523,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           addressId: addressId,
           idempotencyKey: _idempotencyKey,
           groupBuyId: widget.groupBuyId,
+          variantId: _chosenGroupVariantId,
         );
         orderId = result['order_id'].toString();
       } else {
@@ -714,6 +758,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     'group_buy_not_offered': 'Ce produit n’est pas proposé en achat groupé.',
     'group_buy_variant_not_eligible':
         'Cette variante n’est pas disponible au prix groupé.',
+    'invalid_variant': 'Cette taille ou option n’est plus proposée. Choisissez-en une autre.',
     'insufficient_inventory': 'Stock insuffisant pour ce produit.',
     'shop_on_vacation': 'Une boutique de votre panier est en pause. Retirez ses produits pour continuer.',
     'cart_not_active_or_not_owned':
@@ -773,6 +818,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
     final coupon = _couponMessage(error);
     if (coupon != null) return coupon;
+    if (widget.isGroupBuy && text.contains('variant_required')) {
+      return groupBuyVariantRequired;
+    }
     for (final entry in _groupErrors.entries) {
       if (text.contains(entry.key)) return entry.value;
     }
@@ -820,6 +868,39 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 unitPrice: _quote?['unit_price'],
                 total: _quote?['total'],
               ),
+              if (widget.isGroupBuy && _groupVariants.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Taille ou option',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final v in _groupVariants)
+                      ChoiceChip(
+                        label: Text(v['name']?.toString() ?? 'Option'),
+                        selected: _chosenGroupVariantId == '${v['id']}',
+                        onSelected: _loading
+                            ? null
+                            : (on) => setState(
+                                  () => _groupVariantId = on ? '${v['id']}' : null,
+                                ),
+                      ),
+                  ],
+                ),
+                if (_chosenGroupVariantId == null)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      groupBuyVariantRequired,
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+              ],
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [

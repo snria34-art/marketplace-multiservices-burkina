@@ -697,7 +697,10 @@ class _SellerProductsPageState
         _ => 'Article sorti des archives.',
       });
     } catch (error) {
-      _show(sellerProductError(error));
+      _show('$error'.contains('category_not_allowed_for_shop')
+          ? 'Sa catégorie n’est pas dans la famille de votre boutique : touchez '
+              '« Catégorie » pour en choisir une, puis remettez-le en vente.'
+          : sellerProductError(error));
     }
   }
 
@@ -837,7 +840,9 @@ class _SellerProductsPageState
     _show(status == 'PENDING_REVIEW' &&
             product['status']?.toString() != 'PENDING_REVIEW'
         ? 'Article modifié. Il est en attente de validation par l’équipe avant d’être de nouveau visible.'
-        : 'Article modifié.');
+        : status == 'ARCHIVED'
+            ? 'Catégorie changée. Vous pouvez remettre l’article en vente.'
+            : 'Article modifié.');
   }
 
   void _show(String text) {
@@ -946,8 +951,14 @@ class _SellerProductsPageState
                       spacing: 2,
                       children: product['status']?.toString() == 'ARCHIVED'
                           ? [
-                              // Article archivé : seulement le remettre en
-                              // vente ou le supprimer.
+                              // Article archivé : le remettre en vente, le
+                              // supprimer, ou changer sa catégorie (pour le
+                              // ramener dans la famille de la boutique).
+                              TextButton.icon(
+                                onPressed: () => _editDetails(product),
+                                icon: const Icon(Icons.category_outlined),
+                                label: const Text('Catégorie'),
+                              ),
                               TextButton.icon(
                                 onPressed: () => _unarchive(product),
                                 icon: const Icon(Icons.unarchive_outlined),
@@ -1620,9 +1631,9 @@ class _ProductDetailsDialogState extends State<_ProductDetailsDialog> {
       error = 'Poids invalide (de 1 g à 2 000 kg).';
     } else if (_categoryChanged && needsWeight && grams == null) {
       error = 'Indiquez le poids de l’article.';
-    } else if (_expirable && _expiryDate == null) {
+    } else if (!_archived && _expirable && _expiryDate == null) {
       error = 'Choisissez la date d’expiration.';
-    } else if (_expirable && _expiryDate!.isBefore(first)) {
+    } else if (!_archived && _expirable && _expiryDate!.isBefore(first)) {
       error = 'La date d’expiration doit être aujourd’hui ou plus tard.';
     }
     if (error != null) {
@@ -1630,10 +1641,11 @@ class _ProductDetailsDialogState extends State<_ProductDetailsDialog> {
       return;
     }
 
-    final expiryChanged = _expirable != _initialExpirable ||
-        (_expirable &&
-            (_initialExpiryDate == null ||
-                _dateText(_expiryDate!) != _dateText(_initialExpiryDate!)));
+    final expiryChanged = !_archived &&
+        (_expirable != _initialExpirable ||
+            (_expirable &&
+                (_initialExpiryDate == null ||
+                    _dateText(_expiryDate!) != _dateText(_initialExpiryDate!))));
     if (!_categoryChanged && !expiryChanged) {
       Navigator.pop(context);
       return;
@@ -1666,13 +1678,17 @@ class _ProductDetailsDialogState extends State<_ProductDetailsDialog> {
     }
   }
 
+  /// Article archivé : seule la catégorie change (la date se modifie une
+  /// fois l'article sorti des archives).
+  bool get _archived => widget.product['status']?.toString() == 'ARCHIVED';
+
   @override
   Widget build(BuildContext context) {
     final category = _category;
     final onSale = widget.product['status']?.toString() == 'ACTIVE';
     final showWeight = _categoryChanged && category?['needs_weight'] != false;
     return AlertDialog(
-      title: const Text('Catégorie et date d’expiration'),
+      title: Text(_archived ? 'Catégorie' : 'Catégorie et date d’expiration'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1742,19 +1758,29 @@ class _ProductDetailsDialogState extends State<_ProductDetailsDialog> {
                   style: TextStyle(fontSize: 12),
                 ),
               ),
+            if (_archived)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Choisissez une catégorie de la famille de votre boutique, '
+                  'puis remettez l’article en vente.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
             const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Produit avec date d’expiration'),
-              value: _expirable,
-              onChanged: _saving
-                  ? null
-                  : (value) => setState(() {
-                        _expirable = value;
-                        _error = null;
-                      }),
-            ),
-            if (_expirable)
+            if (!_archived)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Produit avec date d’expiration'),
+                value: _expirable,
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() {
+                          _expirable = value;
+                          _error = null;
+                        }),
+              ),
+            if (!_archived && _expirable)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(

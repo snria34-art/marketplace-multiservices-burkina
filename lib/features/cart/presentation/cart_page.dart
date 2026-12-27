@@ -153,7 +153,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                       return ListTile(
                         title: const Text('Sous-total'),
                         subtitle: const Text(
-                          'Prix actuels. Livraison, prix de gros et réductions : '
+                          'Prix actuels. Livraison, prix de gros, promotions et réductions : '
                           'total exact à l’étape suivante.',
                         ),
                         trailing: Text(

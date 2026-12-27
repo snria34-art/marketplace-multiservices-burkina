@@ -225,11 +225,12 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
         }
         return;
       }
-      await repo.setShopFamily(shopId, picked.familyId, picked.categoryIds);
+      final kept =
+          await repo.setShopFamily(shopId, picked.familyId, picked.categoryIds);
       if (!mounted) return;
       setState(() => _future = _load());
       messenger.showSnackBar(SnackBar(
-        content: Text('Famille enregistrée : ${picked.categoryIds.length} types d’articles.'),
+        content: Text('Famille enregistrée : $kept types d’articles.'),
       ));
     } catch (error) {
       final code = '$error';
