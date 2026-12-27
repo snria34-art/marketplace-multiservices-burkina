@@ -62,7 +62,7 @@ class _SellerProductsPageState
       categories = await repo.categories();
       for (final shop in shops) {
         final id = shop['id'].toString();
-        shopCategories[id] = await repo.shopCategoryIds(id);
+        shopCategories[id] = await repo.usableCategoryIds(id, categories);
       }
     } catch (_) {
       _show('Impossible de charger les boutiques et catégories. Réessayez.');
@@ -784,7 +784,7 @@ class _SellerProductsPageState
     late final List<Map<String, dynamic>> allowed;
     try {
       final categories = await repo.categories();
-      final ids = await repo.shopCategoryIds(shopId);
+      final ids = await repo.usableCategoryIds(shopId, categories);
       allowed = categories
           .where((c) => ids.contains(c['id'].toString()))
           .toList();
@@ -794,7 +794,7 @@ class _SellerProductsPageState
     }
     if (!mounted) return;
     if (allowed.isEmpty) {
-      _show('Choisissez d’abord les catégories de votre boutique : Ma boutique › Catégories.');
+      _show('Choisissez d’abord la famille de votre boutique : Ma boutique › Famille de produits.');
       return;
     }
 

@@ -122,6 +122,24 @@ class SellerProductsRepository {
     });
   }
 
+  /// Catégories où la boutique peut publier un nouvel article : celles
+  /// qu'elle a cochées ET qui sont dans sa famille (ou une famille proche).
+  /// Les anciennes catégories hors famille restent cachées.
+  Future<Set<String>> usableCategoryIds(
+      String shopId, List<Map<String, dynamic>> categories) async {
+    final ids = await shopCategoryIds(shopId);
+    final familyId = await shopFamilyId(shopId);
+    if (familyId == null) return ids;
+    final mixes = await familyMixes();
+    final allowed = {familyId, ...?mixes[familyId]};
+    return {
+      for (final c in categories)
+        if (ids.contains(c['id'].toString()) &&
+            allowed.contains(c['family_id']?.toString()))
+          c['id'].toString(),
+    };
+  }
+
   /// Catégories choisies par une boutique (identifiants).
   Future<Set<String>> shopCategoryIds(String shopId) async {
     final rows = await client
