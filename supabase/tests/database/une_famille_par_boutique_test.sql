@@ -91,7 +91,7 @@ select pg_temp.as_user('10000000-0000-4000-8000-000000000002');
 select lives_ok(format($$select public.seller_set_shop_family(%L, %L, array[%L]::uuid[])$$,
   pg_temp.shop(), pg_temp.fam('beaute-hygiene-et-soins'), pg_temp.cat('beaute-hygiene-et-soins--cosmetiques')),
   'an unused old category can be dropped');
-select throws_ok($$update public.products set status = 'DRAFT' where id = '20000000-0000-4000-8000-0000000000bb'$$,
+select throws_ok($$select public.seller_archive_product('20000000-0000-4000-8000-0000000000bb', false)$$,
   '42501', 'category_not_allowed_for_shop', 'an archived item outside the family cannot come back');
 select set_config('request.jwt.claims', '', true);
 update public.products set status = 'DRAFT' where id = '20000000-0000-4000-8000-0000000000bb';
