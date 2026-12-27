@@ -8,6 +8,7 @@ import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/format/weight_text.dart';
 
 String _f(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -17,6 +18,12 @@ String _f(Object? v) {
     b.write(s[i]);
   }
   return '$b F';
+}
+
+/// « · 500 g la part » pour un article vendu au kilo (catalogue de la caisse).
+String _pieceWeight(Map p) {
+  final g = int.tryParse('${p['weight_grams']}');
+  return g == null || g <= 0 ? '' : ' · ${formatWeight(g)} la part';
 }
 
 const _errors = {
@@ -48,12 +55,16 @@ String _message(Object e) {
 }
 
 class _Line {
-  _Line(this.productId, this.variantId, this.name, this.price, this.available);
+  _Line(this.productId, this.variantId, this.name, this.price, this.available,
+      [this.weightGrams]);
   final String productId;
   final String? variantId;
   final String name;
   final num price;
   final int available;
+
+  /// Poids d'une part pour un article vendu au kilo, sinon null.
+  final int? weightGrams;
   int qty = 1;
   String get key => '$productId/${variantId ?? ''}';
 }
@@ -167,6 +178,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
       chosen == null ? '${p['name']}' : '${p['name']} — ${chosen['name']}',
       num.tryParse('${(chosen ?? p)['price']}') ?? 0,
       available,
+      chosen == null ? int.tryParse('${p['weight_grams']}') : null,
     );
     setState(() {
       final existing = _cart[line.key];
@@ -434,7 +446,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
       ..writeln('${r['shop_name']}${r['shop_phone'] == null ? '' : ' • ${r['shop_phone']}'}')
       ..writeln('Reçu ${r['ref']} — ${DateTime.tryParse('${r['created_at']}')?.toLocal().toString().substring(0, 16) ?? ''}');
     for (final i in (r['items'] as List? ?? const []).whereType<Map>()) {
-      b.writeln('${i['quantity']} × ${i['name']} : ${_f(i['total'])}');
+      b.writeln('${receiptLineLabel(i['quantity'], i['name'], i['weight_grams'])} : ${_f(i['total'])}');
     }
     b.writeln('TOTAL : ${_f(r['total'])}');
     if (r['payment_method'] == 'CASH') {
@@ -642,7 +654,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                                     title: Text('${p['name']}'),
                                     subtitle: Text(
                                       (p['variants'] as List? ?? const []).isEmpty
-                                          ? '${_f(p['price'])} · ${p['available']} dispo'
+                                          ? '${_f(p['price'])}${_pieceWeight(p)} · ${p['available']} dispo'
                                           : '${(p['variants'] as List).length} conditionnement(s)',
                                     ),
                                     trailing: const Icon(Icons.add_circle_outline),
@@ -688,7 +700,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                                                     }
                                                   }),
                                                 ),
-                                                Text('${l.qty}'),
+                                                Text(l.weightGrams == null ? '${l.qty}' : formatWeight(l.qty * l.weightGrams!)),
                                                 IconButton(
                                                   visualDensity: VisualDensity.compact,
                                                   icon: const Icon(Icons.add),

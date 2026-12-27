@@ -11,6 +11,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import 'seller_staff_page.dart' show staffRoleLabels;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_back_button.dart';
 
 const _orderStatusLabels = {
@@ -198,7 +199,7 @@ class _OrdersTab extends StatelessWidget {
               final o = orders[rawIndex - 1];
               final items = (o['items'] is List ? o['items'] as List : const [])
                   .whereType<Map>()
-                  .map((it) => '${it['quantity']} × ${it['name']}')
+                  .map((it) => receiptLineLabel(it['quantity'], it['name'], it['weight_grams']))
                   .join('\n');
               final address = o['delivery_address'];
               return Card(

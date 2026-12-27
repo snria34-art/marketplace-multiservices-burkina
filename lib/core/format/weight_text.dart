@@ -21,3 +21,23 @@ int? parseWeightGrams(String input, {required bool kilos}) {
   return grams;
 }
 
+
+/// Quantité d'une ligne de commande ou de caisse : « 3 », ou pour un article
+/// vendu au poids (part de [weightGrams]) « 1,5 kg (3 × 500 g) ».
+String lineQuantityLabel(Object? quantity, Object? weightGrams) {
+  final q = int.tryParse('${quantity ?? ''}') ?? 0;
+  final g = int.tryParse('${weightGrams ?? ''}');
+  if (g == null || g <= 0 || q <= 0) return '$q';
+  if (q == 1) return formatWeight(g);
+  return '${formatWeight(q * g)} ($q × ${formatWeight(g)})';
+}
+
+/// Ligne de reçu : « 3 × Tomates », ou « 3 × Tomates (1,5 kg) » pour un
+/// article vendu au poids.
+String receiptLineLabel(Object? quantity, Object? name, Object? weightGrams) {
+  final q = int.tryParse('${quantity ?? ''}') ?? 0;
+  final g = int.tryParse('${weightGrams ?? ''}');
+  final base = '$q × ${name ?? ''}';
+  if (g == null || g <= 0 || q <= 0) return base;
+  return '$base (${formatWeight(q * g)})';
+}
