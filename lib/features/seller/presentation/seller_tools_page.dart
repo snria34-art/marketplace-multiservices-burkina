@@ -85,6 +85,12 @@ class SellerToolsPage extends ConsumerWidget {
             onTap: () => context.push('/seller/vacances'),
           ),
           ListTile(
+            leading: const Icon(Icons.assignment_return_outlined),
+            title: const Text('Retours clients'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/seller/retours'),
+          ),
+          ListTile(
             leading: const Icon(Icons.gavel_outlined),
             title: const Text('Litiges'),
             trailing: const Icon(Icons.chevron_right),

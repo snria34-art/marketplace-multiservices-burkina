@@ -389,6 +389,10 @@ String? notificationRouteFor(Map<String, dynamic> item) {
   if (type == 'ifu_verified' || type == 'ifu_rejected') return '/seller/fiscal';
   if (type == 'admin_fraud_alert') return '/admin/securite';
   if (type == 'package_returned') return '/seller/orders';
+  // Demande de retour d'un client, ou décision de l'équipe : pour la boutique.
+  if (type == 'seller_return_requested' || type == 'seller_return_decided') {
+    return '/seller/retours';
+  }
   if (type.startsWith('admin_mission_')) return '/admin/livraisons';
   if (type.startsWith('courier_') || type == 'company_order_assigned' ||
       type == 'company_courier_invitation') {

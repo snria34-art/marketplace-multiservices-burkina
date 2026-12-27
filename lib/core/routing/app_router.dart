@@ -1,4 +1,5 @@
 import '../../features/admin/presentation/admin_delivery_incidents_page.dart';
+import '../../features/returns/presentation/returns_pages.dart';
 import '../../features/geo/villes_page.dart';
 import '../../features/account/presentation/addresses_page.dart';
 import '../../features/account/presentation/profile_page.dart';
@@ -677,6 +678,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/seller/shop', builder: (_, _) => const SellerShopPage()),
       GoRoute(path: '/seller/marketing', builder: (_, _) => const SellerMarketingHubPage()),
       GoRoute(path: '/seller/echantillons', builder: (_, _) => const SellerSamplesPage()),
+      GoRoute(path: '/seller/retours', builder: (_, _) => const ReturnsPage(admin: false)),
+      GoRoute(path: '/admin/retours', builder: (_, _) => const ReturnsPage(admin: true)),
       GoRoute(path: '/mes-echantillons', builder: (_, _) => const MySamplesPage()),
       GoRoute(path: '/revendeur', builder: (_, _) => const ResellerPage()),
       GoRoute(path: '/seller/forfait', builder: (_, _) => const SellerPlanPage()),

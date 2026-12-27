@@ -431,6 +431,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/retours'),
+                icon: const Icon(Icons.assignment_return),
+                label: const Text('Retours clients à traiter'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/return-policies'),
                 icon: const Icon(Icons.assignment_return_outlined),
                 label: const Text('Configurer les délais de retour'),
