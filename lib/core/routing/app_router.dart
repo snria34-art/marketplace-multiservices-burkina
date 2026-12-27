@@ -2,6 +2,7 @@ import '../../features/admin/presentation/admin_delivery_incidents_page.dart';
 import '../../features/returns/presentation/returns_pages.dart';
 import '../../features/geo/villes_page.dart';
 import '../../features/account/presentation/addresses_page.dart';
+import '../../features/account/presentation/login_change_page.dart';
 import '../../features/account/presentation/profile_page.dart';
 import '../../features/account/presentation/wallet_page.dart';
 import '../../features/admin/presentation/admin_agents_page.dart';
@@ -32,6 +33,7 @@ import '../../features/admin/presentation/admin_work_sessions_page.dart';
 import '../../features/account/presentation/settings_page.dart';
 import '../../features/catalog/presentation/product_page.dart';
 import 'route_access.dart';
+import 'route_access_cache.dart';
 
 import '../../features/auth/presentation/sign_in_page.dart';
 import '../../features/auth/presentation/forgot_password_page.dart';
@@ -126,7 +128,12 @@ import '../../features/account/presentation/kyc_page.dart';
 
 class _AuthRefreshListenable extends ChangeNotifier {
   _AuthRefreshListenable(SupabaseClient? client) {
-    _subscription = client?.auth.onAuthStateChange.listen((_) {
+    _subscription = client?.auth.onAuthStateChange.listen((data) {
+      // Autre compte ou déconnexion : les droits gardés ne valent plus.
+      if (data.event == AuthChangeEvent.signedIn ||
+          data.event == AuthChangeEvent.signedOut) {
+        _accessCache.clear();
+      }
       notifyListeners();
     });
   }
@@ -191,84 +198,112 @@ Future<String?> _guardRoute(
   // Session and role checks apply to protected routes and the login page.
   if (!requiresAuth && path != '/auth') return null;
 
-  try {
-    final profile = await client
-        .from('profiles')
-        .select('status')
-        .eq('id', user.id)
-        .maybeSingle();
-
-    if (profile == null || profile['status'] != 'ACTIVE') {
-      return '/access-status?reason=account_inactive';
-    }
-
-    if (path == '/auth') {
-      return sanitizeInternalLocation(state.uri.queryParameters['from']) ?? '/';
-    }
-
-    if (isAdminRoute(path)) {
-      final admin = await client
-          .from('admin_users')
-          .select('user_id')
-          .eq('user_id', user.id)
-          .eq('active', true)
-          .maybeSingle();
-
-      if (admin == null) {
-        if (!isModerationRoute(path)) {
-          return '/access-status?reason=admin_required';
-        }
-
-        final rows = await client
-            .from('user_roles')
-            .select('role')
-            .eq('user_id', user.id);
-        final hasModeratorRole = 
-            rows.any((row) => row['role'] == 'MODERATOR');
-
-        if (!hasModeratorRole) {
-          return '/access-status?reason=moderator_required';
-        }
-      }
-    }
-
-    if (isSellerRoute(path)) {
-      final rows = await client
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', user.id);
-      final hasSellerRole = 
-          rows.any((row) => row['role'] == 'SELLER');
-      final sellerProfile = await client
-          .from('sellers')
-          .select('id')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-      // Un vendeur en attente de validation peut déjà préparer sa boutique ;
-      // le reste de l'espace vendeur s'ouvre après validation (rôle SELLER).
-      final pendingShopSetup = path == '/seller/shop' && sellerProfile != null;
-      if (!pendingShopSetup && (!hasSellerRole || sellerProfile == null)) {
-        return '/access-status?reason=seller_required';
-      }
-    }
-
-    if (isCourierRoute(path)) {
-      final rows = await client
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', user.id);
-      final hasCourierRole = 
-          rows.any((row) => row['role'] == 'COURIER');
-
-      if (!hasCourierRole) return '/access-status?reason=courier_required';
-    }
-
-    return null;
-  } catch (_) {
+  final facts = await _accessFacts(client, user.id, path);
+  if (facts == null) {
     // Fail closed: never open a protected route when role checks cannot run.
     return '/access-status?reason=verification_unavailable';
   }
+  final denied = accessRedirectFor(path, facts);
+  if (denied != null) return denied;
+  if (path == '/auth') {
+    return sanitizeInternalLocation(state.uri.queryParameters['from']) ?? '/';
+  }
+  return null;
+}
+
+/// Droits du compte, gardés 2 minutes : plus de requête à chaque écran ni à
+/// chaque rafraîchissement de session.
+final _accessCache = RouteAccessCache();
+
+/// Délai au-delà duquel on se rabat sur la dernière réponse connue.
+const _accessCheckTimeout = Duration(seconds: 8);
+
+Future<RouteAccessFacts?> _accessFacts(
+  SupabaseClient client,
+  String userId,
+  String path,
+) async {
+  final fresh = _accessCache.fresh(userId);
+  // Accès permis il y a peu : inutile de redemander. Un refus est toujours
+  // revérifié (rôle validé entre-temps).
+  if (fresh != null &&
+      fresh.covers(path) &&
+      accessRedirectFor(path, fresh) == null) {
+    return fresh;
+  }
+  try {
+    final loaded = await _loadAccessFacts(client, userId, path)
+        .timeout(_accessCheckTimeout);
+    final merged = loaded.mergedWith(fresh);
+    _accessCache.store(userId, merged);
+    return merged;
+  } catch (_) {
+    // Réseau faible ou serveur muet : la dernière réponse connue, sinon rien.
+    final known = _accessCache.fallback(userId);
+    return known != null && known.covers(path) ? known : null;
+  }
+}
+
+Future<RouteAccessFacts> _loadAccessFacts(
+  SupabaseClient client,
+  String userId,
+  String path,
+) async {
+  final need = routeAccessNeeds(path);
+
+  Future<bool> profileActive() async {
+    final row = await client
+        .from('profiles')
+        .select('status')
+        .eq('id', userId)
+        .maybeSingle();
+    return row != null && row['status'] == 'ACTIVE';
+  }
+
+  Future<bool> isAdmin() async {
+    final row = await client
+        .from('admin_users')
+        .select('user_id')
+        .eq('user_id', userId)
+        .eq('active', true)
+        .maybeSingle();
+    return row != null;
+  }
+
+  Future<Set<String>> roles() async {
+    final rows = await client
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId);
+    return {for (final row in rows) row['role'].toString()};
+  }
+
+  Future<bool> hasSellerProfile() async {
+    final row = await client
+        .from('sellers')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle();
+    return row != null;
+  }
+
+  // Requêtes lancées ensemble ; Future.wait prend en charge toutes les erreurs.
+  final activeF = profileActive();
+  final adminF = need.admin ? isAdmin() : null;
+  final rolesF = need.roles ? roles() : null;
+  final sellerF = need.seller ? hasSellerProfile() : null;
+  await Future.wait<Object>([
+    activeF,
+    ?adminF,
+    ?rolesF,
+    ?sellerF,
+  ]);
+  return RouteAccessFacts(
+    profileActive: await activeF,
+    isAdmin: adminF == null ? null : await adminF,
+    roles: rolesF == null ? null : await rolesF,
+    hasSellerProfile: sellerF == null ? null : await sellerF,
+  );
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -354,6 +389,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/portefeuille', builder: (_, _) => const WalletPage()),
       GoRoute(path: '/mes-adresses', builder: (_, _) => const AddressesPage()),
       GoRoute(path: '/profil', builder: (_, _) => const ProfilePage()),
+      GoRoute(path: '/profil/connexion', builder: (_, _) => const LoginChangePage()),
       GoRoute(
         path: '/boutique/:id',
         builder: (_, state) => ShopPage(shopId: state.pathParameters['id']!),

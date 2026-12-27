@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/repository_providers.dart';
 import '../../core/format/error_text.dart';
+import '../format/weight_text.dart';
 
 String _f(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -25,7 +26,7 @@ String orderReceiptText(Map<String, dynamic> r) {
     b.writeln('');
     b.writeln('${s['shop_name']}');
     for (final i in (s['items'] as List? ?? const []).whereType<Map>()) {
-      b.writeln('  ${i['quantity']} × ${i['name']} : ${_f(i['total'])}');
+      b.writeln('  ${receiptLineLabel(i['quantity'], i['name'], i['weight_grams'])} : ${_f(i['total'])}');
     }
     b.writeln('  Sous-total : ${_f(s['subtotal'])}');
     if ((num.tryParse('${s['discount']}') ?? 0) > 0) b.writeln('  Remise : −${_f(s['discount'])}');

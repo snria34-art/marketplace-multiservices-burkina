@@ -17,4 +17,18 @@ void main() {
     expect(parseWeightGrams('', kilos: true), isNull);
     expect(parseWeightGrams('3000', kilos: true), isNull);
   });
+
+  test('lineQuantityLabel garde le poids des articles vendus au kilo', () {
+    expect(lineQuantityLabel(3, null), '3');
+    expect(lineQuantityLabel(2, 0), '2');
+    expect(lineQuantityLabel(1, 500), '500 g');
+    expect(lineQuantityLabel(3, 500), '1,5 kg (3 × 500 g)');
+    expect(lineQuantityLabel('2', '1000'), '2 kg (2 × 1 kg)');
+    expect(lineQuantityLabel(null, 500), '0');
+  });
+
+  test('receiptLineLabel ajoute le poids total au reçu', () {
+    expect(receiptLineLabel(2, 'Robe', null), '2 × Robe');
+    expect(receiptLineLabel(3, 'Tomates', 500), '3 × Tomates (1,5 kg)');
+  });
 }

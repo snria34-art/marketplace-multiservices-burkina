@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -84,5 +86,28 @@ Future<XFile?> pickVideoSafely({
   } on PlatformException catch (error) {
     _showPickError(error);
     return null;
+  }
+}
+
+/// Android seulement : photos prises juste avant que le téléphone, à court de
+/// mémoire, ferme l'App pendant que l'appareil photo était ouvert. Elles ne
+/// peuvent être relues qu'une fois : l'écran qui les reçoit doit les garder.
+/// Renvoie une liste vide ailleurs (web, iPhone) ou s'il n'y a rien.
+Future<List<XFile>> retrieveLostImages() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    return const <XFile>[];
+  }
+  try {
+    final response = await ImagePicker().retrieveLostData();
+    if (response.isEmpty || response.type == RetrieveType.video) {
+      return const <XFile>[];
+    }
+    final files = response.files;
+    if (files != null && files.isNotEmpty) return files;
+    final file = response.file;
+    return file == null ? const <XFile>[] : <XFile>[file];
+  } catch (_) {
+    // Rien à récupérer : l'écran s'ouvre normalement.
+    return const <XFile>[];
   }
 }

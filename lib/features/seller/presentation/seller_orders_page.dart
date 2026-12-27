@@ -9,6 +9,7 @@ import 'widgets/ready_packages_card.dart';
 import 'widgets/returned_packages_card.dart';
 import '../../cart/domain/cart_line.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_back_button.dart';
 
 /// Règle affichée au vendeur pour une commande à payer à la livraison.
@@ -77,7 +78,7 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
     final groups = await client
         .from('order_groups')
         .select(
-          'id,order_id,shop_id,status,subtotal,created_at,shops(name),order_items(product_name,quantity,unit_price,total_price,restaurant_customizations,kitchen_note)',
+          'id,order_id,shop_id,status,subtotal,created_at,shops(name),order_items(product_name,quantity,unit_price,total_price,weight_grams,restaurant_customizations,kitchen_note)',
         )
         .inFilter('shop_id', shopIds)
         .order('created_at', ascending: false)
@@ -280,7 +281,7 @@ class _SellerOrdersPageState extends ConsumerState<SellerOrdersPage> {
                                     'Produit',
                               ),
                               subtitle: Text(
-                                'Qté : ${item['quantity']?.toString() ?? '0'} • ${fcfaText(item['unit_price'])}'
+                                'Qté : ${lineQuantityLabel(item['quantity'], item['weight_grams'])} • ${fcfaText(item['unit_price'])}'
                                 '${orderItemDetails(item).isEmpty ? '' : '\n${orderItemDetails(item)}'}',
                               ),
                               trailing: Text(

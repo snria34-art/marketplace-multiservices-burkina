@@ -27,6 +27,7 @@ import '../../catalog/data/review_tags.dart';
 import '../../catalog/presentation/widgets/rating_summary.dart' show StarRatingPicker;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
@@ -200,7 +201,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     final groups = await client
         .from('order_groups')
         .select(
-          'id,shop_id,status,subtotal,shops(name),order_items(id,product_id,product_name,quantity,unit_price,total_price,restaurant_customizations,kitchen_note,product_image_path,product_description)',
+          'id,shop_id,status,subtotal,shops(name),order_items(id,product_id,product_name,quantity,unit_price,total_price,weight_grams,restaurant_customizations,kitchen_note,product_image_path,product_description)',
         )
         .eq('order_id', widget.orderId)
         .order('created_at');
@@ -1334,7 +1335,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               Text('Prix payé : ${fcfaText(item['unit_price'])} l’unité'),
-              Text('Quantité : ${item['quantity'] ?? 0}'),
+              Text('Quantité : ${lineQuantityLabel(item['quantity'], item['weight_grams'])}'),
               Text('Total : ${fcfaText(item['total_price'])}'),
               if (description.isNotEmpty) ...[
                 const SizedBox(height: 8),
@@ -1380,7 +1381,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         ),
         title: Text(item['product_name']?.toString() ?? 'Article'),
         subtitle: Text(
-          'Quantité : ${item['quantity']?.toString() ?? '0'} • ${fcfaText(item['unit_price'])} l’unité • ${fcfaText(item['total_price'])}'
+          'Quantité : ${lineQuantityLabel(item['quantity'], item['weight_grams'])} • ${fcfaText(item['unit_price'])} l’unité • ${fcfaText(item['total_price'])}'
           '${orderItemDetails(item).isEmpty ? '' : '\n${orderItemDetails(item)}'}',
         ),
         trailing: delivered

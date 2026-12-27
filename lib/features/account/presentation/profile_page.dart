@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -264,6 +265,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Center(child: Text(email)),
                   ),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => context.push('/profil/connexion'),
+                    icon: const Icon(Icons.alternate_email),
+                    label: const Text('Changer l’e-mail ou le téléphone de connexion'),
+                  ),
+                ),
                 const SizedBox(height: 16),
                 TextField(
                     controller: _first,

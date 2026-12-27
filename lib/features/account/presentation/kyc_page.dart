@@ -70,6 +70,48 @@ class _KycPageState extends ConsumerState<KycPage> {
   void initState() {
     super.initState();
     _load();
+    _restoreLostPhoto();
+  }
+
+  /// Le téléphone a fermé l'App pendant la photo (mémoire pleine) : on
+  /// remet la photo prise à la place que la personne choisit.
+  Future<void> _restoreLostPhoto() async {
+    final files = await retrieveLostImages();
+    if (!mounted || files.isEmpty) return;
+    final Uint8List bytes;
+    try {
+      bytes = await files.last.readAsBytes();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final missing = KycShot.values.where((s) => !_photos.containsKey(s)).toList();
+    final shot = await showDialog<KycShot>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Photo retrouvée'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'Le téléphone a fermé l’App pendant la photo. '
+              'Elle a été gardée : de quelle photo s’agit-il ?',
+            ),
+          ),
+          for (final s in missing.isEmpty ? KycShot.values : missing)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, s),
+              child: Text(s.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Ne pas la garder'),
+          ),
+        ],
+      ),
+    );
+    if (shot == null || !mounted) return;
+    setState(() => _photos[shot] = bytes);
   }
 
   @override

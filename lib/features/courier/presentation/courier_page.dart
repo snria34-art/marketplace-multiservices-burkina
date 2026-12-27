@@ -60,16 +60,70 @@ class _CourierPageState extends ConsumerState<CourierPage> {
   Timer? _refreshTimer;
   // Change à chaque actualisation : les courses du marché et d'entreprise se rechargent aussi.
   int _refreshTick = 0;
+  // Photo de preuve prise juste avant que le téléphone ferme l'App (mémoire
+  // pleine) : proposée à la prochaine étape au lieu de la perdre.
+  XFile? _recoveredPhoto;
 
   @override
   void initState() {
     super.initState();
     _future = _load();
+    _restoreLostPhoto();
     // Actualisation douce : les missions confiées par l'équipe apparaissent seules.
     _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!mounted || _busy) return;
       setState(() => _future = _load());
     });
+  }
+
+  Future<void> _restoreLostPhoto() async {
+    final files = await retrieveLostImages();
+    if (!mounted || files.isEmpty) return;
+    setState(() => _recoveredPhoto = files.last);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Photo retrouvée après la fermeture de l’App : elle vous sera '
+          'proposée à l’étape suivante (retrait, livraison ou retour).',
+        ),
+      ),
+    );
+  }
+
+  /// Photo de preuve : la photo retrouvée si le livreur la garde, sinon
+  /// l'appareil photo.
+  Future<XFile?> _evidencePhoto() async {
+    final recovered = _recoveredPhoto;
+    if (recovered != null) {
+      final use = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Utiliser la photo retrouvée ?'),
+          content: const Text(
+            'Le téléphone a fermé l’App pendant la dernière photo. '
+            'Elle a été gardée : est-ce la photo de ce colis ?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Reprendre une photo'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Utiliser'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || use == null) return null;
+      setState(() => _recoveredPhoto = null);
+      if (use) return recovered;
+    }
+    return pickImageSafely(
+      source: ImageSource.camera,
+      imageQuality: 75,
+      maxWidth: 1600,
+    );
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
@@ -391,11 +445,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           'Photographiez uniquement l’article remis par le vendeur. Évitez tout visage et toute donnée personnelle.',
         );
         if (!mounted || !pickupEvidenceConfirmed) return;
-        final photo = await pickImageSafely(
-          source: ImageSource.camera,
-          imageQuality: 75,
-          maxWidth: 1600,
-        );
+        final photo = await _evidencePhoto();
         if (!mounted || photo == null) return;
         await repo.uploadEvidence(
           packageId: packageId,
@@ -418,11 +468,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           'Photographiez le colis rendu à la boutique. Évitez tout visage et toute donnée personnelle.',
         );
         if (!mounted || !returnEvidenceConfirmed) return;
-        final photo = await pickImageSafely(
-          source: ImageSource.camera,
-          imageQuality: 75,
-          maxWidth: 1600,
-        );
+        final photo = await _evidencePhoto();
         if (!mounted || photo == null) return;
         await repo.uploadEvidence(
           packageId: packageId,
@@ -436,11 +482,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           'Photographiez le colis déposé ou remis. Ne photographiez pas le visage du client sans son accord.',
         );
         if (!mounted || !deliveryEvidenceConfirmed) return;
-        final photo = await pickImageSafely(
-          source: ImageSource.camera,
-          imageQuality: 75,
-          maxWidth: 1600,
-        );
+        final photo = await _evidencePhoto();
         if (!mounted || photo == null) return;
         final privacy = await _confirmPhotoPrivacy();
         if (!mounted || privacy == null) return;

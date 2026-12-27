@@ -1,12 +1,12 @@
 import '../../../core/format/input_parse.dart';
 export '../../../core/format/input_parse.dart' show normalizeBurkinaPhone;
-import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../legal/legal_texts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show OtpType;
 
+import '../../../core/auth/auth_redirect.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/routing/route_access.dart';
 import '../../../core/format/error_text.dart';
@@ -69,9 +69,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           email: email,
           password: password,
           // Le lien de l'e-mail rouvre l'App (et non « localhost »).
-          emailRedirectTo: kIsWeb
-              ? Uri.base.resolve('/marketplace-multiservices-burkina/').toString()
-              : 'marketplaceburkina://auth/callback',
+          emailRedirectTo: authCallbackRedirect(),
           data: {
             'terms_version': kTermsVersion,
             'rules_version': kRulesVersion,
