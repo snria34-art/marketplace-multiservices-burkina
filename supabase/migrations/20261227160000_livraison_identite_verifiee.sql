@@ -27,12 +27,12 @@ begin
   v := pg_get_functiondef('public.choose_cash_on_delivery(uuid)'::regprocedure);
   if strpos(v, 'cod_identity_required') > 0 then return; end if;
   n := replace(v,
-    '  if not exists (select 1 from public.orders where id = p_order_id and customer_id = v_user) then' || chr(10),
+    'then raise exception ''cod_disabled''; end if;' || chr(10),
+    'then raise exception ''cod_disabled''; end if;' || chr(10) ||
     '  if coalesce((v_settings ->> ''require_kyc'')::boolean, true)' || chr(10) ||
     '     and not coalesce((v_settings ->> ''identity_verified'')::boolean, false) then' || chr(10) ||
     '    raise exception ''cod_identity_required'';' || chr(10) ||
-    '  end if;' || chr(10) ||
-    '  if not exists (select 1 from public.orders where id = p_order_id and customer_id = v_user) then' || chr(10));
+    '  end if;' || chr(10));
   if n = v then raise exception 'choose_cash_on_delivery_patch_failed'; end if;
   execute n;
 end $$;
