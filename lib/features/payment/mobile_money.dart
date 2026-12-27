@@ -163,7 +163,7 @@ class MobileMoneyState {
 
 /// Numéro burkinabè sur 8 chiffres (espaces, +226 ou 00226 acceptés), ou null.
 /// Mêmes règles que le serveur.
-String? normalizeBurkinaPhone(String? raw) {
+String? mobileMoneyPhone(String? raw) {
   var digits = (raw ?? '').replaceAll(RegExp(r'[\s.\-()]'), '');
   if (digits.startsWith('+')) digits = digits.substring(1);
   if (digits.startsWith('00')) digits = digits.substring(2);
