@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:marketplace_multiservices_burkina/features/cart/domain/cart_line.dart';
 import 'package:marketplace_multiservices_burkina/features/checkout/presentation/order_placed_page.dart';
+import 'package:marketplace_multiservices_burkina/features/checkout/presentation/checkout_page.dart'
+    show codNeedsIdentity, codIdentityText;
 
 Map<String, dynamic> _line(String shop, String name, num price, {num? compare, int qty = 1, Map? variant}) => {
       'id': '$shop-$name',
@@ -39,6 +41,22 @@ void main() {
       // Pas d'ancien prix plus bas que le prix actuel, ni pour une variante à prix propre.
       expect(cartLineComparePrice(_line('A', 'X', 5000, compare: 4000)), isNull);
       expect(cartLineComparePrice(_line('A', 'Y', 5000, compare: 9000, variant: {'name': 'M', 'price': 5500})), isNull);
+    });
+  });
+
+  group('Paiement à la livraison et pièce d’identité', () {
+    test('demandée seulement si le serveur l’exige et qu’elle manque', () {
+      expect(codNeedsIdentity({'require_kyc': true, 'identity_verified': false}), isTrue);
+      expect(codNeedsIdentity({'require_kyc': true, 'identity_verified': true}), isFalse);
+      expect(codNeedsIdentity({'require_kyc': false}), isFalse);
+      // Ancien serveur sans le réglage : rien n'est demandé.
+      expect(codNeedsIdentity({'enabled': true}), isFalse);
+    });
+
+    test('phrase selon l’état de la pièce', () {
+      expect(codIdentityText(null), contains('faites vérifier'));
+      expect(codIdentityText('PENDING'), contains('en cours de vérification'));
+      expect(codIdentityText('REJECTED'), contains('refusée'));
     });
   });
 

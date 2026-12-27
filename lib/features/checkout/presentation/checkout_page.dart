@@ -12,6 +12,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../models/group_buy_variants.dart';
 import '../../payment/mobile_money.dart';
 import '../../cart/domain/cart_line.dart' show CartShopGroup, cartShopGroups;
@@ -205,14 +206,37 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   Future<void> _loadCod() async {
     try {
-      final r = await ref.read(supabaseProvider)?.rpc('cod_settings');
+      final client = ref.read(supabaseProvider);
+      final r = await client?.rpc('cod_settings');
       if (r is Map && mounted) {
+        final settings = Map<String, dynamic>.from(r);
+        String? kyc;
+        if (codNeedsIdentity(settings)) {
+          try {
+            final k = await client?.rpc('my_kyc');
+            if (k is Map) kyc = k['status']?.toString();
+          } catch (_) {}
+        }
+        if (!mounted) return;
         setState(() {
-          _cod = Map<String, dynamic>.from(r);
+          _cod = settings;
+          _kycStatus = kyc;
+          if (_codNeedsIdentity && _cashOnDelivery) _cashOnDelivery = false;
           _applyDefaultPayment();
         });
       }
     } catch (_) {}
+  }
+
+  /// État de la pièce d'identité envoyée (PENDING, REJECTED) ou null.
+  String? _kycStatus;
+
+  bool get _codNeedsIdentity => codNeedsIdentity(_cod);
+
+  /// Ouvre la vérification d'identité, puis relit les réglages au retour.
+  Future<void> _verifyIdentity() async {
+    await context.push('/identite');
+    if (mounted) await _loadCod();
   }
 
   /// Articles du panier avec leur boutique et leur photo (affichage seulement :
@@ -337,10 +361,19 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     RadioListTile<String>(
                       key: const Key('pay-COD'),
                       value: 'COD',
+                      enabled: !_codNeedsIdentity,
                       secondary: const Icon(Icons.payments_outlined),
                       title: const Text('Payer à la livraison'),
-                      subtitle: Text('En espèces ou Mobile Money au livreur, jusqu’à '
-                          '${fcfaText(_codMaxAmount)}, une seule boutique.'),
+                      subtitle: Text(_codNeedsIdentity
+                          ? codIdentityText(_kycStatus)
+                          : 'En espèces ou Mobile Money au livreur, jusqu’à '
+                              '${fcfaText(_codMaxAmount)}, une seule boutique. Pièce d’identité vérifiée.'),
+                    ),
+                  if (_codAvailable && _codNeedsIdentity && _kycStatus != 'PENDING')
+                    TextButton.icon(
+                      onPressed: () => Navigator.pop(sheet, '__kyc__'),
+                      icon: const Icon(Icons.badge_outlined),
+                      label: const Text('Vérifier mon identité'),
                     ),
                 ]),
               ),
@@ -349,6 +382,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         ),
       ),
     );
+    if (picked == '__kyc__') {
+      await _verifyIdentity();
+      return;
+    }
     if (picked != null) _choosePayment(picked);
   }
 
@@ -373,6 +410,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   void _choosePayment(String? value) {
     setState(() {
       if (value == 'COD') {
+        if (_codNeedsIdentity) return;
         _cashOnDelivery = true;
       } else {
         final op = MobileMoneyOperator.fromCode(value);
@@ -427,7 +465,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   void _applyDefaultPayment() {
     _cashOnDelivery = defaultCashOnDelivery(
       mobileMoneyReady: _mobileMoneyReady,
-      codAvailable: _codAvailable,
+      codAvailable: _codAvailable && !_codNeedsIdentity,
       current: _cashOnDelivery,
     );
   }
@@ -924,6 +962,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       return 'Le paiement à la livraison n’est possible que pour une seule boutique : '
           'passez une commande par boutique.';
     }
+    if (text.contains('cod_identity_required')) {
+      return 'Pour payer à la livraison, faites d’abord vérifier votre pièce '
+          'd’identité (CNIB ou passeport).';
+    }
     if (text.contains('cod_blocked_failed_deliveries')) {
       return 'Le paiement à la livraison n’est plus proposé sur votre compte après '
           'plusieurs livraisons refusées ou manquées.';
@@ -969,6 +1011,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
+        centerTitle: true,
         title: Text(
           widget.isGroupBuy ? 'Achat groupé' : 'Finaliser la commande',
         ),
@@ -1220,6 +1264,23 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 checking: _mobileMoneyReady == null,
                 onChange: _loading ? null : _openPaymentSheet,
               ),
+              if (_codAvailable && _codNeedsIdentity)
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                  decoration: BoxDecoration(color: AppColors.infoSoft, borderRadius: BorderRadius.circular(10)),
+                  child: Row(children: [
+                    const Icon(Icons.badge_outlined, size: 20, color: AppColors.info),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(codIdentityText(_kycStatus), style: const TextStyle(fontSize: 13))),
+                    if (_kycStatus != 'PENDING')
+                      TextButton(
+                        key: const Key('checkout-verify-identity'),
+                        onPressed: _verifyIdentity,
+                        child: const Text('Vérifier'),
+                      ),
+                  ]),
+                ),
               if (_mmOptions.testMode)
                 Container(
                   margin: const EdgeInsets.only(top: 8),
@@ -1887,3 +1948,18 @@ class _PaymentCard extends StatelessWidget {
     );
   }
 }
+
+
+/// Le serveur demande une pièce d'identité vérifiée pour payer à la
+/// livraison, et le client ne l'a pas encore. Ancien serveur sans le
+/// réglage : rien n'est demandé.
+bool codNeedsIdentity(Map<String, dynamic> settings) =>
+    settings['require_kyc'] == true && settings['identity_verified'] != true;
+
+/// Phrase sous « Payer à la livraison » quand l'identité manque.
+String codIdentityText(String? kycStatus) => switch (kycStatus) {
+      'PENDING' => 'Pièce d’identité en cours de vérification : le paiement à la livraison '
+          's’ouvrira dès qu’elle sera validée.',
+      'REJECTED' => 'Pièce d’identité refusée : envoyez-la de nouveau pour payer à la livraison.',
+      _ => 'Pour payer à la livraison, faites vérifier votre pièce d’identité (CNIB ou passeport).',
+    };
