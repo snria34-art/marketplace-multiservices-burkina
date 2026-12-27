@@ -42,6 +42,15 @@ def pay(action, token, **kw):
     return r
 
 
+EXTRA = ["de300000-0000-4000-8001-000000000003", "de300000-0000-4000-8001-000000000016",
+         "de300000-0000-4000-8001-000000000013", "de300000-0000-4000-8001-000000000017"]
+
+
+def clear_cart(token):
+    for row in http("GET", "/rest/v1/cart_items?select=id,carts!inner(status)&carts.status=eq.ACTIVE", token=token) or []:
+        rpc("set_cart_item_quantity", {"p_cart_item_id": row["id"], "p_quantity": 0}, token)
+
+
 def new_cart(token):
     rpc("add_to_cart", {"p_product_id": PRODUCT, "p_quantity": 1, "p_variant_id": None}, token)
     carts = http("GET", "/rest/v1/carts?select=id&status=eq.ACTIVE", token=token) or []
@@ -122,15 +131,30 @@ async def main():
                                   is_mobile=True, has_touch=True, locale="fr-FR")
         page = await ctx.new_page()
 
-        # 1. Choix du paiement au moment de commander.
+        # 0. Panier de plusieurs boutiques (prix barrés) puis page de commande.
         cart = new_cart(access)
+        for pid in EXTRA:
+            rpc("add_to_cart", {"p_product_id": pid, "p_quantity": 1, "p_variant_id": None}, access)
         if cart:
-            for n, sc in (("a", 8), ("b", 11)):
+            await open_as(page, tok, "/cart", ms=9000)
+            await shot(page, f"{prefix}-0a-panier")
+            await open_as(page, tok, "/cart", ms=9000, scroll=4)
+            await shot(page, f"{prefix}-0b-panier-suite")
+            if MODE != "avant":
+                await page.mouse.click(70, 812)
+                await page.wait_for_timeout(2500)
+                await shot(page, f"{prefix}-0c-detail-du-prix")
+            for n, sc in (("a", 0), ("b", 5), ("c", 10)):
                 await open_as(page, tok, f"/checkout/{cart}", ms=10000, scroll=sc)
-                await shot(page, f"{prefix}-1{n}-choix-paiement")
-            if MODE == "test":
-                await tap_text(page, "Orange Money")
-                await shot(page, "test-1c-orange-choisi")
+                await shot(page, f"{prefix}-1{n}-commande")
+            if MODE != "avant":
+                await open_as(page, tok, f"/checkout/{cart}", ms=10000, scroll=6)
+                if await tap_text(page, "Choisir") or await tap_text(page, "Changer"):
+                    await shot(page, f"{prefix}-1d-choix-paiement")
+                    if MODE == "test" and await tap_text(page, "Orange Money"):
+                        await open_as(page, tok, f"/checkout/{cart}", ms=10000, scroll=10)
+                        await shot(page, f"{prefix}-1e-orange-choisi")
+        clear_cart(access)
 
         # 2. Commande à payer (détail) et écran de paiement.
         o1 = new_order(access)
@@ -144,6 +168,12 @@ async def main():
                 await shot(page, f"{prefix}-3b-ecran-paiement-moov")
 
         cancel(o1, access)
+        if MODE == "ferme":
+            oc = new_order(access)
+            if oc:
+                rpc("choose_cash_on_delivery", {"p_order_id": oc}, access)
+                await open_as(page, tok, f"/orders/{oc}/merci")
+                await shot(page, "apres-4-commande-passee")
         if MODE != "test":
             await b.close()
             return
@@ -163,8 +193,8 @@ async def main():
             time.sleep(7)
             await open_as(page, tok, f"/orders/{o3}/payer")
             await shot(page, "test-5-paiement-recu")
-            await open_as(page, tok, f"/orders/{o3}")
-            await shot(page, "test-5b-commande-payee")
+            await open_as(page, tok, f"/orders/{o3}/merci")
+            await shot(page, "test-5b-commande-passee")
 
         # 5. Mauvais code Orange : refus immédiat, rien n'est lancé.
         o4 = new_order(access)
