@@ -103,7 +103,9 @@ Deno.serve(async (req: Request) => {
     }),
   });
   if (!aiResponse.ok) {
-    console.error("openai_error", aiResponse.status, (await aiResponse.text()).slice(0, 300));
+    // Seul le code de statut est journalisé : le corps d'erreur du fournisseur
+    // peut contenir des fragments de configuration.
+    console.error("openai_error", aiResponse.status);
     return json(502, { error: "vision_failed", upstream_status: aiResponse.status });
   }
   try {
