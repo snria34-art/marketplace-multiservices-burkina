@@ -164,6 +164,7 @@ class CheckoutRepository {
     required String idempotencyKey,
     String? groupBuyId,
     int quantity = 1,
+    String? variantId,
   }) async {
     final raw = await client.rpc(
       'checkout_group_buy',
@@ -173,6 +174,8 @@ class CheckoutRepository {
         'p_idempotency_key': idempotencyKey,
         'p_group_buy_id': groupBuyId,
         'p_quantity': quantity,
+        // Taille ou option choisie (obligatoire si le produit en a).
+        'p_variant_id': variantId,
       },
     );
     if (raw is Map) return Map<String, dynamic>.from(raw);

@@ -113,13 +113,16 @@ class SellerProductsRepository {
   }
 
   /// Enregistre la famille de la boutique et les catégories cochées.
-  Future<void> setShopFamily(
+  /// Enregistre la famille et ses catégories. Renvoie le nombre de catégories
+  /// gardées (une ancienne catégorie vide hors famille est retirée par le serveur).
+  Future<int> setShopFamily(
       String shopId, String familyId, Set<String> categoryIds) async {
-    await client.rpc('seller_set_shop_family', params: {
+    final kept = await client.rpc('seller_set_shop_family', params: {
       'p_shop_id': shopId,
       'p_family_id': familyId,
       'p_category_ids': categoryIds.toList(),
     });
+    return int.tryParse('$kept') ?? categoryIds.length;
   }
 
   /// Catégories où la boutique peut publier un nouvel article : celles

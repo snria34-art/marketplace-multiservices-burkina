@@ -50,9 +50,19 @@ class _AdminDashboardPageState
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
 
+    // Retraits des vendeurs : réservés au propriétaire (le serveur refuse
+    // les autres rôles), le bouton n'apparaît que pour lui.
+    var isOwner = false;
+    try {
+      isOwner = await client.rpc('admin_is_owner') == true;
+    } catch (_) {
+      isOwner = false;
+    }
+
     return _AdminSnapshot(
       metrics: map,
       modules: modules,
+      isOwner: isOwner,
     );
   }
 
@@ -580,12 +590,14 @@ class _AdminDashboardPageState
                 label: const Text('Finances et commissions'),
               ),
               const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: () => context.push('/admin/retraits-vendeurs'),
-                icon: const Icon(Icons.payments_outlined),
-                label: const Text('Retraits des vendeurs'),
-              ),
-              const SizedBox(height: 8),
+              if (data.isOwner) ...[
+                FilledButton.icon(
+                  onPressed: () => context.push('/admin/retraits-vendeurs'),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('Retraits des vendeurs'),
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton.icon(
                 onPressed: () => context.push('/admin/coupons'),
                 icon: const Icon(Icons.local_offer_outlined),
@@ -619,10 +631,14 @@ class _AdminSnapshot {
   const _AdminSnapshot({
     required this.metrics,
     required this.modules,
+    this.isOwner = false,
   });
 
   final Map<String, dynamic> metrics;
   final List<Map<String, dynamic>> modules;
+
+  /// Le propriétaire de la plateforme (rôle « Propriétaire »).
+  final bool isOwner;
 }
 
 class _Metric extends StatelessWidget {

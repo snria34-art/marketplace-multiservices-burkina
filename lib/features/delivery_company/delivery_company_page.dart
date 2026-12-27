@@ -722,12 +722,14 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
                               Text('Prix : ${companyFeeLabel(o['agreed_fee'])}'),
                               if ((num.tryParse('${o['cash_to_collect']}') ?? 0) > 0)
                                 Text('À encaisser : ${companyFeeLabel(o['cash_to_collect'])}'),
-                              if (const ['ASSIGNED', 'ACCEPTED', 'PICKED_UP'].contains(status))
+                              if (const ['ASSIGNED', 'ACCEPTED', 'PICKED_UP', 'RETURNING'].contains(status))
                                 HandoverCodeTile(
-                                  key: ValueKey('handover-${o['id']}'),
+                                  key: ValueKey('handover-${o['id']}-$status'),
                                   type: 'COMPANY_ORDER',
                                   id: '${o['id']}',
-                                  hint: 'Transmettez ce code au destinataire : le livreur le lui demandera à la remise.',
+                                  hint: status == 'RETURNING'
+                                      ? 'Donnez ce code au livreur quand il vous rapporte le colis.'
+                                      : 'Transmettez ce code au destinataire : le livreur le lui demandera à la remise.',
                                 ),
                               Wrap(
                                 spacing: 8,

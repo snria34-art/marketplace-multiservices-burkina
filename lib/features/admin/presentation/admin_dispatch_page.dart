@@ -99,8 +99,9 @@ class _AdminDispatchPageState extends ConsumerState<AdminDispatchPage> {
       setState(() => _future = _load());
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Affectation impossible. ${friendlyError(error)}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(adminDispatchError(error) ??
+              'Affectation impossible. ${friendlyError(error)}')));
     }
   }
 
