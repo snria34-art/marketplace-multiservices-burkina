@@ -52,3 +52,6 @@ jobs:
             echo "Checking ${file}"
             deno check "${file}"
           done
+
+      - name: Tests du paiement mobile
+        run: deno test supabase/functions/mobile-money-payment/

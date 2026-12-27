@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
@@ -14,6 +13,8 @@ import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../models/group_buy_variants.dart';
+import '../../payment/mobile_money.dart';
+import '../../payment/presentation/mobile_money_payment_page.dart' show OperatorBadge;
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
@@ -110,8 +111,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     return '$hh h $mm, $dayLabel';
   }
   Map<String, dynamic>? _quote;
-  // Prestataire par défaut ; le routage définitif doit venir du serveur.
-  static const _paymentProvider = 'CINETPAY';
   final TextEditingController _couponController = TextEditingController();
   String? _couponError;
   bool _loading = false;
@@ -139,6 +138,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   /// Mobile Money prêt côté serveur ? null tant que la vérification n'a pas répondu.
   bool? _mobileMoneyReady;
+
+  /// Opérateurs ouverts (Orange Money, Moov Money, Wave) et choix du client.
+  MobileMoneyOptions _mmOptions = MobileMoneyOptions.closed;
+  MobileMoneyOperator? _mmOperator;
   bool _quoteLoading = false;
   bool _quoteError = false;
   int _quoteRequestId = 0;
@@ -203,24 +206,34 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     } catch (_) {}
   }
 
-  /// Vérifie si Mobile Money est branché, pour ne pas le proposer d'office
-  /// quand il ne l'est pas. En cas de panne réseau, rien ne change.
+  /// Opérateurs Mobile Money ouverts, pour ne pas proposer d'office un moyen
+  /// qui ne l'est pas. Sans réponse du serveur, aucun n'est proposé.
   Future<void> _loadMobileMoney() async {
-    final repo = ref.read(checkoutRepositoryProvider);
-    if (repo == null) return;
-    bool ready;
-    try {
-      await repo.ensurePaymentProviderConfigured(provider: _paymentProvider);
-      ready = true;
-    } on StateError {
-      ready = false;
-    } catch (_) {
-      return;
-    }
+    final gateway = ref.read(mobileMoneyProvider);
+    if (gateway == null) return;
+    final options = await gateway.options();
     if (!mounted) return;
     setState(() {
-      _mobileMoneyReady = ready;
+      _mmOptions = options;
+      _mobileMoneyReady = options.anyAvailable;
+      if (_mmOperator != null && !options.isAvailable(_mmOperator!)) _mmOperator = null;
       _applyDefaultPayment();
+    });
+  }
+
+  /// Valeur du choix de paiement : « COD » ou le code de l'opérateur.
+  String? get _paymentChoice => _cashOnDelivery ? 'COD' : _mmOperator?.code;
+
+  void _choosePayment(String? value) {
+    setState(() {
+      if (value == 'COD') {
+        _cashOnDelivery = true;
+      } else {
+        final op = MobileMoneyOperator.fromCode(value);
+        if (op == null || !_mmOptions.isAvailable(op)) return;
+        _cashOnDelivery = false;
+        _mmOperator = op;
+      }
     });
   }
 
@@ -498,9 +511,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       // Do not create an order or reserve inventory until the chosen provider
       // has all server-side credentials needed for payment and webhooks.
       if (!_cashOnDelivery) {
-        await repo.ensurePaymentProviderConfigured(
-          provider: _paymentProvider,
-        );
+        final op = _mmOperator;
+        if (op == null || !_mmOptions.isAvailable(op)) {
+          setState(() => _loading = false);
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Choisissez Orange Money, Moov Money, Wave ou le paiement à la livraison.'),
+          ));
+          return;
+        }
       } else {
         // Même règles que le serveur (une boutique, plafond) vérifiées AVANT de
         // créer la commande : sinon elle resterait « en attente de paiement ».
@@ -592,44 +610,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         return;
       }
 
-      final paymentSession = await repo.createPaymentSession(
-        orderId: orderId,
-        provider: _paymentProvider,
-      );
-      if (!mounted) return;
-
-      final checkoutUrl = paymentSession['checkout_url']?.toString();
-      if (checkoutUrl == null || checkoutUrl.trim().isEmpty) {
-        throw StateError('Le guichet de paiement n’a pas été fourni.');
-      }
-
-      final paymentUri = Uri.tryParse(checkoutUrl.trim());
-      if (paymentUri == null ||
-          paymentUri.scheme.toLowerCase() != 'https' ||
-          paymentUri.host.isEmpty ||
-          paymentUri.userInfo.isNotEmpty) {
-        throw StateError(
-          'Adresse de paiement invalide : une URL HTTPS sécurisée est requise.',
-        );
-      }
-
-      final opened = await launchUrl(
-        paymentUri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened) {
-        throw StateError('Impossible d’ouvrir le guichet de paiement.');
-      }
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Guichet de paiement ouvert. Revenez dans l’application après le paiement.',
-          ),
-        ),
-      );
-      context.pushReplacement('/orders/$orderId');
+      // Écran de paiement mobile : numéro, code Orange, attente, résultat.
+      final phone = normalizeBurkinaPhone(_selectedAddress?['phone']?.toString());
+      context.pushReplacement(Uri(
+        path: '/orders/$orderId/payer',
+        queryParameters: {
+          'op': _mmOperator!.code,
+          if (phone != null) 'tel': phone,
+        },
+      ).toString());
     } catch (error) {
       if (!mounted) return;
 
@@ -1103,29 +1092,36 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
-              // Le client ne choisit pas le prestataire : le routage
-              // (CinetPay, Wave…) est décidé côté serveur (§14 du cahier).
-              RadioGroup<bool>(
-                groupValue: _cashOnDelivery,
-                onChanged: (v) => setState(() => _cashOnDelivery = v ?? false),
+              // Orange Money, Moov Money, Wave (ouverts par le serveur) ou
+              // paiement à la livraison. Le numéro se tape à l'écran suivant.
+              RadioGroup<String>(
+                groupValue: _paymentChoice,
+                onChanged: _choosePayment,
                 child: Column(
                   children: [
-                    RadioListTile<bool>(
-                      value: false,
-                      enabled: _mobileMoneyReady != false,
-                      contentPadding: EdgeInsets.zero,
-                      secondary: const Icon(Icons.phone_android),
-                      title: const Text('Mobile Money'),
-                      subtitle: Text(
-                        _mobileMoneyReady == false
-                            ? 'Bientôt disponible. Pour l’instant, payez à la livraison.'
-                            : 'Orange Money, Moov Money ou Wave : vous choisirez votre '
-                                'opérateur sur la page de paiement sécurisée.',
+                    for (final op in MobileMoneyOperator.values)
+                      RadioListTile<String>(
+                        key: Key('pay-${op.code}'),
+                        value: op.code,
+                        enabled: _mmOptions.isAvailable(op),
+                        contentPadding: EdgeInsets.zero,
+                        secondary: OperatorBadge(
+                          operator: op,
+                          dimmed: !_mmOptions.isAvailable(op),
+                        ),
+                        title: Text(op.label),
+                        subtitle: Text(
+                          _mobileMoneyReady == null
+                              ? 'Vérification…'
+                              : _mmOptions.isAvailable(op)
+                                  ? 'Vous tapez votre numéro à l’étape suivante.'
+                                  : 'Bientôt disponible',
+                        ),
                       ),
-                    ),
                     if (_codAvailable)
-                      RadioListTile<bool>(
-                        value: true,
+                      RadioListTile<String>(
+                        key: const Key('pay-COD'),
+                        value: 'COD',
                         contentPadding: EdgeInsets.zero,
                         secondary: const Icon(Icons.payments_outlined),
                         title: const Text('Payer à la livraison'),
@@ -1137,6 +1133,19 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ],
                 ),
               ),
+              if (_mmOptions.testMode)
+                Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.yellow,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    'MODE TEST : les paiements mobiles sont simulés, aucun argent ne bouge.',
+                    style: TextStyle(color: AppColors.onYellow, fontWeight: FontWeight.w600),
+                  ),
+                ),
               if (!widget.isGroupBuy) ...[
                 const SizedBox(height: 18),
                 _OrderSummary(
@@ -1154,7 +1163,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         address == null ||
                         _quote == null ||
                         // Pas de commande sans total exact affiché.
-                        (!widget.isGroupBuy && (_preview == null || _previewLoading))
+                        (!widget.isGroupBuy && (_preview == null || _previewLoading)) ||
+                        (!_cashOnDelivery && _mmOperator == null)
                     ? null
                     : _checkout,
                 icon: const Icon(Icons.lock_outline),
@@ -1167,7 +1177,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                               : 'Payer et participer'
                           : _cashOnDelivery
                               ? 'Commander · payer à la livraison'
-                              : 'Créer la commande et le paiement',
+                              : _mmOperator == null
+                                  ? 'Choisissez un moyen de paiement'
+                                  : 'Commander · payer avec ${_mmOperator!.label}',
                 ),
               ),
             ],
