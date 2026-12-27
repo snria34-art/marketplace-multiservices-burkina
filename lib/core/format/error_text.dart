@@ -27,6 +27,10 @@ String friendlyError(Object? error) {
   final message = _serverMessage(raw);
   final known = _codes[message];
   if (known != null) return known;
+  // Erreurs de connexion (Supabase Auth) : le code dit mieux que le message.
+  final code = RegExp(r'code: ([a-z_]+)').firstMatch(raw)?.group(1);
+  final knownCode = code == null ? null : _codes[code];
+  if (knownCode != null) return knownCode;
   for (final entry in _codes.entries) {
     if (message.contains(entry.key)) return entry.value;
   }
@@ -187,4 +191,17 @@ const _codes = <String, String>{
       'Le paiement à la livraison n’est plus proposé après plusieurs livraisons refusées ou manquées.',
   'cart_not_active_or_not_owned': 'Ce panier a déjà été commandé ou a changé : retournez au panier.',
   'duplicate key': 'Cet élément existe déjà.',
+  // Connexion : changement d'e-mail ou de téléphone, codes reçus.
+  'email_exists': 'Cette adresse e-mail est déjà utilisée par un autre compte.',
+  'phone_exists': 'Ce numéro est déjà utilisé par un autre compte.',
+  'email_address_invalid': 'Adresse e-mail invalide.',
+  'email_address_not_authorized': 'Cette adresse ne peut pas recevoir nos e-mails pour le moment.',
+  'over_email_send_rate_limit': 'Trop d’e-mails envoyés. Patientez quelques minutes puis réessayez.',
+  'over_sms_send_rate_limit': 'Trop de SMS envoyés. Patientez quelques minutes puis réessayez.',
+  'over_request_rate_limit': 'Trop d’essais. Patientez une minute puis réessayez.',
+  'sms_send_failed': 'Le SMS n’a pas pu partir. Réessayez dans un instant.',
+  'otp_expired': 'Code incorrect ou expiré. Demandez un nouveau code.',
+  'invalid otp': 'Code incorrect ou expiré. Demandez un nouveau code.',
+  'Token has expired or is invalid': 'Code incorrect ou expiré. Demandez un nouveau code.',
+  'reauthentication_needed': 'Reconnectez-vous puis réessayez.',
 };

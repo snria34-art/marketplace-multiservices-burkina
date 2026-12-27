@@ -33,6 +33,9 @@ class SettingsPage extends ConsumerWidget {
             child: Column(
               children: [
                 tile(Icons.person_outline, 'Mon profil et mot de passe', '/profil'),
+                if (user != null)
+                  tile(Icons.alternate_email, 'E-mail ou téléphone de connexion',
+                      '/profil/connexion'),
                 tile(Icons.place_outlined, 'Mes adresses', '/mes-adresses'),
                 tile(Icons.notifications_outlined, 'Notifications',
                     '/notifications/preferences'),
