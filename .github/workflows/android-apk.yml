@@ -73,9 +73,14 @@ jobs:
             echo "::error::Secret SUPABASE_PUBLISHABLE_KEY manquant"
             exit 1
           fi
+          # Numéro de build et version lus par l'App (version minimale, rapports d'erreur).
+          BUILD_NUMBER=${{ github.run_number }}
+          VERSION_NAME=$(grep -m1 '^version:' pubspec.yaml | sed -e 's/^version:[[:space:]]*//' -e 's/+.*//')
           flutter build apk --profile \
-            --build-number=${{ github.run_number }} \
+            --build-number=$BUILD_NUMBER \
             --target-platform android-arm,android-arm64 \
+            --dart-define=APP_BUILD=$BUILD_NUMBER \
+            --dart-define=APP_VERSION="$VERSION_NAME-test.$BUILD_NUMBER" \
             --dart-define=SUPABASE_URL=https://piojnvhpqbyvaijzhatm.supabase.co \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"

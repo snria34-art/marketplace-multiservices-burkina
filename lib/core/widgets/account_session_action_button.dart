@@ -10,9 +10,8 @@ import '../providers/repository_providers.dart';
 
 /// Provides one consistent account action on the main role dashboards.
 ///
-/// Logout always runs the push-device deactivation workflow before Supabase
-/// clears the session. A failed server deactivation leaves the session open
-/// so the user can retry rather than silently retaining an active token.
+/// Logout tries to deactivate this device's push token first (best effort,
+/// with a timeout), then always signs out on this phone, even without network.
 class AccountSessionActionButton extends ConsumerStatefulWidget {
   const AccountSessionActionButton({super.key, this.showLabel = false});
 
@@ -71,10 +70,7 @@ class _AccountSessionActionButtonState
       );
       context.go('/');
     } catch (_) {
-      _showMessage(
-        'Déconnexion non effectuée : impossible de confirmer la désactivation '
-        'de cet appareil. Vérifiez votre connexion et réessayez.',
-      );
+      _showMessage('Déconnexion impossible pour le moment. Réessayez.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

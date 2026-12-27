@@ -12,6 +12,7 @@ import '../data/seller_products_repository.dart';
 import 'widgets/shop_family_picker.dart';
 import '../../../core/format/error_text.dart';
 import '../../shop/presentation/shop_logo.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 const _shopStatusLabels = <String, String>{
   'DRAFT': 'Brouillon',
@@ -673,7 +674,7 @@ class _ShopDialogState extends State<_ShopDialog> {
       _error = null;
     });
     try {
-      final file = await ImagePicker().pickImage(
+      final file = await pickImageSafely(
         source: ImageSource.gallery,
         maxWidth: logo ? 800 : 1600,
         imageQuality: 85,

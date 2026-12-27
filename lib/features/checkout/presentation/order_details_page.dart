@@ -32,6 +32,7 @@ import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../../account/presentation/wallet_page.dart' show refundStatusLabel;
 import '../../returns/return_labels.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -1498,7 +1499,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 
   Future<void> _pickPhoto() async {
     try {
-      final picked = await ImagePicker().pickImage(
+      final picked = await pickImageSafely(
         source: ImageSource.gallery,
         imageQuality: 75,
         maxWidth: 1600,
@@ -1519,7 +1520,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 
   Future<void> _pickVideo() async {
     try {
-      final picked = await ImagePicker().pickVideo(
+      final picked = await pickVideoSafely(
         source: ImageSource.gallery,
         maxDuration: const Duration(seconds: 10),
       );

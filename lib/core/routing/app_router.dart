@@ -20,7 +20,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/auth/auth_recovery_state.dart';
 import '../../core/navigation/app_navigation.dart';
+import '../../core/navigation/root_back_scope.dart';
 import '../../core/providers/repository_providers.dart';
 import '../../features/auth/presentation/access_status_page.dart';
 import '../../features/account/presentation/account_page.dart';
@@ -40,6 +42,7 @@ import '../../features/checkout/presentation/checkout_page.dart';
 import '../../features/checkout/presentation/orders_page.dart';
 import '../../features/checkout/presentation/order_details_page.dart';
 import '../../features/common/presentation/module_placeholder_page.dart';
+import '../../features/common/presentation/not_found_page.dart';
 import '../../features/courier/presentation/courier_page.dart';
 import '../../features/courier/presentation/delivery_scan_page.dart';
 import '../../features/delivery/presentation/delivery_tracking_page.dart';
@@ -271,13 +274,28 @@ Future<String?> _guardRoute(
 final appRouterProvider = Provider<GoRouter>((ref) {
   final client = ref.watch(supabaseProvider);
   final authRefresh = _AuthRefreshListenable(client);
+  final recoveryRedirect = AuthRecoveryRedirect();
 
   final router = GoRouter(
-    refreshListenable: authRefresh,
-    redirect: (context, state) => _guardRoute(client, state),
+    // Le lien « mot de passe oublié » relance aussi les redirections.
+    refreshListenable: Listenable.merge([authRefresh, AuthRecoveryState.pending]),
+    redirect: (context, state) {
+      final recovery = recoveryRedirect.redirect(
+        pending: AuthRecoveryState.pending.value,
+        path: state.uri.path,
+      );
+      if (recovery != null) return recovery;
+      return _guardRoute(client, state);
+    },
     navigatorKey: appNavigatorKey,
     initialLocation: '/',
-    routes: [
+    // Adresse inconnue : page en français avec retour à l'accueil.
+    errorBuilder: (_, _) => const RootBackScope(
+      location: '/introuvable',
+      child: NotFoundPage(),
+    ),
+    // Bouton retour du téléphone : retour à l'accueil au lieu de fermer l'App.
+    routes: withRootBackHandling([
       GoRoute(path: '/', builder: (_, _) => const HomePage()),
       GoRoute(path: '/auth', builder: (_, _) => const SignInPage()),
       GoRoute(
@@ -716,7 +734,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/seller/payouts', builder: (_, _) => const SellerFinancePage()),
       GoRoute(path: '/seller/commissions', builder: (_, _) => const SellerFinancePage()),
       GoRoute(path: '/seller/settings', builder: (_, _) => const SellerSettingsPage()),
-    ],
+    ]),
   );
 
   ref.onDispose(() {

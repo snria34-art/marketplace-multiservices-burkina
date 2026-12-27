@@ -56,5 +56,5 @@ Après l'ajout des secrets, le moniteur de santé (toutes les 5 min) doit passer
 
 ## 4. Publication Google Play
 
-- Justifier la permission de **localisation en arrière-plan** (suivi GPS des livreurs pendant une mission).
+- Localisation : l'App ne demande plus la localisation en arrière-plan sur Android (`ACCESS_BACKGROUND_LOCATION` retiré). Le suivi GPS des livreurs passe par un service au premier plan avec notification ; déclarer ce service de type « localisation » dans la Play Console si elle le demande.
 - Fournir le fichier `android/key.properties` et la clé de signature (voir `key.properties.example`).

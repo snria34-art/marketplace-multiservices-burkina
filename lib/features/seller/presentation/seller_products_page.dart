@@ -13,6 +13,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 final sellerProductsRepositoryProvider =
     Provider<SellerProductsRepository?>((ref) {
@@ -114,7 +115,7 @@ class _SellerProductsPageState
       if (!mounted) return;
 
       var submissionMessage = 'Produit créé en brouillon : ajoutez au moins une photo.';
-      final productPhotos = await ImagePicker().pickMultiImage(
+      final productPhotos = await pickMultiImageSafely(
         limit: 5,
         imageQuality: 75,
         maxWidth: 1600,
@@ -148,7 +149,7 @@ class _SellerProductsPageState
         );
         if (!mounted) return;
         if (addPackaging == true) {
-          final packaging = await ImagePicker().pickImage(
+          final packaging = await pickImageSafely(
             source: ImageSource.gallery,
             imageQuality: 75,
             maxWidth: 1600,
@@ -446,7 +447,7 @@ class _SellerProductsPageState
     final repo = ref.read(sellerProductsRepositoryProvider);
     if (repo == null) return;
     try {
-      final photos = await ImagePicker().pickMultiImage(
+      final photos = await pickMultiImageSafely(
         limit: 5,
         imageQuality: 75,
         maxWidth: 1600,
@@ -479,7 +480,7 @@ class _SellerProductsPageState
       );
       if (!mounted) return;
       if (addPackaging == true) {
-        final packaging = await ImagePicker().pickImage(
+        final packaging = await pickImageSafely(
           source: ImageSource.gallery,
           imageQuality: 75,
           maxWidth: 1600,

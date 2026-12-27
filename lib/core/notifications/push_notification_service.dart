@@ -175,9 +175,16 @@ class PushNotificationService {
     }
   }
 
-  /// Deactivates this device token while the authenticated session still
-  /// exists, then signs the user out. If the server cannot confirm
-  /// deactivation, sign-out is aborted so the caller can retry safely.
+  /// Délai maximal pour désactiver le token avant de déconnecter quand même.
+  static const logoutCleanupTimeout = Duration(seconds: 6);
+
+  /// Tries to deactivate this device token while the authenticated session
+  /// still exists, then always signs the user out on this phone.
+  ///
+  /// The token cleanup is best effort (with a timeout): without network the
+  /// user must still be able to log out. When the server cannot confirm the
+  /// deactivation, the local push token is also deleted (best effort) so the
+  /// next account gets a fresh one.
   ///
   /// All app-initiated logout actions must use this method instead of
   /// calling [SupabaseClient.auth.signOut] directly.
@@ -190,35 +197,49 @@ class PushNotificationService {
     }
     _client = activeClient;
 
-    if (activeClient.auth.currentUser == null) {
-      _currentToken = null;
-      await activeClient.auth.signOut();
-      return;
+    if (activeClient.auth.currentUser != null) {
+      var deactivated = false;
+      try {
+        deactivated = await _deactivateCurrentToken(activeClient)
+            .timeout(logoutCleanupTimeout);
+      } catch (error, stackTrace) {
+        _logPushFailure('désactivation du token à la déconnexion', error, stackTrace);
+      }
+      if (!deactivated && _initialized) {
+        try {
+          await _messaging.deleteToken().timeout(logoutCleanupTimeout);
+        } catch (error, stackTrace) {
+          _logPushFailure('suppression locale du token', error, stackTrace);
+        }
+      }
     }
 
+    _currentToken = null;
+    try {
+      await activeClient.auth.signOut();
+    } catch (error, stackTrace) {
+      // Sans réseau, Supabase efface la session du téléphone avant d'appeler
+      // le serveur : l'utilisateur est bien déconnecté ici.
+      _logPushFailure('déconnexion côté serveur', error, stackTrace);
+    }
+  }
+
+  /// Vrai quand le serveur confirme que ce token n'est plus actif
+  /// (ou qu'il n'y a aucun token à désactiver).
+  Future<bool> _deactivateCurrentToken(SupabaseClient activeClient) async {
     var token = _currentToken;
     if (token == null && _initialized) {
       // Recover the current installation token if the auth session was
       // restored before the token-registration listener completed.
       token = await _messaging.getToken();
     }
-
-    if (token != null && token.isNotEmpty) {
-      final deactivated = await activeClient.rpc(
-        'deactivate_notification_device',
-        params: {'p_push_token': token},
-      );
-      if (deactivated != true) {
-        throw StateError('La désactivation du token n’a pas été confirmée.');
-      }
-    }
-
-    // Do not clear the cached token or sign out until the server confirms
-    // that no active registration for this user's token remains.
-    _currentToken = null;
-    await activeClient.auth.signOut();
+    if (token == null || token.isEmpty) return true;
+    final deactivated = await activeClient.rpc(
+      'deactivate_notification_device',
+      params: {'p_push_token': token},
+    );
+    return deactivated == true;
   }
-
 
   void _logPushFailure(
     String operation,
@@ -239,7 +260,9 @@ class PushNotificationService {
   }
 
   Future<void> _initializeLocalNotifications() async {
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    // Icône monochrome (blanche) : l'icône de l'App s'afficherait en carré blanc.
+    const androidSettings =
+        AndroidInitializationSettings('@drawable/ic_stat_notification');
     const iosSettings = DarwinInitializationSettings();
 
     await _local.initialize(
@@ -355,6 +378,7 @@ class PushNotificationService {
           channelDescription: 'Notifications de la marketplace',
           importance: Importance.max,
           priority: Priority.high,
+          icon: '@drawable/ic_stat_notification',
         ),
         iOS: DarwinNotificationDetails(),
       ),

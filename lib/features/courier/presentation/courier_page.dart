@@ -27,6 +27,7 @@ import 'delivery_scan_page.dart';
 import 'courier_map.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 final courierRepositoryProvider = Provider<CourierRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -132,17 +133,23 @@ class _CourierPageState extends ConsumerState<CourierPage> {
         return;
       }
 
+      // Android : service au premier plan, « Pendant l'utilisation » suffit.
+      final permissionText = DeviceLocationService.trackingRequiresAlways()
+          ? 'Pour cela, le téléphone demandera l’autorisation de localisation '
+              '« Toujours ».'
+          : 'Le téléphone demandera l’autorisation de localisation « Pendant '
+              'l’utilisation de l’application » : elle suffit, une notification '
+              'reste affichée pendant le suivi.';
       final accepted = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Partager votre position'),
-          content: const Text(
+          content: Text(
             'Pendant une mission active, votre position GPS sera transmise '
             'régulièrement pour permettre au client de suivre la livraison. '
             'Le suivi peut continuer lorsque l’application est en arrière-plan. '
-            'Pour cela, le téléphone demandera l’autorisation de localisation '
-            '« Toujours » ou « Autoriser tout le temps ». Android affiche une '
-            'notification persistante. Vous pouvez arrêter le partage à tout '
+            '$permissionText '
+            'Vous pouvez arrêter le partage à tout '
             'moment ; il s’arrête aussi quand vous n’avez plus de mission active.',
           ),
           actions: [
@@ -384,7 +391,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           'Photographiez uniquement l’article remis par le vendeur. Évitez tout visage et toute donnée personnelle.',
         );
         if (!mounted || !pickupEvidenceConfirmed) return;
-        final photo = await ImagePicker().pickImage(
+        final photo = await pickImageSafely(
           source: ImageSource.camera,
           imageQuality: 75,
           maxWidth: 1600,
@@ -411,7 +418,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           'Photographiez le colis rendu à la boutique. Évitez tout visage et toute donnée personnelle.',
         );
         if (!mounted || !returnEvidenceConfirmed) return;
-        final photo = await ImagePicker().pickImage(
+        final photo = await pickImageSafely(
           source: ImageSource.camera,
           imageQuality: 75,
           maxWidth: 1600,
@@ -429,7 +436,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
           'Photographiez le colis déposé ou remis. Ne photographiez pas le visage du client sans son accord.',
         );
         if (!mounted || !deliveryEvidenceConfirmed) return;
-        final photo = await ImagePicker().pickImage(
+        final photo = await pickImageSafely(
           source: ImageSource.camera,
           imageQuality: 75,
           maxWidth: 1600,
