@@ -9,6 +9,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../data/monthly_csv.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
 
 String _fcfa(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -525,7 +526,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                       children: [
                         const Text('Encaissements par moyen de paiement',
                             style: TextStyle(fontWeight: FontWeight.w700)),
-                        for (final e in (_report['payments'] as Map).entries) _stat('${e.key}', e.value),
+                        for (final e in (_report['payments'] as Map).entries) _stat(paymentMethodLabel(e.key), e.value),
                       ],
                     ),
                   ),

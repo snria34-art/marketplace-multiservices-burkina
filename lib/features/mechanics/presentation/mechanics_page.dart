@@ -320,8 +320,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
                       subtitle: Text(
                         '${_availabilityLabel(
                           availability?['status']?.toString(),
-                        )}\nRayon : ${mechanic['service_radius_km']?.toString() ??
-                                '-'} km',
+                        )}${mechanic['service_radius_km'] == null ? '' : '\nRayon : ${mechanic['service_radius_km']} km'}',
                       ),
                     ),
                   );

@@ -12,7 +12,7 @@ List<Map<String, dynamic>> _maps(Object? r) =>
 
 const orderStatusLabels = <String, String>{
   'PENDING_PAYMENT': 'En attente de paiement',
-  'PAID': 'Payée',
+  'PAID': 'À accepter',
   'CONFIRMED': 'Confirmée',
   'PREPARING': 'En préparation',
   'READY_FOR_PICKUP': 'Prête',
@@ -24,7 +24,7 @@ const orderStatusLabels = <String, String>{
   'DISPUTED': 'En litige',
 };
 
-/// « (PAID) » → « (Payée) » dans la liste des boutiques d'une commande.
+/// « (PAID) » → « (À accepter) » dans la liste des boutiques d'une commande.
 String translateStatuses(String text) {
   var out = text;
   for (final e in orderStatusLabels.entries) {

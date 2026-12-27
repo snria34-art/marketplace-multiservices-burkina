@@ -40,9 +40,13 @@ enum OrderBucket {
   /// Étape d'une commande ; une commande terminée n'est plus « à évaluer ».
   static OrderBucket? of(Map<String, dynamic> order) {
     final status = order['status']?.toString().toUpperCase() ?? '';
-    // Paiement à la livraison : tant que le livreur n'a rien encaissé, la
-    // commande est « à payer ».
-    if (order['awaiting_cash'] == true) return pay;
+    // Paiement à la livraison : « À payer » tant que la boutique n'a pas
+    // accepté (le client peut encore devoir confirmer). Ensuite la commande
+    // suit la préparation puis la livraison, comme une commande payée.
+    if (order['awaiting_cash'] == true &&
+        (status == 'PENDING_PAYMENT' || status == 'PAID')) {
+      return pay;
+    }
     for (final bucket in values) {
       if (bucket.statuses.contains(status)) {
         if (bucket == review && order['completed_at'] != null) return null;
@@ -70,13 +74,17 @@ List<Map<String, dynamic>> markAwaitingCash(
   ];
 }
 
-/// Libellé affiché pour une commande ; « en attente de paiement » tant que
-/// l'argent n'est pas encaissé, y compris à la livraison.
+/// Libellé affiché pour une commande. À payer à la livraison : l'étape
+/// (préparation, livraison…) suivie de « à payer à la livraison ».
 String orderStatusLabel(Map<String, dynamic> order) {
   final raw = order['status']?.toString().toUpperCase() ?? '';
   if (order['completed_at'] != null) return 'Commande terminée';
   if (order['awaiting_cash'] == true) {
-    return 'En attente de paiement · à payer à la livraison';
+    if (raw == 'PENDING_PAYMENT' || raw == 'PAID') {
+      return 'À payer à la livraison';
+    }
+    final stage = _statusLabels[raw];
+    return stage == null ? 'À payer à la livraison' : '$stage · à payer à la livraison';
   }
   return _statusLabels[raw] ?? raw.replaceAll('_', ' ');
 }

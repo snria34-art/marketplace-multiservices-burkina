@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
 
 class SellerSettingsPage extends ConsumerStatefulWidget {
   const SellerSettingsPage({super.key});
@@ -140,9 +141,7 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
                 child: ListTile(
                   leading: const Icon(Icons.verified_user_outlined),
                   title: const Text('Validation du compte vendeur'),
-                  subtitle: Text(
-                    seller['verification_status']?.toString() ?? '-',
-                  ),
+                  subtitle: Text(verificationLabel(seller['verification_status'])),
                 ),
               ),
               ListTile(

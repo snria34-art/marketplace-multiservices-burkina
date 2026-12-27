@@ -1815,7 +1815,7 @@ class _ShopCard extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             sold > 0
-                                ? '${formatSoldCount(sold)} articles vendus'
+                                ? (sold == 1 ? '1 article vendu' : '${formatSoldCount(sold)} articles vendus')
                                 : 'Nouvelle boutique',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1964,7 +1964,7 @@ class _SocialProofChips extends StatelessWidget {
         : double.tryParse('${data['rating_avg']}');
     final chips = <String>[
       if (rank > 0 && rank <= 10) 'N°$rank des ventes de la catégorie',
-      if (sold > 0) '${formatSoldCount(sold)} vendus',
+      if (sold > 0) soldLabel(sold),
       if (sold7 > 0) '$sold7 vendus cette semaine',
       if (ratingOrNull(rating, reviews) != null)
         '★ ${ratingSummaryLabel(rating, reviews)}',

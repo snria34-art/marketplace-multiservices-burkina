@@ -13,10 +13,11 @@ import 'seller_staff_page.dart' show staffRoleLabels;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/format/address_text.dart';
 
 const _orderStatusLabels = {
   'PENDING_PAYMENT': 'En attente de paiement',
-  'PAID': 'Payée · à confirmer',
+  'PAID': 'Nouvelle · à accepter',
   'CONFIRMED': 'Confirmée',
   'PREPARING': 'En préparation',
   'READY_FOR_PICKUP': 'Prête à enlever',
@@ -260,9 +261,7 @@ class _OrdersTab extends StatelessWidget {
                             const Icon(Icons.place_outlined, size: 18),
                             const SizedBox(width: 4),
                             Expanded(
-                              child: Text(address.values
-                                  .where((v) => v != null && '$v'.isNotEmpty)
-                                  .join(', ')),
+                              child: Text(deliveryAddressText(address)),
                             ),
                           ],
                         ),
