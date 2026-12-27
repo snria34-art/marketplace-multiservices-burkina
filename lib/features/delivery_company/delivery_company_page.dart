@@ -459,24 +459,41 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
     );
   }
 
-  Future<void> _cancel(Map<String, dynamic> order, {bool returnToSender = false}) async {
+  Future<void> _cancel(Map<String, dynamic> order, {bool returnToSender = false, bool returnReceived = false}) async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: Text(returnToSender ? 'Livraison impossible ?' : 'Annuler cette commande ?'),
-        content: returnToSender
-            ? const Text('La course sera annulée et le livreur rapportera le colis à l’adresse de départ.')
-            : null,
+        title: Text(returnReceived
+            ? 'Colis récupéré ?'
+            : returnToSender
+                ? 'Livraison impossible ?'
+                : 'Annuler cette commande ?'),
+        content: returnReceived
+            ? const Text('Confirmez que le colis est revenu : la course sera close.')
+            : returnToSender
+                ? const Text('Le livreur garde la course et rapporte le colis à l’adresse de départ.')
+                : null,
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Non')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Annuler la commande')),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(returnReceived
+                ? 'Colis récupéré'
+                : returnToSender
+                    ? 'Faire revenir le colis'
+                    : 'Annuler la commande'),
+          ),
         ],
       ),
     );
     if (yes != true) return;
     await _run(
       () => ref.read(supabaseProvider)!.rpc('company_cancel_order', params: {'p_order_id': order['id']}),
-      returnToSender ? 'Course annulée : le colis revient à l’adresse de départ.' : 'Commande annulée.',
+      returnReceived
+          ? 'Course close : colis récupéré.'
+          : returnToSender
+              ? 'Le livreur rapporte le colis à l’adresse de départ.'
+              : 'Commande annulée.',
     );
   }
 
@@ -728,6 +745,11 @@ class _CompanyHomeState extends ConsumerState<_CompanyHome> {
                                     TextButton(
                                       onPressed: () => _cancel(o, returnToSender: true),
                                       child: const Text('Livraison impossible'),
+                                    ),
+                                  if (status == 'RETURNING')
+                                    TextButton(
+                                      onPressed: () => _cancel(o, returnReceived: true),
+                                      child: const Text('Colis récupéré'),
                                     ),
                                 ],
                               ),

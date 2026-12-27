@@ -6,6 +6,8 @@ import '../../../core/providers/repository_providers.dart';
 import '../domain/cart_line.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
+import '../../catalog/presentation/widgets/kilo_quantity_bar.dart'
+    show kiloQuantityLabel, soldByWeightGrams;
 import '../../../core/theme/app_colors.dart';
 
 class CartPage extends ConsumerStatefulWidget {
@@ -182,6 +184,13 @@ class _CartPageState extends ConsumerState<CartPage> {
                         : const <String, dynamic>{};
                     final quantity =
                         int.tryParse(item['quantity']?.toString() ?? '') ?? 1;
+                    // Viande, poisson, fruits, légumes : quantité en kilos.
+                    final kiloGrams = item['product_variants'] is Map
+                        ? null
+                        : soldByWeightGrams(product);
+                    final quantityText = kiloGrams == null
+                        ? '$quantity'
+                        : kiloQuantityLabel(quantity, kiloGrams);
 
                     return Card(
                       child: ListTile(
@@ -201,7 +210,9 @@ class _CartPageState extends ConsumerState<CartPage> {
                               Text('📝 ${cartLineNote(item)}',
                                   style: const TextStyle(fontStyle: FontStyle.italic)),
                             Text(
-                                quantity > 1
+                                kiloGrams != null
+                                    ? '$quantityText · ${fcfaText(cartLineUnitPrice(item) * quantity)}'
+                                    : quantity > 1
                                     ? '${fcfaText(cartLineUnitPrice(item))} × $quantity = '
                                         '${fcfaText(cartLineUnitPrice(item) * quantity)}'
                                     : fcfaText(cartLineUnitPrice(item)),
@@ -221,7 +232,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                           ],
                         ),
                         trailing: SizedBox(
-                          width: 176,
+                          width: kiloGrams == null ? 176 : 200,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
@@ -235,7 +246,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                                     _changeQuantity(item, quantity - 1),
                                 icon: const Icon(Icons.remove),
                               ),
-                              Text('$quantity'),
+                              Text(quantityText),
                               IconButton(
                                 onPressed: () =>
                                     _changeQuantity(item, quantity + 1),

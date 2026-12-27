@@ -66,7 +66,8 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
       builder: (ctx) => AlertDialog(
         title: const Text('Prendre cette mission ?'),
         content: Text(
-          'De : ${pickupPlaceLabel(row)}\nÀ : ${deliveryPlaceLabel(row)}',
+          'De : ${pickupPlaceLabel(row)}\nÀ : ${deliveryPlaceLabel(row)}'
+          '${wishedDeliveryLabel(row) == null ? '' : '\n${wishedDeliveryLabel(row)}'}',
         ),
         actions: [
           TextButton(
@@ -163,6 +164,7 @@ class _AvailableMissionsState extends ConsumerState<_AvailableMissions> {
                         '${zoneRankLabel(r['zone_rank']) == null ? '' : '${zoneRankLabel(r['zone_rank'])}\n'}'
                         'Retrait : ${pickupPlaceLabel(r)}\n'
                         'Livraison : ${deliveryPlaceLabel(r)}'
+                        '${wishedDeliveryLabel(r) == null ? '' : '\n${wishedDeliveryLabel(r)}'}'
                         '${distanceFromMeLabel(_me, r) == null ? '' : '\n${distanceFromMeLabel(_me, r)}'}'
                         '${missionTripLabel(r) == null ? '' : '\n${missionTripLabel(r)}'}',
                       ),

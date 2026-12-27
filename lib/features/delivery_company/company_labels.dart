@@ -4,6 +4,7 @@ String companyOrderStatusLabel(String? status) => switch (status) {
       'ASSIGNED' => 'Affectée : en attente du livreur',
       'ACCEPTED' => 'Acceptée par le livreur',
       'PICKED_UP' => 'Colis récupéré',
+      'RETURNING' => 'Livraison impossible : colis en retour',
       'DELIVERED' => 'Livrée',
       'CANCELLED' => 'Annulée',
       _ => status ?? '',

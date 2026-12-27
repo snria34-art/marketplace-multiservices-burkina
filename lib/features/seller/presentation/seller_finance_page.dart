@@ -127,15 +127,15 @@ class _SellerFinancePageState extends ConsumerState<SellerFinancePage> {
                 ...data.payouts.map(
                   (row) => Card(
                     child: ListTile(
-                      leading: const Icon(Icons.payments_outlined),
+                      leading: Icon(switch (row['status']?.toString()) {
+                        'PAID' => Icons.check_circle_outline,
+                        'FAILED' => Icons.error_outline,
+                        _ => Icons.hourglass_empty,
+                      }),
                       title: Text(
-                        fcfaText(row['amount']),
+                        '${fcfaText(row['amount'])} • ${payoutStatusText(row['status'])}',
                       ),
-                      subtitle: Text(
-                        '${row['provider']?.toString() ?? '-'} • ${_payoutLabels[row['status']] ??
-                                row['status']?.toString() ??
-                                '-'}',
-                      ),
+                      subtitle: Text(payoutDetailsText(row)),
                     ),
                   ),
                 ),
@@ -193,10 +193,42 @@ const _entryLabels = {
 };
 
 const _payoutLabels = {
-  'PENDING': 'En cours',
+  'PENDING': 'En attente',
   'PAID': 'Payé',
   'FAILED': 'Échoué',
 };
+
+const _payoutProviderLabels = {
+  'ORANGE_MONEY': 'Orange Money',
+  'WAVE': 'Wave',
+  'MOOV_MONEY': 'Moov Money',
+};
+
+/// « En attente », « Payé » ou « Échoué ».
+String payoutStatusText(Object? status) =>
+    _payoutLabels[status?.toString()] ?? 'En attente';
+
+/// Détails d'une demande de versement : moyen, dates, référence ou motif.
+String payoutDetailsText(Map<String, dynamic> row) {
+  final status = row['status']?.toString();
+  final provider = _payoutProviderLabels[row['provider']?.toString()] ??
+      row['provider']?.toString() ??
+      'Mobile Money';
+  final requested = _date(row['requested_at']);
+  final reason = row['failure_reason']?.toString().trim() ?? '';
+  final reference = row['provider_reference']?.toString().trim() ?? '';
+  return [
+    provider,
+    if (requested != '-') 'Demandé le $requested',
+    if (status == 'PAID' && _date(row['paid_at']) != '-')
+      'Payé le ${_date(row['paid_at'])}',
+    if (status == 'PAID' && reference.isNotEmpty) 'Référence : $reference',
+    if (status == 'FAILED')
+      reason.isEmpty
+          ? 'Échoué : le montant est revenu sur votre solde.'
+          : 'Motif : $reason. Le montant est revenu sur votre solde.',
+  ].join('\n');
+}
 
 String _date(Object? value) {
   final d = DateTime.tryParse(value?.toString() ?? '')?.toLocal();

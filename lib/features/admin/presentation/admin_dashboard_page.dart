@@ -581,6 +581,12 @@ class _AdminDashboardPageState
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
+                onPressed: () => context.push('/admin/retraits-vendeurs'),
+                icon: const Icon(Icons.payments_outlined),
+                label: const Text('Retraits des vendeurs'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
                 onPressed: () => context.push('/admin/coupons'),
                 icon: const Icon(Icons.local_offer_outlined),
                 label: const Text('Coupons plateforme'),
