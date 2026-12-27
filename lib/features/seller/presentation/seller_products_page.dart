@@ -632,6 +632,210 @@ class _SellerProductsPageState
     }
   }
 
+  /// Archiver : l'article n'est plus visible des clients ; on peut le remettre
+  /// en vente plus tard.
+  Future<void> _archive(Map<String, dynamic> product,
+      {bool askFirst = true}) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    if (askFirst) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Archiver l’article'),
+          content: Text(
+            '« ${product['name'] ?? 'Cet article'} » ne sera plus visible par les clients '
+            'et ne pourra plus être modifié. Vous pourrez le remettre en vente plus tard.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Archiver'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
+    try {
+      await repo.archiveProduct(
+        productId: product['id'].toString(),
+        archived: true,
+      );
+      if (!mounted) return;
+      setState(() => _future = _loadProducts());
+      _show('Article archivé.');
+    } catch (error) {
+      _show(sellerProductError(error));
+    }
+  }
+
+  /// Sortir des archives : un article qui était en vente y revient.
+  Future<void> _unarchive(Map<String, dynamic> product) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    try {
+      final status = await repo.archiveProduct(
+        productId: product['id'].toString(),
+        archived: false,
+      );
+      if (status == 'PENDING_REVIEW') await _analyzeQuietly(repo, product);
+      if (!mounted) return;
+      setState(() => _future = _loadProducts());
+      _show(switch (status) {
+        'ACTIVE' => 'Article remis en vente.',
+        'PENDING_REVIEW' =>
+          'Article envoyé en validation : il sera remis en vente après l’accord de l’équipe.',
+        'INACTIVE' =>
+          'Article sorti des archives. Il reste retiré de la vente (date d’expiration dépassée ou décision de l’équipe).',
+        'DRAFT' =>
+          'Article sorti des archives : il est en brouillon. Ajoutez des photos pour le soumettre.',
+        _ => 'Article sorti des archives.',
+      });
+    } catch (error) {
+      _show(sellerProductError(error));
+    }
+  }
+
+  /// Supprimer : seulement un article jamais commandé. Sinon, proposer
+  /// d'archiver.
+  Future<void> _delete(Map<String, dynamic> product) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer l’article'),
+        content: Text(
+          '« ${product['name'] ?? 'Cet article'} » et ses photos seront supprimés '
+          'définitivement. Cette action ne peut pas être annulée.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+
+    try {
+      await repo.deleteProduct(product['id'].toString());
+      if (!mounted) return;
+      setState(() => _future = _loadProducts());
+      _show('Article supprimé.');
+    } catch (error) {
+      if (!mounted) return;
+      final text = '$error';
+      final keep = text.contains('product_has_orders') ||
+          text.contains('product_has_history') ||
+          text.contains('product_in_menu');
+      if (!keep) {
+        _show(sellerProductError(error));
+        return;
+      }
+      final archived = product['status']?.toString() == 'ARCHIVED';
+      final archive = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Suppression impossible'),
+          content: Text(
+            archived
+                ? '${sellerProductError(error)} Il reste archivé : les clients ne le voient plus.'
+                : '${sellerProductError(error)} Vous pouvez l’archiver : '
+                    'les clients ne le verront plus.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(archived ? 'OK' : 'Annuler'),
+            ),
+            if (!archived)
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Archiver'),
+              ),
+          ],
+        ),
+      );
+      if (!mounted || archive != true) return;
+      await _archive(product, askFirst: false);
+    }
+  }
+
+  /// Catégorie et date d'expiration d'un article existant.
+  Future<void> _editDetails(Map<String, dynamic> product) async {
+    final repo = ref.read(sellerProductsRepositoryProvider);
+    if (repo == null) return;
+    final shopId = product['shop_id']?.toString() ?? '';
+
+    late final List<Map<String, dynamic>> allowed;
+    try {
+      final categories = await repo.categories();
+      final ids = await repo.shopCategoryIds(shopId);
+      allowed = categories
+          .where((c) => ids.contains(c['id'].toString()))
+          .toList();
+    } catch (error) {
+      _show(sellerProductError(error));
+      return;
+    }
+    if (!mounted) return;
+    if (allowed.isEmpty) {
+      _show('Choisissez d’abord les catégories de votre boutique : Ma boutique › Catégories.');
+      return;
+    }
+
+    final status = await showDialog<String>(
+      context: context,
+      builder: (_) => _ProductDetailsDialog(
+        product: product,
+        categories: allowed,
+        onSave: (details) async {
+          String? newStatus;
+          if (details.categoryChanged) {
+            newStatus = await repo.setProductCategory(
+              productId: product['id'].toString(),
+              categoryId: details.categoryId,
+              weightGrams: details.weightGrams,
+            );
+          }
+          if (details.expiryChanged) {
+            await repo.setProductExpiry(
+              productId: product['id'].toString(),
+              isExpirable: details.isExpirable,
+              expiryDate: details.expiryDate,
+            );
+          }
+          return newStatus ?? product['status']?.toString() ?? '';
+        },
+      ),
+    );
+    if (!mounted || status == null) return;
+    if (status == 'PENDING_REVIEW' &&
+        product['status']?.toString() != 'PENDING_REVIEW') {
+      await _analyzeQuietly(repo, product);
+    }
+    if (!mounted) return;
+    setState(() => _future = _loadProducts());
+    _show(status == 'PENDING_REVIEW' &&
+            product['status']?.toString() != 'PENDING_REVIEW'
+        ? 'Article modifié. Il est en attente de validation par l’équipe avant d’être de nouveau visible.'
+        : 'Article modifié.');
+  }
+
   void _show(String text) {
     if (!mounted) return;
 
@@ -736,7 +940,22 @@ class _SellerProductsPageState
                     padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                     child: Wrap(
                       spacing: 2,
-                      children: [
+                      children: product['status']?.toString() == 'ARCHIVED'
+                          ? [
+                              // Article archivé : seulement le remettre en
+                              // vente ou le supprimer.
+                              TextButton.icon(
+                                onPressed: () => _unarchive(product),
+                                icon: const Icon(Icons.unarchive_outlined),
+                                label: const Text('Remettre en vente'),
+                              ),
+                              TextButton.icon(
+                                onPressed: () => _delete(product),
+                                icon: const Icon(Icons.delete_outline),
+                                label: const Text('Supprimer'),
+                              ),
+                            ]
+                          : [
                         if (product['status']?.toString() != 'ACTIVE')
                           IconButton(
                             onPressed: () => _addPhotosForProduct(product['id'].toString()),
@@ -798,6 +1017,21 @@ class _SellerProductsPageState
                           ),
                           icon: const Icon(Icons.inventory_2_outlined),
                           tooltip: 'Conditionnements et prix de gros',
+                        ),
+                        IconButton(
+                          onPressed: () => _editDetails(product),
+                          icon: const Icon(Icons.category_outlined),
+                          tooltip: 'Catégorie et date d’expiration',
+                        ),
+                        IconButton(
+                          onPressed: () => _archive(product),
+                          icon: const Icon(Icons.archive_outlined),
+                          tooltip: 'Archiver',
+                        ),
+                        IconButton(
+                          onPressed: () => _delete(product),
+                          icon: const Icon(Icons.delete_outline),
+                          tooltip: 'Supprimer',
                         ),
                       ],
                     ),
@@ -1122,6 +1356,21 @@ String sellerProductError(Object error) {
         'Indiquez d’abord le poids de l’article (bouton Poids), puis réessayez.',
     'product_archived': 'Cet article est archivé : il ne peut plus être modifié.',
     'product_not_owned': 'Vous ne pouvez pas modifier cet article.',
+    'product_not_archived': 'Cet article n’est pas archivé.',
+    'product_has_orders':
+        'Cet article a déjà été commandé : il ne peut pas être supprimé.',
+    'product_has_history':
+        'L’équipe a déjà pris une décision sur cet article : il ne peut pas être supprimé.',
+    'product_in_menu':
+        'Cet article est dans le menu de votre restaurant : retirez-le du menu avant de le supprimer.',
+    'category_not_allowed_for_shop':
+        'Cette catégorie n’est pas dans celles de votre boutique (Ma boutique › Catégories).',
+    'category_required': 'Choisissez une catégorie.',
+    'category_invalid': 'Cette catégorie n’existe plus. Choisissez-en une autre.',
+    'weight_invalid': 'Poids invalide (de 1 g à 2 000 kg).',
+    'expiry_date_required': 'Choisissez la date d’expiration.',
+    'expiry_date_invalid':
+        'La date d’expiration doit être aujourd’hui ou plus tard.',
   };
   for (final entry in messages.entries) {
     if (text.contains(entry.key)) return entry.value;
@@ -1237,6 +1486,307 @@ class _EditProductDialogState extends State<_EditProductDialog> {
           child: const Text('Annuler'),
         ),
         FilledButton(onPressed: _save, child: const Text('Enregistrer')),
+      ],
+    );
+  }
+}
+
+/// Choix faits dans la fenêtre « Catégorie et date d'expiration ».
+class _ProductDetails {
+  const _ProductDetails({
+    required this.categoryId,
+    required this.categoryChanged,
+    required this.weightGrams,
+    required this.isExpirable,
+    required this.expiryDate,
+    required this.expiryChanged,
+  });
+  final String categoryId;
+  final bool categoryChanged;
+  final int? weightGrams;
+  final bool isExpirable;
+  final DateTime? expiryDate;
+  final bool expiryChanged;
+}
+
+/// Changer la catégorie (parmi celles de la boutique) et la date
+/// d'expiration. L'enregistrement se fait dans la fenêtre : en cas d'erreur,
+/// les choix restent affichés.
+class _ProductDetailsDialog extends StatefulWidget {
+  const _ProductDetailsDialog({
+    required this.product,
+    required this.categories,
+    required this.onSave,
+  });
+
+  final Map<String, dynamic> product;
+
+  /// Catégories choisies par la boutique de l'article.
+  final List<Map<String, dynamic>> categories;
+
+  /// Enregistre et renvoie le statut de l'article.
+  final Future<String> Function(_ProductDetails details) onSave;
+
+  @override
+  State<_ProductDetailsDialog> createState() => _ProductDetailsDialogState();
+}
+
+class _ProductDetailsDialogState extends State<_ProductDetailsDialog> {
+  late String? _categoryId;
+  late final String? _initialCategoryId;
+  late bool _expirable;
+  late final bool _initialExpirable;
+  DateTime? _expiryDate;
+  DateTime? _initialExpiryDate;
+  late final TextEditingController _weight;
+  late final int? _initialWeight;
+  bool _kilos = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final current = widget.product['category_id']?.toString();
+    _initialCategoryId = current;
+    _categoryId = widget.categories.any((c) => c['id'].toString() == current)
+        ? current
+        : null;
+    _initialExpirable = widget.product['is_expirable'] == true;
+    _expirable = _initialExpirable;
+    _initialExpiryDate =
+        DateTime.tryParse('${widget.product['expiry_date'] ?? ''}');
+    _expiryDate = _initialExpiryDate;
+    _initialWeight = int.tryParse('${widget.product['weight_grams']}');
+    _weight = TextEditingController(
+      text: _initialWeight == null ? '' : '$_initialWeight',
+    );
+  }
+
+  @override
+  void dispose() {
+    _weight.dispose();
+    super.dispose();
+  }
+
+  Map<String, dynamic>? get _category {
+    for (final c in widget.categories) {
+      if (c['id'].toString() == _categoryId) return c;
+    }
+    return null;
+  }
+
+  bool get _categoryChanged =>
+      _categoryId != null && _categoryId != _initialCategoryId;
+
+  String _dateText(DateTime d) => d.toIso8601String().split('T').first;
+
+  Future<void> _pickExpiry() async {
+    final today = DateTime.now();
+    final first = DateTime(today.year, today.month, today.day);
+    final initial = _expiryDate != null && !_expiryDate!.isBefore(first)
+        ? _expiryDate!
+        : first.add(const Duration(days: 30));
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: first,
+      lastDate: first.add(const Duration(days: 3650)),
+      initialDate: initial,
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _expiryDate = picked);
+  }
+
+  Future<void> _save() async {
+    final category = _category;
+    final needsWeight = category?['needs_weight'] != false;
+    final exact = category?['weight_must_be_exact'] == true;
+    final grams = _weight.text.trim().isEmpty
+        ? null
+        : parseWeightGrams(_weight.text, kilos: _kilos);
+    final today = DateTime.now();
+    final first = DateTime(today.year, today.month, today.day);
+
+    String? error;
+    if (category == null) {
+      error = 'Choisissez une catégorie.';
+    } else if (_categoryChanged &&
+        _weight.text.trim().isNotEmpty &&
+        grams == null) {
+      error = 'Poids invalide (de 1 g à 2 000 kg).';
+    } else if (_categoryChanged && needsWeight && grams == null) {
+      error = 'Indiquez le poids de l’article.';
+    } else if (_expirable && _expiryDate == null) {
+      error = 'Choisissez la date d’expiration.';
+    } else if (_expirable && _expiryDate!.isBefore(first)) {
+      error = 'La date d’expiration doit être aujourd’hui ou plus tard.';
+    }
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+
+    final expiryChanged = _expirable != _initialExpirable ||
+        (_expirable &&
+            (_initialExpiryDate == null ||
+                _dateText(_expiryDate!) != _dateText(_initialExpiryDate!)));
+    if (!_categoryChanged && !expiryChanged) {
+      Navigator.pop(context);
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final status = await widget.onSave(_ProductDetails(
+        categoryId: _categoryId!,
+        categoryChanged: _categoryChanged,
+        // Poids envoyé seulement s'il change (ou pour une catégorie à poids exact).
+        weightGrams: _categoryChanged && (grams != _initialWeight || exact)
+            ? grams
+            : null,
+        isExpirable: _expirable,
+        expiryDate: _expirable ? _expiryDate : null,
+        expiryChanged: expiryChanged,
+      ));
+      if (!mounted) return;
+      Navigator.pop(context, status);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = sellerProductError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final category = _category;
+    final onSale = widget.product['status']?.toString() == 'ACTIVE';
+    final showWeight = _categoryChanged && category?['needs_weight'] != false;
+    return AlertDialog(
+      title: const Text('Catégorie et date d’expiration'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<String?>(
+              isExpanded: true,
+              initialValue: _categoryId,
+              decoration: const InputDecoration(labelText: 'Catégorie'),
+              items: [
+                for (final c in widget.categories)
+                  DropdownMenuItem<String?>(
+                    value: c['id'].toString(),
+                    child: Text(
+                      c['label']?.toString() ??
+                          c['name']?.toString() ??
+                          'Catégorie',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() {
+                        _categoryId = value;
+                        _error = null;
+                      }),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Seulement les catégories de votre boutique (Ma boutique › Catégories).',
+              style: TextStyle(fontSize: 12),
+            ),
+            if (showWeight)
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _weight,
+                      enabled: !_saving,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'Poids'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  DropdownButton<bool>(
+                    value: _kilos,
+                    items: const [
+                      DropdownMenuItem(value: false, child: Text('g')),
+                      DropdownMenuItem(value: true, child: Text('kg')),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (v) => setState(() => _kilos = v ?? false),
+                  ),
+                ],
+              ),
+            if (showWeight && category?['weight_must_be_exact'] == true)
+              const ExactWeightWarning(margin: EdgeInsets.only(top: 8)),
+            if (onSale && _categoryChanged)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Avec une nouvelle catégorie, l’article repasse en validation '
+                  'par l’équipe avant d’être de nouveau visible.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Produit avec date d’expiration'),
+              value: _expirable,
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() {
+                        _expirable = value;
+                        _error = null;
+                      }),
+            ),
+            if (_expirable)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  _expiryDate == null
+                      ? 'Date d’expiration'
+                      : _dateText(_expiryDate!),
+                ),
+                trailing: const Icon(Icons.calendar_today_outlined),
+                onTap: _saving ? null : _pickExpiry,
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Enregistrer'),
+        ),
       ],
     );
   }

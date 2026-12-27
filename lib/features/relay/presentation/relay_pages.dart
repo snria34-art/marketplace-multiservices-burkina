@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/location/device_location_service.dart';
 import '../../../core/providers/repository_providers.dart';
 
 /// Message clair pour les erreurs des écrans de point relais.
@@ -20,6 +21,7 @@ String relayErrorLabel(Object error) {
     'owner_only': 'Réservé au propriétaire.',
     'name_required': 'Donnez un nom au point relais.',
     'pickup_point_not_found': 'Point relais introuvable.',
+    'pickup_point_position_invalid': 'Position GPS invalide. Touchez « Utiliser ma position actuelle ».',
   };
   for (final e in known.entries) {
     if (t.contains(e.key)) return e.value;
@@ -307,6 +309,13 @@ class _OwnerRelaysPageState extends ConsumerState<OwnerRelaysPage> {
   final _hours = TextEditingController();
   final _operator = TextEditingController();
   bool _saving = false;
+  bool _locating = false;
+
+  /// Point en cours de modification ; `null` = nouveau point.
+  String? _editingId;
+  bool _active = true;
+  double? _latitude;
+  double? _longitude;
   late Future<List<Map<String, dynamic>>> _future = _load();
 
   @override
@@ -320,8 +329,68 @@ class _OwnerRelaysPageState extends ConsumerState<OwnerRelaysPage> {
   Future<List<Map<String, dynamic>>> _load() async {
     final client = ref.read(supabaseProvider);
     if (client == null) return const [];
-    final r = await client.from('pickup_points').select('id,name,address,city,opening_hours,active').order('name');
-    return [for (final x in r as List) Map<String, dynamic>.from(x as Map)];
+    // Liste complète (points fermés et responsable compris) réservée au propriétaire.
+    final r = await client.rpc('owner_list_pickup_points');
+    return [
+      for (final x in (r is List ? r : const []))
+        if (x is Map) Map<String, dynamic>.from(x),
+    ];
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _startEdit(Map<String, dynamic> p) {
+    String text(String key) => p[key]?.toString() ?? '';
+    setState(() {
+      _editingId = p['id']?.toString();
+      _name.text = text('name');
+      _address.text = text('address');
+      _city.text = text('city');
+      _hours.text = text('opening_hours');
+      _operator.text = text('operator_user_id');
+      _active = p['active'] != false;
+      _latitude = (p['latitude'] as num?)?.toDouble();
+      _longitude = (p['longitude'] as num?)?.toDouble();
+    });
+  }
+
+  void _resetForm() {
+    for (final c in [_name, _address, _city, _hours, _operator]) {
+      c.clear();
+    }
+    setState(() {
+      _editingId = null;
+      _active = true;
+      _latitude = null;
+      _longitude = null;
+    });
+  }
+
+  /// Remplit la position avec celle du téléphone (à faire sur place).
+  Future<void> _useCurrentPosition() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      final position = await DeviceLocationService.current();
+      if (!mounted) return;
+      setState(() {
+        _latitude = position.latitude;
+        _longitude = position.longitude;
+      });
+      _say('Position ajoutée. Touchez « Enregistrer » pour la garder.');
+    } catch (e) {
+      // DeviceLocationService explique déjà le problème en français
+      // (GPS coupé, autorisation refusée).
+      final text = e is StateError ? e.message : '';
+      _say(text.isNotEmpty
+          ? 'Position indisponible : $text'
+          : 'Position indisponible : activez le GPS et autorisez la localisation.');
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   Future<void> _save() async {
@@ -329,34 +398,29 @@ class _OwnerRelaysPageState extends ConsumerState<OwnerRelaysPage> {
     if (client == null) return;
     final operator = _operator.text.trim();
     if (operator.isNotEmpty && !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(operator)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Identifiant du responsable invalide (36 caractères).')),
-      );
+      _say('Identifiant du responsable invalide (36 caractères).');
       return;
     }
+    final editing = _editingId != null;
     setState(() => _saving = true);
     try {
       await client.rpc('owner_upsert_pickup_point', params: {
-        'p_id': null,
+        'p_id': _editingId,
         'p_name': _name.text,
         'p_address': _address.text,
         'p_city': _city.text,
-        'p_latitude': null,
-        'p_longitude': null,
+        'p_latitude': _latitude,
+        'p_longitude': _longitude,
         'p_opening_hours': _hours.text,
         'p_operator_user_id': operator.isEmpty ? null : operator,
-        'p_active': true,
+        'p_active': _active,
       });
-      for (final c in [_name, _address, _city, _hours, _operator]) {
-        c.clear();
-      }
       if (!mounted) return;
+      _resetForm();
       setState(() => _future = _load());
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Point relais ajouté.')));
+      _say(editing ? 'Point relais modifié.' : 'Point relais ajouté.');
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(relayErrorLabel(e))));
-      }
+      _say(relayErrorLabel(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -371,22 +435,71 @@ class _OwnerRelaysPageState extends ConsumerState<OwnerRelaysPage> {
             decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
           ),
         );
+    final editing = _editingId != null;
+    final hasPosition = _latitude != null && _longitude != null;
     return Scaffold(
       appBar: AppBar(title: const Text('Points relais')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Ajouter un point relais', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          Text(editing ? 'Modifier le point relais' : 'Ajouter un point relais',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           field(_name, 'Nom du commerce'),
           field(_address, 'Adresse et repère'),
           field(_city, 'Ville'),
           field(_hours, 'Horaires'),
           field(_operator, 'Identifiant du compte responsable'),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(hasPosition ? Icons.check_circle : Icons.my_location,
+                color: hasPosition ? Colors.green : null),
+            title: Text(hasPosition
+                ? 'Position : ${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}'
+                : 'Position GPS non renseignée'),
+            subtitle: const Text('Placez-vous dans le commerce pour une position exacte.'),
+            trailing: hasPosition
+                ? IconButton(
+                    tooltip: 'Retirer la position',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() {
+                      _latitude = null;
+                      _longitude = null;
+                    }),
+                  )
+                : null,
+          ),
+          OutlinedButton.icon(
+            onPressed: _locating || _saving ? null : _useCurrentPosition,
+            icon: _locating
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.my_location),
+            label: Text(_locating ? 'Recherche de la position…' : 'Utiliser ma position actuelle'),
+          ),
+          if (editing)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _active,
+              onChanged: _saving ? null : (v) => setState(() => _active = v),
+              title: const Text('Point relais ouvert'),
+              subtitle: Text(_active
+                  ? 'Les clients peuvent le choisir.'
+                  : 'Fermé : les clients ne le voient plus.'),
+            ),
+          const SizedBox(height: 8),
           FilledButton(
             onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Enregistrement…' : 'Ajouter'),
+            child: Text(_saving
+                ? 'Enregistrement…'
+                : editing
+                    ? 'Enregistrer'
+                    : 'Ajouter'),
           ),
+          if (editing)
+            TextButton(
+              onPressed: _saving ? null : _resetForm,
+              child: const Text('Annuler la modification'),
+            ),
           const Divider(height: 32),
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _future,
@@ -394,15 +507,35 @@ class _OwnerRelaysPageState extends ConsumerState<OwnerRelaysPage> {
               if (snap.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
               }
+              if (snap.hasError) {
+                return Column(
+                  children: [
+                    Text(relayErrorLabel(snap.error!), textAlign: TextAlign.center),
+                    TextButton(
+                      onPressed: () => setState(() => _future = _load()),
+                      child: const Text('Réessayer'),
+                    ),
+                  ],
+                );
+              }
               final list = snap.data ?? const [];
               if (list.isEmpty) return const Text('Aucun point relais.');
               return Column(
                 children: [
                   for (final p in list)
                     ListTile(
-                      leading: const Icon(Icons.storefront_outlined),
+                      leading: Icon(
+                        p['active'] == false ? Icons.store_mall_directory_outlined : Icons.storefront_outlined,
+                        color: p['active'] == false ? Colors.grey : null,
+                      ),
                       title: Text('${p['name']}'),
-                      subtitle: Text('${p['city'] ?? ''} ${p['address'] ?? ''}'.trim()),
+                      subtitle: Text([
+                        '${p['city'] ?? ''} ${p['address'] ?? ''}'.trim(),
+                        if (p['active'] == false) 'Fermé',
+                      ].where((x) => x.isNotEmpty).join(' • ')),
+                      trailing: const Icon(Icons.edit_outlined),
+                      selected: p['id']?.toString() == _editingId,
+                      onTap: _saving ? null : () => _startEdit(p),
                     ),
                 ],
               );

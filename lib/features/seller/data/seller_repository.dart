@@ -97,9 +97,9 @@ class SellerRepository {
   Future<List<Map<String, dynamic>>> payouts(String sellerId) async {
     final rows = await client
         .from('seller_payouts')
-        .select(
-          'id,amount,currency,provider,status,requested_at,paid_at',
-        )
+        // « * » : inclut le motif d'échec (failure_reason) et la référence,
+        // sans casser l'écran si une colonne manque encore.
+        .select('*')
         .eq('seller_id', sellerId)
         .order('requested_at', ascending: false)
         .limit(50);
