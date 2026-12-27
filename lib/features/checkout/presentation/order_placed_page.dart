@@ -177,14 +177,16 @@ class OrderPlacedView extends StatelessWidget {
         children: [
           _ThumbStack(images: s.images),
           const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('Commande passée !',
-                  style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(width: 8),
-              const Icon(Icons.celebration, color: AppColors.yellowText),
-            ],
+          Text.rich(
+            TextSpan(children: [
+              const TextSpan(text: 'Commande passée ! '),
+              const WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Icon(Icons.celebration, color: AppColors.yellowText),
+              ),
+            ]),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Text(placedSubtitle(s.shopCount),
