@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 /// Emoji de secours quand le restaurant n'a pas mis de photo.
 String foodEmoji(String name) {
@@ -179,7 +180,7 @@ class _OptionGroupEditorState extends ConsumerState<_OptionGroupEditor> {
       ),
     );
     if (source == null) return;
-    final photo = await ImagePicker().pickImage(source: source, maxWidth: 600, imageQuality: 80);
+    final photo = await pickImageSafely(source: source, maxWidth: 600, imageQuality: 80);
     if (photo == null || !mounted) return;
     setState(() => option.uploading = true);
     try {

@@ -7,6 +7,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/category_visuals.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 /// Administration → Photos des catégories : une photo par rayon (onglet
 /// « Recommandés ») et par catégorie (grille de chaque rayon), comme sur
@@ -85,7 +86,7 @@ class _AdminCategoryImagesPageState
     try {
       String? url;
       if (action != 'remove') {
-        final photo = await ImagePicker().pickImage(
+        final photo = await pickImageSafely(
           source:
               action == 'camera' ? ImageSource.camera : ImageSource.gallery,
           maxWidth: 400,

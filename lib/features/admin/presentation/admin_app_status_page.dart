@@ -10,6 +10,9 @@ String appStatusErrorLabel(Object error) {
   final text = error.toString();
   if (text.contains('owner_only')) return 'Réservé au propriétaire.';
   if (text.contains('admin_only')) return 'Réservé aux administrateurs.';
+  if (text.contains('invalid_min_android_build')) {
+    return 'Version Android minimale invalide.';
+  }
   return 'Action impossible. Réessayez.';
 }
 
@@ -28,6 +31,7 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
   String _feeMode = 'FREE';
   List<Map<String, dynamic>> _errors = const [];
   final _message = TextEditingController();
+  final _minAndroidBuild = TextEditingController();
 
   @override
   void initState() {
@@ -38,6 +42,7 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
   @override
   void dispose() {
     _message.dispose();
+    _minAndroidBuild.dispose();
     super.dispose();
   }
 
@@ -55,6 +60,7 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
       _maintenance = status.maintenance;
       _paused = status.checkoutPaused;
       _message.text = status.message;
+      _minAndroidBuild.text = '${status.minAndroidBuild}';
       final fee = await client
           .from('platform_settings')
           .select('value')
@@ -72,11 +78,18 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
   }
 
   Future<void> _saveStatus() async {
+    final minText = _minAndroidBuild.text.trim();
+    final minBuild = minText.isEmpty ? 0 : int.tryParse(minText);
+    if (minBuild == null || minBuild < 0) {
+      _say('Version Android minimale : saisissez un nombre entier (0 = aucun blocage).');
+      return;
+    }
     try {
       await ref.read(supabaseProvider)!.rpc('owner_set_app_status', params: {
         'p_maintenance': _maintenance,
         'p_checkout_paused': _paused,
         'p_message': _message.text.trim(),
+        'p_min_android_build': minBuild,
       });
       ref.invalidate(appStatusProvider);
       _say('État enregistré. Les utilisateurs le voient d’ici 1 minute.');
@@ -152,6 +165,18 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
                           decoration: const InputDecoration(
                               labelText: 'Message affiché (facultatif)'),
                         ),
+                        TextField(
+                          controller: _minAndroidBuild,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Version Android minimale',
+                            helperText:
+                                'Numéro de build. Les versions plus anciennes doivent '
+                                'se mettre à jour. 0 = aucun blocage.',
+                            helperMaxLines: 3,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         Align(
                           alignment: Alignment.centerRight,
                           child: FilledButton(

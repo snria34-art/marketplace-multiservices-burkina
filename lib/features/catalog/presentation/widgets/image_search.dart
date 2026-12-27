@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/repository_providers.dart';
+import '../../../../core/media/safe_media_picker.dart';
 
 /// Recherche par photo : choisit une photo (appareil ou galerie), la réduit,
 /// demande les mots-clés à la fonction `search-by-image` et les renvoie.
@@ -61,7 +62,7 @@ Future<String?> searchByImage(
 
   XFile? photo;
   try {
-    photo = await ImagePicker().pickImage(
+    photo = await pickImageSafely(
       source: source,
       maxWidth: 768,
       maxHeight: 768,

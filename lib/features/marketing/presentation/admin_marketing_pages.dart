@@ -9,6 +9,7 @@ import 'seller_marketing_pages.dart' show adStatusLabels, clickRate, formatFcfa,
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -119,7 +120,7 @@ class _AdminBannersPageState extends ConsumerState<AdminBannersPage> {
                       onPressed: uploading
                           ? null
                           : () async {
-                              final photo = await ImagePicker().pickImage(
+                              final photo = await pickImageSafely(
                                   source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
                               if (photo == null) return;
                               setLocal(() => uploading = true);

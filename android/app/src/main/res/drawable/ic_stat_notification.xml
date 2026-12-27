@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône de notification Android : sac de courses blanc sur fond transparent
+     (Android n'affiche que la forme, en une seule couleur). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Anse du sac -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M8,8L8,6A4,4 0,0 1,16,6L16,8" />
+    <!-- Corps du sac -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,8L19,8L20,21L4,21Z" />
+</vector>

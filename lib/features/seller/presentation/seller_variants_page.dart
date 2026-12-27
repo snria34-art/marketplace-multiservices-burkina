@@ -8,6 +8,7 @@ import 'seller_products_page.dart' show sellerProductsRepositoryProvider;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 /// Vendeur : conditionnements (variantes avec photo, prix, stock),
 /// minimum de commande et prix dégressifs par quantité.
@@ -139,7 +140,7 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
   Future<void> _addPhoto() async {
     final repo = ref.read(sellerProductsRepositoryProvider);
     if (repo == null) return;
-    final file = await ImagePicker().pickImage(
+    final file = await pickImageSafely(
       source: ImageSource.gallery,
       maxWidth: 1600,
       imageQuality: 85,
@@ -190,7 +191,7 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
           content: Text('Maximum 20 images de description par article.')));
       return;
     }
-    final file = await ImagePicker().pickImage(
+    final file = await pickImageSafely(
       source: ImageSource.gallery,
       maxWidth: 1600,
       imageQuality: 85,

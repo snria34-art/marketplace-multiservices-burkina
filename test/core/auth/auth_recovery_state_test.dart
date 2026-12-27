@@ -23,4 +23,27 @@ void main() {
 
     expect(AuthRecoveryState.pending.value, isFalse);
   });
+
+  group('AuthRecoveryRedirect', () {
+    test('opens the recovery form once when the recovery link arrives', () {
+      final redirect = AuthRecoveryRedirect();
+      expect(redirect.redirect(pending: false, path: '/'), isNull);
+      expect(redirect.redirect(pending: true, path: '/'), '/auth/recovery');
+      // The user may leave the form afterwards.
+      expect(redirect.redirect(pending: true, path: '/'), isNull);
+    });
+
+    test('does nothing when already on the recovery form', () {
+      final redirect = AuthRecoveryRedirect();
+      expect(redirect.redirect(pending: true, path: '/auth/recovery'), isNull);
+      expect(redirect.redirect(pending: true, path: '/'), isNull);
+    });
+
+    test('opens again for a new recovery link', () {
+      final redirect = AuthRecoveryRedirect();
+      expect(redirect.redirect(pending: true, path: '/'), '/auth/recovery');
+      expect(redirect.redirect(pending: false, path: '/'), isNull);
+      expect(redirect.redirect(pending: true, path: '/moi'), '/auth/recovery');
+    });
+  });
 }

@@ -17,6 +17,7 @@ import '../seller_request_view.dart';
 import 'kyc_page.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 /// Devenir fournisseur ou livreur : demande + pièce d'identité, puis validation
 /// par l'administration. Les vendeurs sont ajoutés par le fournisseur lui-même.
@@ -593,7 +594,7 @@ class _VehicleDialogState extends State<_VehicleDialog> {
   }
 
   Future<void> _take() async {
-    final photo = await ImagePicker().pickImage(
+    final photo = await pickImageSafely(
       source: ImageSource.camera,
       maxWidth: 1600,
       imageQuality: 85,

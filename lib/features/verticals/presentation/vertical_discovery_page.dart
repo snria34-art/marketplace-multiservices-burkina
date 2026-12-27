@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 final verticalRepositoryProvider = Provider<VerticalRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -1096,7 +1097,7 @@ class _VerticalDiscoveryPageState
                     children: [
                       OutlinedButton.icon(
                         onPressed: () async {
-                          final picked = await ImagePicker().pickImage(
+                          final picked = await pickImageSafely(
                             source: ImageSource.gallery,
                             maxWidth: 2000,
                             imageQuality: 90,
@@ -1110,7 +1111,7 @@ class _VerticalDiscoveryPageState
                       ),
                       OutlinedButton.icon(
                         onPressed: () async {
-                          final picked = await ImagePicker().pickImage(
+                          final picked = await pickImageSafely(
                             source: ImageSource.camera,
                             maxWidth: 2000,
                             imageQuality: 90,
