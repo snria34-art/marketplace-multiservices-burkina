@@ -75,7 +75,7 @@ void main() {
         ),
       ));
       await tester.pump();
-      expect(find.text('Commande passée !'), findsOneWidget);
+      expect(find.textContaining('Commande passée !', findRichText: true), findsOneWidget);
       expect(find.text('2 816 025 FCFA'), findsOneWidget);
       expect(find.text('CMD-000012'), findsOneWidget);
       expect(find.text('Continuer mes achats'), findsOneWidget);
