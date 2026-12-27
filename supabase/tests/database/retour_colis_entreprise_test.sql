@@ -41,8 +41,10 @@ select ok(exists (select 1 from public.courier_company_orders() where id = (sele
   'the courier still sees the order until the parcel is back');
 select throws_ok(format($$select public.courier_company_order_step(%L, 'deliver', null)$$, (select o1 from t_ids)),
   'P0001', 'invalid_step', 'a return cannot be marked delivered');
-select is(public.courier_company_order_step((select o1 from t_ids), 'return'), 'CANCELLED',
-  'the courier confirms the parcel was brought back');
+select is(public.courier_company_order_step((select o1 from t_ids), 'return',
+    (select code from private.handover_codes where source_type = 'COMPANY_ORDER'
+       and source_id = (select o1 from t_ids))), 'CANCELLED',
+  'the courier confirms the parcel was brought back with the company code');
 
 -- 3. L'entreprise peut aussi confirmer elle-même le retour.
 select pg_temp.as_user('10000000-0000-4000-8000-000000000006');

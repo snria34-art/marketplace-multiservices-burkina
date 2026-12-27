@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/format/input_parse.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 /// Téléphone burkinabè : 8 chiffres, avec ou sans +226. Vide = accepté.
 String? validateProfilePhone(String value) {
@@ -142,7 +143,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final client = ref.read(supabaseProvider);
     final user = client?.auth.currentUser;
     if (client == null || user == null) return;
-    final file = await ImagePicker().pickImage(
+    final file = await pickImageSafely(
       source: ImageSource.gallery,
       maxWidth: 800,
       imageQuality: 80,

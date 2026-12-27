@@ -39,3 +39,24 @@ class AuthRecoveryState {
     pending.value = false;
   }
 }
+
+/// Ouvre le formulaire « nouveau mot de passe » une fois, dès que Supabase
+/// signale un lien de récupération (web compris, où l'adresse du lien n'est
+/// pas lue par le routeur). L'utilisateur peut ensuite quitter la page.
+class AuthRecoveryRedirect {
+  static const recoveryPath = '/auth/recovery';
+
+  bool _opened = false;
+
+  /// Adresse vers laquelle rediriger, ou null pour ne rien changer.
+  String? redirect({required bool pending, required String path}) {
+    if (!pending) {
+      _opened = false;
+      return null;
+    }
+    if (_opened) return null;
+    _opened = true;
+    if (path == recoveryPath || path == '/recovery') return null;
+    return recoveryPath;
+  }
+}

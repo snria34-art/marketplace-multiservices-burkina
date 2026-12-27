@@ -23,3 +23,24 @@ String adminMissionError(Object error) {
   if (t.contains('not_authorized')) return 'Réservé à l’équipe.';
   return 'Action impossible pour le moment. Réessayez.';
 }
+
+/// Message clair quand l'équipe ne peut pas confier un colis à un livreur.
+/// null : erreur inconnue (l'écran affiche alors un message général).
+String? adminDispatchError(Object error) {
+  final t = error.toString();
+  if (t.contains('cod_not_confirmed')) {
+    return 'En attente de confirmation du client : il doit d’abord confirmer '
+        'sa commande payée à la livraison. Sans confirmation, elle est annulée après 48 h.';
+  }
+  if (t.contains('package_already_assigned')) {
+    return 'Ce colis est déjà confié à un livreur.';
+  }
+  if (t.contains('package_not_ready_for_assignment')) {
+    return 'Ce colis n’est pas encore prêt à être confié.';
+  }
+  if (t.contains('courier_not_found')) {
+    return 'Ce livreur n’est pas disponible (compte inactif ou pas livreur).';
+  }
+  if (t.contains('not_authorized')) return 'Réservé à l’équipe.';
+  return null;
+}

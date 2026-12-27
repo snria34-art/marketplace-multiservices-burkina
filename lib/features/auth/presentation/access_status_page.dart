@@ -69,7 +69,7 @@ class AccessStatusPage extends ConsumerWidget {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
-                              'Déconnexion non effectuée : la désactivation de cet appareil n’a pas été confirmée.',
+                              'Déconnexion impossible pour le moment. Réessayez.',
                             ),
                           ),
                         );

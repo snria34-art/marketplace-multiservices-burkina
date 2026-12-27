@@ -12,6 +12,7 @@ import '../data/seller_products_repository.dart';
 import 'widgets/shop_family_picker.dart';
 import '../../../core/format/error_text.dart';
 import '../../shop/presentation/shop_logo.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 const _shopStatusLabels = <String, String>{
   'DRAFT': 'Brouillon',
@@ -225,11 +226,12 @@ class _SellerShopPageState extends ConsumerState<SellerShopPage> {
         }
         return;
       }
-      await repo.setShopFamily(shopId, picked.familyId, picked.categoryIds);
+      final kept =
+          await repo.setShopFamily(shopId, picked.familyId, picked.categoryIds);
       if (!mounted) return;
       setState(() => _future = _load());
       messenger.showSnackBar(SnackBar(
-        content: Text('Famille enregistrée : ${picked.categoryIds.length} types d’articles.'),
+        content: Text('Famille enregistrée : $kept types d’articles.'),
       ));
     } catch (error) {
       final code = '$error';
@@ -672,7 +674,7 @@ class _ShopDialogState extends State<_ShopDialog> {
       _error = null;
     });
     try {
-      final file = await ImagePicker().pickImage(
+      final file = await pickImageSafely(
         source: ImageSource.gallery,
         maxWidth: logo ? 800 : 1600,
         imageQuality: 85,

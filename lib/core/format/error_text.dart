@@ -149,6 +149,9 @@ const _codes = <String, String>{
   'only_cash_on_delivery_cancellable': 'Seules les commandes payées à la livraison peuvent être annulées ici.',
   'group_buy_order_not_cancellable': 'Une commande d’achat groupé ne peut pas être annulée ici.',
   'return_not_open': 'Ce retour est déjà clos. Actualisez la page.',
+  'return_not_found': 'Demande de retour introuvable. Actualisez la page.',
+  'return_already_decided': 'Cette demande de retour a déjà été traitée. Actualisez la page.',
+  'return_note_required': 'Indiquez le motif : le client le verra.',
   'redeliver_not_available': 'Une nouvelle livraison n’est pas possible pour un colis rapporté.',
   'manual_completion_not_for_provider': 'Ce remboursement ne peut pas être clos à la main.',
   'refund_allocations_required_or_unbalanced':

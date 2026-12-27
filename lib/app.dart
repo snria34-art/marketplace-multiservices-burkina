@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/routing/app_router.dart';
 import 'core/security/personal_code.dart';
 import 'core/status/app_status.dart';
+import 'core/status/forced_update.dart';
 import 'core/theme/app_theme.dart';
 
 class MarketplaceApp extends ConsumerWidget {
@@ -25,8 +26,11 @@ class MarketplaceApp extends ConsumerWidget {
       // migré vers material_ui.
       // ignore: deprecated_member_use
       builder: (context, child) => MaterialUiCompatibilityBridge(
-        child: PersonalCodeGate(
-          child: AppStatusBanner(child: child ?? const SizedBox.shrink()),
+        // Anciennes versions Android : écran « Mise à jour nécessaire ».
+        child: ForcedUpdateGate(
+          child: PersonalCodeGate(
+            child: AppStatusBanner(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     );

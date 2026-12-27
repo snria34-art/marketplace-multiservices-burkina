@@ -14,11 +14,19 @@ class DeviceLocationService {
     );
   }
 
-  /// Requests background-capable permission only after the courier explicitly
-  /// enables tracking for an active delivery assignment.
+  /// Requests tracking permission only after the courier explicitly enables
+  /// tracking for an active delivery assignment.
+  ///
+  /// Android : le suivi passe par un service au premier plan (notification
+  /// persistante), « Pendant l'utilisation de l'application » suffit.
+  /// iOS : « Toujours » reste nécessaire pour continuer en arrière-plan.
   static Future<void> ensureBackgroundTrackingPermission() async {
-    await _ensureLocationPermission(requireAlways: true);
+    await _ensureLocationPermission(requireAlways: trackingRequiresAlways());
   }
+
+  /// Vrai seulement sur iPhone : Android se contente de « Pendant l'utilisation ».
+  static bool trackingRequiresAlways() =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   static Future<void> _ensureLocationPermission({
     required bool requireAlways,

@@ -9,6 +9,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../geo/geo_picker.dart';
 import '../../geo/geo_repository.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 /// « Rue 12, Secteur 30, Ouagadougou » depuis une ligne de delivery_addresses.
 String addressSummary(Map<String, dynamic> row) {
@@ -449,7 +450,7 @@ class _AddressPhotosState extends ConsumerState<_AddressPhotos> {
       _say('Maximum $maxAddressPhotos photos par adresse.');
       return;
     }
-    final file = await ImagePicker().pickImage(
+    final file = await pickImageSafely(
       source: ImageSource.gallery,
       maxWidth: 1600,
       imageQuality: 80,

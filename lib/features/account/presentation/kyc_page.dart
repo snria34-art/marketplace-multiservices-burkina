@@ -9,6 +9,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/security_messages.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 /// Les trois photos demandées, toujours prises avec l'appareil photo du
 /// téléphone (pas d'import depuis la galerie) : recto, verso, visage.
@@ -95,7 +96,7 @@ class _KycPageState extends ConsumerState<KycPage> {
   }
 
   Future<void> _take(KycShot shot) async {
-    final photo = await ImagePicker().pickImage(
+    final photo = await pickImageSafely(
       source: ImageSource.camera,
       preferredCameraDevice: shot == KycShot.selfie ? CameraDevice.front : CameraDevice.rear,
       maxWidth: 1600,

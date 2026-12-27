@@ -10,11 +10,15 @@ class AppStatus {
     this.maintenance = false,
     this.checkoutPaused = false,
     this.message = '',
+    this.minAndroidBuild = 0,
   });
 
   final bool maintenance;
   final bool checkoutPaused;
   final String message;
+
+  /// Plus petit numéro de build Android encore accepté (0 = aucun blocage).
+  final int minAndroidBuild;
 
   static const normal = AppStatus();
 
@@ -24,7 +28,14 @@ class AppStatus {
       maintenance: raw['maintenance'] == true,
       checkoutPaused: raw['checkout_paused'] == true,
       message: raw['message']?.toString() ?? '',
+      minAndroidBuild: _readBuild(raw['min_android_build']),
     );
+  }
+
+  static int _readBuild(Object? value) {
+    final n = value is num ? value.toInt() : int.tryParse('${value ?? ''}');
+    if (n == null || n < 0) return 0;
+    return n;
   }
 
   /// Texte de la bannière, ou null quand tout est normal.

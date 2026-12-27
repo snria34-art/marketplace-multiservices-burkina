@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/media/video_preview_controller_factory.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 class SellerModerationPage extends ConsumerStatefulWidget {
   const SellerModerationPage({super.key});
@@ -64,7 +65,7 @@ class _SellerModerationPageState extends ConsumerState<SellerModerationPage> {
                   OutlinedButton.icon(
                     onPressed: () async {
                       try {
-                        final picked = await ImagePicker().pickImage(
+                        final picked = await pickImageSafely(
                           source: ImageSource.camera,
                           imageQuality: 75,
                           maxWidth: 1600,
@@ -94,7 +95,7 @@ class _SellerModerationPageState extends ConsumerState<SellerModerationPage> {
                   OutlinedButton.icon(
                     onPressed: () async {
                       try {
-                        final picked = await ImagePicker().pickVideo(
+                        final picked = await pickVideoSafely(
                           source: ImageSource.gallery,
                           maxDuration: const Duration(seconds: 10),
                         );

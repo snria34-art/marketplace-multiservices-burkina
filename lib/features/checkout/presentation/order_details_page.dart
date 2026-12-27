@@ -31,6 +31,8 @@ import '../../../core/widgets/app_back_button.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../../account/presentation/wallet_page.dart' show refundStatusLabel;
+import '../../returns/return_labels.dart';
+import '../../../core/media/safe_media_picker.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   const OrderDetailsPage({required this.orderId, super.key});
@@ -205,7 +207,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
 
     final returns = await client
         .from('returns')
-        .select('id,order_item_id,reason,status,resolution,created_at')
+        .select('id,order_item_id,reason,status,resolution,decision_note,created_at')
         .eq('order_id', widget.orderId)
         .order('created_at', ascending: false);
 
@@ -1241,7 +1243,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   (row) => ListTile(
                     leading: const Icon(Icons.assignment_return_outlined),
                     title: Text(row['reason']?.toString() ?? '-'),
-                    subtitle: Text(returnStatusLabel(row['status']?.toString())),
+                    subtitle: Text(
+                      returnStatusWithNote(row['status']?.toString(), row['decision_note']),
+                    ),
+                    isThreeLine: (row['decision_note']?.toString().trim() ?? '').isNotEmpty,
                   ),
                 ),
               ],
@@ -1411,18 +1416,6 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   }
 }
 
-/// Libellé français d'un statut de retour.
-String returnStatusLabel(String? status) => switch (status) {
-      'REQUESTED' => 'Demandé',
-      'APPROVED' => 'Accepté',
-      'REJECTED' => 'Refusé',
-      'PICKUP' => 'Enlèvement prévu',
-      'RECEIVED' => 'Article reçu par la boutique',
-      'REFUNDED' => 'Remboursé',
-      'CLOSED' => 'Clos',
-      _ => status ?? '-',
-    };
-
 class _OrderDetails {
   const _OrderDetails({
     required this.order,
@@ -1506,7 +1499,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 
   Future<void> _pickPhoto() async {
     try {
-      final picked = await ImagePicker().pickImage(
+      final picked = await pickImageSafely(
         source: ImageSource.gallery,
         imageQuality: 75,
         maxWidth: 1600,
@@ -1527,7 +1520,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 
   Future<void> _pickVideo() async {
     try {
-      final picked = await ImagePicker().pickVideo(
+      final picked = await pickVideoSafely(
         source: ImageSource.gallery,
         maxDuration: const Duration(seconds: 10),
       );
