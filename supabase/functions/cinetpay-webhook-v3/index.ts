@@ -103,23 +103,35 @@ Deno.serve(async (req: Request) => {
     .limit(1)
     .maybeSingle();
 
-  // Tentative déjà refusée puis relancée : sa référence est gardée dans
-  // last_reference. Une confirmation tardive est ainsi encore comptée.
+  // Tentative déjà refusée puis relancée : chaque référence refusée est notée
+  // dans payment_events (ATTEMPT_FAILED). Une confirmation tardive d'une de
+  // ces tentatives est ainsi encore comptée, même si le client a changé
+  // d'opérateur depuis.
+  let staleAttempt = false;
   if (!lookup.error && !lookup.data) {
-    lookup = await supabase
-      .from("payments")
-      .select("id,amount,currency,provider,status")
-      .eq("provider", "CINETPAY")
-      .eq("metadata->>last_reference", transactionId)
-      .limit(1)
-      .maybeSingle();
+    const { data: events } = await supabase
+      .from("payment_events")
+      .select("payment_id")
+      .eq("event_type", "ATTEMPT_FAILED")
+      .eq("provider_reference", transactionId)
+      .limit(1);
+    const stalePaymentId = events?.[0]?.payment_id;
+    if (stalePaymentId) {
+      staleAttempt = true;
+      lookup = await supabase
+        .from("payments")
+        .select("id,amount,currency,provider,status")
+        .eq("id", stalePaymentId)
+        .limit(1)
+        .maybeSingle();
+    }
   }
 
   if (lookup.error || !lookup.data) {
     return json({ error: "payment_not_found" }, 404);
   }
   const payment = lookup.data as Record<string, unknown>;
-  if (String(payment.provider) !== "CINETPAY") {
+  if (!staleAttempt && String(payment.provider) !== "CINETPAY") {
     return json({ error: "provider_invalid" }, 409);
   }
 
@@ -173,6 +185,13 @@ Deno.serve(async (req: Request) => {
 
   const providerReference = transactionId;
 
+  // Ancienne tentative déjà refusée : seule une confirmation de paiement compte.
+  // Un « en attente » ou un refus tardif ne doit pas toucher la tentative en
+  // cours ni la commande.
+  if (staleAttempt && internalStatus !== "SUCCEEDED") {
+    return json({ ok: true, status: "IGNORED" }, 200);
+  }
+
   // Paiement refusé (code faux, solde insuffisant, client qui refuse) : la
   // commande reste à payer, le client peut réessayer ou changer de moyen.
   // L'annulation automatique se fait seulement à la fin du délai de paiement.
@@ -186,9 +205,9 @@ Deno.serve(async (req: Request) => {
       },
     );
     if (resetError) return json({ error: "payment_event_processing_failed" }, 409);
-    if (reset === true) return json({ ok: true, status: "RETRYABLE" }, 200);
-    // Rien à remettre en attente (commande déjà annulée, autre tentative en
-    // cours…) : on garde l'ancien traitement, qui ne touche qu'à cette tentative.
+    // Refus déjà traité, ou d'une ancienne tentative alors qu'une autre est en
+    // cours, ou commande déjà annulée : rien à faire, surtout pas d'annulation.
+    return json({ ok: true, status: reset === true ? "RETRYABLE" : "IGNORED" }, 200);
   }
 
   const { error } = await supabase.rpc("process_payment_event", {
