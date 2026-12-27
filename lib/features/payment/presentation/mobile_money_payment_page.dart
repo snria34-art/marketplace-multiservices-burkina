@@ -491,7 +491,11 @@ class _MobileMoneyPaymentPageState extends ConsumerState<MobileMoneyPaymentPage>
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _toOrder, child: const Text('Voir ma commande')),
+        FilledButton(
+          key: const Key('mm-done'),
+          onPressed: () => context.pushReplacement('/orders/${widget.orderId}/merci'),
+          child: const Text('Voir le récapitulatif'),
+        ),
       ];
 
   List<Widget> _closedStep(MobileMoneyState state) => [

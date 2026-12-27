@@ -74,3 +74,54 @@ String reorderMessage(int added, int skipped) {
   if (skipped == 0) return '$a.';
   return '$a · $skipped indisponible${skipped > 1 ? 's' : ''}.';
 }
+
+/// Ancien prix barré d'une ligne, s'il est plus haut que le prix actuel.
+/// Une variante qui a son propre prix n'a pas d'ancien prix connu.
+num? cartLineComparePrice(Map<String, dynamic> item) {
+  final variant = item['product_variants'];
+  if (variant is Map && num.tryParse('${variant['price']}') != null) return null;
+  final product = item['products'];
+  final compare = product is Map ? num.tryParse('${product['compare_at_price']}') : null;
+  final base = cartLineBasePrice(item);
+  return compare != null && compare > base ? compare : null;
+}
+
+/// « -13 % » arrondi, ou null sans ancien prix.
+int? cartLineDiscountPercent(Map<String, dynamic> item) {
+  final compare = cartLineComparePrice(item);
+  if (compare == null || compare <= 0) return null;
+  final pct = ((compare - cartLineBasePrice(item)) / compare * 100).round();
+  return pct > 0 ? pct : null;
+}
+
+/// Économie sur le panier grâce aux prix barrés (prix actuels).
+num cartSavings(List items) => items.fold<num>(0, (sum, raw) {
+      final item = Map<String, dynamic>.from(raw as Map);
+      final compare = cartLineComparePrice(item);
+      if (compare == null) return sum;
+      final q = int.tryParse('${item['quantity']}') ?? 0;
+      return sum + (compare - cartLineBasePrice(item)) * q;
+    });
+
+/// Lignes du panier rangées par boutique, dans l'ordre d'ajout.
+class CartShopGroup {
+  CartShopGroup(this.shopId, this.shopName);
+
+  final String? shopId;
+  final String shopName;
+  final List<Map<String, dynamic>> items = [];
+}
+
+List<CartShopGroup> cartShopGroups(List items) {
+  final groups = <String, CartShopGroup>{};
+  for (final raw in items) {
+    final item = Map<String, dynamic>.from(raw as Map);
+    final product = item['products'];
+    final shop = product is Map ? product['shops'] : null;
+    final id = (shop is Map ? shop['id'] : null)?.toString() ??
+        (product is Map ? product['shop_id']?.toString() : null);
+    final name = (shop is Map ? shop['name']?.toString() : null) ?? 'Boutique';
+    groups.putIfAbsent(id ?? '_', () => CartShopGroup(id, name)).items.add(item);
+  }
+  return groups.values.toList();
+}

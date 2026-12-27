@@ -41,7 +41,7 @@ class CartRepository {
     final items = await client
         .from('cart_items')
         .select(
-          'id,product_id,variant_id,quantity,unit_price,created_at,products(name,price,weight_grams,categories(slug,weight_must_be_exact)),product_variants(name,price)',
+          'id,product_id,variant_id,quantity,unit_price,created_at,products(name,price,compare_at_price,weight_grams,shop_id,shops(id,name),product_images(storage_path,sort_order,image_role),categories(slug,weight_must_be_exact)),product_variants(name,price)',
         )
         .eq('cart_id', cartId)
         .order('created_at');

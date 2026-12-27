@@ -14,6 +14,8 @@ import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../models/group_buy_variants.dart';
 import '../../payment/mobile_money.dart';
+import '../../cart/domain/cart_line.dart' show CartShopGroup, cartShopGroups;
+import '../../catalog/presentation/widgets/product_grid.dart' show ProductThumb, firstProductImagePath;
 import '../../payment/presentation/mobile_money_payment_page.dart' show OperatorBadge;
 
 class CheckoutPage extends ConsumerStatefulWidget {
@@ -148,6 +150,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   late String _idempotencyKey;
 
+  /// Articles du panier rangés par boutique, pour « Vos articles ».
+  List<CartShopGroup> _shopGroups = const [];
+
   @override
   void dispose() {
     _couponController.dispose();
@@ -163,7 +168,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     _addressesFuture = _loadAddresses();
     _loadCod();
     _loadMobileMoney();
-    if (widget.isGroupBuy) _loadGroupVariants();
+    if (widget.isGroupBuy) {
+      _loadGroupVariants();
+    } else {
+      _loadCartLines();
+    }
   }
 
   /// Achat groupé : tailles ou options du produit (le choix est obligatoire
@@ -204,6 +213,143 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         });
       }
     } catch (_) {}
+  }
+
+  /// Articles du panier avec leur boutique et leur photo (affichage seulement :
+  /// les montants viennent de l'aperçu du serveur).
+  Future<void> _loadCartLines() async {
+    final client = ref.read(supabaseProvider);
+    if (client == null) return;
+    try {
+      final rows = await client
+          .from('cart_items')
+          .select('id,product_id,quantity,products(name,shop_id,shops(id,name),'
+              'product_images(storage_path,sort_order,image_role))')
+          .eq('cart_id', widget.cartId)
+          .order('created_at');
+      if (!mounted) return;
+      setState(() => _shopGroups = cartShopGroups(rows as List));
+    } catch (_) {
+      // Sans la liste, le total du serveur reste affiché.
+    }
+  }
+
+  /// Liste des adresses, pour en choisir une autre ou en ajouter une.
+  Future<void> _chooseAddress(List<Map<String, dynamic>> addresses) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Adresse de livraison',
+                  textAlign: TextAlign.center, style: Theme.of(sheet).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Flexible(
+                child: RadioGroup<String>(
+                  groupValue: _selectedAddressId,
+                  onChanged: (id) => Navigator.pop(sheet, id),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final item in addresses)
+                        RadioListTile<String>(
+                          value: item['id'].toString(),
+                          title: Text(_addressTitle(item)),
+                          subtitle: Text(_addressLine(item)),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => Navigator.pop(sheet, '__add__'),
+                icon: const Icon(Icons.add),
+                label: const Text('Ajouter une adresse'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || picked == null) return;
+    if (picked == '__add__') {
+      await _addAddress();
+      return;
+    }
+    for (final item in addresses) {
+      if (item['id'].toString() == picked) await _selectAddress(item);
+    }
+  }
+
+  static String _addressTitle(Map<String, dynamic> item) =>
+      item['label']?.toString() ?? item['recipient_name']?.toString() ?? 'Adresse';
+
+  static String _addressLine(Map<String, dynamic> item) {
+    final place = [
+      item['address_line'],
+      item['sector'],
+      item['city'],
+    ].map((e) => e?.toString().trim() ?? '').where((e) => e.isNotEmpty).join(', ');
+    final who = [item['recipient_name'], item['phone']]
+        .map((e) => e?.toString().trim() ?? '')
+        .where((e) => e.isNotEmpty)
+        .join(' · ');
+    return [place, who].where((e) => e.isNotEmpty).join('\n');
+  }
+
+  /// Choix du moyen de paiement dans une feuille, comme sur les grandes applis.
+  Future<void> _openPaymentSheet() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Moyen de paiement',
+                  textAlign: TextAlign.center, style: Theme.of(sheet).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              RadioGroup<String>(
+                groupValue: _paymentChoice,
+                onChanged: (v) => Navigator.pop(sheet, v),
+                child: Column(children: [
+                  for (final op in MobileMoneyOperator.values)
+                    RadioListTile<String>(
+                      key: Key('pay-${op.code}'),
+                      value: op.code,
+                      enabled: _mmOptions.isAvailable(op),
+                      secondary: OperatorBadge(operator: op, dimmed: !_mmOptions.isAvailable(op)),
+                      title: Text(op.label),
+                      subtitle: Text(_mmOptions.isAvailable(op)
+                          ? 'Vous tapez votre numéro à l’étape suivante.'
+                          : 'Bientôt disponible'),
+                    ),
+                  if (_codAvailable)
+                    RadioListTile<String>(
+                      key: const Key('pay-COD'),
+                      value: 'COD',
+                      secondary: const Icon(Icons.payments_outlined),
+                      title: const Text('Payer à la livraison'),
+                      subtitle: Text('En espèces ou Mobile Money au livreur, jusqu’à '
+                          '${fcfaText(_codMaxAmount)}, une seule boutique.'),
+                    ),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null) _choosePayment(picked);
   }
 
   /// Opérateurs Mobile Money ouverts, pour ne pas proposer d'office un moyen
@@ -596,17 +742,20 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           return;
         }
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.isGroupBuy
-                  ? 'Vous participez à l’achat groupé : vous payerez au livreur, '
-                      'seulement si le groupe est complet.'
-                  : 'Commande confirmée : vous payerez à la livraison.',
+        if (widget.isGroupBuy) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Vous participez à l’achat groupé : vous payerez au livreur, '
+                'seulement si le groupe est complet.',
+              ),
             ),
-          ),
-        );
-        context.pushReplacement('/orders/$orderId');
+          );
+        }
+        // Achat groupé : détail de la commande (le groupe doit encore se
+        // remplir). Commande normale : écran « Commande passée ! ».
+        context.pushReplacement(
+            widget.isGroupBuy ? '/orders/$orderId' : '/orders/$orderId/merci');
         return;
       }
 
@@ -890,61 +1039,39 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
                 const SizedBox(height: 12),
               ],
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Adresse de livraison',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  TextButton.icon(
-                    onPressed: _addAddress,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Ajouter'),
-                  ),
-                ],
-              ),
+              const _SectionTitle('Livraison'),
               if (addresses.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'Aucune adresse enregistrée. Ajoutez une adresse pour continuer.',
-                    ),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.add_location_alt_outlined),
+                    title: const Text('Ajoutez une adresse pour continuer.'),
+                    trailing: TextButton(onPressed: _addAddress, child: const Text('Ajouter')),
                   ),
                 )
               else
-                RadioGroup<String>(
-                  groupValue: _selectedAddressId,
-                  onChanged: (id) {
-                    for (final item in addresses) {
-                      if (item['id'].toString() == id) _selectAddress(item);
-                    }
-                  },
-                  child: Column(
-                    children: [
-                for (final item in addresses)
-                  Card(
-                    child: RadioListTile<String>(
-                      value: item['id'].toString(),
-                      title: Text(
-                        item['label']?.toString() ??
-                            item['recipient_name']?.toString() ??
-                            'Adresse',
-                      ),
-                      subtitle: Text(
-                        '${item['recipient_name']?.toString() ?? ''}\n${item['address_line']?.toString() ?? ''}${item['city']?.toString().isEmpty == true
-                                ? ''
-                                : ' — ${[
-                                    if ((item['sector']?.toString() ?? '').isNotEmpty) item['sector'],
-                                    item['city'],
-                                  ].join(', ')}'}',
-                      ),
-                    ),
-                  ),
-                    ],
-                  ),
+                _AddressCard(
+                  title: address == null ? 'Choisir une adresse' : _addressTitle(address),
+                  isDefault: address?['is_default'] == true,
+                  line: address == null ? '' : _addressLine(address),
+                  onChange: () => _chooseAddress(addresses),
                 ),
+              if (_shopGroups.length > 1)
+                const _YellowStrip(
+                  icon: Icons.storefront_outlined,
+                  text: 'Vous payez une fois. Chaque boutique livre séparément.',
+                ),
+              if (!widget.isGroupBuy && _shopGroups.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                const _SectionTitle('Vos articles'),
+                Card(
+                  child: Column(children: [
+                    for (var i = 0; i < _shopGroups.length; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      _ShopReviewRow(group: _shopGroups[i]),
+                    ],
+                  ]),
+                ),
+              ],
               if (!widget.isGroupBuy) ...[
                 const SizedBox(height: 18),
                 Text(
@@ -991,7 +1118,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               ],
               const SizedBox(height: 18),
               Text(
-                'Livraison',
+                'Frais de livraison',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
@@ -1087,51 +1214,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 ),
               ],
               const SizedBox(height: 18),
-              Text(
-                'Paiement',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              // Orange Money, Moov Money, Wave (ouverts par le serveur) ou
-              // paiement à la livraison. Le numéro se tape à l'écran suivant.
-              RadioGroup<String>(
-                groupValue: _paymentChoice,
-                onChanged: _choosePayment,
-                child: Column(
-                  children: [
-                    for (final op in MobileMoneyOperator.values)
-                      RadioListTile<String>(
-                        key: Key('pay-${op.code}'),
-                        value: op.code,
-                        enabled: _mmOptions.isAvailable(op),
-                        contentPadding: EdgeInsets.zero,
-                        secondary: OperatorBadge(
-                          operator: op,
-                          dimmed: !_mmOptions.isAvailable(op),
-                        ),
-                        title: Text(op.label),
-                        subtitle: Text(
-                          _mobileMoneyReady == null
-                              ? 'Vérification…'
-                              : _mmOptions.isAvailable(op)
-                                  ? 'Vous tapez votre numéro à l’étape suivante.'
-                                  : 'Bientôt disponible',
-                        ),
-                      ),
-                    if (_codAvailable)
-                      RadioListTile<String>(
-                        key: const Key('pay-COD'),
-                        value: 'COD',
-                        contentPadding: EdgeInsets.zero,
-                        secondary: const Icon(Icons.payments_outlined),
-                        title: const Text('Payer à la livraison'),
-                        subtitle: Text(
-                          'En espèces ou Mobile Money au livreur. Commandes d’une seule '
-                          'boutique jusqu’à ${fcfaText(_codMaxAmount)} (livraison comprise).',
-                        ),
-                      ),
-                  ],
-                ),
+              const _SectionTitle('Paiement'),
+              _PaymentCard(
+                choice: _paymentChoice,
+                checking: _mobileMoneyReady == null,
+                onChange: _loading ? null : _openPaymentSheet,
               ),
               if (_mmOptions.testMode)
                 Container(
@@ -1149,6 +1236,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               if (!widget.isGroupBuy) ...[
                 const SizedBox(height: 18),
                 _OrderSummary(
+                  itemCount: _shopGroups.fold<int>(0, (n, g) => n + g.items.fold<int>(
+                      0, (m, it) => m + (int.tryParse('${it['quantity']}') ?? 1))),
                   preview: _preview,
                   loading: _previewLoading,
                   error: _previewError,
@@ -1159,6 +1248,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               ],
               const SizedBox(height: 18),
               FilledButton.icon(
+                key: const Key('checkout-confirm'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.yellow,
+                  foregroundColor: AppColors.onYellow,
+                  disabledBackgroundColor: AppColors.border,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                ),
                 onPressed: _loading ||
                         address == null ||
                         _quote == null ||
@@ -1175,12 +1273,22 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           ? _cashOnDelivery
                               ? 'Participer · payer à la livraison'
                               : 'Payer et participer'
-                          : _cashOnDelivery
-                              ? 'Commander · payer à la livraison'
-                              : _mmOperator == null
-                                  ? 'Choisissez un moyen de paiement'
-                                  : 'Commander · payer avec ${_mmOperator!.label}',
+                          : _mmOperator == null && !_cashOnDelivery
+                              ? 'Choisissez un moyen de paiement'
+                              : _preview?['total'] == null
+                                  ? 'Confirmer et payer'
+                                  : 'Confirmer et payer · ${fcfaText(_preview!['total'])}',
                 ),
+              ),
+              const SizedBox(height: 8),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.verified_user_outlined, size: 16, color: AppColors.textMuted),
+                  SizedBox(width: 6),
+                  Text('Paiement sécurisé · aucune donnée de carte gardée',
+                      style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                ],
               ),
             ],
           );
@@ -1257,8 +1365,10 @@ class _OrderSummary extends StatelessWidget {
     required this.loading,
     required this.error,
     required this.onRetry,
+    this.itemCount = 0,
   });
 
+  final int itemCount;
   final Map<String, dynamic>? preview;
   final bool loading;
   final String? error;
@@ -1302,7 +1412,11 @@ class _OrderSummary extends StatelessWidget {
                   ),
                 ),
             ] else ...[
-              _SummaryRow(label: 'Articles', value: fcfaText(p['items_total'])),
+              _SummaryRow(
+                label: 'Sous-total',
+                badge: itemCount > 0 ? '$itemCount article${itemCount > 1 ? 's' : ''}' : null,
+                value: fcfaText(p['items_total']),
+              ),
               if (extras > 0)
                 _SummaryRow(label: 'Suppléments', value: fcfaText(extras)),
               _SummaryRow(
@@ -1331,11 +1445,13 @@ class _SummaryRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.bold = false,
+    this.badge,
   });
 
   final String label;
   final String value;
   final bool bold;
+  final String? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -1346,7 +1462,16 @@ class _SummaryRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: style)),
+          Text(label, style: style),
+          if (badge != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: AppColors.yellowSoft, borderRadius: BorderRadius.circular(8)),
+              child: Text(badge!, style: const TextStyle(fontSize: 12, color: AppColors.yellowText)),
+            ),
+          ],
+          const Spacer(),
           Text(value, style: style),
         ],
       ),
@@ -1605,5 +1730,160 @@ Future<bool> undoCashOnDeliveryOrder(SupabaseClient? client, String orderId, {bo
   } catch (_) {
     // La commande reste visible dans « Mes commandes », annulable à la main.
     return false;
+  }
+}
+
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 6, left: 2),
+        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textMuted)),
+      );
+}
+
+/// Adresse choisie, avec « Changer » (comme sur les grandes applis).
+class _AddressCard extends StatelessWidget {
+  const _AddressCard({required this.title, required this.isDefault, required this.line, required this.onChange});
+
+  final String title;
+  final bool isDefault;
+  final String line;
+  final VoidCallback onChange;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+          child: Row(children: [
+            const Icon(Icons.location_on_outlined),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text.rich(TextSpan(children: [
+                  TextSpan(text: title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (isDefault)
+                    const TextSpan(text: '  · Par défaut', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                ])),
+                if (line.isNotEmpty)
+                  Text(line, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ]),
+            ),
+            TextButton(key: const Key('checkout-change-address'), onPressed: onChange, child: const Text('Changer')),
+          ]),
+        ),
+      );
+}
+
+class _YellowStrip extends StatelessWidget {
+  const _YellowStrip({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(color: AppColors.yellowSoft, borderRadius: BorderRadius.circular(10)),
+        child: Row(children: [
+          Icon(icon, size: 18, color: AppColors.yellowText),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 13, color: AppColors.yellowText))),
+        ]),
+      );
+}
+
+/// Une boutique du panier : photo du 1er article, nom, nombre d'articles.
+class _ShopReviewRow extends StatelessWidget {
+  const _ShopReviewRow({required this.group});
+
+  final CartShopGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = group.items.first;
+    final product = first['products'] is Map ? Map<String, dynamic>.from(first['products'] as Map) : <String, dynamic>{};
+    final count = group.items.fold<int>(0, (n, it) => n + (int.tryParse('${it['quantity']}') ?? 1));
+    final names = group.items
+        .map((it) => it['products'] is Map ? '${(it['products'] as Map)['name'] ?? ''}' : '')
+        .where((n) => n.isNotEmpty)
+        .join(', ');
+    return Padding(
+      padding: const EdgeInsets.all(10),
+      child: Row(children: [
+        Stack(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: ProductThumb(
+              productId: first['product_id']?.toString(),
+              imagePath: firstProductImagePath(product),
+              fallback: Icons.shopping_bag_outlined,
+              size: 56,
+            ),
+          ),
+          if (group.items.length > 1)
+            Positioned(
+              right: 2,
+              bottom: 2,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(color: const Color(0xAA000000), borderRadius: BorderRadius.circular(6)),
+                child: Text('+${group.items.length - 1}',
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+              ),
+            ),
+        ]),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(group.shopName, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(names, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            Text('$count article${count > 1 ? 's' : ''}',
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Moyen de paiement choisi, avec « Changer ».
+class _PaymentCard extends StatelessWidget {
+  const _PaymentCard({required this.choice, required this.checking, required this.onChange});
+
+  final String? choice;
+  final bool checking;
+  final VoidCallback? onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final op = MobileMoneyOperator.fromCode(choice);
+    final Widget leading = op != null
+        ? OperatorBadge(operator: op)
+        : Icon(choice == 'COD' ? Icons.payments_outlined : Icons.account_balance_wallet_outlined);
+    final title = op?.label ?? (choice == 'COD' ? 'Payer à la livraison' : 'Choisir un moyen de paiement');
+    final subtitle = op != null
+        ? 'Numéro à l’étape suivante'
+        : choice == 'COD'
+            ? 'En espèces ou Mobile Money au livreur'
+            : checking
+                ? 'Vérification…'
+                : 'Orange Money, Moov Money, Wave ou à la livraison';
+    return Card(
+      child: ListTile(
+        key: const Key('checkout-payment'),
+        onTap: onChange,
+        leading: leading,
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(subtitle),
+        trailing: TextButton(onPressed: onChange, child: Text(choice == null ? 'Choisir' : 'Changer')),
+      ),
+    );
   }
 }
