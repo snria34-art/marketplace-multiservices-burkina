@@ -1,3 +1,4 @@
+import '../../features/checkout/presentation/order_placed_page.dart';
 import '../../features/payment/mobile_money.dart';
 import '../../features/payment/presentation/mobile_money_payment_page.dart';
 import '../../features/admin/presentation/admin_delivery_incidents_page.dart';
@@ -503,6 +504,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           productId: state.pathParameters['productId'] ?? '',
           groupId: state.uri.queryParameters['groupe'],
         ),
+      ),
+      GoRoute(
+        // « Commande passée ! » : récapitulatif juste après la commande.
+        path: '/orders/:orderId/merci',
+        builder: (_, state) => OrderPlacedPage(orderId: state.pathParameters['orderId'] ?? ''),
       ),
       GoRoute(
         // Paiement mobile d'une commande (Orange Money, Moov Money, Wave).

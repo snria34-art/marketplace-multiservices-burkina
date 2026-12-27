@@ -300,12 +300,19 @@ class _MobileMoneyPaymentPageState extends ConsumerState<MobileMoneyPaymentPage>
     final theme = Theme.of(context);
     return [
       if (state.lastError != null) ...[
-        _Notice(
-          icon: Icons.error_outline,
-          color: AppColors.danger,
-          background: AppColors.dangerSoft,
-          text: failureReasonText(state.lastError),
-        ),
+        state.lastError == 'cancelled_by_customer'
+            ? _Notice(
+                icon: Icons.info_outline,
+                color: AppColors.info,
+                background: AppColors.infoSoft,
+                text: failureReasonText(state.lastError),
+              )
+            : _Notice(
+                icon: Icons.error_outline,
+                color: AppColors.danger,
+                background: AppColors.dangerSoft,
+                text: failureReasonText(state.lastError),
+              ),
         const SizedBox(height: 12),
       ],
       Text('Payer avec', style: theme.textTheme.titleMedium),
@@ -484,7 +491,11 @@ class _MobileMoneyPaymentPageState extends ConsumerState<MobileMoneyPaymentPage>
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _toOrder, child: const Text('Voir ma commande')),
+        FilledButton(
+          key: const Key('mm-done'),
+          onPressed: () => context.pushReplacement('/orders/${widget.orderId}/merci'),
+          child: const Text('Voir le récapitulatif'),
+        ),
       ];
 
   List<Widget> _closedStep(MobileMoneyState state) => [
