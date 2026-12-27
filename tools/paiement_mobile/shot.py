@@ -5,7 +5,7 @@ MODE : avant (App de main), ferme (branche, aucun opérateur ouvert = comme en
 ligne aujourd'hui), test (branche, mode test simulé, aucun argent).
 Cliente fictive awa.demo@marketplace.test. Jamais la base en ligne.
 """
-import asyncio, json, sys, time, uuid, urllib.request, urllib.error
+import asyncio, json, os, sys, time, uuid, urllib.request, urllib.error
 from playwright.async_api import async_playwright
 
 API, KEY, OUT, MODE = sys.argv[1:5]
@@ -30,6 +30,24 @@ def http(method, path, body=None, token=None):
             return json.loads(msg)
         except Exception:  # noqa
             return None
+
+
+def verify_identity(user_id):
+    """Base LOCALE : pièce d'identité de la cliente fictive marquée vérifiée."""
+    key = os.environ.get("SERVICE_ROLE_KEY", "")
+    req = urllib.request.Request(API + "/rest/v1/kyc_submissions?on_conflict=user_id", method="POST",
+                                 data=json.dumps({"user_id": user_id, "full_name": "Awa Démo", "id_type": "CNIB",
+                                                  "id_number": "B0000001", "id_front_path": f"{user_id}/a.jpg",
+                                                  "id_back_path": f"{user_id}/b.jpg", "selfie_path": f"{user_id}/c.jpg",
+                                                  "status": "APPROVED"}).encode())
+    for h, v in (("apikey", key), ("Authorization", "Bearer " + key), ("Content-Type", "application/json"),
+                 ("Prefer", "resolution=merge-duplicates")):
+        req.add_header(h, v)
+    try:
+        urllib.request.urlopen(req, timeout=30).read()
+        print("identité vérifiée")
+    except urllib.error.HTTPError as e:
+        print("identité", e.code, e.read().decode()[:300])
 
 
 def rpc(name, params, token):
@@ -169,6 +187,20 @@ async def main():
 
         cancel(o1, access)
         if MODE == "ferme":
+            # Paiement à la livraison sans pièce vérifiée : refusé, puis vérifiée.
+            cart2 = new_cart(access)
+            if cart2:
+                await open_as(page, tok, f"/checkout/{cart2}", ms=10000, scroll=9)
+                await shot(page, "apres-1f-identite-demandee")
+                if await tap_text(page, "Choisir") or await tap_text(page, "Changer"):
+                    await shot(page, "apres-1g-livraison-sans-identite")
+            clear_cart(access)
+            verify_identity(tok["user"]["id"])
+            cart3 = new_cart(access)
+            if cart3:
+                await open_as(page, tok, f"/checkout/{cart3}", ms=10000, scroll=9)
+                await shot(page, "apres-1h-identite-verifiee")
+            clear_cart(access)
             oc = new_order(access)
             if oc:
                 rpc("choose_cash_on_delivery", {"p_order_id": oc}, access)

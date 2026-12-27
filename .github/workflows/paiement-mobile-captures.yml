@@ -45,7 +45,7 @@ jobs:
           supabase db reset
 
       - name: Tests de la base (paiement mobile)
-        run: supabase test db supabase/tests/database/paiement_mobile_test.sql
+        run: supabase test db supabase/tests/database/paiement_mobile_test.sql supabase/tests/database/livraison_identite_verifiee_test.sql
 
       - name: Données de démonstration
         run: |
