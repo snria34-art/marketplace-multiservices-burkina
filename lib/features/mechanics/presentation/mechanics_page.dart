@@ -353,15 +353,25 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
                         )
                       : const <String, dynamic>{};
 
+                  final expiresAt = DateTime.tryParse(
+                    quote['expires_at']?.toString() ?? '',
+                  );
+                  final expired = expiresAt != null &&
+                      !expiresAt.isAfter(DateTime.now());
+                  final statusText = expired && quote['status'] == 'PENDING'
+                      ? 'Expiré'
+                      : quote['status']?.toString() ?? '';
+
                   return Card(
                     child: ListTile(
                       title: Text(
                         mechanic['display_name']?.toString() ?? 'Mécanicien',
                       ),
                       subtitle: Text(
-                        '${quote['diagnosis']?.toString() ?? ''}\n${fcfaText(quote['amount'])} • ${quote['status']?.toString() ?? ''}',
+                        '${quote['diagnosis']?.toString() ?? ''}\n${fcfaText(quote['amount'])} • $statusText',
                       ),
-                      trailing: quote['status'] == 'PENDING'
+                      // Un devis expiré ne peut plus être accepté.
+                      trailing: quote['status'] == 'PENDING' && !expired
                           ? FilledButton(
                               onPressed: () =>
                                   _accept(quote['id'].toString()),

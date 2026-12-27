@@ -107,7 +107,9 @@ Future<String?> searchByImage(
         content: Text(
           error.status == 503 || error.status == 404
               ? 'La recherche par photo sera bientôt disponible.'
-              : 'Recherche par photo impossible pour le moment.',
+              : error.status == 429
+                  ? 'Limite du jour atteinte pour la recherche par photo. Réessayez demain.'
+                  : 'Recherche par photo impossible pour le moment.',
         ),
       ),
     );

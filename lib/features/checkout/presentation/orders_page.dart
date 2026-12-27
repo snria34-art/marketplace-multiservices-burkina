@@ -108,6 +108,10 @@ class OrdersPage extends ConsumerStatefulWidget {
 class _OrdersPageState extends ConsumerState<OrdersPage> {
   late Future<List<Map<String, dynamic>>> _future;
 
+  /// Nombre de commandes chargées ; « Voir plus » en ajoute 50.
+  static const _pageSize = 50;
+  int _limit = _pageSize;
+
   @override
   void initState() {
     super.initState();
@@ -117,7 +121,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
   Future<List<Map<String, dynamic>>> _load() async {
     final repo = ref.read(checkoutRepositoryProvider);
     if (repo == null) return const [];
-    final rows = await repo.orders(limit: 50);
+    final rows = await repo.orders(limit: _limit);
     try {
       final r = await ref.read(supabaseProvider)?.rpc('my_cod_pending_orders');
       return markAwaitingCash(rows, r);
@@ -147,7 +151,8 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
 
@@ -160,6 +165,10 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
           }
 
           final all = snapshot.data ?? const <Map<String, dynamic>>[];
+          // Toutes les commandes ne sont pas encore chargées.
+          final hasMore = all.length >= _limit;
+          final loadingMore =
+              snapshot.connectionState == ConnectionState.waiting;
           final bucket = widget.bucket;
           final orders = bucket == null
               ? all
@@ -224,6 +233,23 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
               },
                   ),
                 ),
+                if (hasMore)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      child: OutlinedButton(
+                        onPressed: loadingMore
+                            ? null
+                            : () => setState(() {
+                                  _limit += _pageSize;
+                                  _future = _load();
+                                }),
+                        child: Text(loadingMore
+                            ? 'Chargement…'
+                            : 'Voir les commandes plus anciennes'),
+                      ),
+                    ),
+                  ),
                 const RecommendedProductsSliver(),
               ],
             ),

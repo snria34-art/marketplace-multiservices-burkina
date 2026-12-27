@@ -8,6 +8,27 @@ const json = (body: unknown, status = 200) =>
     headers: { "content-type": "application/json" },
   });
 
+// Tolérance d'arrondi pour comparer deux montants en XOF (numeric 14,2).
+const AMOUNT_TOLERANCE = 0.005;
+
+async function hmacHex(message: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const buf = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(message),
+  );
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 function publishableKey(): string {
   const raw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
   if (raw) {
@@ -84,17 +105,29 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // La RPC ne renvoie pas le motif : on le relit pour ne jamais l'écraser.
+  const { data: currentRefund } = await adminClient
+    .from("refunds")
+    .select("reason")
+    .eq("id", refundId)
+    .maybeSingle();
+  const previousReason = String(currentRefund?.reason ?? "").trim();
+  const withNote = (note: string): string => {
+    const separator = previousReason ? " | " : "";
+    const room = 1000 - note.length - separator.length;
+    return (previousReason.slice(0, Math.max(0, room)) + separator + note)
+      .slice(0, 1000);
+  };
+
   if (provider !== "WAVE") {
     await adminClient
       .from("refunds")
       .update({
         status: "APPROVED",
-        reason: (
-          String(refund.reason ?? "") +
-          " | Exécution automatique non disponible pour " +
-          provider +
-          "; traitement fournisseur manuel requis."
-        ).slice(0, 1000),
+        reason: withNote(
+          "Exécution automatique non disponible pour " + provider +
+            " ; traitement fournisseur manuel requis.",
+        ),
       })
       .eq("id", refundId);
 
@@ -107,6 +140,50 @@ Deno.serve(async (req: Request) => {
     }, 409);
   }
 
+  // Wave rembourse toute la session de paiement et n'accepte aucun montant.
+  // L'appel Wave n'est donc fait que si ce remboursement couvre la totalité du
+  // paiement et qu'aucun autre remboursement n'est déjà terminé. Sinon :
+  // échec fermé, traitement manuel.
+  const paymentId = String(refund.payment_id ?? "").trim();
+  let coversWholePayment = false;
+  if (paymentId) {
+    const { data: payment, error: paymentError } = await adminClient
+      .from("payments")
+      .select("amount")
+      .eq("id", paymentId)
+      .maybeSingle();
+    const { count: otherCompleted, error: countError } = await adminClient
+      .from("refunds")
+      .select("id", { count: "exact", head: true })
+      .eq("payment_id", paymentId)
+      .eq("status", "COMPLETED")
+      .neq("id", refundId);
+    coversWholePayment = !paymentError && !countError && Boolean(payment) &&
+      Math.abs(Number(payment?.amount) - amount) < AMOUNT_TOLERANCE &&
+      (otherCompleted ?? 0) === 0;
+  }
+
+  if (!coversWholePayment) {
+    await adminClient
+      .from("refunds")
+      .update({
+        status: "APPROVED",
+        reason: withNote(
+          "Remboursement non automatisé : Wave rembourse toute la session, traitement manuel requis et à confirmer avec Wave.",
+        ),
+      })
+      .eq("id", refundId);
+
+    return json({
+      ok: false,
+      manual_required: true,
+      provider,
+      refund_id: refundId,
+      reason: "wave_whole_payment_only",
+      message: "Remboursement Wave non automatisé : traitement manuel requis.",
+    }, 409);
+  }
+
   const waveApiKey = Deno.env.get("WAVE_API_KEY");
   if (!waveApiKey) {
     await adminClient.from("refunds").update({ status: "APPROVED" }).eq(
@@ -116,13 +193,25 @@ Deno.serve(async (req: Request) => {
     return json({ error: "wave_not_configured", refund_id: refundId }, 503);
   }
 
+  // Même signature que la création de session : si la clé Wave exige des
+  // requêtes signées, un remboursement non signé serait toujours refusé.
+  const waveHeaders: Record<string, string> = {
+    Authorization: "Bearer " + waveApiKey,
+  };
+  const waveSigningSecret = Deno.env.get("WAVE_SIGNING_SECRET") ?? "";
+  if (waveSigningSecret) {
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const signature = await hmacHex(timestamp, waveSigningSecret);
+    waveHeaders["Wave-Signature"] = `t=${timestamp},v1=${signature}`;
+  }
+
   const waveResponse = await fetch(
     "https://api.wave.com/v1/checkout/sessions/" +
       encodeURIComponent(providerReference) +
       "/refund",
     {
       method: "POST",
-      headers: { Authorization: "Bearer " + waveApiKey },
+      headers: waveHeaders,
     },
   );
 
@@ -132,13 +221,10 @@ Deno.serve(async (req: Request) => {
       .from("refunds")
       .update({
         status: "FAILED",
-        reason: (
-          String(refund.reason ?? "") +
-          " | Wave refund error " +
-          waveResponse.status +
-          ": " +
-          responseText.slice(0, 500)
-        ).slice(0, 1000),
+        reason: withNote(
+          "Erreur Wave " + waveResponse.status + " : " +
+            responseText.slice(0, 500),
+        ),
       })
       .eq("id", refundId);
 

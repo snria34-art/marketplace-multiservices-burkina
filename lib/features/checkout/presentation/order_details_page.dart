@@ -847,9 +847,13 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     }
   }
 
+  bool _reordering = false;
+
   Future<void> _reorder() async {
     final client = ref.read(supabaseProvider);
-    if (client == null) return;
+    // Un double appui ne remet pas les articles deux fois dans le panier.
+    if (client == null || _reordering) return;
+    _reordering = true;
     try {
       final r = await client.rpc('reorder', params: {'p_order_id': widget.orderId});
       final added = r is Map ? (int.tryParse('${r['added']}') ?? 0) : 0;
@@ -864,6 +868,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       ));
     } catch (e) {
       _showReviewMessage('Impossible de recommander. ${friendlyError(e)}');
+    } finally {
+      _reordering = false;
     }
   }
 
@@ -900,7 +906,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       body: FutureBuilder<_OrderDetails>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          // Pendant un rechargement (temps réel, bouton), on garde la page
+          // affichée : le code de livraison n'est pas redemandé à chaque fois.
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {

@@ -64,18 +64,13 @@ Deno.serve(async (req: Request) => {
     if (index > 0) parts[part.slice(0, index)] = part.slice(index + 1);
   }
 
-  const timestamp = Number(parts.t);
-  const now = Math.floor(Date.now() / 1000);
-  if (!Number.isInteger(timestamp) || Math.abs(now - timestamp) > 300) {
-    return json({ error: "invalid_signature_timestamp" }, 401);
-  }
-
   const signatures = signatureHeader
     .split(",")
     .filter((part) => part.trim().startsWith("v1="))
     .map((part) => part.trim().slice(3));
 
   if (signatures.length === 0) {
+    // Stratégie « Shared Secret » : Wave envoie le secret en Bearer, sans en-tête Wave-Signature.
     const authorization = req.headers.get("Authorization") ?? "";
     const bearer = authorization.startsWith("Bearer ")
       ? authorization.slice(7).trim()
@@ -84,6 +79,12 @@ Deno.serve(async (req: Request) => {
       return json({ error: "invalid_signature" }, 401);
     }
   } else {
+    // Stratégie « Signing Secret » : horodatage contrôlé, puis HMAC sur t + corps brut.
+    const timestamp = Number(parts.t);
+    const now = Math.floor(Date.now() / 1000);
+    if (!Number.isInteger(timestamp) || Math.abs(now - timestamp) > 300) {
+      return json({ error: "invalid_signature_timestamp" }, 401);
+    }
     const expected = await hmacHex(String(timestamp) + rawBody, webhookSecret);
     if (
       !signatures.some((signature) => constantTimeEqual(expected, signature))
@@ -103,9 +104,11 @@ Deno.serve(async (req: Request) => {
   const data = (event.data ?? {}) as Record<string, unknown>;
   if (!eventType) return json({ error: "invalid_event" }, 400);
 
-  let status: "SUCCEEDED" | "FAILED" | null = null;
+  // Un essai raté n'annule pas la commande : le client peut réessayer dans
+  // la même session Wave ; l'expiration annule plus tard si rien n'est payé.
+  let status: "SUCCEEDED" | "PROCESSING" | null = null;
   if (eventType === "checkout.session.completed") status = "SUCCEEDED";
-  if (eventType === "checkout.session.payment_failed") status = "FAILED";
+  if (eventType === "checkout.session.payment_failed") status = "PROCESSING";
   if (!status) return json({ ok: true, ignored: true, event_type: eventType });
 
   const supabase = createClient(url, adminKey, {
@@ -139,8 +142,15 @@ Deno.serve(async (req: Request) => {
 
   if (!paymentId) return json({ error: "payment_not_resolved" }, 404);
 
+  // Monnaie et montant d'un paiement réussi viennent de Wave, jamais de notre
+  // base : sinon la vérification du montant ne sert à rien.
+  const currency = String(data.currency ?? "XOF").trim().toUpperCase();
+  if (currency !== "XOF") {
+    return json({ error: "payment_currency_invalid" }, 422);
+  }
   let amount = Number(data.amount);
-  if (!Number.isFinite(amount) || amount <= 0) {
+  if (status !== "SUCCEEDED" && (!Number.isFinite(amount) || amount <= 0)) {
+    // Essai raté sans montant : rien n'est payé, le montant attendu suffit.
     const { data: payment } = await supabase
       .from("payments")
       .select("amount")
@@ -162,7 +172,10 @@ Deno.serve(async (req: Request) => {
     p_amount: amount,
     p_payload: data,
   });
-  if (error) return json({ error: error.message }, 409);
+  if (error) {
+    console.error("wave_process_payment_event_failed", error.code ?? "unknown");
+    return json({ error: "payment_event_processing_failed" }, 409);
+  }
 
   return json({ ok: true, result });
 });
