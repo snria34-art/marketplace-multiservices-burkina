@@ -616,7 +616,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         path: '/orders/$orderId/payer',
         queryParameters: {
           'op': _mmOperator!.code,
-          if (phone != null) 'tel': phone,
+          'tel': ?phone,
         },
       ).toString());
     } catch (error) {

@@ -68,7 +68,7 @@ final _allOpen = MobileMoneyOptions.fromJson({
 });
 
 Future<void> _pump(WidgetTester tester, _FakeGateway gateway, {MobileMoneyOperator? op, String? phone}) async {
-  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 2.75;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ProviderScope(
