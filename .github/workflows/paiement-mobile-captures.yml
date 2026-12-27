@@ -1,0 +1,151 @@
+name: Paiement mobile (captures avant / après)
+
+# Base Supabase LOCALE de démonstration (jamais la base en ligne), fonction
+# mobile-money-payment servie en local : d'abord sans opérateur (comme en
+# ligne aujourd'hui), puis en MODE TEST simulé (aucun argent).
+on:
+  push:
+    branches:
+      - 'claude/paiement-mobile-captures'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: avant
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: Migration de démo compatible base vide
+        run: |
+          python3 - <<'PY'
+          p = 'supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql'
+          s = open(p).read()
+          old = "if not exists (select 1 from public.shops where id = v_shop) then"
+          new = ("if not exists (select 1 from public.shops where id = v_shop)\n"
+                 "     and exists (select 1 from public.sellers where id = 'de300000-0000-4000-8000-000000000002') then")
+          open(p, 'w').write(s.replace(old, new, 1))
+          PY
+
+      - name: Base locale
+        run: |
+          supabase start -x studio,logflare,vector,imgproxy,supavisor,edge-runtime
+          supabase db reset
+
+      - name: Tests de la base (paiement mobile)
+        run: supabase test db supabase/tests/database/paiement_mobile_test.sql
+
+      - name: Données de démonstration
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          M=tools/qr_livraison/map_categories.py; T=tools/qr_livraison/categories.tsv
+          python3 $M $T supabase/seed/demo_catalog.sql /tmp/demo_catalog_local.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/demo_catalog_local.sql
+          python3 $M $T supabase/migrations/20261204203542_product_specs.sql /tmp/specs.sql
+          python3 $M $T supabase/migrations/20261204210712_demo_photos_banners_restaurant.sql /tmp/photos.sql
+          psql "$DB" -f /tmp/specs.sql || true
+          psql "$DB" -v ON_ERROR_STOP=1 -f /tmp/photos.sql
+          supabase status -o env > supa.env
+          set -a; . ./supa.env; set +a
+          curl -sS -X POST "$API_URL/auth/v1/admin/users" \
+            -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"awa.demo@marketplace.test","password":"DemoOnly-2026!","email_confirm":true,"user_metadata":{"display_name":"Awa (cliente démo)"}}' | head -c 200; echo
+          psql "$DB" -f tools/qr_livraison/comptes.sql
+          # Stock large pour les commandes de démonstration.
+          psql "$DB" -c "update public.products set stock_quantity = 500 where id = 'de300000-0000-4000-8001-000000000002'" || true
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+
+      - name: Versions web (avant = main, après = branche)
+        run: |
+          set -a; . ./supa.env; set +a
+          flutter pub get
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$API_URL" --dart-define=SUPABASE_ANON_KEY="$ANON_KEY"
+          mv build/web /tmp/web-apres
+          cd avant
+          flutter pub get
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$API_URL" --dart-define=SUPABASE_ANON_KEY="$ANON_KEY"
+          mv build/web /tmp/web-avant
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Captures
+        run: |
+          set -a; . ./supa.env; set +a
+          pip install playwright==1.48.0 pillow==11.0.0
+          python -m playwright install --with-deps chromium || python -m playwright install --with-deps chromium
+          mkdir -p captures
+          serve() {
+            : > /tmp/fn.env
+            [ "$1" = "test" ] && echo "MOBILE_MONEY_SIMULATION=on" > /tmp/fn.env
+            nohup supabase functions serve --env-file /tmp/fn.env > /tmp/functions-$1.log 2>&1 &
+            echo $! > /tmp/fn.pid
+            for i in $(seq 1 60); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/functions/v1/mobile-money-payment" \
+                -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" -H "Content-Type: application/json" \
+                -d '{"action":"options"}')
+              [ "$code" = "200" ] && break
+              sleep 3
+            done
+            curl -s -X POST "$API_URL/functions/v1/mobile-money-payment" -H "apikey: $ANON_KEY" \
+              -H "Authorization: Bearer $ANON_KEY" -H "Content-Type: application/json" -d '{"action":"options"}'; echo
+          }
+          stop() { kill $(cat /tmp/fn.pid) 2>/dev/null || true; sleep 3; docker ps -aq --filter name=edge_runtime | xargs -r docker rm -f; sleep 2; }
+          shoot() {
+            python -m http.server 8080 --directory /tmp/web-$1 >/dev/null 2>&1 &
+            SRV=$!; sleep 2
+            python tools/paiement_mobile/shot.py "$API_URL" "$ANON_KEY" captures $2 || true
+            kill $SRV || true; sleep 2
+          }
+          shoot avant avant
+          serve ferme;  shoot apres ferme; stop
+          serve test;   shoot apres test;  stop
+          cp /tmp/functions-*.log captures/ || true
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -c \
+            "select o.status commande, p.provider, p.status paiement, p.metadata->>'last_error' erreur, p.metadata->>'failed_attempts' essais
+               from public.orders o left join public.payments p on p.order_id = o.id order by o.created_at" | tee captures/etat-base.txt
+          sudo apt-get install -y fonts-dejavu-core >/dev/null 2>&1 || true
+          python tools/paiement_mobile/compare.py captures captures/comparatifs || true
+          ls -la captures captures/comparatifs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paiement-mobile
+          path: captures/
+
+      - name: Publier sur la branche apercu-paiement-mobile
+        if: always()
+        run: |
+          cd captures
+          git init -q -b apercu-paiement-mobile
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -qm "Paiement mobile ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apercu-paiement-mobile
+
+      - name: Arrêt de la base locale
+        if: always()
+        run: supabase stop || true

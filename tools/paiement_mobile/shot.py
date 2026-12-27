@@ -1,0 +1,201 @@
+"""Captures du paiement mobile, sur une base Supabase LOCALE de démonstration.
+
+Usage : python shot.py API_URL ANON_KEY OUT_DIR MODE
+MODE : avant (App de main), ferme (branche, aucun opérateur ouvert = comme en
+ligne aujourd'hui), test (branche, mode test simulé, aucun argent).
+Cliente fictive awa.demo@marketplace.test. Jamais la base en ligne.
+"""
+import asyncio, json, sys, time, uuid, urllib.request, urllib.error
+from playwright.async_api import async_playwright
+
+API, KEY, OUT, MODE = sys.argv[1:5]
+WEB = "http://localhost:8080"
+EMAIL, PASSWORD = "awa.demo@marketplace.test", "DemoOnly-2026!"
+PRODUCT = "de300000-0000-4000-8001-000000000002"
+
+
+def http(method, path, body=None, token=None):
+    req = urllib.request.Request(API + path, method=method,
+                                 data=None if body is None else json.dumps(body).encode())
+    req.add_header("apikey", KEY)
+    req.add_header("Content-Type", "application/json")
+    req.add_header("Authorization", "Bearer " + (token or KEY))
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read().decode() or "null")
+    except urllib.error.HTTPError as e:
+        msg = e.read().decode()[:400]
+        print(f"{method} {path} -> {e.code} {msg}")
+        try:
+            return json.loads(msg)
+        except Exception:  # noqa
+            return None
+
+
+def rpc(name, params, token):
+    return http("POST", f"/rest/v1/rpc/{name}", params, token)
+
+
+def pay(action, token, **kw):
+    r = http("POST", "/functions/v1/mobile-money-payment", {"action": action, **kw}, token)
+    print("paiement", action, kw, "->", json.dumps(r)[:300])
+    return r
+
+
+def new_cart(token):
+    rpc("add_to_cart", {"p_product_id": PRODUCT, "p_quantity": 1, "p_variant_id": None}, token)
+    carts = http("GET", "/rest/v1/carts?select=id&status=eq.ACTIVE", token=token) or []
+    return carts[0]["id"] if carts else None
+
+
+def new_order(token):
+    cart = new_cart(token)
+    addr = (http("GET", "/rest/v1/delivery_addresses?select=id,latitude,longitude&limit=1", token=token) or [None])[0]
+    if not cart or not addr:
+        return None
+    quote = rpc("calculate_delivery_fee", {"p_cart_id": cart, "p_delivery_address": addr}, token)
+    fee = quote.get("customer_fee", 0) if isinstance(quote, dict) else 0
+    rpc("set_cart_delivery_time", {"p_at": None}, token)
+    oid = rpc("checkout_cart", {"p_cart_id": cart, "p_delivery_address": {"id": addr["id"]},
+                                "p_delivery_fee": fee, "p_coupon_code": None,
+                                "p_idempotency_key": str(uuid.uuid4())}, token)
+    print("commande", oid)
+    return str(oid).strip('"') if oid else None
+
+
+async def shot(page, name):
+    await page.screenshot(path=f"{OUT}/{name}.png")
+    print("capture", name)
+
+
+async def open_as(page, tok, path, ms=9000, scroll=0):
+    await page.goto(WEB + "/")
+    await page.evaluate("t => localStorage.setItem('sb-127-auth-token', t)", json.dumps(tok))
+    await page.goto("about:blank")
+    await page.goto(WEB + "/#" + path)
+    await page.wait_for_timeout(ms)
+    if scroll:
+        await page.mouse.move(196, 500)
+        for _ in range(scroll):
+            await page.mouse.wheel(0, 300)
+            await page.wait_for_timeout(300)
+        await page.wait_for_timeout(2000)
+
+
+async def tap_text(page, text, exact=False, wait=2500):
+    try:
+        await page.evaluate("""() => { const p = document.querySelector('flt-semantics-placeholder');
+                                     if (p) p.click(); }""")
+        await page.wait_for_timeout(1500)
+    except Exception as e:  # noqa
+        print("semantique", e)
+    for loc in (page.get_by_role("button", name=text, exact=exact),
+                page.get_by_role("radio", name=text, exact=exact),
+                page.get_by_text(text, exact=exact)):
+        try:
+            if await loc.count():
+                await loc.first.click(timeout=5000)
+                await page.wait_for_timeout(wait)
+                return True
+        except Exception as e:  # noqa
+            print("clic", text, e)
+    print("introuvable :", text)
+    return False
+
+
+async def main():
+    tok = http("POST", "/auth/v1/token?grant_type=password", {"email": EMAIL, "password": PASSWORD})
+    if not tok or "access_token" not in tok:
+        print("connexion démo impossible", tok)
+        return
+    access = tok["access_token"]
+    prefix = {"avant": "avant", "ferme": "apres", "test": "test"}[MODE]
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        ctx = await b.new_context(viewport={"width": 393, "height": 852}, device_scale_factor=2.75,
+                                  is_mobile=True, has_touch=True, locale="fr-FR")
+        page = await ctx.new_page()
+
+        # 1. Choix du paiement au moment de commander.
+        cart = new_cart(access)
+        if cart:
+            for n, sc in (("a", 8), ("b", 11)):
+                await open_as(page, tok, f"/checkout/{cart}", ms=10000, scroll=sc)
+                await shot(page, f"{prefix}-1{n}-choix-paiement")
+            if MODE == "test":
+                await tap_text(page, "Orange Money")
+                await shot(page, "test-1c-orange-choisi")
+
+        # 2. Commande à payer (détail) et écran de paiement.
+        o1 = new_order(access)
+        if o1:
+            await open_as(page, tok, f"/orders/{o1}")
+            await shot(page, f"{prefix}-2-commande-a-payer")
+            if MODE != "avant":
+                await open_as(page, tok, f"/orders/{o1}/payer?op=ORANGE_MONEY&tel=70123456")
+                await shot(page, f"{prefix}-3-ecran-paiement-orange")
+                await open_as(page, tok, f"/orders/{o1}/payer?op=MOOV_MONEY&tel=70123456")
+                await shot(page, f"{prefix}-3b-ecran-paiement-moov")
+
+        if MODE != "test":
+            await b.close()
+            return
+
+        # 3. Orange Money : attente (numéro …03 = l'opérateur tarde à répondre).
+        o2 = new_order(access)
+        if o2:
+            pay("start", access, order_id=o2, operator="ORANGE_MONEY", phone="70123403", otp="123456")
+            await open_as(page, tok, f"/orders/{o2}/payer", ms=5000)
+            await shot(page, "test-4-orange-attente")
+
+        # 4. Orange Money : paiement reçu.
+        o3 = new_order(access)
+        if o3:
+            pay("start", access, order_id=o3, operator="ORANGE_MONEY", phone="70123456", otp="123456")
+            time.sleep(7)
+            await open_as(page, tok, f"/orders/{o3}/payer")
+            await shot(page, "test-5-paiement-recu")
+            await open_as(page, tok, f"/orders/{o3}")
+            await shot(page, "test-5b-commande-payee")
+
+        # 5. Mauvais code Orange : refus immédiat, rien n'est lancé.
+        o4 = new_order(access)
+        if o4:
+            pay("start", access, order_id=o4, operator="ORANGE_MONEY", phone="70123456", otp="000000")
+            # 6. Moov Money, solde insuffisant (…01) : la commande reste à payer.
+            pay("start", access, order_id=o4, operator="MOOV_MONEY", phone="70123401")
+            time.sleep(7)
+            pay("status", access, order_id=o4)
+            await open_as(page, tok, f"/orders/{o4}/payer")
+            await shot(page, "test-6-moov-solde-insuffisant")
+
+        # 7. Wave : attente puis « Arrêter ce paiement ».
+        o5 = new_order(access)
+        if o5:
+            pay("start", access, order_id=o5, operator="WAVE", phone="70123403")
+            await open_as(page, tok, f"/orders/{o5}/payer", ms=6000)
+            await shot(page, "test-7-wave-attente")
+            if await tap_text(page, "Arrêter ce paiement", wait=4000):
+                await shot(page, "test-8-paiement-arrete")
+
+        # 8. Saisie réelle à l'écran : code Orange tapé puis « Payer ».
+        o6 = new_order(access)
+        if o6:
+            await open_as(page, tok, f"/orders/{o6}/payer?op=ORANGE_MONEY&tel=70123456")
+            try:
+                await tap_text(page, "Code reçu par SMS", wait=800)
+                await page.keyboard.type("123456")
+                await page.wait_for_timeout(800)
+                await shot(page, "test-9a-code-tape")
+                if await tap_text(page, "Payer 1", wait=1500) or await tap_text(page, "Payer", wait=1500):
+                    await shot(page, "test-9b-apres-payer")
+                    await page.wait_for_timeout(9000)
+                    await shot(page, "test-9c-quelques-secondes-apres")
+            except Exception as e:  # noqa
+                print("saisie", e)
+
+        await b.close()
+    print(json.dumps(http("GET", "/rest/v1/orders?select=id,status&order=created_at", token=access)))
+
+
+asyncio.run(main())
