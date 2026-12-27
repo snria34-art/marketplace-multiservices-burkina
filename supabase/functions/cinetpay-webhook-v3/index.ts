@@ -95,13 +95,25 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const lookup = await supabase
+  let lookup = await supabase
     .from("payments")
     .select("id,amount,currency,provider,status")
     .eq("provider", "CINETPAY")
     .eq("provider_reference", transactionId)
     .limit(1)
     .maybeSingle();
+
+  // Tentative déjà refusée puis relancée : sa référence est gardée dans
+  // last_reference. Une confirmation tardive est ainsi encore comptée.
+  if (!lookup.error && !lookup.data) {
+    lookup = await supabase
+      .from("payments")
+      .select("id,amount,currency,provider,status")
+      .eq("provider", "CINETPAY")
+      .eq("metadata->>last_reference", transactionId)
+      .limit(1)
+      .maybeSingle();
+  }
 
   if (lookup.error || !lookup.data) {
     return json({ error: "payment_not_found" }, 404);
@@ -160,6 +172,25 @@ Deno.serve(async (req: Request) => {
   }
 
   const providerReference = transactionId;
+
+  // Paiement refusé (code faux, solde insuffisant, client qui refuse) : la
+  // commande reste à payer, le client peut réessayer ou changer de moyen.
+  // L'annulation automatique se fait seulement à la fin du délai de paiement.
+  if (internalStatus === "FAILED") {
+    const { data: reset, error: resetError } = await supabase.rpc(
+      "mobile_money_reset_attempt",
+      {
+        p_payment_id: payment.id,
+        p_reference: providerReference,
+        p_reason: "operator_refused",
+      },
+    );
+    if (resetError) return json({ error: "payment_event_processing_failed" }, 409);
+    if (reset === true) return json({ ok: true, status: "RETRYABLE" }, 200);
+    // Rien à remettre en attente (commande déjà annulée, autre tentative en
+    // cours…) : on garde l'ancien traitement, qui ne touche qu'à cette tentative.
+  }
+
   const { error } = await supabase.rpc("process_payment_event", {
     p_payment_id: payment.id,
     p_event_type: eventType,
