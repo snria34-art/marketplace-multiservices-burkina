@@ -55,7 +55,7 @@ class _MobileMoneyPaymentPageState extends ConsumerState<MobileMoneyPaymentPage>
   void initState() {
     super.initState();
     _operator = widget.initialOperator;
-    final phone = normalizeBurkinaPhone(widget.initialPhone);
+    final phone = mobileMoneyPhone(widget.initialPhone);
     if (phone != null) _phone.text = formatBurkinaPhone(phone);
     _load();
   }
@@ -136,7 +136,7 @@ class _MobileMoneyPaymentPageState extends ConsumerState<MobileMoneyPaymentPage>
     final gateway = _gateway;
     final op = _operator;
     if (gateway == null || op == null || _busy) return;
-    final phone = normalizeBurkinaPhone(_phone.text);
+    final phone = mobileMoneyPhone(_phone.text);
     if (phone == null) {
       setState(() => _formError = mobileMoneyErrorText('phone_invalid'));
       return;

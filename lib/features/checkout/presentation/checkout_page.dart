@@ -611,7 +611,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       }
 
       // Écran de paiement mobile : numéro, code Orange, attente, résultat.
-      final phone = normalizeBurkinaPhone(_selectedAddress?['phone']?.toString());
+      final phone = mobileMoneyPhone(_selectedAddress?['phone']?.toString());
       context.pushReplacement(Uri(
         path: '/orders/$orderId/payer',
         queryParameters: {

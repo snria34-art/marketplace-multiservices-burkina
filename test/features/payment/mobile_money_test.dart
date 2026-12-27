@@ -89,11 +89,11 @@ Future<void> _pump(WidgetTester tester, _FakeGateway gateway, {MobileMoneyOperat
 void main() {
   group('Règles du paiement mobile', () {
     test('numéros du Burkina', () {
-      expect(normalizeBurkinaPhone('70 12 34 56'), '70123456');
-      expect(normalizeBurkinaPhone('+226 07 12 34 56'), '07123456');
-      expect(normalizeBurkinaPhone('0022670123456'), '70123456');
-      expect(normalizeBurkinaPhone('25301234'), isNull);
-      expect(normalizeBurkinaPhone('701234'), isNull);
+      expect(mobileMoneyPhone('70 12 34 56'), '70123456');
+      expect(mobileMoneyPhone('+226 07 12 34 56'), '07123456');
+      expect(mobileMoneyPhone('0022670123456'), '70123456');
+      expect(mobileMoneyPhone('25301234'), isNull);
+      expect(mobileMoneyPhone('701234'), isNull);
       expect(formatBurkinaPhone('70123456'), '70 12 34 56');
     });
 
