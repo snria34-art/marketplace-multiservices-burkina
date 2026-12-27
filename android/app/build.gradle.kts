@@ -84,6 +84,17 @@ android {
 
             signingConfig = signingConfigs.getByName("release")
         }
+
+        // Versions de test (flutter build apk --profile) : sans cela, Gradle les
+        // signe avec la clé « debug » de la machine de construction, différente à
+        // chaque construction, et Android refuse la mise à jour par-dessus
+        // l'ancienne version (il faut désinstaller). On signe donc avec la clé
+        // de android/key.properties quand elle existe (clé de test en CI).
+        getByName("profile") {
+            if (keystorePropertiesFile.isFile) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 }
 
