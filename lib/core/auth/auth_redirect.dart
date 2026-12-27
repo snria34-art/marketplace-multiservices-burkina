@@ -8,11 +8,11 @@ String authCallbackRedirect() => kIsWeb
     ? webAppBase(Uri.base, document_base.documentBaseUri()).toString()
     : 'marketplaceburkina://auth/callback';
 
-/// Lien « mot de passe oublié ».
+/// Lien « mot de passe oublié ». Sur le web, l'App rouvre sa page d'accueil
+/// (une adresse /auth/recovery n'existe pas sur GitHub Pages) et l'événement
+/// « récupération du mot de passe » ouvre le formulaire.
 String authRecoveryRedirect() => kIsWeb
-    ? webAppBase(Uri.base, document_base.documentBaseUri())
-        .resolve('auth/recovery')
-        .toString()
+    ? webAppBase(Uri.base, document_base.documentBaseUri()).toString()
     : 'marketplaceburkina://auth/recovery';
 
 /// Adresse de base de l'App sur le web : l'origine de la page plus le
