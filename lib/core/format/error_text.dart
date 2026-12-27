@@ -193,6 +193,8 @@ const _codes = <String, String>{
   'cod_too_many_open': 'Vous avez déjà des commandes à payer à la livraison en cours.',
   'cod_single_shop_only': 'Paiement à la livraison : une seule boutique par commande.',
   'cod_disabled': 'Le paiement à la livraison est momentanément indisponible.',
+  'cod_identity_required':
+      'Pour payer à la livraison, faites d’abord vérifier votre pièce d’identité (CNIB ou passeport).',
   'cod_blocked_failed_deliveries':
       'Le paiement à la livraison n’est plus proposé après plusieurs livraisons refusées ou manquées.',
   'cart_not_active_or_not_owned': 'Ce panier a déjà été commandé ou a changé : retournez au panier.',

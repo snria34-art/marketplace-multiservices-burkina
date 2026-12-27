@@ -296,48 +296,19 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     );
   }
 
-  Future<void> _resumePayment(Map<String, dynamic>? payment) async {
-    final selected = await _pickProvider(payment);
-    if (!mounted || selected == null) return;
-
-    try {
-      final repo = ref.read(checkoutRepositoryProvider);
-      if (repo == null) throw StateError('Service de paiement indisponible.');
-      final session = await repo.createPaymentSession(
-        orderId: widget.orderId,
-        provider: selected,
-      );
-      if (!mounted) return;
-
-      final url = session['checkout_url']?.toString().trim();
-      if (url == null || url.isEmpty) {
-        throw StateError('Lien de paiement indisponible.');
-      }
-      final paymentUri = Uri.tryParse(url);
-      if (paymentUri == null ||
-          paymentUri.scheme.toLowerCase() != 'https' ||
-          paymentUri.host.isEmpty ||
-          paymentUri.userInfo.isNotEmpty) {
-        throw StateError(
-          'Adresse de paiement invalide : une URL HTTPS sécurisée est requise.',
-        );
-      }
-      final opened = await launchUrl(
-        paymentUri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened) throw StateError('Impossible d’ouvrir le guichet.');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Guichet de paiement ouvert.')),
-      );
-      setState(() => _future = _load());
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(paymentErrorText(error, action: 'Paiement'))),
-      );
-    }
+  /// Écran de paiement mobile (opérateur, numéro, code, attente), qui reprend
+  /// une tentative en cours s'il y en a une.
+  Future<void> _resumePayment(Map<String, dynamic>? payment, Object? address) async {
+    final phone = address is Map ? address['phone']?.toString() : null;
+    final op = payment?['provider']?.toString();
+    await context.push(Uri(
+      path: '/orders/${widget.orderId}/payer',
+      queryParameters: {
+        if (op != null && op.isNotEmpty) 'op': op,
+        if (phone != null && phone.isNotEmpty) 'tel': phone,
+      },
+    ).toString());
+    if (mounted) setState(() => _future = _load());
   }
 
   /// Copie un message avec le lien de paiement de la commande, puis ouvre
@@ -1070,9 +1041,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 ],
                 const SizedBox(height: 8),
                 FilledButton.icon(
-                  onPressed: () => _resumePayment(data.payment),
+                  onPressed: () => _resumePayment(data.payment, order['delivery_address']),
                   icon: const Icon(Icons.payment_outlined),
-                  label: const Text('Reprendre le paiement'),
+                  label: const Text('Payer maintenant'),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
