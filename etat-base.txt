@@ -1,0 +1,13 @@
+    commande     |     provider     |  paiement  |        erreur         | essais 
+-----------------+------------------+------------+-----------------------+--------
+ CANCELLED       |                  |            |                       | 
+ CANCELLED       |                  |            |                       | 
+ PAID            | CASH_ON_DELIVERY | PROCESSING |                       | 
+ CANCELLED       |                  |            |                       | 
+ CANCELLED       | ORANGE_MONEY     | PROCESSING |                       | 
+ PAID            | ORANGE_MONEY     | SUCCEEDED  |                       | 
+ CANCELLED       | MOOV_MONEY       | PENDING    | insufficient_funds    | 1
+ CANCELLED       | WAVE             | PENDING    | cancelled_by_customer | 1
+ PENDING_PAYMENT |                  |            |                       | 
+(9 rows)
+

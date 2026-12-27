@@ -1,0 +1,48 @@
+Setting up Edge Functions runtime...
+2026-12-27T15:17:48.724349197Z Serving functions on http://127.0.0.1:54321/functions/v1/<function-name>
+2026-12-27T15:17:48.724397918Z  - http://127.0.0.1:54321/functions/v1/admin-health-check
+2026-12-27T15:17:48.724402496Z  - http://127.0.0.1:54321/functions/v1/ai-assistant
+2026-12-27T15:17:48.724405682Z  - http://127.0.0.1:54321/functions/v1/analyze-product
+2026-12-27T15:17:48.724408628Z  - http://127.0.0.1:54321/functions/v1/check-payment-provider-config
+2026-12-27T15:17:48.724411944Z  - http://127.0.0.1:54321/functions/v1/cinetpay-webhook
+2026-12-27T15:17:48.724414920Z ... and 22 more functions
+2026-12-27T15:17:48.724417935Z Using supabase-edge-runtime-1.77.8 (compatible with Deno v2.1.4)
+2026-12-27T15:17:50.633062050Z Legacy token type detected, attempting HS256 verification.
+2026-12-27T15:17:50.635541488Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:17:50.863361280Z Legacy token type detected, attempting HS256 verification.
+2026-12-27T15:17:50.863812857Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:18:20.642119194Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:18:30.774135528Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:18:44.844905770Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:19:00.503651129Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:19:22.992807250Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:19:47.928368687Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:19:47.928814786Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:19:57.168334592Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:19:57.168865909Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:05.505978745Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:06.437861249Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:06.440967855Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:09.819098528Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:11.515151616Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:12.835124654Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:19.447113532Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:19.447820795Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:37.013005741Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:37.030972112Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:44.059810133Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:44.971805764Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:44.971822605Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:53.352046474Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:54.304619514Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:54.305067093Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:20:57.701096054Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:21:00.691118864Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:21:03.011686546Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:21:09.363366505Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:21:09.363745405Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:21:10.825092213Z wall clock duration warning: isolate: 3b04bec7-2e01-4946-b4ba-d3f1f3407580
+2026-12-27T15:21:10.833572243Z early termination has been triggered: isolate: 3b04bec7-2e01-4946-b4ba-d3f1f3407580
+Stopped serving supabase/functions
+A new version of Supabase CLI is available: v3.8.0 (currently installed v2.122.1)
+We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli

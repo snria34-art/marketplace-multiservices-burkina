@@ -1,0 +1,55 @@
+Setting up Edge Functions runtime...
+Error response from daemon: error from registry: Data limit exceeded
+Retrying after 4s: public.ecr.aws/supabase/edge-runtime:v1.77.8
+Error response from daemon: error from registry: Data limit exceeded
+Retrying after 8s: public.ecr.aws/supabase/edge-runtime:v1.77.8
+Error response from daemon: error from registry: Data limit exceeded
+v1.77.8: Pulling from supabase/edge-runtime
+023804b316e5: Pulling fs layer
+22e01904dccc: Pulling fs layer
+11422d7ca1a4: Pulling fs layer
+206a9af29bad: Pulling fs layer
+a8851c9149d0: Pulling fs layer
+a9106698e2b5: Pulling fs layer
+44136fa355b3: Already exists
+fb7603e47116: Download complete
+22e01904dccc: Download complete
+023804b316e5: Download complete
+11422d7ca1a4: Download complete
+206a9af29bad: Download complete
+a8851c9149d0: Download complete
+11422d7ca1a4: Pull complete
+22e01904dccc: Pull complete
+206a9af29bad: Pull complete
+a8851c9149d0: Pull complete
+a9106698e2b5: Download complete
+a9106698e2b5: Pull complete
+023804b316e5: Pull complete
+Digest: sha256:178c041398a33ded8219344382d0672a90051d1babbf0af03425cafe20039a75
+Status: Downloaded newer image for ghcr.io/supabase/edge-runtime:v1.77.8
+ghcr.io/supabase/edge-runtime:v1.77.8
+2026-12-27T15:14:56.284459786Z Serving functions on http://127.0.0.1:54321/functions/v1/<function-name>
+2026-12-27T15:14:56.284511333Z  - http://127.0.0.1:54321/functions/v1/admin-health-check
+2026-12-27T15:14:56.284516332Z  - http://127.0.0.1:54321/functions/v1/ai-assistant
+2026-12-27T15:14:56.284519768Z  - http://127.0.0.1:54321/functions/v1/analyze-product
+2026-12-27T15:14:56.284522714Z  - http://127.0.0.1:54321/functions/v1/check-payment-provider-config
+2026-12-27T15:14:56.284525950Z  - http://127.0.0.1:54321/functions/v1/cinetpay-webhook
+2026-12-27T15:14:56.284529276Z ... and 22 more functions
+2026-12-27T15:14:56.284532562Z Using supabase-edge-runtime-1.77.8 (compatible with Deno v2.1.4)
+2026-12-27T15:14:59.180087359Z Legacy token type detected, attempting HS256 verification.
+2026-12-27T15:14:59.182756164Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:15:00.236513880Z Legacy token type detected, attempting HS256 verification.
+2026-12-27T15:15:00.237233377Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:15:29.922603086Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:15:40.002091030Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:15:54.268136778Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:16:09.973649218Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:16:37.893504655Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:16:37.894891340Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:16:47.133849931Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:16:47.134741629Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:16:56.324084828Z serving the request with supabase/functions/mobile-money-payment
+2026-12-27T15:17:16.346599418Z serving the request with supabase/functions/mobile-money-payment
+Stopped serving supabase/functions
+A new version of Supabase CLI is available: v3.8.0 (currently installed v2.122.1)
+We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli
