@@ -95,6 +95,10 @@ class _HomePageState extends ConsumerState<HomePage> {
   List<Map<String, dynamic>> _products = [];
   List<Map<String, dynamic>> _ads = const [];
   _HomeTab _tab = const _HomeTab.recommended();
+
+  /// Rayon choisi dans « Tous les rayons » : placé en tête de la barre
+  /// d'onglets pour que le client voie dans quel rayon il se trouve.
+  _HomeTab? _pinnedType;
   String? _selectedCategoryId;
   String _search = '';
   PriceFilter _filter = const PriceFilter();
@@ -174,12 +178,15 @@ class _HomePageState extends ConsumerState<HomePage> {
     final bySlug = {
       for (final type in _metadata.types) type['slug']?.toString(): type,
     };
+    final pinned = _pinnedType;
     return [
       const _HomeTab.recommended(),
       if (_flags.isOn('expiry_tab')) const _HomeTab.expiry(),
       if (_flags.isOn('restaurants')) const _HomeTab.restaurants(),
+      ?pinned,
       for (final slug in homeStripSlugs)
-        if (bySlug[slug] != null) _typeTab(bySlug[slug]!),
+        if (bySlug[slug] != null && bySlug[slug]!['id']?.toString() != pinned?.id)
+          _typeTab(bySlug[slug]!),
     ];
   }
 
@@ -342,7 +349,11 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
       ),
     );
-    if (index != null && mounted) _selectTab(_allTypeTabs[index]);
+    if (index != null && mounted) {
+      final tab = _allTypeTabs[index];
+      setState(() => _pinnedType = tab);
+      _selectTab(tab);
+    }
   }
 
   @override
@@ -1036,7 +1047,9 @@ class _TypeGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final visible = types.take(15).toList();
+    // Toutes les familles : la barre d'onglets n'en montre qu'une partie,
+    // et ce panneau est le seul chemin vers les autres.
+    final visible = types;
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),

@@ -13,6 +13,27 @@ const transportAgentKinds = <String, String>{
   'MECHANIC': 'Mécanicien',
 };
 
+/// Module client qui montre chaque type d'agent (table marketplace_modules).
+const transportKindModules = <String, String>{
+  'TAXI': 'rides',
+  'BUS': 'transport',
+  'FREIGHT': 'freight',
+  'PARCEL': 'parcels',
+  'RENTAL': 'rentals',
+  'MECHANIC': 'mechanics',
+};
+
+/// Types proposés à l'inscription : seulement ceux dont le module est ouvert
+/// aux clients, sinon l'agent s'inscrit pour un service que personne ne voit.
+/// Liste des modules inconnue (null) : tous les types.
+Map<String, String> signupTransportKinds(Set<String>? enabledModules) {
+  if (enabledModules == null) return transportAgentKinds;
+  return {
+    for (final e in transportAgentKinds.entries)
+      if (enabledModules.contains(transportKindModules[e.key])) e.key: e.value,
+  };
+}
+
 String transportKindLabel(String? kind) =>
     kind == 'MARKET' ? 'Agent d’achat au marché' : transportAgentKinds[kind] ?? 'Transport';
 
