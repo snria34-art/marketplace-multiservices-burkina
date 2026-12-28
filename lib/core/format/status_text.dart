@@ -215,3 +215,14 @@ String evidenceTypeLabel(Object? type) {
       return 'Fichier';
   }
 }
+
+/// Accord d'un nombre avec ses mots marqués « (s) » :
+/// `countText(1, 'commande(s) livrée(s)')` → « 1 commande livrée »,
+/// `countText(3, 'commande(s) livrée(s)')` → « 3 commandes livrées ».
+/// En français, 0 et 1 restent au singulier.
+String countText(Object? value, String phrase) {
+  final n = value is num ? value : num.tryParse('${value ?? ''}') ?? 0;
+  final words = phrase.replaceAll('(s)', n.abs() < 2 ? '' : 's');
+  final shown = n == n.roundToDouble() ? n.toInt().toString() : n.toString();
+  return '$shown $words';
+}

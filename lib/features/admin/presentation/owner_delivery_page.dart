@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'admin_app_status_page.dart' show appStatusErrorLabel;
 import 'delivery_fee_mode.dart';
@@ -12,10 +13,10 @@ String deliveryRuleSummary(Map<String, dynamic> r) {
   final min = n('min_distance_km');
   final max = r['max_distance_km'] as num?;
   final range = max == null ? 'à partir de $min km' : 'de $min à $max km';
-  final parts = <String>['${n('base_fee').round()} FCFA de base'];
-  if (n('per_km_fee') > 0) parts.add('+ ${n('per_km_fee').round()} FCFA/km');
+  final parts = <String>['${fcfaText(n('base_fee'))} de base'];
+  if (n('per_km_fee') > 0) parts.add('+ ${fcfaText(n('per_km_fee'))}/km');
   if (n('per_stop_fee') > 0) {
-    parts.add('+ ${n('per_stop_fee').round()} FCFA par boutique en plus');
+    parts.add('+ ${fcfaText(n('per_stop_fee'))} par boutique en plus');
   }
   return '$range : ${parts.join(' ')}';
 }

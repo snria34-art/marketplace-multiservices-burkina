@@ -390,6 +390,10 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
           // Tirer pour actualiser marche même quand la page est courte.
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            if ((widget.shop['cover_url']?.toString() ?? '').trim().isNotEmpty)
+              SliverToBoxAdapter(
+                child: ShopCoverBanner(raw: widget.shop['cover_url'].toString()),
+              ),
             SliverToBoxAdapter(child: _header(context)),
             SliverToBoxAdapter(child: _searchBar(copy)),
             if (widget.vacation != null)

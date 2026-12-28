@@ -11,6 +11,7 @@ import '../../transport_agents/transport_agent_labels.dart' show transportMapLin
 import '../data/market_agent_repository.dart';
 import '../market_agent_labels.dart';
 import 'market_dialogs.dart';
+import '../../../core/format/status_text.dart';
 
 /// Espace de l'agent d'achat : ses jours de marché, les listes reçues,
 /// l'acceptation ou le refus, l'achat et l'appel au livreur.
@@ -292,7 +293,7 @@ class _MarketAgentPageState extends ConsumerState<MarketAgentPage> {
                       leading: const Icon(Icons.payments_outlined, color: AppColors.green),
                       title: Text('Gains : ${fcfaText(earnings['total'])}'),
                       subtitle: Text(
-                        waiting == 0 ? 'Aucune liste en attente' : '$waiting liste(s) en attente de réponse',
+                        waiting == 0 ? 'Aucune liste en attente' : '${countText(waiting, 'liste(s)')} en attente de réponse',
                       ),
                     ),
                   ],

@@ -334,7 +334,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ),
     // Bouton retour du téléphone : retour à l'accueil au lieu de fermer l'App.
     routes: withRootBackHandling([
-      GoRoute(path: '/', builder: (_, _) => const HomePage()),
+      GoRoute(
+        path: '/',
+        builder: (_, state) =>
+            HomePage(initialSearch: state.uri.queryParameters['q'] ?? ''),
+      ),
       GoRoute(path: '/auth', builder: (_, _) => const SignInPage()),
       GoRoute(
         path: '/auth/forgot-password',
@@ -400,15 +404,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/discussions', builder: (_, _) => const ShopConversationsPage()),
       GoRoute(
         path: '/legal/cgu',
-        builder: (_, _) => const LegalTextPage(title: 'Conditions générales', text: kTermsText),
+        builder: (_, _) => LegalTextPage(title: 'Conditions générales', text: kTermsText),
       ),
       GoRoute(
         path: '/legal/confidentialite',
-        builder: (_, _) => const LegalTextPage(title: 'Confidentialité', text: kPrivacyText),
+        builder: (_, _) => LegalTextPage(title: 'Confidentialité', text: kPrivacyText),
       ),
       GoRoute(
         path: '/legal/reglement',
-        builder: (_, _) => const LegalTextPage(title: 'Règlement de la marketplace', text: kRulesText),
+        builder: (_, _) => LegalTextPage(title: 'Règlement de la marketplace', text: kRulesText),
       ),
       GoRoute(path: '/confidentialite', builder: (_, _) => const PrivacySettingsPage()),
       GoRoute(path: '/admin/suppressions', builder: (_, _) => const AdminAccountDeletionsPage()),
@@ -617,11 +621,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/recherche',
-        builder: (_, state) => SearchPage(
-          initial: state.extra is String
-              ? state.extra as String
-              : (state.uri.queryParameters['q'] ?? ''),
-        ),
+        // Un lien « /recherche?q=riz » ouvert directement montre les résultats
+        // (sans redirection, pour garder le bouton retour vers l'accueil).
+        builder: (_, state) {
+          final q = (state.uri.queryParameters['q'] ?? '').trim();
+          if (state.extra is! String && q.isNotEmpty) {
+            return HomePage(initialSearch: q);
+          }
+          return SearchPage(
+            initial: state.extra is String ? state.extra as String : q,
+          );
+        },
       ),
       GoRoute(
         path: '/top-ventes',

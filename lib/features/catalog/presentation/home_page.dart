@@ -77,7 +77,10 @@ class _HomeTab {
 }
 
 class HomePage extends ConsumerStatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.initialSearch = ''});
+
+  /// Recherche reçue par le lien « /?q=… » (par exemple « /recherche?q=riz »).
+  final String initialSearch;
 
   @override
   ConsumerState<HomePage> createState() => _HomePageState();
@@ -106,8 +109,16 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void initState() {
     super.initState();
+    _search = widget.initialSearch.trim();
     _metadataFuture = _loadMetadata();
     _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.initialSearch.trim();
+    if (next != oldWidget.initialSearch.trim() && next != _search) _applySearch(next);
   }
 
   @override

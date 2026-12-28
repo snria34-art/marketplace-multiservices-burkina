@@ -18,6 +18,7 @@ import '../../payment/mobile_money.dart';
 import '../../cart/domain/cart_line.dart' show CartShopGroup, cartShopGroups;
 import '../../catalog/presentation/widgets/product_grid.dart' show ProductThumb, firstProductImagePath;
 import '../../payment/presentation/mobile_money_payment_page.dart' show OperatorBadge;
+import '../../../core/format/status_text.dart';
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
@@ -955,7 +956,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
     if (text.contains('cod_too_many_open')) {
       final open = _cod['max_open_orders'] ?? 2;
-      return 'Vous avez déjà $open commande(s) à payer à la livraison en cours. '
+      return 'Vous avez déjà ${countText(open, 'commande(s)')} à payer à la livraison en cours. '
           'Attendez qu’elles soient livrées avant d’en passer une autre de cette façon.';
     }
     if (text.contains('cod_single_shop_only')) {
@@ -1176,7 +1177,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         ? (fee == null
                             ? 'Sélectionnez une adresse'
                             : 'Livraison depuis la boutique')
-                        : 'Distance : $distance km • ${stops ?? '1'} point(s)',
+                        : 'Distance : $distance km • ${countText(stops ?? '1', 'point(s)')}',
                   ),
                   trailing: _quoteLoading
                       ? const SizedBox(

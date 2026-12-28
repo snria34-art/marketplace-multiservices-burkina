@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../format/error_text.dart';
 import '../format/fcfa_text.dart';
 import '../format/input_parse.dart';
+import '../format/status_text.dart';
 
 /// Nouvelles valeurs d'un coupon. Le code et le type ne changent pas.
 class CouponEditValues {
@@ -187,7 +188,7 @@ class _CouponEditDialogState extends State<_CouponEditDialog> {
     } else if (maxText.isNotEmpty && max == null) {
       problem = 'Nombre maximal d’utilisations invalide.';
     } else if (max != null && max < _used) {
-      problem = 'Déjà $_used utilisation(s) : le maximum ne peut pas être inférieur.';
+      problem = 'Déjà ${countText(_used, 'utilisation(s)')} : le maximum ne peut pas être inférieur.';
     } else if (!_endsAt.isAfter(_startsAt)) {
       problem = 'La date de fin doit être après la date de début.';
     }

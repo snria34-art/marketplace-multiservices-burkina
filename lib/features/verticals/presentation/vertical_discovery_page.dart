@@ -1469,7 +1469,7 @@ class _VerticalDiscoveryPageState
                       contentPadding: EdgeInsets.zero,
                       title: Text(order['product_name']?.toString() ?? 'Produit de santé'),
                       subtitle: Text(
-                        '${order['quantity']?.toString() ?? '-'} unité(s) • ${fcfaOrDash(order['total_amount'])}\nStatut : ${_healthOrderStatus(status)}${requiresPrescription
+                        '${countText(order['quantity']?.toString() ?? '-', 'unité(s)')} • ${fcfaOrDash(order['total_amount'])}\nStatut : ${_healthOrderStatus(status)}${requiresPrescription
                             ? '\nOrdonnance obligatoire'
                             : '\nSans ordonnance'}',
                       ),

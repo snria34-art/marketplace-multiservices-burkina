@@ -11,6 +11,7 @@ import '../../transport_agents/transport_agent_labels.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/date_text.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/format/status_text.dart';
 
 final transportRepositoryProvider = Provider<TransportRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -279,7 +280,7 @@ class _TransportPageState extends ConsumerState<TransportPage> {
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.event_seat_outlined),
-                        title: Text('${b['quantity']} place(s) • ${fcfaText(b['total_amount'])}'),
+                        title: Text('${countText(b['quantity'], 'place(s)')} • ${fcfaText(b['total_amount'])}'),
                         subtitle: Text(_bookingDetails(b)),
                         trailing: b['status'] == 'RESERVED'
                             ? TextButton(

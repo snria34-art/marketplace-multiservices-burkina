@@ -49,4 +49,13 @@ void main() {
     expect(soldLabel(1), '1 vendu');
     expect(soldLabel(12), '12 vendus');
   });
+
+  test('countText accorde le nombre avec les mots marqués (s)', () {
+    expect(countText(0, 'commande(s) livrée(s)'), '0 commande livrée');
+    expect(countText(1, 'commande(s) livrée(s)'), '1 commande livrée');
+    expect(countText(3, 'commande(s) livrée(s)'), '3 commandes livrées');
+    expect(countText('12', 'vendu(s)'), '12 vendus');
+    expect(countText(null, 'vente(s)'), '0 vente');
+    expect(countText(2, 'devis reçu(s)'), '2 devis reçus');
+  });
 }

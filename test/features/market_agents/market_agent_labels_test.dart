@@ -20,6 +20,7 @@ void main() {
   test('jours de marché et dates', () {
     expect(marketDaysText([6, 1, 4, 9]), 'Lundi, jeudi, samedi');
     expect(marketDaysText(const []), 'Aucun jour choisi');
+    expect(marketDaysText([1, 2, 3, 4, 5, 6, 7]), 'Tous les jours');
     expect(marketDateText('2026-12-26'), 'Samedi 26/12');
     expect(marketDateParam(DateTime(2027, 1, 5)), '2027-01-05');
     final days = marketNextDays(DateTime(2026, 12, 23, 22, 30));

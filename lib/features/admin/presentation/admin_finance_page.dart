@@ -6,6 +6,7 @@ import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
 
 /// Finances plateforme : soldes du grand livre, rapprochement, taux de commission.
 class AdminFinancePage extends ConsumerStatefulWidget {
@@ -136,7 +137,7 @@ class _AdminFinancePageState extends ConsumerState<AdminFinancePage> {
                       Text(
                         _lastRun!['ok'] == true
                             ? 'Comptes équilibrés : aucun écart.'
-                            : '${issues.length} point(s) à vérifier',
+                            : '${countText(issues.length, 'point(s)')} à vérifier',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       for (final i in issues.whereType<Map>())
@@ -167,7 +168,6 @@ class _AdminFinancePageState extends ConsumerState<AdminFinancePage> {
                       ListTile(
                         dense: true,
                         title: Text(r['account_name']?.toString() ?? ''),
-                        subtitle: Text(r['account_code']?.toString() ?? ''),
                         trailing: Text(
                           fcfaText(r['balance']),
                           style: const TextStyle(fontWeight: FontWeight.w700),

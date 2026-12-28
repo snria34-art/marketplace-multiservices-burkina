@@ -93,7 +93,7 @@ class _AdminDisputesPageState extends ConsumerState<AdminDisputesPage> {
                           leading: const Icon(Icons.gavel_outlined),
                           title: Text('${d['order_ref']} · ${d['customer'] ?? ''}'),
                           subtitle: Text('${d['reason']}\n${d['shops'] ?? ''} · ${_f(d['total'])} · '
-                              '${d['messages']} message(s), ${d['evidence']} preuve(s)'),
+                              '${countText(d['messages'], 'message(s)')}, ${countText(d['evidence'], 'preuve(s)')}'),
                           isThreeLine: true,
                           trailing: Text(disputeStatusLabels[d['status']] ?? '${d['status']}'),
                           onTap: () async {

@@ -1,15 +1,50 @@
 /// Textes juridiques affichés dans l'App.
-/// Les éléments entre crochets [ ] doivent être complétés par l'exploitant
-/// (raison sociale, RCCM, IFU, adresse, contact) et le texte relu par un juriste.
+/// Les informations de l'exploitant se remplissent en un seul endroit :
+/// [LegalInfo] ci-dessous. Tant qu'un champ est vide, le texte garde
+/// le repère entre crochets. Le texte doit être relu par un juriste.
+library;
+
+/// Informations de l'exploitant et délais, à compléter dès validation.
+abstract final class LegalInfo {
+  static const raisonSociale = '';
+  static const formeJuridique = '';
+  static const capitalFcfa = '';
+  static const rccm = '';
+  static const ifu = '';
+  static const adresseSiege = '';
+  static const emailContact = '';
+  static const telephone = '';
+  static const dpoNom = '';
+  static const dpoEmail = '';
+  static const conservationGps = '';
+  static const conservationMessages = '';
+  static const delaiRemiseEspeces = '';
+  static const delaiRemboursement = '';
+  static const delaiDecisionLitige = '';
+}
+
+/// Valeur renseignée, ou le repère « [à compléter] » tant qu'elle est vide.
+String legalField(String value, String placeholder) =>
+    value.trim().isEmpty ? '[$placeholder]' : value.trim();
+
+/// Vrai tant qu'au moins une information de l'exploitant manque.
+bool get legalInfoIncomplete => [
+      LegalInfo.raisonSociale, LegalInfo.formeJuridique, LegalInfo.capitalFcfa,
+      LegalInfo.rccm, LegalInfo.ifu, LegalInfo.adresseSiege,
+      LegalInfo.emailContact, LegalInfo.telephone, LegalInfo.dpoNom,
+      LegalInfo.dpoEmail, LegalInfo.conservationGps, LegalInfo.conservationMessages,
+      LegalInfo.delaiRemiseEspeces, LegalInfo.delaiRemboursement, LegalInfo.delaiDecisionLitige,
+    ].any((v) => v.trim().isEmpty);
+
 const kTermsVersion = '2026-12-18';
 
-const kCompanyPlaceholders = '''
-Exploitant : [Raison sociale], [forme juridique] au capital de [montant] FCFA
-RCCM : [numéro] — IFU : [numéro]
-Siège : [adresse complète], Burkina Faso
-Contact : [e-mail] — [téléphone]''';
+final kCompanyPlaceholders = '''
+Exploitant : ${legalField(LegalInfo.raisonSociale, 'Raison sociale')}, ${legalField(LegalInfo.formeJuridique, 'forme juridique')} au capital de ${legalField(LegalInfo.capitalFcfa, 'montant')} FCFA
+RCCM : ${legalField(LegalInfo.rccm, 'numéro')} — IFU : ${legalField(LegalInfo.ifu, 'numéro')}
+Siège : ${legalField(LegalInfo.adresseSiege, 'adresse complète')}, Burkina Faso
+Contact : ${legalField(LegalInfo.emailContact, 'e-mail')} — ${legalField(LegalInfo.telephone, 'téléphone')}''';
 
-const kTermsText = '''
+final kTermsText = '''
 CONDITIONS GÉNÉRALES D’UTILISATION ET DE VENTE
 Version du 18 décembre 2026
 
@@ -58,12 +93,12 @@ Les présentes conditions peuvent évoluer ; la nouvelle version est présentée
 Les présentes conditions sont soumises au droit burkinabè. À défaut d’accord amiable, les tribunaux compétents de Ouagadougou sont saisis.
 ''';
 
-const kPrivacyText = '''
+final kPrivacyText = '''
 POLITIQUE DE CONFIDENTIALITÉ
 Version du 3 décembre 2026
 
 $kCompanyPlaceholders
-Délégué à la protection des données : [nom] — [e-mail]
+Délégué à la protection des données : ${legalField(LegalInfo.dpoNom, 'nom')} — ${legalField(LegalInfo.dpoEmail, 'e-mail')}
 
 Cette politique décrit comment la Plateforme traite vos données personnelles, conformément à la loi n° 037-2026/ALP portant protection des personnes à l’égard du traitement des données à caractère personnel. L’autorité de contrôle est l’Autorité de régulation de la communication et du traitement des données à caractère personnel (ARCOD).
 
@@ -86,10 +121,10 @@ La Boutique concernée (votre nom et ce qui est nécessaire pour préparer la co
 Certains prestataires hébergent les données hors du Burkina Faso. Ces transferts sont encadrés par des garanties contractuelles et effectués dans le respect de la loi et des formalités auprès de l’ARCOD.
 
 5. Durées de conservation
-Compte : tant qu’il est actif. Commandes et pièces comptables : 10 ans (anonymisées après suppression du compte). Positions GPS des livreurs : [durée, par exemple 90 jours]. Messages : [durée]. Journaux de sécurité : 12 mois.
+Compte : tant qu’il est actif. Commandes et pièces comptables : 10 ans (anonymisées après suppression du compte). Positions GPS des livreurs : ${legalField(LegalInfo.conservationGps, 'durée, par exemple 90 jours')}. Messages : ${legalField(LegalInfo.conservationMessages, 'durée')}. Journaux de sécurité : 12 mois.
 
 6. Vos droits
-Accès, rectification, opposition, effacement et limitation. Vous pouvez demander la suppression de votre compte depuis l’App (Moi → Paramètres → Supprimer mon compte) ou par e-mail à [e-mail]. Vous pouvez saisir l’ARCOD si vous estimez que vos droits ne sont pas respectés.
+Accès, rectification, opposition, effacement et limitation. Vous pouvez demander la suppression de votre compte depuis l’App (Moi → Paramètres → Supprimer mon compte) ou par e-mail à ${legalField(LegalInfo.dpoEmail.isEmpty ? LegalInfo.emailContact : LegalInfo.dpoEmail, 'e-mail')}. Vous pouvez saisir l’ARCOD si vous estimez que vos droits ne sont pas respectés.
 
 7. Sécurité
 Chiffrement des échanges, contrôle d’accès par rôle, code personnel pour les actions sensibles, journalisation et notification des violations de données à l’ARCOD et aux personnes concernées dans les conditions prévues par la loi.
@@ -103,7 +138,7 @@ Toute modification importante est signalée dans l’App.
 
 const kRulesVersion = '2026-12-18';
 
-const kRulesText = '''
+final kRulesText = '''
 RÈGLEMENT DE LA MARKETPLACE
 Version du 18 décembre 2026
 
@@ -117,7 +152,7 @@ Ce règlement complète les Conditions générales. Il fixe les règles que doiv
 • Toute commande, tout paiement et tout échange liés à une offre vue sur la Plateforme passent par l’App. Proposer ou accepter de conclure la vente en dehors de l’App pour éviter la commission ou la protection de la Plateforme est interdit : vous perdez alors l’aide en cas de litige.
 • Ne jamais communiquer son mot de passe, son code personnel ou un code reçu par SMS ou par e-mail. Le personnel de la Plateforme ne vous les demandera jamais.
 • Les faux comptes, faux avis, fausses commandes et fausses réclamations sont interdits.
-• Signalez tout abus depuis l’App (Aide) ou à l’adresse [e-mail de contact].
+• Signalez tout abus depuis l’App (Aide) ou à l’adresse ${legalField(LegalInfo.emailContact, 'e-mail de contact')}.
 
 2. Clients
 • Passez commande uniquement si vous comptez la recevoir et la payer.
@@ -147,7 +182,7 @@ Ce règlement complète les Conditions générales. Il fixe les règles que doiv
 • Il prend uniquement les missions qu’il peut terminer, reste joignable pendant la mission et partage sa position seulement pendant la mission en cours.
 • Il photographie le colis au retrait, ne l’ouvre jamais et ne le confie à personne d’autre que le destinataire ou le point relais prévu.
 • La livraison n’est confirmée qu’avec le code donné par le client. Il est interdit de le demander avant la remise du colis.
-• L’argent encaissé à la livraison appartient à la Plateforme et aux Boutiques. Il est remis selon les instructions de la Plateforme dans un délai de [délai, par exemple 24 heures].
+• L’argent encaissé à la livraison appartient à la Plateforme et aux Boutiques. Il est remis selon les instructions de la Plateforme dans un délai de ${legalField(LegalInfo.delaiRemiseEspeces, 'délai, par exemple 24 heures')}.
 • Il est interdit de réclamer au client un montant supérieur à celui affiché dans l’App.
 
 6. Produits et services interdits
@@ -171,13 +206,13 @@ La Plateforme tient une liste de mots interdits et retire sans délai toute anno
 • L’article est rendu complet, dans son emballage d’origine et en bon état.
 • Ne sont pas repris, sauf défaut ou erreur : denrées périssables et plats préparés, produits d’hygiène et cosmétiques ouverts, sous-vêtements, articles faits sur mesure, contenus numériques déjà téléchargés, cartes de recharge.
 • Article défectueux, non conforme, abîmé ou erroné : les frais de retour sont à la charge de la Boutique. Dans les autres cas, ils sont à la charge de l’acheteur.
-• Lorsqu’un remboursement est accordé après examen, il est fait dans les [délai, par exemple 7 jours] suivant la réception et la vérification de l’article retourné, par le même moyen que le paiement ou en avoir dans l’App si l’acheteur l’accepte.
+• Lorsqu’un remboursement est accordé après examen, il est fait dans les ${legalField(LegalInfo.delaiRemboursement, 'délai, par exemple 7 jours')} suivant la réception et la vérification de l’article retourné, par le même moyen que le paiement ou en avoir dans l’App si l’acheteur l’accepte.
 • Colis jamais livré : l’acheteur ne paie rien s’il a choisi le paiement à la livraison ; s’il a payé en ligne, sa demande de remboursement est traitée en priorité.
 
 8. Litiges
 • L’acheteur ouvre un litige depuis sa commande, au plus tard à la fin du délai de retour, ou à tout moment si le colis n’est jamais arrivé. Il joint ses preuves (photos, messages).
 • La Boutique, le prestataire ou le livreur concerné répond dans les 72 heures avec ses propres preuves. Le délai restant est affiché dans le litige.
-• L’administration examine le dossier et rend une décision motivée dans les [délai, par exemple 7 jours]. Elle peut ordonner un remboursement total ou partiel, un échange ou le rejet de la demande.
+• L’administration examine le dossier et rend une décision motivée dans les ${legalField(LegalInfo.delaiDecisionLitige, 'délai, par exemple 7 jours')}. Elle peut ordonner un remboursement total ou partiel, un échange ou le rejet de la demande.
 • Pendant le litige, les sommes concernées ne sont pas versées à la Boutique.
 • Cette procédure ne prive personne de ses recours devant les tribunaux.
 

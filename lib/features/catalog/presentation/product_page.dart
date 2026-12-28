@@ -30,6 +30,7 @@ import '../../resellers/presentation/reseller_pages.dart' show ResellerPickCard;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
 
 class _C {
   static const red = AppColors.red;
@@ -2293,7 +2294,7 @@ class _BuyOptionsBar extends StatelessWidget {
     final tiers = options['tiers'] is List ? options['tiers'] as List : const [];
     final min = int.tryParse('${options['min_order_qty']}') ?? 1;
     final parts = <String>[
-      if (variants.isNotEmpty) '${variants.length} conditionnement(s)',
+      if (variants.isNotEmpty) countText(variants.length, 'conditionnement(s)'),
       if (min > 1) 'Minimum $min',
       if (tiers.isNotEmpty)
         'Jusqu’à −${percentText((tiers.last as Map)['discount_percent'])} % dès ${(tiers.last as Map)['min_qty']}',

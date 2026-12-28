@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/format/fcfa_text.dart';
 
 String planErrorLabel(Object e) {
   final t = e.toString();
@@ -115,7 +116,7 @@ class _SellerPlanPageState extends ConsumerState<SellerPlanPage> {
                 title: const Text('Abonnement mensuel'),
                 subtitle: Text(fee == null
                     ? 'Pas encore proposé.'
-                    : '${fee.round()} FCFA par mois, sans commission sur vos ventes pendant le mois payé.'),
+                    : '${fcfaText(fee)} par mois, sans commission sur vos ventes pendant le mois payé.'),
               ),
             ),
             if (plan == 'MONTHLY')
@@ -253,7 +254,7 @@ class _OwnerPlansPageState extends ConsumerState<OwnerPlansPage> {
           return ListView(padding: const EdgeInsets.all(12), children: [
             Card(
               child: ListTile(
-                title: Text(fee == null ? 'Abonnement mensuel : non proposé' : 'Abonnement mensuel : ${fee.round()} FCFA'),
+                title: Text(fee == null ? 'Abonnement mensuel : non proposé' : 'Abonnement mensuel : ${fcfaText(fee)}'),
                 subtitle: const Text('Le taux de commission se règle dans la page finance.'),
                 trailing: TextButton(onPressed: () => _setFee(fee), child: const Text('Modifier')),
               ),

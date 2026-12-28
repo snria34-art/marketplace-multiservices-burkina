@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../data/market_agent_repository.dart';
 import '../market_agent_labels.dart';
 import 'market_dialogs.dart';
+import '../../../core/format/status_text.dart';
 
 /// Côté équipe : agents d'achat, listes des 30 derniers jours, raisons des
 /// refus et frais de l'agent. Sans téléphone ni adresse des clients.
@@ -79,8 +80,8 @@ class _AdminMarketPageState extends ConsumerState<AdminMarketPage> {
                   children: [
                     ListTile(
                       leading: const Icon(Icons.badge_outlined, color: AppColors.green),
-                      title: Text('${data['agents'] ?? 0} agent(s) validé(s)'),
-                      subtitle: Text('${data['agents_pending'] ?? 0} demande(s) à vérifier'),
+                      title: Text(countText(data['agents'] ?? 0, 'agent(s) validé(s)')),
+                      subtitle: Text('${countText(data['agents_pending'] ?? 0, 'demande(s)')} à vérifier'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => context.push('/admin/partenaires'),
                     ),
@@ -124,7 +125,7 @@ class _AdminMarketPageState extends ConsumerState<AdminMarketPage> {
                       '${raw['agent_name'] ?? 'Agent'} • ${raw['market']} • ${marketDateText(raw['market_date'])}',
                     ),
                     subtitle: Text(
-                      '${raw['items_count']} produit(s), ${fcfaText(raw['budget'])}'
+                      '${countText(raw['items_count'], 'produit(s)')}, ${fcfaText(raw['budget'])}'
                       '${raw['spent_amount'] == null ? '' : ', dépensé ${fcfaText(raw['spent_amount'])}'}'
                       ' • ${marketStatusLabel('${raw['status']}')}',
                     ),

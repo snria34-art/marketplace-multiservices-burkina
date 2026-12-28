@@ -595,7 +595,7 @@ void main() {
             'per_km_fee': 0,
             'per_stop_fee': 0
           }),
-          'de 0 à 5 km : 1000 FCFA de base');
+          'de 0 à 5 km : 1 000 FCFA de base');
       expect(
           deliveryRuleSummary({
             'min_distance_km': 15,
@@ -604,7 +604,7 @@ void main() {
             'per_km_fee': 100,
             'per_stop_fee': 0
           }),
-          'à partir de 15 km : 2000 FCFA de base + 100 FCFA/km');
+          'à partir de 15 km : 2 000 FCFA de base + 100 FCFA/km');
     });
     test('messages d\'erreur', () {
       expect(deliveryErrorLabel('distance_invalid'), contains('Distances'));

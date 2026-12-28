@@ -12,6 +12,7 @@ import '../transport_agent_labels.dart';
 import 'bus_ticket_scan_page.dart';
 import '../../../core/format/error_text.dart';
 import '../../common/presentation/handover_code.dart';
+import '../../../core/format/status_text.dart';
 
 /// Espace des agents de transport : un onglet par compte validé
 /// (taxi, bus, fret, colis, location, mécanicien).
@@ -172,7 +173,7 @@ class _EarningsCard extends StatelessWidget {
             const Text('Mes gains', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text('Aujourd’hui : ${fcfaText(earnings['today'])} • Ce mois : ${fcfaText(earnings['month'])}'),
-            Text('${earnings['jobs'] ?? 0} service(s) terminé(s) • '
+            Text('${countText(earnings['jobs'] ?? 0, 'service(s) terminé(s)')} • '
                 '${count == 0 ? 'pas encore de note' : 'note ${rating['average']}/5 ($count avis)'}'),
             const Text('Le client vous paie directement, en espèces ou par Mobile Money.',
                 style: TextStyle(fontSize: 12)),
@@ -788,9 +789,9 @@ class _TripBookingsSheetState extends State<_TripBookingsSheet> {
               for (final b in rows)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('${b['customer_name']} • ${b['quantity']} place(s)'),
+                  title: Text('${b['customer_name']} • ${countText(b['quantity'], 'place(s)')}'),
                   subtitle: Text('${transportStatusLabel('${b['status']}')} • ${fcfaText(b['total_amount'])}'
-                      '${(b['tickets'] ?? 0) == 0 ? '' : ' • ${b['checked_in']}/${b['tickets']} scanné(s)'}'),
+                      '${(b['tickets'] ?? 0) == 0 ? '' : ' • ${b['checked_in']}/${countText(b['tickets'], 'scanné(s)')}'}'),
                   leading: b['customer_phone'] == null
                       ? null
                       : IconButton(

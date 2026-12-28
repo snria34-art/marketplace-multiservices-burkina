@@ -838,4 +838,4 @@ class IngredientTile extends StatelessWidget {
 }
 
 /// « Inclus » pour 0, sinon « +500 F » : prix décidé par le restaurant.
-String ingredientPriceLabel(num price) => price <= 0 ? 'Inclus' : '+${price.round()} F';
+String ingredientPriceLabel(num price) => price <= 0 ? 'Inclus' : '+${amountText(price)} F';

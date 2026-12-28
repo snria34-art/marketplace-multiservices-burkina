@@ -90,6 +90,94 @@ List<Map<String, dynamic>> markClaims(
   ];
 }
 
+/// Photos affichées sur chaque commande : une par article (copie prise à la
+/// commande, sinon la première photo du produit), 3 au plus, et le nombre
+/// total d'articles pour afficher « +2 ».
+Map<String, ({List<String> paths, int items})> pickOrderThumbs(
+  List groups,
+  List productImages,
+) {
+  final byProduct = <String, String>{};
+  for (final img in productImages) {
+    if (img is! Map) continue;
+    final id = img['product_id']?.toString();
+    final path = img['storage_path']?.toString() ?? '';
+    if (id != null && path.isNotEmpty) byProduct.putIfAbsent(id, () => path);
+  }
+  final paths = <String, List<String>>{};
+  final counts = <String, int>{};
+  for (final g in groups) {
+    if (g is! Map) continue;
+    final orderId = g['order_id']?.toString();
+    final items = g['order_items'];
+    if (orderId == null || items is! List) continue;
+    for (final it in items) {
+      if (it is! Map) continue;
+      counts[orderId] = (counts[orderId] ?? 0) + 1;
+      final own = it['product_image_path']?.toString() ?? '';
+      final path = own.isNotEmpty ? own : byProduct[it['product_id']?.toString()];
+      final list = paths.putIfAbsent(orderId, () => []);
+      if (path != null && path.isNotEmpty && list.length < 3) list.add(path);
+    }
+  }
+  return {
+    for (final e in counts.entries)
+      if ((paths[e.key] ?? const []).isNotEmpty)
+        e.key: (paths: paths[e.key]!, items: e.value),
+  };
+}
+
+/// Ajoute « thumb_paths » et « item_count » aux commandes. Facultatif : sans photo, l'icône reste.
+Future<List<Map<String, dynamic>>> attachOrderThumbs(
+  SupabaseClient? client,
+  List<Map<String, dynamic>> rows,
+) async {
+  final ids = [
+    for (final o in rows)
+      if ((o['order_id']?.toString() ?? '').isNotEmpty) o['order_id'].toString(),
+  ];
+  if (client == null || ids.isEmpty) return rows;
+  try {
+    final groups = <dynamic>[];
+    for (var i = 0; i < ids.length; i += 100) {
+      groups.addAll(await client
+          .from('order_groups')
+          .select('order_id,order_items(product_id,product_image_path)')
+          .inFilter('order_id', ids.sublist(i, i + 100 > ids.length ? ids.length : i + 100)));
+    }
+    final missing = <String>{
+      for (final g in groups)
+        if (g is Map && g['order_items'] is List)
+          for (final it in g['order_items'] as List)
+            if (it is Map &&
+                (it['product_image_path']?.toString() ?? '').isEmpty &&
+                it['product_id'] != null)
+              it['product_id'].toString(),
+    }.toList();
+    final images = <dynamic>[];
+    for (var i = 0; i < missing.length; i += 100) {
+      images.addAll(await client
+          .from('product_images')
+          .select('product_id,storage_path,sort_order')
+          .inFilter('product_id', missing.sublist(i, i + 100 > missing.length ? missing.length : i + 100))
+          .order('sort_order'));
+    }
+    final thumbs = pickOrderThumbs(groups, images);
+    return [
+      for (final o in rows)
+        thumbs[o['order_id']?.toString()] == null
+            ? o
+            : {
+                ...o,
+                'thumb_paths': thumbs[o['order_id'].toString()]!.paths,
+                'item_count': thumbs[o['order_id'].toString()]!.items,
+              },
+    ];
+  } catch (_) {
+    return rows;
+  }
+}
+
 /// Commandes du client qui ont un retour ou un litige (lecture permise par
 /// les règles de la base au client concerné).
 Future<Set<String>> loadClaimOrderIds(SupabaseClient? client) async {
@@ -166,6 +254,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     if (repo == null) return const [];
     final client = ref.read(supabaseProvider);
     var rows = markClaims(await repo.orders(limit: _limit), await loadClaimOrderIds(client));
+    rows = await attachOrderThumbs(client, rows);
     try {
       final r = await client?.rpc('my_cod_pending_orders');
       return markAwaitingCash(rows, r);
@@ -241,12 +330,16 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                 final rawStatus = order['status']?.toString() ?? '';
                 final status = orderStatusLabel(order);
                 final orderId = order['order_id']?.toString() ?? '';
+                final thumbPaths = [
+                  for (final p in (order['thumb_paths'] as List? ?? const [])) p.toString(),
+                ];
+                final itemCount = (order['item_count'] as num?)?.toInt() ?? thumbPaths.length;
 
                 return Card(
                   child: ListTile(
-                    leading: const CircleAvatar(
-                      child: Icon(Icons.receipt_long_outlined),
-                    ),
+                    leading: thumbPaths.length > 1
+                        ? null
+                        : _OrderThumb(path: thumbPaths.isEmpty ? null : thumbPaths.first),
                     title: Text(order['order_ref']?.toString() ??
                         'Commande ${orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId}'),
                     subtitle: Column(
@@ -255,6 +348,14 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                         Text(
                           '$status • ${frDateTime(order['created_at'])}',
                         ),
+                        if (thumbPaths.length > 1)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: _OrderThumbStrip(
+                              paths: thumbPaths,
+                              more: itemCount - thumbPaths.length,
+                            ),
+                          ),
                         if (rawStatus.toUpperCase() == 'PENDING_PAYMENT' &&
                             DateTime.tryParse(
                                     order['created_at']?.toString() ?? '') !=
@@ -300,6 +401,76 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Photo du premier article de la commande, ou l'icône de commande.
+class _OrderThumb extends ConsumerWidget {
+  const _OrderThumb({required this.path, this.size = 52});
+
+  final String? path;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const fallback = CircleAvatar(child: Icon(Icons.receipt_long_outlined));
+    final p = path?.trim() ?? '';
+    final catalog = ref.watch(catalogRepositoryProvider);
+    if (p.isEmpty || catalog == null) return fallback;
+    return FutureBuilder<String?>(
+      future: catalog.productImageUrl(p),
+      builder: (context, snap) {
+        final url = snap.data;
+        if (url == null) return fallback;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.network(
+            url,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            cacheWidth: (size * 3).round(),
+            semanticLabel: 'Photo de l’article commandé',
+            errorBuilder: (_, _, _) => fallback,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Jusqu'à 3 photos d'articles côte à côte, puis « +2 » s'il y en a plus.
+class _OrderThumbStrip extends StatelessWidget {
+  const _OrderThumbStrip({required this.paths, required this.more});
+
+  final List<String> paths;
+  final int more;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final p in paths)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: _OrderThumb(path: p, size: 48),
+          ),
+        if (more > 0)
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F1F1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '+$more',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+      ],
     );
   }
 }
