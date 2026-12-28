@@ -11,6 +11,7 @@ import '../../../core/status/feature_flags.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/main_bottom_bar.dart';
 import 'widgets/category_visuals.dart';
+import 'widgets/catalog_photos.dart';
 import '../data/price_filter.dart';
 import 'widgets/image_search.dart';
 import 'widgets/price_filter_bar.dart';
@@ -898,6 +899,7 @@ class _CategoryTileGrid extends StatelessWidget {
                       : null,
                   child: _CategoryPicture(
                     url: image,
+                    slug: category['slug']?.toString(),
                     emoji: categoryEmoji(category['name']?.toString() ?? ''),
                     emojiSize: 26,
                   ),
@@ -1074,6 +1076,7 @@ class _TypeGrid extends StatelessWidget {
                   height: 62,
                   child: _CategoryPicture(
                     url: type['image_url']?.toString(),
+                    slug: slug,
                     emoji: typeEmoji(slug),
                   ),
                 ),
@@ -1098,19 +1101,25 @@ class _TypeGrid extends StatelessWidget {
 
 
 
-/// Photo d'un rayon ou d'une catégorie, comme sur Pinduoduo : photo sur fond
-/// blanc, sans cadre. Tant qu'aucune photo n'est ajoutée (Administration →
-/// Photos des catégories), un pictogramme en couleur la remplace.
+/// Photo d'un rayon ou d'une catégorie, comme sur Pinduoduo. Ordre :
+/// la photo mise par l'administration (Photos des catégories), sinon la
+/// photo libre de droits livrée avec l'app, sinon un pictogramme.
 class _CategoryPicture extends StatelessWidget {
-  const _CategoryPicture({required this.url, required this.emoji, this.emojiSize = 32});
+  const _CategoryPicture({
+    required this.url,
+    required this.emoji,
+    this.slug,
+    this.emojiSize = 32,
+  });
 
   final String? url;
   final String emoji;
+  final String? slug;
   final double emojiSize;
 
   @override
   Widget build(BuildContext context) {
-    final fallback = Container(
+    final emojiBox = Container(
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: const Color(0xFFF6F6F6),
@@ -1118,6 +1127,19 @@ class _CategoryPicture extends StatelessWidget {
       ),
       child: Text(emoji, style: TextStyle(fontSize: emojiSize)),
     );
+    final asset = catalogPhotoAsset(slug);
+    final fallback = asset == null
+        ? emojiBox
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset(
+              asset,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
+              errorBuilder: (_, _, _) => emojiBox,
+            ),
+          );
     final link = url;
     if (link == null || !link.startsWith('http')) return fallback;
     return Image.network(

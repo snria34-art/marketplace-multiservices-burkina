@@ -1,3 +1,4 @@
+import '../../catalog/presentation/widgets/product_grid.dart';
 import 'widgets/shop_categories_picker.dart';
 import 'widgets/stock_adjust_sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -935,8 +936,12 @@ class _SellerProductsPageState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                   ListTile(
-                    leading: const CircleAvatar(
-                      child: Icon(Icons.inventory_2_outlined),
+                    // La photo de l'article, comme le voit le client.
+                    leading: ProductThumb(
+                      key: ValueKey('thumb-${product['id']}'),
+                      productId: product['id']?.toString(),
+                      imagePath: firstProductImagePath(product),
+                      fallback: Icons.inventory_2_outlined,
                     ),
                     title: Text(
                       product['name']?.toString() ?? 'Produit',

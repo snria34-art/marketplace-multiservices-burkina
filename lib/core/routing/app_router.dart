@@ -112,6 +112,7 @@ import '../../features/coupons/presentation/my_coupons_page.dart';
 import '../../features/shop_chat/presentation/shop_chat_pages.dart';
 import '../../features/legal/legal_texts.dart';
 import '../../features/legal/presentation/legal_pages.dart';
+import '../../features/legal/presentation/photo_credits_page.dart';
 import '../../features/disputes/presentation/dispute_pages.dart';
 import '../../features/counter/presentation/counter_page.dart';
 import '../../features/counter/presentation/staff_report_page.dart';
@@ -414,6 +415,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/legal/reglement',
         builder: (_, _) => LegalTextPage(title: 'Règlement de la marketplace', text: kRulesText),
       ),
+      GoRoute(path: '/legal/credits-photos', builder: (_, _) => const PhotoCreditsPage()),
       GoRoute(path: '/confidentialite', builder: (_, _) => const PrivacySettingsPage()),
       GoRoute(path: '/admin/suppressions', builder: (_, _) => const AdminAccountDeletionsPage()),
       GoRoute(path: '/litiges', builder: (_, _) => const SellerDisputesPage()),

@@ -134,6 +134,12 @@ class _PrivacySettingsPageState extends ConsumerState<PrivacySettingsPage> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/legal/reglement'),
           ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('Crédits photos'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/legal/credits-photos'),
+          ),
           const Divider(),
           FutureBuilder<Map<String, dynamic>?>(
             future: _future,
