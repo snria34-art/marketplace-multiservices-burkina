@@ -5,6 +5,12 @@ name: Comparer la base en ligne au dépôt (lecture seule)
 # Ne modifie rien en ligne : ni schéma, ni données, ni historique.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'claude/alignement-*'
+    paths:
+      - '.github/workflows/alignement-base.yml'
+      - 'supabase/migrations/**'
 
 permissions:
   contents: read
