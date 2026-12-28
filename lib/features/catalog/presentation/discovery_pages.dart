@@ -69,7 +69,12 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void _submit(String value) {
     final query = value.trim();
     if (query.isEmpty) return;
-    context.pop(query);
+    if (context.canPop()) {
+      context.pop(query);
+    } else {
+      // Page ouverte directement : on affiche les résultats sur l'accueil.
+      context.go(Uri(path: '/', queryParameters: {'q': query}).toString());
+    }
   }
 
   Future<void> _removeRecent(String query) async {

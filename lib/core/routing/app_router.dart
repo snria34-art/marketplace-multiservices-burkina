@@ -334,7 +334,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ),
     // Bouton retour du téléphone : retour à l'accueil au lieu de fermer l'App.
     routes: withRootBackHandling([
-      GoRoute(path: '/', builder: (_, _) => const HomePage()),
+      GoRoute(
+        path: '/',
+        builder: (_, state) =>
+            HomePage(initialSearch: state.uri.queryParameters['q'] ?? ''),
+      ),
       GoRoute(path: '/auth', builder: (_, _) => const SignInPage()),
       GoRoute(
         path: '/auth/forgot-password',
@@ -617,6 +621,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/recherche',
+        // Un lien « /recherche?q=riz » ouvert directement montre les résultats.
+        redirect: (_, state) {
+          final q = (state.uri.queryParameters['q'] ?? '').trim();
+          if (state.extra is String || q.isEmpty) return null;
+          return Uri(path: '/', queryParameters: {'q': q}).toString();
+        },
         builder: (_, state) => SearchPage(
           initial: state.extra is String
               ? state.extra as String
