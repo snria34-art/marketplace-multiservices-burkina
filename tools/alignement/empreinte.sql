@@ -18,7 +18,7 @@ select kind || E'\t' || name || E'\t' || h from (
   from pg_proc p join sch n on n.oid = p.pronamespace
   where p.oid not in (select objid from ext) and p.prokind in ('f', 'p')
   union all
-  select 'table', n.nspname || '.' || c.relname || ':' || c.relkind,
+  select 'table', n.nspname || '.' || c.relname || ':' || c.relkind::text,
          md5(coalesce((select string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || case when a.attnotnull then ' nn' else '' end
                                          || coalesce(' d=' || pg_get_expr(d.adbin, d.adrelid), ''), ', ' order by a.attname)
                        from pg_attribute a left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
