@@ -1,0 +1,66 @@
+name: Empreinte de la base refaite depuis le dépôt
+
+# Refait la base depuis les migrations du dépôt (base locale jetable) et
+# écrit l'empreinte de son schéma, à comparer à celle de la base en ligne.
+# Ne touche jamais la base en ligne.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'claude/alignement-*'
+    paths:
+      - '.github/workflows/alignement-base.yml'
+      - 'tools/alignement/**'
+      - 'supabase/migrations/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alignement-base-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  empreinte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: Start local Supabase
+        run: supabase start -x studio,logflare,vector,imgproxy,supavisor,edge-runtime,postgres-meta,realtime
+
+      - name: Apply migrations
+        run: supabase db reset
+
+      - name: Empreinte du schéma
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -At -v ON_ERROR_STOP=1 \
+            -f tools/alignement/empreinte.sql > empreinte-depot.tsv
+          wc -l empreinte-depot.tsv
+          echo '----- EMPREINTE DEBUT -----'
+          cat empreinte-depot.tsv
+          echo '----- EMPREINTE FIN -----'
+
+      - name: Garder l'empreinte
+        uses: actions/upload-artifact@v4
+        with:
+          name: empreinte-depot
+          retention-days: 3
+          path: empreinte-depot.tsv
+
+      - name: Essai de la réparation de l'historique (base locale)
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 \
+            -f tools/alignement/test_reparation.sql
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop || true
