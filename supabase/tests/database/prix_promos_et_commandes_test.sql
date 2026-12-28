@@ -117,8 +117,8 @@ select ok(
 select pg_temp.as_system();
 insert into public.promotions(seller_id, shop_id, name, promotion_type, value, starts_at, ends_at, active)
 select seller_id, shop_id, 'Gros rabais', 'FIXED', 5000, now() - interval '1 day', now() + interval '1 day', true from t;
-select is(private.promotion_unit_price((select product_id from t), 2000), 0::numeric,
-  'the best promotion applies and the price never goes below 0');
+select is(private.promotion_unit_price((select product_id from t), 2000), 200::numeric,
+  'the best promotion applies and the price never goes below 10 % of the price');
 update public.promotions set active = false where shop_id = (select shop_id from t);
 
 -- =============================================================================

@@ -1033,7 +1033,11 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
+    // Décision d'argent : code personnel (contrôlé aussi par le serveur).
+    if (!await confirmWithPersonalCode(context, ref, reason: 'Confirmez le paiement du livreur avec votre code.')) {
+      return;
+    }
     try {
       await client.rpc('admin_mark_courier_earnings_paid', params: {'p_courier_id': c['courier_id']});
       if (mounted) setState(() => _future = _load());
@@ -1125,7 +1129,11 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
+    // Décision d'argent : code personnel (contrôlé aussi par le serveur).
+    if (!await confirmWithPersonalCode(context, ref, reason: 'Confirmez l’argent reçu avec votre code.')) {
+      return;
+    }
     try {
       await client.rpc('admin_mark_cod_remitted', params: {'p_courier_id': c['courier_id'] ?? ''});
       if (mounted) setState(() => _future = _load());

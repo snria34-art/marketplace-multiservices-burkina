@@ -16,6 +16,7 @@ import '../../../core/format/input_parse.dart';
 import '../../../core/location/device_location_service.dart';
 import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/security/personal_code.dart';
 import '../../../core/widgets/account_session_action_button.dart';
 import '../data/courier_repository.dart';
 import 'available_missions_sheet.dart';
@@ -1440,6 +1441,16 @@ class _CourierProfileCardState extends ConsumerState<_CourierProfileCard> {
     final p = normalizeBurkinaPhone(phone.text) ?? phone.text.trim();
     phone.dispose();
     if (ok != true || !mounted) return;
+    // Remplacer un numéro déjà enregistré : code personnel (vérifié aussi par le serveur).
+    final current = data['payout_phone']?.toString() ?? '';
+    final changing = current.isNotEmpty &&
+        (current != p || data['payout_provider']?.toString() != provider);
+    if (changing &&
+        !await confirmWithPersonalCode(context, ref,
+            reason: 'Confirmez le nouveau numéro qui recevra vos gains.')) {
+      return;
+    }
+    if (!mounted) return;
     await _save((repo) => repo.setPayout(provider: provider, phone: p), 'Numéro Mobile Money enregistré.');
   }
 

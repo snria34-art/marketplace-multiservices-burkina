@@ -291,6 +291,7 @@ String courierProfileError(Object error) {
   if (text.contains('zone_required')) return 'Indiquez votre zone (ville, secteur ou quartier).';
   if (text.contains('payout_provider_invalid')) return 'Choisissez un moyen Mobile Money.';
   if (text.contains('application_not_found')) return 'Envoyez d’abord votre demande de livreur.';
+  if (text.contains('personal_code_required')) return 'Confirmez avec votre code personnel pour changer de numéro.';
   return 'Enregistrement impossible pour le moment.';
 }
 

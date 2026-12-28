@@ -164,6 +164,9 @@ insert into public.admin_roles(name, description)
 select 'Propriétaire', 'Test' where not exists (select 1 from public.admin_roles where name = 'Propriétaire');
 update public.admin_users set admin_role_id = (select id from public.admin_roles where name = 'Propriétaire' limit 1)
 where user_id = '10000000-0000-4000-8000-000000000009';
+insert into private.code_elevations(user_id, expires_at)
+values ('10000000-0000-4000-8000-000000000009', now() + interval '5 minutes')
+on conflict (user_id) do update set expires_at = excluded.expires_at;
 select pg_temp.as_user('10000000-0000-4000-8000-000000000009');
 select is(public.admin_mark_courier_earnings_paid('10000000-0000-4000-8000-000000000003'), 1, 'the owner marks the courier as paid');
 select pg_temp.as_user('10000000-0000-4000-8000-000000000003');

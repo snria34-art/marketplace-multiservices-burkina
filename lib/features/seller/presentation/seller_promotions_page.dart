@@ -5,6 +5,9 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
 
+/// Réduction la plus forte acceptée (le serveur applique la même limite).
+const maxPromotionPercent = 90;
+
 class SellerPromotionsPage extends ConsumerStatefulWidget {
   const SellerPromotionsPage({super.key});
 
@@ -270,7 +273,11 @@ class _PromotionDialogState extends State<_PromotionDialog> {
           TextField(
             controller: value,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Valeur'),
+            decoration: InputDecoration(
+              labelText: type == 'PERCENT' || type == 'FLASH'
+                  ? 'Réduction en % ($maxPromotionPercent % au plus)'
+                  : 'Montant en FCFA',
+            ),
           ),
           if (error != null)
             Padding(
@@ -289,7 +296,8 @@ class _PromotionDialogState extends State<_PromotionDialog> {
         ),
         FilledButton(
           onPressed: () async {
-            final parsed = type == 'PERCENT'
+            final isPercent = type == 'PERCENT' || type == 'FLASH';
+            final parsed = isPercent
                 ? num.tryParse(value.text.trim().replaceAll(',', '.'))
                 : parseFcfa(value.text);
             final title = name.text.trim();
@@ -297,9 +305,11 @@ class _PromotionDialogState extends State<_PromotionDialog> {
             if (title.length < 2) {
               problem = 'Le nom doit contenir au moins 2 caractères.';
             } else if (parsed == null || parsed <= 0) {
-              problem = type == 'PERCENT'
+              problem = isPercent
                   ? 'Valeur invalide. Indiquez un pourcentage, ex. 10.'
                   : 'Valeur invalide. Indiquez un montant en FCFA, ex. 1 000.';
+            } else if (isPercent && parsed > maxPromotionPercent) {
+              problem = 'Réduction trop forte : $maxPromotionPercent % au plus.';
             }
             if (problem != null) {
               setState(() => error = problem);
