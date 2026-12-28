@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/fcfa_text.dart';
 
 /// Rapport équipe (propriétaire, gérant) : ventes comptoir, commandes traitées,
 /// écarts de caisse par personne ; caisses de la période.
@@ -30,7 +31,7 @@ class _StaffReportPageState extends ConsumerState<StaffReportPage> {
   String _d(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  String _f(Object? v) => '${(num.tryParse('$v') ?? 0).round()} F';
+  String _f(Object? v) => '${amountText(v)} F';
 
   Future<Map<String, dynamic>> _load() async {
     final client = ref.read(supabaseProvider);
@@ -79,6 +80,7 @@ class _StaffReportPageState extends ConsumerState<StaffReportPage> {
               padding: const EdgeInsets.all(12),
               children: [
                 SegmentedButton<int>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(value: 1, label: Text('Aujourd’hui')),
                     ButtonSegment(value: 7, label: Text('7 jours')),

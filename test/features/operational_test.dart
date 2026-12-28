@@ -31,6 +31,6 @@ void main() {
   });
 
   test('statuts traduits pour l’admin', () {
-    expect(translateStatuses('Épicerie (PAID), Mode (READY_FOR_PICKUP)'), 'Épicerie (Payée), Mode (Prête)');
+    expect(translateStatuses('Épicerie (PAID), Mode (READY_FOR_PICKUP)'), 'Épicerie (À accepter), Mode (Prête)');
   });
 }

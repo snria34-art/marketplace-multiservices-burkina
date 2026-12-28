@@ -10,6 +10,7 @@ import '../../transport_agents/presentation/bus_ticket_scan_page.dart' show busT
 import '../../transport_agents/transport_agent_labels.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/date_text.dart';
+import 'package:go_router/go_router.dart';
 
 final transportRepositoryProvider = Provider<TransportRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -105,6 +106,11 @@ class _TransportPageState extends ConsumerState<TransportPage> {
   }
 
   Future<void> _reserve(Map<String, dynamic> trip) async {
+    // Visiteur : se connecter d'abord (la réservation exige un compte).
+    if (ref.read(supabaseProvider)?.auth.currentUser == null) {
+      context.push('/auth?from=%2Ftransport');
+      return;
+    }
     final controller = TextEditingController();
 
     final passenger = await showDialog<String>(

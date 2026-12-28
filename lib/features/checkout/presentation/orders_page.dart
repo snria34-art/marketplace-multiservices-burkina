@@ -2,6 +2,7 @@ import '../../../core/format/date_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
@@ -19,7 +20,7 @@ enum OrderBucket {
   receiving('À recevoir', Icons.local_shipping_outlined,
       {'IN_TRANSIT', 'PARTIALLY_FULFILLED'}),
   review('À évaluer', Icons.rate_review_outlined, {'DELIVERED'}),
-  refund('Remboursements', Icons.currency_exchange,
+  refund('Retours et litiges', Icons.currency_exchange,
       {'REFUNDED', 'DISPUTED'});
 
   const OrderBucket(this.label, this.icon, this.statuses);
@@ -40,9 +41,15 @@ enum OrderBucket {
   /// Étape d'une commande ; une commande terminée n'est plus « à évaluer ».
   static OrderBucket? of(Map<String, dynamic> order) {
     final status = order['status']?.toString().toUpperCase() ?? '';
-    // Paiement à la livraison : tant que le livreur n'a rien encaissé, la
-    // commande est « à payer ».
-    if (order['awaiting_cash'] == true) return pay;
+    // Retour ou litige ouvert par le client : « Retours et litiges ».
+    if (order['has_claim'] == true) return refund;
+    // Paiement à la livraison : « À payer » tant que la boutique n'a pas
+    // accepté (le client peut encore devoir confirmer). Ensuite la commande
+    // suit la préparation puis la livraison, comme une commande payée.
+    if (order['awaiting_cash'] == true &&
+        (status == 'PENDING_PAYMENT' || status == 'PAID')) {
+      return pay;
+    }
     for (final bucket in values) {
       if (bucket.statuses.contains(status)) {
         if (bucket == review && order['completed_at'] != null) return null;
@@ -70,13 +77,49 @@ List<Map<String, dynamic>> markAwaitingCash(
   ];
 }
 
-/// Libellé affiché pour une commande ; « en attente de paiement » tant que
-/// l'argent n'est pas encaissé, y compris à la livraison.
+/// Marque les commandes qui ont un retour, un litige ou un remboursement
+/// demandé par le client (le statut de la commande, lui, ne change pas).
+List<Map<String, dynamic>> markClaims(
+  List<Map<String, dynamic>> rows,
+  Set<String> claimOrderIds,
+) {
+  if (claimOrderIds.isEmpty) return rows;
+  return [
+    for (final o in rows)
+      claimOrderIds.contains(o['order_id']?.toString()) ? {...o, 'has_claim': true} : o,
+  ];
+}
+
+/// Commandes du client qui ont un retour ou un litige (lecture permise par
+/// les règles de la base au client concerné).
+Future<Set<String>> loadClaimOrderIds(SupabaseClient? client) async {
+  if (client == null) return {};
+  final ids = <String>{};
+  for (final table in const ['returns', 'disputes']) {
+    try {
+      final rows = await client.from(table).select('order_id').limit(200);
+      for (final r in rows) {
+        final id = r['order_id']?.toString();
+        if (id != null) ids.add(id);
+      }
+    } catch (_) {
+      // Facultatif : la liste reste utilisable sans ce repère.
+    }
+  }
+  return ids;
+}
+
+/// Libellé affiché pour une commande. À payer à la livraison : l'étape
+/// (préparation, livraison…) suivie de « à payer à la livraison ».
 String orderStatusLabel(Map<String, dynamic> order) {
   final raw = order['status']?.toString().toUpperCase() ?? '';
   if (order['completed_at'] != null) return 'Commande terminée';
   if (order['awaiting_cash'] == true) {
-    return 'En attente de paiement · à payer à la livraison';
+    if (raw == 'PENDING_PAYMENT' || raw == 'PAID') {
+      return 'À payer à la livraison';
+    }
+    final stage = _statusLabels[raw];
+    return stage == null ? 'À payer à la livraison' : '$stage · à payer à la livraison';
   }
   return _statusLabels[raw] ?? raw.replaceAll('_', ' ');
 }
@@ -121,9 +164,10 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
   Future<List<Map<String, dynamic>>> _load() async {
     final repo = ref.read(checkoutRepositoryProvider);
     if (repo == null) return const [];
-    final rows = await repo.orders(limit: _limit);
+    final client = ref.read(supabaseProvider);
+    var rows = markClaims(await repo.orders(limit: _limit), await loadClaimOrderIds(client));
     try {
-      final r = await ref.read(supabaseProvider)?.rpc('my_cod_pending_orders');
+      final r = await client?.rpc('my_cod_pending_orders');
       return markAwaitingCash(rows, r);
     } catch (_) {
       return rows;

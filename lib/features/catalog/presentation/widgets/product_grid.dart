@@ -24,6 +24,9 @@ int soldCountOf(Map<String, dynamic> product) {
 }
 
 /// 1 234 → « 1 234 » ; 12 500 → « 12,5 k » ; 1 200 000 → « 1,2 M ».
+/// « 1 vendu », « 12 vendus », « 1,2 k vendus ».
+String soldLabel(int value) => value == 1 ? '1 vendu' : '${formatSoldCount(value)} vendus';
+
 String formatSoldCount(int value) {
   String one(double v) {
     final text = v.toStringAsFixed(v >= 100 ? 0 : 1);
@@ -333,7 +336,7 @@ class ProductTile extends StatelessWidget {
                 [
                   if (hasDiscount) '−$discount %',
                   // Preuve sociale, comme les grandes plateformes.
-                  if (sold > 0) '${formatSoldCount(sold)} vendus',
+                  if (sold > 0) soldLabel(sold),
                   if (sold == 0 && shopName != null) shopName,
                 ].join(' · '),
                 maxLines: 1,

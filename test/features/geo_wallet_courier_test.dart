@@ -714,10 +714,17 @@ void main() {
   });
 
   group('commande à payer à la livraison', () {
-    test('reste en attente de paiement jusqu\'à l\'encaissement', () {
+    test('à payer à la livraison tant que la boutique n\'a pas accepté', () {
       final o = {'status': 'PAID', 'awaiting_cash': true};
-      expect(orderStatusLabel(o), contains('En attente de paiement'));
+      expect(orderStatusLabel(o), 'À payer à la livraison');
       expect(OrderBucket.of(o), OrderBucket.pay);
+    });
+    test('livreur en route : « À recevoir », plus « en attente de paiement »', () {
+      final o = {'status': 'IN_TRANSIT', 'awaiting_cash': true};
+      expect(orderStatusLabel(o), 'En cours de livraison · à payer à la livraison');
+      expect(OrderBucket.of(o), OrderBucket.receiving);
+      final p = {'status': 'PREPARING', 'awaiting_cash': true};
+      expect(OrderBucket.of(p), OrderBucket.preparing);
     });
     test('payée en ligne : inchangé', () {
       final o = {'status': 'PAID'};

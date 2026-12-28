@@ -9,6 +9,7 @@ import '../../catalog/presentation/widgets/product_grid.dart'
 import '../../catalog/presentation/widgets/favorite_heart.dart';
 import '../../catalog/presentation/widgets/kilo_quantity_bar.dart'
     show isMeatProduct, pricePerKg;
+import 'shop_logo.dart';
 
 // ---------------------------------------------------------------------------
 // Présentoir des boutiques de restauration rapide, pizzerias, restaurants et
@@ -548,12 +549,12 @@ class _ShopShowcaseViewState extends State<ShopShowcaseView> {
                   width: 56,
                   height: 56,
                   color: Colors.white,
-                  child: logo.startsWith('http')
-                      ? Image.network(logo,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) =>
-                              Icon(icon, color: AppColors.red))
-                      : Icon(icon, color: AppColors.red),
+                  child: ShopLogoImage(
+                    raw: logo,
+                    width: 56,
+                    height: 56,
+                    fallback: Icon(icon, color: AppColors.red),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),

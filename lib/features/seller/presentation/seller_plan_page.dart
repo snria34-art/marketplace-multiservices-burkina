@@ -35,6 +35,13 @@ String _day(Object? value, [String fallback = '']) {
   return '${two(date.day)}/${two(date.month)}/${date.year}';
 }
 
+/// La base garde la fin de période exclue : dernier jour payé = veille.
+String _lastPaidDay(Object? value) {
+  final date = DateTime.tryParse('${value ?? ''}');
+  if (date == null) return '-';
+  return _day(date.subtract(const Duration(days: 1)).toIso8601String());
+}
+
 void _say(BuildContext c, String t) {
   if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(t)));
 }
@@ -116,7 +123,7 @@ class _SellerPlanPageState extends ConsumerState<SellerPlanPage> {
                 padding: const EdgeInsets.all(12),
                 child: Text(
                   d['monthly_active'] == true
-                      ? 'Abonnement payé jusqu’au ${d['paid_until']}.'
+                      ? 'Abonnement payé jusqu’au ${_lastPaidDay(d['paid_until'])} inclus.'
                       : 'Abonnement non payé : la commission en pourcentage s’applique tant que le paiement n’est pas enregistré par la plateforme.',
                 ),
               ),
@@ -214,10 +221,10 @@ class _OwnerPlansPageState extends ConsumerState<OwnerPlansPage> {
     try {
       final until = await ref.read(supabaseProvider)!.rpc('owner_record_plan_payment',
           params: {'p_seller_id': sellerId, 'p_months': 1});
-      final day = _day(until);
-      _say(context, day.isEmpty
+      final day = until == null ? '-' : _lastPaidDay(until);
+      _say(context, day == '-'
           ? 'Paiement enregistré.'
-          : 'Paiement enregistré : abonnement valable jusqu’au $day.');
+          : 'Paiement enregistré : abonnement valable jusqu’au $day inclus.');
     } catch (e) {
       _say(context, planErrorLabel(e));
     }
@@ -257,7 +264,7 @@ class _OwnerPlansPageState extends ConsumerState<OwnerPlansPage> {
                   title: Text('${s['name'] ?? 'Vendeur'}'),
                   subtitle: Text(
                     '${planLabel('${s['plan']}')}'
-                    '${s['plan'] == 'MONTHLY' ? '\nPayé jusqu’au : ${_day(s['paid_until'], 'jamais')}' : ''}',
+                    '${s['plan'] == 'MONTHLY' ? '\nPayé jusqu’au : ${s['paid_until'] == null ? 'jamais' : '${_lastPaidDay(s['paid_until'])} inclus'}' : ''}',
                   ),
                   isThreeLine: s['plan'] == 'MONTHLY',
                   trailing: s['plan'] == 'MONTHLY'

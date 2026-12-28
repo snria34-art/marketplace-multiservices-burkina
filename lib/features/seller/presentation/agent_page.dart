@@ -13,10 +13,12 @@ import 'seller_staff_page.dart' show staffRoleLabels;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/format/address_text.dart';
+import 'seller_orders_page.dart' show sellerCodLine;
 
 const _orderStatusLabels = {
   'PENDING_PAYMENT': 'En attente de paiement',
-  'PAID': 'Payée · à confirmer',
+  'PAID': 'Nouvelle · à accepter',
   'CONFIRMED': 'Confirmée',
   'PREPARING': 'En préparation',
   'READY_FOR_PICKUP': 'Prête à enlever',
@@ -27,6 +29,17 @@ const _orderStatusLabels = {
   'REFUNDED': 'Remboursée',
   'DISPUTED': 'Litige',
 };
+
+/// Ligne d'article vue par l'agent, avec les choix du client et la note
+/// pour la cuisine (comme sur l'écran du propriétaire).
+String agentItemLine(Map<String, dynamic> it) {
+  final lines = [receiptLineLabel(it['quantity'], it['name'], it['weight_grams'])];
+  final choices = it['choices']?.toString().trim();
+  if (choices != null && choices.isNotEmpty) lines.add('   🍽️ $choices');
+  final note = it['note']?.toString().trim();
+  if (note != null && note.isNotEmpty) lines.add('   📝 $note');
+  return lines.join('\n');
+}
 
 String _agentError(Object error) {
   final text = error is PostgrestException ? error.message : error.toString();
@@ -61,7 +74,7 @@ class AgentPage extends ConsumerStatefulWidget {
 
 class _AgentPageState extends ConsumerState<AgentPage> {
   late Future<Map<String, dynamic>?> _context = _loadContext();
-  late Future<List<Map<String, dynamic>>> _orders = _loadList('agent_orders');
+  late Future<List<Map<String, dynamic>>> _orders = _loadOrders();
   late Future<List<Map<String, dynamic>>> _stock = _loadList('agent_stock');
 
   Future<Map<String, dynamic>?> _loadContext() async {
@@ -76,9 +89,31 @@ class _AgentPageState extends ConsumerState<AgentPage> {
         .toList();
   }
 
+  /// Commandes + repère « paiement à la livraison confirmé ou non par le
+  /// client » (même règle que l'écran du propriétaire : ne pas expédier).
+  Future<List<Map<String, dynamic>>> _loadOrders() async {
+    final rows = await _loadList('agent_orders');
+    try {
+      final cod = await ref.read(supabaseProvider)?.rpc('seller_cod_order_states');
+      if (cod is List) {
+        final byOrder = <String, bool>{
+          for (final raw in cod.whereType<Map>())
+            raw['order_id'].toString(): raw['confirmed'] == true,
+        };
+        for (final row in rows) {
+          final c = byOrder[row['order_id']?.toString()];
+          if (c != null) row['cod_confirmed'] = c;
+        }
+      }
+    } catch (_) {
+      // Information complémentaire : la liste reste utilisable sans elle.
+    }
+    return rows;
+  }
+
   void _reload() => setState(() {
         _context = _loadContext();
-        _orders = _loadList('agent_orders');
+        _orders = _loadOrders();
         _stock = _loadList('agent_stock');
       });
 
@@ -199,7 +234,7 @@ class _OrdersTab extends StatelessWidget {
               final o = orders[rawIndex - 1];
               final items = (o['items'] is List ? o['items'] as List : const [])
                   .whereType<Map>()
-                  .map((it) => receiptLineLabel(it['quantity'], it['name'], it['weight_grams']))
+                  .map((it) => agentItemLine(Map<String, dynamic>.from(it)))
                   .join('\n');
               final address = o['delivery_address'];
               return Card(
@@ -239,6 +274,16 @@ class _OrdersTab extends StatelessWidget {
                           ),
                         ),
                       ],
+                      if (sellerCodLine(o) != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          sellerCodLine(o)!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: o['cod_confirmed'] == true ? AppColors.green : AppColors.warning,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 6),
                       Text(items.isEmpty ? '—' : items),
                       if (o['subtotal'] != null) ...[
@@ -260,9 +305,7 @@ class _OrdersTab extends StatelessWidget {
                             const Icon(Icons.place_outlined, size: 18),
                             const SizedBox(width: 4),
                             Expanded(
-                              child: Text(address.values
-                                  .where((v) => v != null && '$v'.isNotEmpty)
-                                  .join(', ')),
+                              child: Text(deliveryAddressText(address)),
                             ),
                           ],
                         ),

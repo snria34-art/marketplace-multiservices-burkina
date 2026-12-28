@@ -5,22 +5,8 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
 
-const _roleLabels = {
-  'SELLER': 'Fournisseur',
-  'RESTAURANT': 'Restaurant',
-  'COURIER': 'Livreur',
-  'SERVICE_PROVIDER': 'Prestataire',
-  'MECHANIC': 'Mécanicien',
-  'TRANSPORT_COMPANY': 'Transporteur',
-  'DRIVER': 'Chauffeur',
-  'SUPPORT': 'Support',
-  'MODERATOR': 'Modérateur',
-  'FINANCE': 'Finance',
-  'LOGISTICS_ADMIN': 'Logistique',
-  'ADMIN': 'Admin',
-  'SUPER_ADMIN': 'Super admin',
-};
 
 /// Qui s'est connecté, quel jour, à quelle heure (journées ouvertes par code).
 class AdminWorkSessionsPage extends ConsumerStatefulWidget {
@@ -133,6 +119,7 @@ class _AdminWorkSessionsPageState extends ConsumerState<AdminWorkSessionsPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
             child: SegmentedButton<int>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(value: 1, label: Text('Aujourd’hui')),
                 ButtonSegment(value: 7, label: Text('7 jours')),
@@ -176,13 +163,13 @@ class _AdminWorkSessionsPageState extends ConsumerState<AdminWorkSessionsPage> {
                     itemBuilder: (_, i) {
                       final row = rows[i];
                       final roles = (row['roles'] is List ? row['roles'] as List : const [])
-                          .map((r) => _roleLabels[r] ?? r.toString())
+                          .map(proRoleLabel)
                           .join(', ');
                       final failed = (row['failed_today'] as num?)?.toInt() ?? 0;
                       return ListTile(
                         title: Text(row['display_name']?.toString() ?? '—'),
                         subtitle: Text(
-                          '$roles\n${row['work_date']} · arrivée ${_time(row['started_at'])}'
+                          '$roles\n${frDate(row['work_date'])} · arrivée ${_time(row['started_at'])}'
                           ' · dernière activité ${_time(row['last_seen_at'])}'
                           ' · ${row['unlock_count']} ouverture(s)'
                           '${row['ended_at'] != null ? ' · départ ${_time(row['ended_at'])}${row['end_reason'] == 'AUTO_CLOSE' ? ' (fermeture auto)' : ''}' : ''}',

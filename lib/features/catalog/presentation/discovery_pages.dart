@@ -624,7 +624,7 @@ class _TopSalesPageState extends ConsumerState<TopSalesPage> {
                                 const SizedBox(height: 6),
                                 Text(
                                   '${_xof(price)} FCFA'
-                                  '${sold > 0 ? '  ·  ${formatSoldCount(sold)} vendus' : ''}',
+                                  '${sold > 0 ? '  ·  ${soldLabel(sold)}' : ''}',
                                   style: const TextStyle(
                                     color: _red,
                                     fontWeight: FontWeight.w600,

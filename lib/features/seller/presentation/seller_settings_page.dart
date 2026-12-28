@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
 
 class SellerSettingsPage extends ConsumerStatefulWidget {
   const SellerSettingsPage({super.key});
@@ -88,7 +89,7 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
 
     try {
       final client = ref.read(supabaseProvider);
-      final id = await client?.rpc(
+      await client?.rpc(
         'update_seller_profile',
         params: {
           'p_business_name': values.$1,
@@ -98,7 +99,7 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Profil vendeur enregistré : $id')),
+        SnackBar(content: const Text('Profil vendeur enregistré.')),
       );
       setState(() => _future = _load());
     } catch (error) {
@@ -140,9 +141,7 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
                 child: ListTile(
                   leading: const Icon(Icons.verified_user_outlined),
                   title: const Text('Validation du compte vendeur'),
-                  subtitle: Text(
-                    seller['verification_status']?.toString() ?? '-',
-                  ),
+                  subtitle: Text(verificationLabel(seller['verification_status'])),
                 ),
               ),
               ListTile(

@@ -13,6 +13,7 @@ import '../../../core/format/fcfa_text.dart';
 import '../../restaurants/presentation/dish_order_sheet.dart'
     show showDishOrderSheet;
 import 'shop_showcase.dart';
+import 'shop_logo.dart';
 
 /// Page publique d'une boutique : présentation, produits, suivre, écrire.
 /// Aucun numéro de téléphone n'est affiché : on écrit à la boutique par la
@@ -740,10 +741,13 @@ class _ShopHeader extends StatelessWidget {
                   width: 64,
                   height: 64,
                   color: const Color(0xFFF1F1F1),
-                  child: logo.startsWith('http')
-                      ? Image.network(logo, fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(Icons.storefront_outlined, size: 30))
-                      : const Icon(Icons.storefront_outlined, size: 30),
+                  // Logo envoyé depuis l'App : chemin du stockage, lu par URL signée.
+                  child: ShopLogoImage(
+                    raw: logo,
+                    width: 64,
+                    height: 64,
+                    fallback: const Icon(Icons.storefront_outlined, size: 30),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),

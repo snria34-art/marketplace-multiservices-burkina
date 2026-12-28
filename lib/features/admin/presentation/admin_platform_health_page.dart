@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
+import '../../../core/format/date_text.dart';
 
 class AdminPlatformHealthPage extends ConsumerStatefulWidget {
   const AdminPlatformHealthPage({super.key});
@@ -222,15 +224,15 @@ class _AdminPlatformHealthPageState
                 final row = Map<String, dynamic>.from(raw as Map);
                 return ListTile(
                   leading: const Icon(Icons.history),
-                  title: Text(row['repair_code']?.toString() ?? 'Réparation'),
-                  subtitle: Text(row['status']?.toString() ?? ''),
+                  title: Text(repairLabel(row['repair_code'])),
+                  subtitle: Text(repairStatusLabel(row['status'])),
                   trailing: row['status'] == 'APPLIED'
                       ? IconButton(
                           tooltip: 'Annuler avec la sauvegarde',
                           onPressed: () => _rollbackRepair(row),
                           icon: const Icon(Icons.undo),
                         )
-                      : Text(row['created_at']?.toString() ?? ''),
+                      : Text(frDateTime(row['created_at']), style: const TextStyle(fontSize: 12)),
                 );
               }),
               const SizedBox(height: 12),

@@ -9,6 +9,7 @@ import '../../disputes/presentation/dispute_pages.dart' show disputeStatusLabels
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
+import '../../../core/format/status_text.dart';
 
 String _f(Object? v) => fcfaText(v);
 
@@ -249,7 +250,7 @@ class _AdminDisputeDetailPageState extends ConsumerState<AdminDisputeDetailPage>
                 const Text('Preuves', style: TextStyle(fontWeight: FontWeight.w700)),
                 for (final e in (data['evidence'] as List).whereType<Map>())
                   ListTile(dense: true, leading: const Icon(Icons.attach_file),
-                      title: Text('${e['type'] ?? 'Fichier'} · ${e['author']}'), subtitle: Text('${e['path']}')),
+                      title: Text('${evidenceTypeLabel(e['type'])} · ${e['author']}')),
               ],
               const Text('Échanges', style: TextStyle(fontWeight: FontWeight.w700)),
               for (final m in (data['messages'] as List? ?? const []).whereType<Map>())
@@ -261,7 +262,7 @@ class _AdminDisputeDetailPageState extends ConsumerState<AdminDisputeDetailPage>
               if ((data['refunds'] as List? ?? const []).isNotEmpty) ...[
                 const Text('Remboursements', style: TextStyle(fontWeight: FontWeight.w700)),
                 for (final r in (data['refunds'] as List).whereType<Map>())
-                  ListTile(dense: true, title: Text('${_f(r['amount'])} · ${r['status']}'), subtitle: Text('${r['reason']}')),
+                  ListTile(dense: true, title: Text('${_f(r['amount'])} · ${refundStatusLabel(r['status'])}'), subtitle: Text('${r['reason']}')),
               ],
               if (open) ...[
                 const SizedBox(height: 8),

@@ -457,7 +457,7 @@ class _ShopShowcaseCard extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         showcase.sold > 0
-                            ? 'Boutique vérifiée · ${formatSoldCount(showcase.sold)} vendus'
+                            ? 'Boutique vérifiée · ${soldLabel(showcase.sold)}'
                             : 'Boutique vérifiée · Nouvelle boutique',
                         style: const TextStyle(color: Color(0xFF757575), fontSize: 13),
                       ),

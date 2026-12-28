@@ -5,6 +5,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/security/security_messages.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
 
 class AdminAccountsPage extends ConsumerStatefulWidget {
   const AdminAccountsPage({super.key});
@@ -97,7 +98,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Compte mis à jour : $status')),
+        SnackBar(content: Text('Compte mis à jour : ${accountStatusLabel(status)}')),
       );
       setState(() => _future = _load());
     } catch (error) {
@@ -187,7 +188,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
                         ),
                         title: Text(name),
                         subtitle: Text(
-                          '$current • vérification ${user['verification_status']?.toString() ?? '-'}',
+                          '${accountStatusLabel(current)} • ${verificationLabel(user['verification_status'])}',
                         ),
                         trailing: PopupMenuButton<String>(
                           onSelected: (value) => _setStatus(user, value),

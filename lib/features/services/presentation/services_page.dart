@@ -5,6 +5,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../data/service_repository.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/widgets/app_back_button.dart';
 
 final serviceRepositoryProvider = Provider<ServiceRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -143,6 +144,13 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Visiteur : la base ne donne la liste qu'aux comptes connectés.
+    if (ref.watch(supabaseProvider)?.auth.currentUser == null) {
+      return const SignInRequiredScaffold(
+        title: 'Services',
+        message: 'Connectez-vous pour voir les services proposés près de chez vous.',
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Services'),
