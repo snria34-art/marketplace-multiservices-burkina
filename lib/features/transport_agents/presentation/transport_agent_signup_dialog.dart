@@ -52,9 +52,15 @@ class _TransportAgentSignupDialogState extends ConsumerState<TransportAgentSignu
 
   @override
   Widget build(BuildContext context) {
-    final enabled = ref.watch(enabledModulesProvider).asData?.value;
+    final modules = ref.watch(enabledModulesProvider);
+    final enabled = modules.asData?.value;
+    // Tant que la liste des services ouverts n'est pas connue, on ne propose
+    // aucun métier (sinon un service fermé pourrait être choisi). En cas
+    // d'erreur de chargement, on garde l'ancien comportement : tous.
+    final loading = modules.isLoading && enabled == null;
     final kinds = {
-      ...signupTransportKinds(enabled == null ? null : {for (final m in enabled) m.key}),
+      if (!loading)
+        ...signupTransportKinds(enabled == null ? null : {for (final m in enabled) m.key}),
       // Un agent déjà inscrit garde son type, même si le module est fermé.
       if (widget.initialKind != null && transportAgentKinds[widget.initialKind] != null)
         widget.initialKind!: transportAgentKinds[widget.initialKind]!,
@@ -63,6 +69,7 @@ class _TransportAgentSignupDialogState extends ConsumerState<TransportAgentSignu
     final vehicles = kind == null ? const <String, String>{} : transportVehicleChoices(kind);
     final seats = int.tryParse(_seats.text.trim());
     final ready = kind != null &&
+        kinds.containsKey(kind) &&
         _name.text.trim().length >= 2 &&
         _zone.text.trim().length >= 2 &&
         _phone.text.trim().length >= 8 &&
@@ -75,8 +82,14 @@ class _TransportAgentSignupDialogState extends ConsumerState<TransportAgentSignu
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<String>(
-              initialValue: _kind,
-              decoration: const InputDecoration(labelText: 'Votre activité'),
+              // Reconstruit quand la liste change, pour ne jamais garder un
+              // métier qui n'est plus proposé.
+              key: ValueKey(kinds.keys.join(',')),
+              initialValue: kinds.containsKey(_kind) ? _kind : null,
+              decoration: InputDecoration(
+                labelText: 'Votre activité',
+                helperText: loading ? 'Chargement des services ouverts…' : null,
+              ),
               items: [
                 for (final e in kinds.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
               ],
