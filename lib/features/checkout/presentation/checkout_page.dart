@@ -592,7 +592,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     // ouverte avec ce qui a été tapé.
     final createdAddress = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => _AddressDialog(
+      builder: (_) => AddressDialog(
         onSave: (result) async {
           final created = await repo.createAddress(
             label: result['label']?.toString(),
@@ -1541,17 +1541,17 @@ class _SummaryRow extends StatelessWidget {
   }
 }
 
-class _AddressDialog extends StatefulWidget {
-  const _AddressDialog({required this.onSave});
+class AddressDialog extends StatefulWidget {
+  const AddressDialog({super.key, required this.onSave});
 
   /// Enregistre l'adresse et renvoie la ligne créée.
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> values) onSave;
 
   @override
-  State<_AddressDialog> createState() => _AddressDialogState();
+  State<AddressDialog> createState() => _AddressDialogState();
 }
 
-class _AddressDialogState extends State<_AddressDialog> {
+class _AddressDialogState extends State<AddressDialog> {
   final _label = TextEditingController();
   final _recipient = TextEditingController();
   final _phone = TextEditingController();

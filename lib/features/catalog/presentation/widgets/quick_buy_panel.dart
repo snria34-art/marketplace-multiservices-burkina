@@ -131,9 +131,11 @@ class QuantityStepper extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.max = 99,
+    this.min = 1,
   });
   final int value;
   final int max;
+  final int min;
   final ValueChanged<int> onChanged;
 
   @override
@@ -149,7 +151,7 @@ class QuantityStepper extends StatelessWidget {
           IconButton(
             tooltip: 'Moins',
             icon: const Icon(Icons.remove),
-            onPressed: value > 1 ? () => onChanged(value - 1) : null,
+            onPressed: value > min ? () => onChanged(value - 1) : null,
           ),
           SizedBox(
             width: 34,
