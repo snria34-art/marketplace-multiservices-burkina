@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../catalog/presentation/widgets/catalog_photos.dart';
 import '../../../catalog/presentation/widgets/category_visuals.dart';
 import 'shop_categories_picker.dart' show ExactWeightWarning;
 
@@ -240,6 +241,7 @@ class _ShopFamilyPickerState extends State<ShopFamilyPicker> {
                 return _FamilyCard(
                   name: f['name']?.toString() ?? 'Famille',
                   emoji: typeEmoji(f['slug']?.toString()),
+                  photo: catalogPhotoAsset(f['slug']?.toString()),
                   count: counts[id] ?? 0,
                   current: id == widget.currentFamilyId,
                   onTap: () => setState(() => _open(id)),
@@ -387,6 +389,7 @@ class _FamilyCard extends StatelessWidget {
   const _FamilyCard({
     required this.name,
     required this.emoji,
+    this.photo,
     required this.count,
     required this.current,
     required this.onTap,
@@ -394,6 +397,7 @@ class _FamilyCard extends StatelessWidget {
 
   final String name;
   final String emoji;
+  final String? photo;
   final int count;
   final bool current;
   final VoidCallback onTap;
@@ -416,7 +420,15 @@ class _FamilyCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(emoji, style: const TextStyle(fontSize: 26)),
+                  if (photo != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(photo!, width: 40, height: 40, fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              Text(emoji, style: const TextStyle(fontSize: 26))),
+                    )
+                  else
+                    Text(emoji, style: const TextStyle(fontSize: 26)),
                   const Spacer(),
                   if (current)
                     const Icon(Icons.check_circle, color: AppColors.green, size: 20),

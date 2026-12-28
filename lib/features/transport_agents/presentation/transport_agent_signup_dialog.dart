@@ -1,5 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../modules/application/module_controller.dart';
 import '../transport_agent_labels.dart';
 
 /// Ce que l'agent remplit pour s'inscrire.
@@ -22,16 +24,16 @@ class TransportAgentSignup {
 }
 
 /// Inscription d'un agent de transport : type, nom, zone, téléphone, véhicule.
-class TransportAgentSignupDialog extends StatefulWidget {
+class TransportAgentSignupDialog extends ConsumerStatefulWidget {
   const TransportAgentSignupDialog({super.key, this.initialKind});
 
   final String? initialKind;
 
   @override
-  State<TransportAgentSignupDialog> createState() => _TransportAgentSignupDialogState();
+  ConsumerState<TransportAgentSignupDialog> createState() => _TransportAgentSignupDialogState();
 }
 
-class _TransportAgentSignupDialogState extends State<TransportAgentSignupDialog> {
+class _TransportAgentSignupDialogState extends ConsumerState<TransportAgentSignupDialog> {
   late String? _kind = widget.initialKind;
   String? _vehicle;
   final _name = TextEditingController();
@@ -50,6 +52,13 @@ class _TransportAgentSignupDialogState extends State<TransportAgentSignupDialog>
 
   @override
   Widget build(BuildContext context) {
+    final enabled = ref.watch(enabledModulesProvider).asData?.value;
+    final kinds = {
+      ...signupTransportKinds(enabled == null ? null : {for (final m in enabled) m.key}),
+      // Un agent déjà inscrit garde son type, même si le module est fermé.
+      if (widget.initialKind != null && transportAgentKinds[widget.initialKind] != null)
+        widget.initialKind!: transportAgentKinds[widget.initialKind]!,
+    };
     final kind = _kind;
     final vehicles = kind == null ? const <String, String>{} : transportVehicleChoices(kind);
     final seats = int.tryParse(_seats.text.trim());
@@ -69,7 +78,7 @@ class _TransportAgentSignupDialogState extends State<TransportAgentSignupDialog>
               initialValue: _kind,
               decoration: const InputDecoration(labelText: 'Votre activité'),
               items: [
-                for (final e in transportAgentKinds.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
+                for (final e in kinds.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
               ],
               onChanged: (v) => setState(() {
                 _kind = v;
