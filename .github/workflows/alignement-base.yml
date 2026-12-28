@@ -1,0 +1,60 @@
+name: Comparer la base en ligne au dépôt (lecture seule)
+
+# Lecture seule : compare la base en ligne aux migrations du dépôt et
+# produit la migration qui ferait du dépôt une copie exacte de la base.
+# Ne modifie rien en ligne : ni schéma, ni données, ni historique.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alignement-base
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_NEW_DB_PASSWORD }}
+      PROJECT_REF: piojnvhpqbyvaijzhatm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Vérifier les secrets
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "SUPABASE_ACCESS_TOKEN manquant"; exit 1; }
+          test -n "$SUPABASE_DB_PASSWORD" || { echo "SUPABASE_NEW_DB_PASSWORD manquant"; exit 1; }
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: Lier le projet en ligne (lecture)
+        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Historique des migrations (dépôt / en ligne)
+        run: supabase migration list --linked | tee migration-list.txt
+
+      - name: Écart de schéma (base en ligne moins dépôt)
+        run: |
+          set -o pipefail
+          supabase db diff --linked --schema public,private -f alignement 2>&1 | tee diff.log
+          ls -la supabase/migrations | tail -3
+
+      - name: Garder les résultats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alignement
+          retention-days: 2
+          path: |
+            migration-list.txt
+            diff.log
+            supabase/migrations/*_alignement.sql
