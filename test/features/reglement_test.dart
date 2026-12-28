@@ -34,4 +34,11 @@ void main() {
       expect(kTermsText.contains('Règlement de la marketplace'), isTrue);
     });
   });
+
+  test('informations légales : repères tant que rien n’est renseigné', () {
+    expect(legalField('', 'numéro'), '[numéro]');
+    expect(legalField('  00012345A ', 'numéro'), '00012345A');
+    expect(kTermsText.contains('RCCM : '), isTrue);
+    expect(legalInfoIncomplete, isTrue);
+  });
 }

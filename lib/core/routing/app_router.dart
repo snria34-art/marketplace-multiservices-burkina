@@ -404,15 +404,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/discussions', builder: (_, _) => const ShopConversationsPage()),
       GoRoute(
         path: '/legal/cgu',
-        builder: (_, _) => const LegalTextPage(title: 'Conditions générales', text: kTermsText),
+        builder: (_, _) => LegalTextPage(title: 'Conditions générales', text: kTermsText),
       ),
       GoRoute(
         path: '/legal/confidentialite',
-        builder: (_, _) => const LegalTextPage(title: 'Confidentialité', text: kPrivacyText),
+        builder: (_, _) => LegalTextPage(title: 'Confidentialité', text: kPrivacyText),
       ),
       GoRoute(
         path: '/legal/reglement',
-        builder: (_, _) => const LegalTextPage(title: 'Règlement de la marketplace', text: kRulesText),
+        builder: (_, _) => LegalTextPage(title: 'Règlement de la marketplace', text: kRulesText),
       ),
       GoRoute(path: '/confidentialite', builder: (_, _) => const PrivacySettingsPage()),
       GoRoute(path: '/admin/suppressions', builder: (_, _) => const AdminAccountDeletionsPage()),
