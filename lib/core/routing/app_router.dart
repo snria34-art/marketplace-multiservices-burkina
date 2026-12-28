@@ -621,17 +621,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/recherche',
-        // Un lien « /recherche?q=riz » ouvert directement montre les résultats.
-        redirect: (_, state) {
+        // Un lien « /recherche?q=riz » ouvert directement montre les résultats
+        // (sans redirection, pour garder le bouton retour vers l'accueil).
+        builder: (_, state) {
           final q = (state.uri.queryParameters['q'] ?? '').trim();
-          if (state.extra is String || q.isEmpty) return null;
-          return Uri(path: '/', queryParameters: {'q': q}).toString();
+          if (state.extra is! String && q.isNotEmpty) {
+            return HomePage(initialSearch: q);
+          }
+          return SearchPage(
+            initial: state.extra is String ? state.extra as String : q,
+          );
         },
-        builder: (_, state) => SearchPage(
-          initial: state.extra is String
-              ? state.extra as String
-              : (state.uri.queryParameters['q'] ?? ''),
-        ),
       ),
       GoRoute(
         path: '/top-ventes',
