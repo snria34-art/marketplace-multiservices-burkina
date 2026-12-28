@@ -1007,7 +1007,7 @@ class _CourierPageState extends ConsumerState<CourierPage> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            '💵 À encaisser : ${_cashToCollect['${item['package_id']}']!.round()} FCFA '
+                            '💵 À encaisser : ${fcfaText(_cashToCollect['${item['package_id']}'])} '
                             '(espèces ou Mobile Money) avant de remettre le colis.',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),

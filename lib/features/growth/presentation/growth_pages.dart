@@ -14,6 +14,7 @@ import '../../courier/presentation/courier_labels.dart' show payoutLabel;
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../../../core/format/date_text.dart';
+import '../../../core/format/status_text.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -509,7 +510,7 @@ class _ShopBadgesRowState extends ConsumerState<ShopBadgesRow> {
       children: [
         if (b['verified'] == true) chip(Icons.verified, 'Fournisseur vérifié', AppColors.green),
         if ((num.tryParse('${b['orders_delivered']}') ?? 0) > 0)
-          chip(Icons.local_shipping_outlined, '${b['orders_delivered']} commandes livrées', AppColors.green),
+          chip(Icons.local_shipping_outlined, countText(b['orders_delivered'], 'commande(s) livrée(s)'), AppColors.green),
         if (b['since_year'] != null) chip(Icons.storefront_outlined, 'Depuis ${b['since_year']}', Colors.black54),
       ],
     );
@@ -768,7 +769,7 @@ class _MyRfqsPageState extends ConsumerState<MyRfqsPage> {
       context: context,
       builder: (d) => AlertDialog(
         title: const Text('Accepter ce devis ?'),
-        content: Text('${q['shop_name']} · ${fcfa(q['total_price'])} · ${q['delivery_days']} jour(s).\n'
+        content: Text('${q['shop_name']} · ${fcfa(q['total_price'])} · ${countText(q['delivery_days'], 'jour(s)')}.\n'
             'Une discussion s’ouvre avec la boutique pour finaliser.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
@@ -829,7 +830,7 @@ class _MyRfqsPageState extends ConsumerState<MyRfqsPage> {
                             leading: Icon(q['verified'] == true ? Icons.verified : Icons.storefront_outlined,
                                 color: q['verified'] == true ? AppColors.green : null),
                             title: Text('${q['shop_name']} · ${fcfa(q['total_price'])}'),
-                            subtitle: Text('Livraison en ${q['delivery_days']} jour(s)'
+                            subtitle: Text('Livraison en ${countText(q['delivery_days'], 'jour(s)')}'
                                 '${(q['message'] ?? '').toString().isEmpty ? '' : '\n${q['message']}'}'),
                             trailing: r['status'] == 'OPEN'
                                 ? FilledButton(onPressed: () => _accept(q), child: const Text('Accepter'))
@@ -974,7 +975,7 @@ class _SellerRfqsPageState extends ConsumerState<SellerRfqsPage> {
                       title: Text('${r['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text('${r['quantity']}${(r['city'] ?? '').toString().isEmpty ? '' : ' · ${r['city']}'}'
                           '${r['budget'] == null ? '' : ' · budget ${fcfa(r['budget'])}'}\n${r['description']}\n'
-                          '${r['quotes_count']} devis reçu(s)${r['my_quote'] != null ? ' · votre devis : ${fcfa((r['my_quote'] as Map)['total_price'])}' : ''}'),
+                          '${countText(r['quotes_count'], 'devis reçu(s)')}${r['my_quote'] != null ? ' · votre devis : ${fcfa((r['my_quote'] as Map)['total_price'])}' : ''}'),
                       isThreeLine: true,
                       trailing: FilledButton(
                         onPressed: () => _quote(r),
@@ -1025,7 +1026,7 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
       builder: (d) => AlertDialog(
         title: const Text('Livreur payé ?'),
         content: Text('Confirmez avoir payé ${fcfa(c['amount'])} à ${c['name']} '
-            'pour ${c['deliveries']} livraison(s). Le livreur sera prévenu.'),
+            'pour ${countText(c['deliveries'], 'livraison(s)')}. Le livreur sera prévenu.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Payé')),
@@ -1184,7 +1185,7 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
                             color: settings['enabled'] == true ? AppColors.green : Colors.grey),
                         title: Text(settings['enabled'] == true ? 'Activé' : 'Désactivé'),
                         subtitle: Text('Jusqu’à ${fcfa(settings['max_amount'])} par commande · '
-                            '${settings['max_open_orders']} commande(s) en cours max. par client'),
+                            '${countText(settings['max_open_orders'], 'commande(s)')} en cours max. par client'),
                         trailing: const Icon(Icons.edit_outlined),
                         onTap: () => _settings(settings),
                       ),
@@ -1210,7 +1211,7 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
                               ? const Icon(Icons.warning_amber_rounded, color: AppColors.danger)
                               : null,
                           title: Text('${c['name']}'),
-                          subtitle: Text('${c['orders']} commande(s) livrée(s)'
+                          subtitle: Text('${countText(c['orders'], 'commande(s) livrée(s)')}'
                               '${c['overdue'] == true ? ' · remise en retard (plus de 24 h)' : ''}'),
                           trailing: FilledButton(
                             onPressed: () => _remitted(c),
@@ -1228,7 +1229,7 @@ class _AdminCodPageState extends ConsumerState<AdminCodPage> {
                       Card(
                         child: ListTile(
                           title: Text('${c['name']}'),
-                          subtitle: Text('${c['deliveries']} livraison(s) terminée(s)\n'
+                          subtitle: Text('${countText(c['deliveries'], 'livraison(s) terminée(s)')}\n'
                               '${payoutLabel(c) ?? 'Numéro Mobile Money pas encore donné'}'),
                           isThreeLine: true,
                           trailing: FilledButton(

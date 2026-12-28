@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/format/fcfa_text.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/status/feature_flags.dart';
 
@@ -123,8 +124,8 @@ class _ResellerPageState extends ConsumerState<ResellerPage> {
                 child: ListTile(
                   title: Text('${p['name']}'),
                   subtitle: Text(
-                    '${p['shop_name']}\nPrix fournisseur ${(p['wholesale_price'] as num).round()} FCFA + marge '
-                    '${(p['margin'] as num).round()} = ${(p['resale_price'] as num).round()} FCFA'
+                    '${p['shop_name']}\nPrix fournisseur ${fcfaText(p['wholesale_price'])} + marge '
+                    '${fcfaText(p['margin'])} = ${fcfaText(p['resale_price'])}'
                     '${p['available'] == true ? '' : '\nProduit indisponible'}',
                   ),
                   isThreeLine: true,

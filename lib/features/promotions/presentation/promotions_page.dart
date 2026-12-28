@@ -87,7 +87,7 @@ class _PromotionsPageState extends ConsumerState<PromotionsPage> {
     final v = num.tryParse(p['value']?.toString() ?? '') ?? 0;
     return switch (p['promotion_type']) {
       'PERCENT' || 'FLASH' => '−${v.round()} %',
-      'FIXED' => '−${v.round()} F',
+      'FIXED' => '−${amountText(v)} F',
       _ => 'Lot',
     };
   }

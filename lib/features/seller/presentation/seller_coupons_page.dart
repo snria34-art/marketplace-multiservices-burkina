@@ -6,6 +6,7 @@ import '../../../core/format/error_text.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../../../core/widgets/coupon_edit_dialog.dart';
+import '../../../core/format/status_text.dart';
 
 /// « 26/01/2027 » ; chaîne vide si la date est absente ou illisible.
 String _shortDate(Object? value) {
@@ -149,7 +150,7 @@ class _SellerCouponsPageState extends ConsumerState<SellerCouponsPage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(n == 0
             ? 'Aucun nouveau client à qui l’offrir.'
-            : 'Coupon offert à $n client(s).'),
+            : 'Coupon offert à ${countText(n, 'client(s)')}.'),
       ));
     } catch (error) {
       if (!mounted) return;

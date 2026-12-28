@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/format/status_text.dart';
 import '../../../core/theme/app_colors.dart';
 
 /// Statistiques : ventes, commandes, nouveaux clients et commissions par jour.
@@ -120,7 +121,7 @@ class _AdminStatsPageState extends ConsumerState<AdminStatsPage> {
                       for (var i = 0; i < values.length; i++)
                         Expanded(
                           child: Tooltip(
-                            message: '${days[i]['day']} : ${_n(values[i])}',
+                            message: '${frDate(days[i]['day'])} : ${_n(values[i])}',
                             child: Container(
                               margin: const EdgeInsets.symmetric(horizontal: 1),
                               height: maxV == 0 ? 2 : 2 + 170 * values[i] / maxV,
@@ -138,8 +139,8 @@ class _AdminStatsPageState extends ConsumerState<AdminStatsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('${days.first['day']}', style: const TextStyle(fontSize: 11)),
-                      Text('${days.last['day']}', style: const TextStyle(fontSize: 11)),
+                      Text(frDate(days.first['day']), style: const TextStyle(fontSize: 11)),
+                      Text(frDate(days.last['day']), style: const TextStyle(fontSize: 11)),
                     ],
                   ),
                 const SizedBox(height: 16),
@@ -180,7 +181,7 @@ class _AdminStatsPageState extends ConsumerState<AdminStatsPage> {
                           ListTile(
                             dense: true,
                             title: Text('${p['name'] ?? 'Produit'}'),
-                            subtitle: Text('${p['quantity']} vendus'),
+                            subtitle: Text(countText(p['quantity'], 'vendu(s)')),
                             trailing: Text('${_n(num.tryParse('${p['sales']}') ?? 0)} F'),
                           ),
                       ],

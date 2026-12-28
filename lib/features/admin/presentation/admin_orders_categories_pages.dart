@@ -6,6 +6,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/security/personal_code.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -408,7 +409,7 @@ class _AdminCategoriesPageState extends ConsumerState<AdminCategoriesPage> {
                           fontWeight: FontWeight.w700,
                           color: t['is_active'] == false ? Colors.black38 : null,
                         )),
-                    subtitle: Text('${(t['categories'] as List? ?? const []).length} catégorie(s)'
+                    subtitle: Text('${countText((t['categories'] as List? ?? const []).length, 'catégorie(s)')}'
                         '${t['is_active'] == false ? ' · masqué' : ''}'),
                     trailing: IconButton(
                       tooltip: 'Modifier le rayon',
@@ -421,7 +422,7 @@ class _AdminCategoriesPageState extends ConsumerState<AdminCategoriesPage> {
                           dense: true,
                           title: Text('${c['name']}',
                               style: TextStyle(color: c['is_active'] == false ? Colors.black38 : null)),
-                          subtitle: Text('${c['products']} produit(s)${c['is_active'] == false ? ' · masquée' : ''}'),
+                          subtitle: Text('${countText(c['products'], 'produit(s)')}${c['is_active'] == false ? ' · masquée' : ''}'),
                           trailing: const Icon(Icons.edit_outlined, size: 18),
                           onTap: () => _edit(category: c, typeId: '${t['id']}'),
                         ),

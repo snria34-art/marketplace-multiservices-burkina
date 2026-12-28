@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import 'admin_missions_labels.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
 
 typedef _DispatchData = (
   List<Map<String, dynamic>>,
@@ -80,7 +81,7 @@ class _AdminDispatchPageState extends ConsumerState<AdminDispatchPage> {
             ListTile(
               leading: const Icon(Icons.delivery_dining),
               title: Text(c['display_name']?.toString() ?? 'Livreur'),
-              subtitle: Text('${c['phone'] ?? ''} • ${c['active_missions']} mission(s) en cours'),
+              subtitle: Text('${c['phone'] ?? ''} • ${countText(c['active_missions'], 'mission(s)')} en cours'),
               onTap: () => Navigator.pop(context, c),
             ),
         ],

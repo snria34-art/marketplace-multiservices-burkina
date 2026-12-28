@@ -25,6 +25,7 @@ String marketDaysText(Object? days) {
           .toList()
         ..sort();
   if (list.isEmpty) return 'Aucun jour choisi';
+  if (list.length == 7) return 'Tous les jours';
   final text = list.map((d) => marketDayLabels[d]!.toLowerCase()).join(', ');
   return text[0].toUpperCase() + text.substring(1);
 }

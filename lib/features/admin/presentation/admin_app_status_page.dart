@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/status/app_status.dart';
 import 'delivery_fee_mode.dart';
+import '../../../core/format/status_text.dart';
 
 /// Message clair pour les erreurs de la base sur cette page.
 String appStatusErrorLabel(Object error) {
@@ -238,7 +239,7 @@ class _AdminAppStatusPageState extends ConsumerState<AdminAppStatusPage> {
                       title: Text('${e['message']}',
                           maxLines: 3, overflow: TextOverflow.ellipsis),
                       subtitle: Text(
-                        '${e['users']} utilisateur(s) · ${e['platform'] ?? ''} '
+                        '${countText(e['users'], 'utilisateur(s)')} · ${e['platform'] ?? ''} '
                         '${e['app_version'] ?? ''}\n${e['route'] ?? ''} · ${e['last_seen']}',
                       ),
                       isThreeLine: true,

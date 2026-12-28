@@ -497,7 +497,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                       Text('Synthèse ${monthLabel(_month)}',
                           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
-                      Text('${totals['orders'] ?? 0} commande(s) payée(s) en ligne'),
+                      Text('${countText(totals['orders'] ?? 0, 'commande(s) payée(s)')} en ligne'),
                       _stat('Ventes en ligne TTC', totals['online_ttc']),
                       _stat('Ventes en boutique TTC', totals['counter_ttc']),
                       _stat('Remboursements', totals['refunds'], color: AppColors.danger),
@@ -510,7 +510,7 @@ class _MonthlyReportPageState extends ConsumerState<MonthlyReportPage> {
                       if (widget.admin && (totals['sellers_without_ifu'] ?? 0) != 0)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
-                          child: Text('⚠ ${totals['sellers_without_ifu']} vendeur(s) sans IFU',
+                          child: Text('⚠ ${countText(totals['sellers_without_ifu'], 'vendeur(s)')} sans IFU',
                               style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
                         ),
                     ],

@@ -15,6 +15,7 @@ import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_back_button.dart';
 import '../../../core/format/address_text.dart';
 import 'seller_orders_page.dart' show sellerCodLine;
+import '../../../core/format/status_text.dart';
 
 const _orderStatusLabels = {
   'PENDING_PAYMENT': 'En attente de paiement',
@@ -375,7 +376,7 @@ class _StockTab extends StatelessWidget {
                     : null,
                 title: Text(p['name']?.toString() ?? 'Produit'),
                 subtitle: Text('${p['shop_name']} · réservé ${p['reserved']}'
-                    '${variants.isEmpty ? '' : ' · ${variants.length} conditionnement(s)'}'
+                    '${variants.isEmpty ? '' : ' · ${countText(variants.length, 'conditionnement(s)')}'}'
                     '${p['can_edit'] == true ? ' · toucher pour modifier' : ''}'),
                 trailing: Text(
                   '$available dispo',

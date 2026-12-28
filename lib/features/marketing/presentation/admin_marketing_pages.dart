@@ -10,6 +10,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../../../core/media/safe_media_picker.dart';
+import '../../../core/format/status_text.dart';
 
 List<Map<String, dynamic>> _maps(Object? r) =>
     [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -313,7 +314,7 @@ class _AdminAnnouncementsPageState extends ConsumerState<AdminAnnouncementsPage>
       _title.clear();
       _body.clear();
       if (!mounted) return;
-      _snack(context, 'Annonce envoyée à $n personne(s).');
+      _snack(context, 'Annonce envoyée à ${countText(n, 'personne(s)')}.');
       setState(() => _future = _load());
     } catch (e) {
       if (mounted) _snack(context, marketingError(e));
@@ -424,7 +425,7 @@ class _AdminAdsPageState extends ConsumerState<AdminAdsPage> {
           children: [
             Text(approve
                 ? 'Confirmez que ${formatFcfa(c['total_price'])} ont bien été reçus. '
-                    'La publicité démarre maintenant pour ${c['days']} jour(s).'
+                    'La publicité démarre maintenant pour ${countText(c['days'], 'jour(s)')}.'
                 : 'Le vendeur verra la raison.'),
             TextField(
               controller: note,

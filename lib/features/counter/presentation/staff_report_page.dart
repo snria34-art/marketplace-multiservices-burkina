@@ -5,6 +5,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/fcfa_text.dart';
+import '../../../core/format/status_text.dart';
 
 /// Rapport équipe (propriétaire, gérant) : ventes comptoir, commandes traitées,
 /// écarts de caisse par personne ; caisses de la période.
@@ -106,10 +107,10 @@ class _StaffReportPageState extends ConsumerState<StaffReportPage> {
                     child: ListTile(
                       title: Text('${p['name']} · ${_roles[p['role']] ?? p['role']}'),
                       subtitle: Text(
-                        'Comptoir : ${p['counter_sales']} vente(s), ${_f(p['counter_total'])}'
-                        '${(p['voided'] as num? ?? 0) > 0 ? ', ${p['voided']} annulée(s)' : ''}\n'
-                        'Commandes : ${p['orders_accepted']} acceptée(s), ${p['orders_ready']} prête(s), '
-                        '${p['orders_refused']} refusée(s)'
+                        'Comptoir : ${countText(p['counter_sales'], 'vente(s)')}, ${_f(p['counter_total'])}'
+                        '${(p['voided'] as num? ?? 0) > 0 ? ', ${countText(p['voided'], 'annulée(s)')}' : ''}\n'
+                        'Commandes : ${countText(p['orders_accepted'], 'acceptée(s)')}, ${countText(p['orders_ready'], 'prête(s)')}, '
+                        '${countText(p['orders_refused'], 'refusée(s)')}'
                         '${(num.tryParse('${p['cash_difference']}') ?? 0) != 0 ? '\nÉcart de caisse : ${_f(p['cash_difference'])}' : ''}',
                       ),
                       isThreeLine: true,

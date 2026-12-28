@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../notifications/push_notification_service.dart';
 import '../providers/repository_providers.dart';
 import '../theme/app_colors.dart';
+import '../format/status_text.dart';
 
 // =============================================================================
 // Code personnel des professionnels
@@ -459,7 +460,7 @@ class _PersonalCodeGateState extends ConsumerState<PersonalCodeGate>
     setState(() {
       _error = result['locked_until'] != null
           ? _lockMessage(result['locked_until'])
-          : 'Code incorrect. Encore ${result['remaining_attempts']} essai(s) '
+          : 'Code incorrect. Encore ${countText(result['remaining_attempts'], 'essai(s)')} '
               'avant blocage.';
     });
   }

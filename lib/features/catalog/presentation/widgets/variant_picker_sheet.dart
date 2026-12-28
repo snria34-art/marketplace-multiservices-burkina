@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/format/error_text.dart';
 import '../../../../core/providers/repository_providers.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/format/status_text.dart';
 
 const _red = AppColors.red;
 const _accent = AppColors.red;
@@ -473,7 +474,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                   Text(_fcfa(_total),
                       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   Text(
-                    '$_totalQty choisi(s)${pct > 0 ? ' • remise −$pct %' : ''}'
+                    '${countText(_totalQty, 'choisi(s)')}${pct > 0 ? ' • remise −$pct %' : ''}'
                     '${_totalQty > 0 && _totalQty < _minOrder ? ' • minimum $_minOrder' : ''}',
                     style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                   ),

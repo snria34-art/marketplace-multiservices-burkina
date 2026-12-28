@@ -5,6 +5,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../seller/data/seller_products_repository.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
 
 String formatFcfa(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -302,7 +303,7 @@ class _SellerCommunicationPageState extends ConsumerState<SellerCommunicationPag
       });
       _title.clear();
       _body.clear();
-      _snack('Annonce envoyée à $n abonné(s).');
+      _snack('Annonce envoyée à ${countText(n, 'abonné(s)')}.');
       await _loadShop();
     } catch (e) {
       _snack(marketingError(e));

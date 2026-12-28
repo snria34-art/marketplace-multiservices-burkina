@@ -8,6 +8,7 @@ import '../../../core/format/error_text.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../../../core/widgets/coupon_edit_dialog.dart';
+import '../../../core/format/status_text.dart';
 
 /// Coupons plateforme : la remise est payée par la plateforme (charge),
 /// utilisable dans toutes les boutiques.
@@ -347,7 +348,7 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
       if (!mounted) return;
       setState(() => _future = _load());
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Coupon offert à $n client(s).')));
+          SnackBar(content: Text('Coupon offert à ${countText(n, 'client(s)')}.')));
     } catch (e) {
       if (!mounted) return;
       final t = e.toString();
@@ -435,10 +436,10 @@ class _AdminCouponsPageState extends ConsumerState<AdminCouponsPage> {
                       onChanged: (v) => _toggle(c, v),
                       title: Text('${c['code']}'),
                       subtitle: Text(
-                        '${c['discount_type'] == 'PERCENT' ? '−${c['discount_value']} %' : '−${c['discount_value']} FCFA'}'
-                        ' • min ${c['min_order_amount']} FCFA'
+                        '${c['discount_type'] == 'PERCENT' ? '−${c['discount_value']} %' : '−${fcfaText(c['discount_value'])}'}'
+                        ' • min ${fcfaText(c['min_order_amount'])}'
                         '\nUtilisé ${c['used_count']}/${c['max_uses'] ?? '∞'}'
-                        ' • Coût ${c['cost']} FCFA'
+                        ' • Coût ${fcfaText(c['cost'])}'
                         '\nFin : ${(c['ends_at'] ?? '').toString().split('T').first}',
                       ),
                       isThreeLine: true,

@@ -485,6 +485,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
           }
           final name = shop['name']?.toString() ?? 'Boutique';
           final logo = shop['logo_url']?.toString() ?? '';
+          final cover = shop['cover_url']?.toString() ?? '';
           final description = shop['description']?.toString() ?? '';
           final address = shop['address']?.toString() ?? '';
 
@@ -492,6 +493,9 @@ class _ShopPageState extends ConsumerState<ShopPage> {
             onRefresh: () async => setState(() => _future = _load()),
             child: CustomScrollView(
               slivers: [
+                // Photo de couverture choisie par le vendeur.
+                if (cover.trim().isNotEmpty)
+                  SliverToBoxAdapter(child: ShopCoverBanner(raw: cover)),
                 SliverToBoxAdapter(
                   child: _ShopHeader(
                     name: name,

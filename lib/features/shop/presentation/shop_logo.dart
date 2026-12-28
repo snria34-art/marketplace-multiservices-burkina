@@ -48,3 +48,31 @@ class ShopLogoImage extends ConsumerWidget {
         );
   }
 }
+
+/// Bandeau de la photo de couverture d’une boutique, vu par les clients.
+/// Rien ne s’affiche si la photo manque ou ne charge pas.
+class ShopCoverBanner extends ConsumerWidget {
+  const ShopCoverBanner({super.key, required this.raw, this.height = 140});
+
+  final String raw;
+  final double height;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (raw.trim().isEmpty) return const SizedBox.shrink();
+    return ref.watch(shopLogoUrlProvider(raw)).when(
+          data: (url) => url == null
+              ? const SizedBox.shrink()
+              : Image.network(
+                  url,
+                  width: double.infinity,
+                  height: height,
+                  fit: BoxFit.cover,
+                  semanticLabel: 'Photo de couverture de la boutique',
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+          loading: () => SizedBox(height: height),
+          error: (_, _) => const SizedBox.shrink(),
+        );
+  }
+}

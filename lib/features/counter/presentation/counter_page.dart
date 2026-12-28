@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../../../core/format/weight_text.dart';
+import '../../../core/format/status_text.dart';
 
 String _f(Object? v) {
   final s = (num.tryParse('$v') ?? 0).round().toString();
@@ -607,7 +608,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                                   : 'Caisse ouverte · ${session['shop_name']}'),
                               subtitle: Text(session == null
                                   ? 'Ouvrez-la pour encaisser en espèces.'
-                                  : '${session['sales_count']} vente(s) · espèces ${_f(session['cash_sales'])}'
+                                  : '${countText(session['sales_count'], 'vente(s)')} · espèces ${_f(session['cash_sales'])}'
                                       ' · attendu ${_f(session['expected_cash'])}'),
                               trailing: session == null
                                   ? FilledButton(onPressed: _openSession, child: const Text('Ouvrir'))
@@ -655,7 +656,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                                     subtitle: Text(
                                       (p['variants'] as List? ?? const []).isEmpty
                                           ? '${_f(p['price'])}${_pieceWeight(p)} · ${p['available']} dispo'
-                                          : '${(p['variants'] as List).length} conditionnement(s)',
+                                          : countText((p['variants'] as List).length, 'conditionnement(s)'),
                                     ),
                                     trailing: const Icon(Icons.add_circle_outline),
                                     onTap: () => _addProduct(p),
@@ -782,7 +783,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                               ListTile(
                                 title: Text('${s['ref']} · ${_f(s['total'])}'),
                                 subtitle: Text(
-                                  '${s['items_count']} article(s) · ${s['payment_method'] == 'CASH' ? 'Espèces' : s['payment_method'] == 'MOBILE_MONEY' ? 'Mobile Money' : 'Autre'}'
+                                  '${countText(s['items_count'], 'article(s)')} · ${s['payment_method'] == 'CASH' ? 'Espèces' : s['payment_method'] == 'MOBILE_MONEY' ? 'Mobile Money' : 'Autre'}'
                                   ' · ${s['sold_by'] ?? ''}'
                                   ' · ${DateTime.tryParse('${s['created_at']}')?.toLocal().toString().substring(11, 16) ?? ''}',
                                 ),

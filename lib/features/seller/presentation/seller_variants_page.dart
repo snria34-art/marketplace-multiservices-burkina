@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../../../core/media/safe_media_picker.dart';
+import '../../../core/format/fcfa_text.dart';
 
 /// Vendeur : conditionnements (variantes avec photo, prix, stock),
 /// minimum de commande et prix dégressifs par quantité.
@@ -423,7 +424,7 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
                     children: [
                       Text(widget.productName,
                           style: Theme.of(context).textTheme.titleMedium),
-                      Text('Prix de base : ${widget.basePrice.round()} FCFA',
+                      Text('Prix de base : ${fcfaText(widget.basePrice)}',
                           style: const TextStyle(color: Colors.black54)),
                       const SizedBox(height: 12),
                       Card(
@@ -544,7 +545,7 @@ class _SellerVariantsPageState extends ConsumerState<SellerVariantsPage> {
                             leading: _thumb(_imageUrls[v['image_id']?.toString()], 48),
                             title: Text('${v['name']}'),
                             subtitle: Text(
-                              '${v['price'] == null ? 'Prix de base' : '${num.tryParse('${v['price']}')?.round()} FCFA'}'
+                              '${v['price'] == null ? 'Prix de base' : fcfaText(v['price'])}'
                               ' • Stock ${v['stock'] ?? 0} • Réservé ${v['reserved'] ?? 0}'
                               '${v['active'] == false ? ' • Masqué' : ''}',
                             ),
@@ -671,7 +672,7 @@ class _VariantEditorState extends State<_VariantEditor> {
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
                 labelText: 'Prix (FCFA)',
-                helperText: 'Vide = prix de base (${widget.basePrice.round()} FCFA)',
+                helperText: 'Vide = prix de base (${fcfaText(widget.basePrice)})',
                 border: const OutlineInputBorder(),
               ),
             ),
