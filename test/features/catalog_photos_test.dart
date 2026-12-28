@@ -6,13 +6,36 @@ import 'package:marketplace_multiservices_burkina/features/catalog/presentation/
 
 void main() {
   test('chaque photo listée existe et a sa licence', () {
-    final credits = (jsonDecode(File('assets/catalog/credits.json').readAsStringSync()) as List)
-        .cast<Map<String, dynamic>>();
+    final credits =
+        (jsonDecode(File('assets/catalog/credits.json').readAsStringSync())
+                as List)
+            .cast<Map<String, dynamic>>();
     expect(credits, isNotEmpty);
     for (final c in credits) {
       final path = catalogPhotoAsset(c['slug'] as String);
       expect(path, isNotNull, reason: c['slug'] as String);
       expect(File(path!).existsSync(), isTrue, reason: path);
+      expect((c['licence'] as String).isNotEmpty, isTrue);
+    }
+  });
+
+  test("chaque photo d'article d'exemple existe et a sa licence", () {
+    final credits =
+        (jsonDecode(
+                  File(
+                    'assets/catalog/credits_articles.json',
+                  ).readAsStringSync(),
+                )
+                as List)
+            .cast<Map<String, dynamic>>();
+    expect(credits, isNotEmpty);
+    for (final c in credits) {
+      expect(
+        File(c['image'] as String).existsSync(),
+        isTrue,
+        reason: c['image'] as String,
+      );
+      expect((c['file'] as String).isNotEmpty, isTrue);
       expect((c['licence'] as String).isNotEmpty, isTrue);
     }
   });

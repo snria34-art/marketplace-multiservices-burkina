@@ -6,7 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
 
-/// Crédits des photos des rayons et catégories (Wikimedia Commons).
+/// Crédits des photos des rayons, des catégories et des articles d'exemple
+/// (Wikimedia Commons).
 /// Chaque ligne ouvre la page de la photo, qui donne son auteur.
 class PhotoCreditsPage extends StatefulWidget {
   const PhotoCreditsPage({super.key});
@@ -19,14 +20,21 @@ class _PhotoCreditsPageState extends State<PhotoCreditsPage> {
   late final Future<List<Map<String, String>>> _future = _load();
 
   Future<List<Map<String, String>>> _load() async {
-    final raw = await rootBundle.loadString('assets/catalog/credits.json');
-    final rows = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
     final byFile = <String, String>{};
-    for (final r in rows) {
-      byFile[r['file'] as String] = r['licence'] as String;
+    for (final asset in const [
+      'assets/catalog/credits.json',
+      'assets/catalog/credits_articles.json',
+    ]) {
+      final raw = await rootBundle.loadString(asset);
+      final rows = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+      for (final r in rows) {
+        byFile[r['file'] as String] = r['licence'] as String;
+      }
     }
     final files = byFile.keys.toList()..sort();
-    return [for (final f in files) {'file': f, 'licence': byFile[f]!}];
+    return [
+      for (final f in files) {'file': f, 'licence': byFile[f]!},
+    ];
   }
 
   @override
@@ -47,8 +55,10 @@ class _PhotoCreditsPageState extends State<PhotoCreditsPage> {
                 return const Padding(
                   padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
                   child: Text(
-                    'Les photos des rayons et des catégories viennent de Wikimedia '
-                    'Commons. Touchez une photo pour voir son auteur et sa licence.',
+                    'Les photos des rayons, des catégories et des articles '
+                    "d'exemple viennent de Wikimedia Commons. Elles ont été "
+                    'recadrées, et un logo de marque a été effacé sur une photo. '
+                    'Touchez une photo pour voir son auteur et sa licence.',
                     style: TextStyle(color: AppColors.textMuted),
                   ),
                 );
@@ -61,7 +71,10 @@ class _PhotoCreditsPageState extends State<PhotoCreditsPage> {
                 subtitle: Text(item['licence']!),
                 trailing: const Icon(Icons.open_in_new, size: 18),
                 onTap: () => launchUrl(
-                  Uri.https('commons.wikimedia.org', '/wiki/File:${file.replaceAll(' ', '_')}'),
+                  Uri.https(
+                    'commons.wikimedia.org',
+                    '/wiki/File:${file.replaceAll(' ', '_')}',
+                  ),
                   mode: LaunchMode.externalApplication,
                 ),
               );
