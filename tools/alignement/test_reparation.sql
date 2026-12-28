@@ -2,6 +2,8 @@
 -- on remet d'abord l'historique dans l'état relevé en ligne le 28 déc. 2026
 -- (mêmes numéros et noms, textes factices), puis on lance la réparation.
 \set ON_ERROR_STOP on
+-- La table en ligne a une colonne created_by que la base locale n'a pas.
+alter table supabase_migrations.schema_migrations add column if not exists created_by text;
 delete from supabase_migrations.schema_migrations where version >= '20261209000000';
 insert into supabase_migrations.schema_migrations(version, name, statements)
 select split_part(x, ':', 1), split_part(x, ':', 2), array['-- ' || split_part(x, ':', 2) || ' a', '-- ' || split_part(x, ':', 2) || ' b']
@@ -18,7 +20,7 @@ begin
   end if;
   select statements into s from supabase_migrations.schema_migrations where version = '20261209203837';
   if cardinality(s) <> 4 then raise exception 'app_safety mal regroupée : %', s; end if;
-  if (select count(*) from private.schema_migrations_avant_alignement) <> 526 then
+  if (select count(*) from private.schema_migrations_avant_alignement) <> 528 then
     raise exception 'copie de sauvegarde incomplète';
   end if;
   raise notice 'Réparation essayée : historique identique aux fichiers, morceaux regroupés dans l''ordre.';
