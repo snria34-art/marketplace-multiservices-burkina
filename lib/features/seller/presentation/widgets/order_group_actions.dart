@@ -102,7 +102,10 @@ class _OrderGroupActionsState extends ConsumerState<OrderGroupActions> {
     final buttons = <Widget>[];
     switch (widget.status) {
       case 'PAID':
-        buttons.add(_primary('Accepter', () => _move('CONFIRMED')));
+        // Achat groupé pas encore complet : la base refuse l'acceptation.
+        if (!waitingGroup) {
+          buttons.add(_primary('Accepter', () => _move('CONFIRMED')));
+        }
         buttons.add(_refuseButton());
       case 'CONFIRMED':
         if (!waitingGroup) {

@@ -88,7 +88,7 @@ class _SellerDashboardPageState
     if (!confirmed || !mounted) return;
 
     try {
-      final payoutId = await repo.requestPayout(
+      await repo.requestPayout(
         sellerId: sellerId,
         amount: amount,
         provider: provider,
@@ -101,7 +101,7 @@ class _SellerDashboardPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Demande de paiement créée : $payoutId',
+            'Demande de retrait envoyée.',
           ),
         ),
       );

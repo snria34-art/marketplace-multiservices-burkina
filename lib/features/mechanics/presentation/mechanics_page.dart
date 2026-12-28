@@ -6,6 +6,8 @@ import '../../../core/providers/repository_providers.dart';
 import '../data/mechanic_repository.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../../core/format/error_text.dart';
+import '../../../core/format/status_text.dart';
+import 'package:go_router/go_router.dart';
 
 final mechanicRepositoryProvider = Provider<MechanicRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -294,6 +296,20 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
                 return const Center(child: CircularProgressIndicator());
               }
 
+              if (ref.read(supabaseProvider)?.auth.currentUser == null) {
+                return Row(
+                  children: [
+                    const Expanded(child: Text('Connectez-vous pour voir les mécaniciens.')),
+                    TextButton(
+                      onPressed: () => context.push('/auth?from=%2Fmechanics'),
+                      child: const Text('Se connecter'),
+                    ),
+                  ],
+                );
+              }
+              if (snapshot.hasError) {
+                return Text('Liste indisponible. ${friendlyError(snapshot.error)}');
+              }
               final items =
                   snapshot.data ?? const <Map<String, dynamic>>[];
 
@@ -359,7 +375,7 @@ class _MechanicsPageState extends ConsumerState<MechanicsPage> {
                       !expiresAt.isAfter(DateTime.now());
                   final statusText = expired && quote['status'] == 'PENDING'
                       ? 'Expiré'
-                      : quote['status']?.toString() ?? '';
+                      : quoteStatusLabel(quote['status']);
 
                   return Card(
                     child: ListTile(

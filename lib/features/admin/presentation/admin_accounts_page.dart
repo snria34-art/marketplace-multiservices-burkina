@@ -98,7 +98,7 @@ class _AdminAccountsPageState extends ConsumerState<AdminAccountsPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Compte mis à jour : $status')),
+        SnackBar(content: Text('Compte mis à jour : ${accountStatusLabel(status)}')),
       );
       setState(() => _future = _load());
     } catch (error) {

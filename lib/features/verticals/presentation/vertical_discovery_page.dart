@@ -14,6 +14,8 @@ import '../../transport_agents/data/transport_agent_repository.dart';
 import '../../../core/format/error_text.dart';
 import '../../../core/format/input_parse.dart';
 import '../../../core/media/safe_media_picker.dart';
+import '../../../core/format/date_text.dart';
+import '../../../core/format/status_text.dart';
 
 final verticalRepositoryProvider = Provider<VerticalRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -327,7 +329,7 @@ class _VerticalDiscoveryPageState
                     request['listing_title']?.toString() ?? 'Annonce immobilière',
                   ),
                   subtitle: Text(
-                    'Statut : ${_realEstateStatus(status)}${request['city'] == null ? '' : '\nVille : ${request['city']}'}${preferred == null ? '' : '\nDate souhaitée : $preferred'}${message == null || message.isEmpty ? '' : '\nMessage : $message'}',
+                    'Statut : ${_realEstateStatus(status)}${request['city'] == null ? '' : '\nVille : ${request['city']}'}${preferred == null ? '' : '\nDate souhaitée : ${frDateTime(preferred)}'}${message == null || message.isEmpty ? '' : '\nMessage : $message'}',
                   ),
                   isThreeLine: true,
                   trailing: status == 'REQUESTED'
@@ -400,7 +402,7 @@ class _VerticalDiscoveryPageState
                     request['listing_title']?.toString() ?? 'Annonce immobilière',
                   ),
                   subtitle: Text(
-                    'Statut : ${_realEstateStatus(status)}${request['city'] == null ? '' : '\nVille : ${request['city']}'}${preferred == null ? '' : '\nDate souhaitée : $preferred'}${message == null || message.isEmpty ? '' : '\nMessage : $message'}',
+                    'Statut : ${_realEstateStatus(status)}${request['city'] == null ? '' : '\nVille : ${request['city']}'}${preferred == null ? '' : '\nDate souhaitée : ${frDateTime(preferred)}'}${message == null || message.isEmpty ? '' : '\nMessage : $message'}',
                   ),
                   isThreeLine: true,
                   trailing: status == 'REQUESTED'
@@ -1960,7 +1962,7 @@ class _VerticalDiscoveryPageState
                   contentPadding: EdgeInsets.zero,
                   title: Text(request['profession']?.toString() ?? 'Prestation'),
                   subtitle: Text(
-                    'Statut : ${_professionalStatus(status)}${request['scheduled_at'] == null ? '' : '\nDate souhaitée : ${request['scheduled_at']}'}\nBesoin : ${request['description']?.toString() ?? '-'}${quoteStatus == null ? '' : '\nVotre devis : ${fcfaOrDash(request['quote_amount'])} (${_professionalStatus(quoteStatus)})'}',
+                    'Statut : ${_professionalStatus(status)}${request['scheduled_at'] == null ? '' : '\nDate souhaitée : ${frDateTime(request['scheduled_at'])}'}\nBesoin : ${request['description']?.toString() ?? '-'}${quoteStatus == null ? '' : '\nVotre devis : ${fcfaOrDash(request['quote_amount'])} (${_professionalStatus(quoteStatus)})'}',
                   ),
                   isThreeLine: true,
                   trailing: status == 'REQUESTED'
@@ -2050,8 +2052,8 @@ class _VerticalDiscoveryPageState
                   contentPadding: EdgeInsets.zero,
                   title: Text(service['name']?.toString() ?? 'Prestation créative'),
                   subtitle: Text(
-                    'Statut : $status'
-                    '${scheduledAt == null ? '' : '\nPrévu : $scheduledAt'}'
+                    'Statut : ${bookingStatusLabel(status)}'
+                    '${scheduledAt == null ? '' : '\nPrévu : ${frDateTime(scheduledAt)}'}'
                     '${booking['agreed_amount'] == null ? '' : '\nMontant : ${fcfaOrDash(booking['agreed_amount'])}'}',
                   ),
                   trailing: status == 'REQUESTED'
@@ -2123,8 +2125,8 @@ class _VerticalDiscoveryPageState
                     booking['service_name']?.toString() ?? 'Prestation créative',
                   ),
                   subtitle: Text(
-                    'Statut : $status'
-                    '${scheduledAt == null ? '' : '\nDate demandée : $scheduledAt'}'
+                    'Statut : ${bookingStatusLabel(status)}'
+                    '${scheduledAt == null ? '' : '\nDate demandée : ${frDateTime(scheduledAt)}'}'
                     '${booking['agreed_amount'] == null ? '' : '\nMontant convenu : ${fcfaOrDash(booking['agreed_amount'])}'}',
                   ),
                   isThreeLine: true,

@@ -128,3 +128,90 @@ String frDate(Object? value) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(date.day)}/${two(date.month)}/${date.year}';
 }
+
+/// Devis (mécanicien, professionnels…).
+String quoteStatusLabel(Object? status) {
+  switch (status?.toString().toUpperCase()) {
+    case 'PENDING':
+      return 'En attente';
+    case 'ACCEPTED':
+      return 'Accepté';
+    case 'REJECTED':
+      return 'Refusé';
+    case 'EXPIRED':
+      return 'Expiré';
+    case 'CANCELLED':
+      return 'Annulé';
+    default:
+      return status?.toString() ?? '';
+  }
+}
+
+/// Réservations de services (créatifs, etc.).
+String bookingStatusLabel(Object? status) {
+  switch (status?.toString().toUpperCase()) {
+    case 'REQUESTED':
+    case 'PENDING':
+      return 'Demandée';
+    case 'CONFIRMED':
+      return 'Confirmée';
+    case 'IN_PROGRESS':
+      return 'En cours';
+    case 'COMPLETED':
+      return 'Terminée';
+    case 'CANCELLED':
+      return 'Annulée';
+    case 'REJECTED':
+      return 'Refusée';
+    default:
+      return status?.toString() ?? '-';
+  }
+}
+
+/// Demandes de remboursement.
+String refundStatusLabel(Object? status) {
+  switch (status?.toString().toUpperCase()) {
+    case 'REQUESTED':
+      return 'Demandé';
+    case 'APPROVED':
+      return 'Accepté';
+    case 'PROCESSING':
+      return 'En cours';
+    case 'SUCCEEDED':
+    case 'COMPLETED':
+      return 'Remboursé';
+    case 'PARTIALLY_REFUNDED':
+      return 'Remboursé en partie';
+    case 'PENDING':
+      return 'En attente';
+    case 'FAILED':
+      return 'Échec';
+    case 'REJECTED':
+      return 'Refusé';
+    case 'CANCELLED':
+      return 'Annulé';
+    default:
+      return status?.toString() ?? '';
+  }
+}
+
+/// Type de preuve jointe à un litige.
+String evidenceTypeLabel(Object? type) {
+  switch (type?.toString().toUpperCase()) {
+    case 'PHOTO':
+    case 'IMAGE':
+      return 'Photo';
+    case 'VIDEO':
+      return 'Vidéo';
+    case 'DOCUMENT':
+    case 'PDF':
+      return 'Document';
+    case 'AUDIO':
+      return 'Audio';
+    case null:
+    case '':
+      return 'Fichier';
+    default:
+      return 'Fichier';
+  }
+}

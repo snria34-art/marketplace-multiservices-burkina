@@ -12,6 +12,7 @@ import '../../../core/providers/repository_providers.dart';
 import '../../catalog/presentation/widgets/product_grid.dart';
 import '../data/delivery_repository.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/geo/ewkb_point.dart';
 
 final deliveryRepositoryProvider = Provider<DeliveryRepository?>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -305,6 +306,11 @@ class _DeliveryTrackingPageState
     }
 
     if (raw is String) {
+      // Colonne geography : la base l'envoie en hexadécimal (EWKB).
+      final ewkb = parseEwkbPoint(raw);
+      if (ewkb != null && _valid(ewkb.lat, ewkb.lng)) {
+        return LatLng(ewkb.lat, ewkb.lng);
+      }
       final normalized = raw
           .replaceFirst(
             RegExp(r'^SRID=[^;]+;', caseSensitive: false),
@@ -431,6 +437,7 @@ String? deliveryVehicleLine(Map<String, dynamic> package) {
     'VOITURE': 'Voiture',
     'VELO': 'Vélo',
     'PIETON': 'À pied',
+    'A_PIED': 'À pied',
   };
   final upper = type.toUpperCase();
   final label = labels[upper] ??

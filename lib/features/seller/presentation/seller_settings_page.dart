@@ -89,7 +89,7 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
 
     try {
       final client = ref.read(supabaseProvider);
-      final id = await client?.rpc(
+      await client?.rpc(
         'update_seller_profile',
         params: {
           'p_business_name': values.$1,
@@ -99,7 +99,7 @@ class _SellerSettingsPageState extends ConsumerState<SellerSettingsPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Profil vendeur enregistré : $id')),
+        SnackBar(content: const Text('Profil vendeur enregistré.')),
       );
       setState(() => _future = _load());
     } catch (error) {

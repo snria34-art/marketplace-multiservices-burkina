@@ -1199,12 +1199,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 }),
               ],
               if (delivered) ...[
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _openDispute,
-                  icon: const Icon(Icons.gavel_outlined),
-                  label: const Text('Ouvrir un litige'),
-                ),
+                // Un litige déjà ouvert : la base en refuse un second.
+                if (!data.disputes.any((d) =>
+                    d['status'] == 'OPEN' || d['status'] == 'UNDER_REVIEW')) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _openDispute,
+                    icon: const Icon(Icons.gavel_outlined),
+                    label: const Text('Ouvrir un litige'),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: () => _requestRefund(

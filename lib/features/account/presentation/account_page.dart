@@ -207,7 +207,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     final repo = ref.read(checkoutRepositoryProvider);
     final client = ref.read(supabaseProvider);
     if (repo == null || client?.auth.currentUser == null) return const {};
-    var orders = await repo.orders(limit: 50);
+    var orders = markClaims(await repo.orders(limit: 50), await loadClaimOrderIds(client));
     // Même rangement que « Mes commandes » (paiement à la livraison compris).
     try {
       orders = markAwaitingCash(orders, await client!.rpc('my_cod_pending_orders'));
