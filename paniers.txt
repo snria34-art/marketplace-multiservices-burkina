@@ -1,0 +1,6 @@
+   status    |   slug    | quantity 
+-------------+-----------+----------
+ ACTIVE      | fiche-r04 |        2
+ CHECKED_OUT | fiche-r01 |        2
+(2 rows)
+
