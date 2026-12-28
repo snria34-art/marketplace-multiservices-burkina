@@ -3,29 +3,26 @@
 --    (pourcentage, flash ou montant fixe). Une promotion ne rend plus
 --    jamais un article gratuit.
 -- 2. Caisse : une même vente envoyée deux fois (double appui, réseau qui
---    coupe puis revient) n'est enregistrée qu'une fois.
+--    coupe puis revient) n'est enregistrée qu'une fois (record_counter_sale_once).
 -- 3. Livreur : changer le numéro qui reçoit ses gains demande son code
 --    personnel. Le premier numéro s'enregistre sans code.
 -- 4. Administration : « livreur payé » et « espèces reçues » demandent le
 --    code personnel, contrôlé par le serveur (les versements vendeurs
 --    l'exigeaient déjà, par un déclencheur sur seller_payouts).
 
--- Petit outil : remplace un passage précis dans une fonction, et s'arrête
--- si le passage n'est pas trouvé (rien n'est changé à moitié).
-create or replace function private.lot1_patch(p_fn regprocedure, p_old text, p_new text)
-returns void language plpgsql set search_path = '' as $$
-declare v_def text := pg_get_functiondef(p_fn);
-begin
-  if position(p_old in v_def) = 0 then
-    raise exception 'lot1_patch: passage introuvable dans %', p_fn;
-  end if;
-  execute replace(v_def, p_old, p_new);
-end $$;
+-- Chaque changement de fonction existante remplace un passage précis et
+-- s'arrête si le passage n'est pas trouvé (rien n'est changé à moitié).
+-- Rien n'est supprimé : aucune fonction, aucune table, aucun droit.
 
 -- 1 ------------------------------------------------------------------------
-select private.lot1_patch('public.create_seller_promotion(uuid,text,text,numeric,timestamp with time zone,timestamp with time zone)'::regprocedure,
-$o$  if v_type='PERCENT' and p_value > 100 then raise exception 'percent_too_high'; end if;$o$,
-$n$  if v_type in ('PERCENT','FLASH') and p_value > 90 then raise exception 'percent_too_high'; end if;$n$);
+do $patch$
+declare v_def text := pg_get_functiondef('public.create_seller_promotion(uuid,text,text,numeric,timestamp with time zone,timestamp with time zone)'::regprocedure);
+begin
+  if position($o$  if v_type='PERCENT' and p_value > 100 then raise exception 'percent_too_high'; end if;$o$ in v_def) = 0 then
+    raise exception 'lot1: passage introuvable dans %', 'public.create_seller_promotion(uuid,text,text,numeric,timestamp with time zone,timestamp with time zone)';
+  end if;
+  execute replace(v_def, $o$  if v_type='PERCENT' and p_value > 100 then raise exception 'percent_too_high'; end if;$o$, $n$  if v_type in ('PERCENT','FLASH') and p_value > 90 then raise exception 'percent_too_high'; end if;$n$);
+end $patch$;
 
 -- Le prix promo ne descend jamais sous 10 % du prix (90 % de réduction au plus).
 create or replace function private.promotion_unit_price(p_product_id uuid, p_price numeric)
@@ -57,8 +54,9 @@ alter table public.counter_sales add column if not exists client_ref text;
 create unique index if not exists counter_sales_shop_client_ref_key
   on public.counter_sales(shop_id, client_ref) where client_ref is not null;
 
-drop function if exists public.record_counter_sale(uuid, jsonb, text, numeric, text, text);
-create function public.record_counter_sale(
+-- Nouvelle fonction à côté de l'ancienne (gardée telle quelle pour les
+-- anciennes versions de l'App) : rien n'est supprimé.
+create or replace function public.record_counter_sale_once(
   p_shop_id uuid,
   p_items jsonb,
   p_payment_method text,
@@ -175,14 +173,18 @@ begin
 end;
 $function$;
 
-revoke all on function public.record_counter_sale(uuid, jsonb, text, numeric, text, text, text) from public, anon;
-grant execute on function public.record_counter_sale(uuid, jsonb, text, numeric, text, text, text) to authenticated, service_role;
+grant execute on function public.record_counter_sale_once(uuid, jsonb, text, numeric, text, text, text) to authenticated, service_role;
 
 -- 3 ------------------------------------------------------------------------
-select private.lot1_patch('public.courier_set_payout(text,text)'::regprocedure,
-$o$  update public.courier_applications
-     set payout_provider = v_provider, payout_phone = v_phone, updated_at = now()$o$,
-$n$  -- Remplacer un numéro déjà enregistré : code personnel exigé.
+do $patch$
+declare v_def text := pg_get_functiondef('public.courier_set_payout(text,text)'::regprocedure);
+begin
+  if position($o$  update public.courier_applications
+     set payout_provider = v_provider, payout_phone = v_phone, updated_at = now()$o$ in v_def) = 0 then
+    raise exception 'lot1: passage introuvable dans %', 'public.courier_set_payout(text,text)';
+  end if;
+  execute replace(v_def, $o$  update public.courier_applications
+     set payout_provider = v_provider, payout_phone = v_phone, updated_at = now()$o$, $n$  -- Remplacer un numéro déjà enregistré : code personnel exigé.
   if exists (select 1 from public.courier_applications a
               where a.user_id = v_user
                 and nullif(a.payout_phone, '') is not null
@@ -191,16 +193,26 @@ $n$  -- Remplacer un numéro déjà enregistré : code personnel exigé.
   end if;
   update public.courier_applications
      set payout_provider = v_provider, payout_phone = v_phone, updated_at = now()$n$);
+end $patch$;
 
 -- 4 ------------------------------------------------------------------------
-select private.lot1_patch('public.admin_mark_courier_earnings_paid(uuid)'::regprocedure,
-$o$  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;$o$,
-$n$  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;
+do $patch$
+declare v_def text := pg_get_functiondef('public.admin_mark_courier_earnings_paid(uuid)'::regprocedure);
+begin
+  if position($o$  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;$o$ in v_def) = 0 then
+    raise exception 'lot1: passage introuvable dans %', 'public.admin_mark_courier_earnings_paid(uuid)';
+  end if;
+  execute replace(v_def, $o$  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;$o$, $n$  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;
   perform private.require_recent_code();$n$);
+end $patch$;
 
-select private.lot1_patch('public.admin_mark_cod_remitted(text)'::regprocedure,
-$o$  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;$o$,
-$n$  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;
+do $patch$
+declare v_def text := pg_get_functiondef('public.admin_mark_cod_remitted(text)'::regprocedure);
+begin
+  if position($o$  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;$o$ in v_def) = 0 then
+    raise exception 'lot1: passage introuvable dans %', 'public.admin_mark_cod_remitted(text)';
+  end if;
+  execute replace(v_def, $o$  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;$o$, $n$  if not coalesce(private.is_owner(), false) then raise exception 'admin_required' using errcode = '42501'; end if;
   perform private.require_recent_code();$n$);
+end $patch$;
 
-drop function private.lot1_patch(regprocedure, text, text);

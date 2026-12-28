@@ -77,11 +77,11 @@ update public.promotions set active = false where shop_id = (select shop_id from
 -- =============================================================================
 select pg_temp.as_user('10000000-0000-4000-8000-000000000002');
 insert into t_ctx
-select 'sale1', public.record_counter_sale((select shop_id from t),
+select 'sale1', public.record_counter_sale_once((select shop_id from t),
   jsonb_build_array(jsonb_build_object('product_id', (select product_id from t), 'quantity', 2)),
   'OTHER', null, null, null, 'caisse-test-0001')::text;
 insert into t_ctx
-select 'sale2', public.record_counter_sale((select shop_id from t),
+select 'sale2', public.record_counter_sale_once((select shop_id from t),
   jsonb_build_array(jsonb_build_object('product_id', (select product_id from t), 'quantity', 2)),
   'OTHER', null, null, null, 'caisse-test-0001')::text;
 select is((select v::jsonb->>'id' from t_ctx where k = 'sale2'), (select v::jsonb->>'id' from t_ctx where k = 'sale1'),
@@ -93,14 +93,15 @@ select is((select quantity from public.inventory where product_id = (select prod
   'the stock goes down only once');
 select pg_temp.as_user('10000000-0000-4000-8000-000000000002');
 insert into t_ctx
-select 'sale3', public.record_counter_sale((select shop_id from t),
+select 'sale3', public.record_counter_sale_once((select shop_id from t),
   jsonb_build_array(jsonb_build_object('product_id', (select product_id from t), 'quantity', 1)),
   'OTHER')::text;
 select isnt((select v::jsonb->>'id' from t_ctx where k = 'sale3'), (select v::jsonb->>'id' from t_ctx where k = 'sale1'),
   'a sale without a reference is still recorded as before');
-select ok(not has_function_privilege('anon', 'public.record_counter_sale(uuid,jsonb,text,numeric,text,text,text)', 'EXECUTE')
-          and has_function_privilege('authenticated', 'public.record_counter_sale(uuid,jsonb,text,numeric,text,text,text)', 'EXECUTE'),
-  'the counter sale keeps its rights');
+select ok(not has_function_privilege('anon', 'public.record_counter_sale_once(uuid,jsonb,text,numeric,text,text,text)', 'EXECUTE')
+          and has_function_privilege('authenticated', 'public.record_counter_sale_once(uuid,jsonb,text,numeric,text,text,text)', 'EXECUTE')
+          and has_function_privilege('authenticated', 'public.record_counter_sale(uuid,jsonb,text,numeric,text,text)', 'EXECUTE'),
+  'the new counter sale has the right rights and the old one still works for old apps');
 
 -- =============================================================================
 -- 3. Numéro de retrait du livreur

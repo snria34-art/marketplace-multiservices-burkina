@@ -452,7 +452,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
     }
     setState(() => _busy = true);
     try {
-      final r = await _client.rpc('record_counter_sale', params: {
+      final r = await _client.rpc('record_counter_sale_once', params: {
         'p_shop_id': _shopId,
         'p_items': [
           for (final l in _cart.values)
