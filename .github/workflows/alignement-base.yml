@@ -45,6 +45,9 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -At -v ON_ERROR_STOP=1 \
             -f tools/alignement/empreinte.sql > empreinte-depot.tsv
           wc -l empreinte-depot.tsv
+          echo '----- EMPREINTE DEBUT -----'
+          cat empreinte-depot.tsv
+          echo '----- EMPREINTE FIN -----'
 
       - name: Garder l'empreinte
         uses: actions/upload-artifact@v4
