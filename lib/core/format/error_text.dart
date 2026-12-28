@@ -123,7 +123,7 @@ const _codes = <String, String>{
   'dispute_already_open': 'Un litige est déjà ouvert pour cette commande.',
   'coupon_code_already_exists': 'Ce code promo existe déjà. Choisissez-en un autre.',
   'coupon_code_invalid': 'Code promo invalide : 3 à 32 lettres ou chiffres, sans espace.',
-  'percent_too_high': 'Pourcentage de réduction trop élevé.',
+  'percent_too_high': 'Réduction trop forte : 90 % au plus.',
   'discount_value_invalid': 'Indiquez une réduction supérieure à 0.',
   'max_uses_invalid': 'Le nombre d’utilisations doit être supérieur à 0.',
   'min_order_invalid': 'Montant minimum de commande invalide.',

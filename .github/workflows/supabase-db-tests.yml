@@ -2,6 +2,21 @@ name: Supabase database tests
 
 on:
   workflow_dispatch:
+  # Automatique dès que la base change (migrations, tests, données de test).
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - 'supabase/seed.test.sql'
+      - '.github/workflows/supabase-db-tests.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - 'supabase/seed.test.sql'
+      - '.github/workflows/supabase-db-tests.yml'
 
 permissions:
   contents: read
