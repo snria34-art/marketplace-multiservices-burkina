@@ -90,9 +90,13 @@ List<Map<String, dynamic>> markClaims(
   ];
 }
 
-/// Photo affichée sur chaque commande : celle du premier article commandé
-/// (copie prise à la commande), sinon la première photo du produit.
-Map<String, String> pickOrderThumbs(List groups, List productImages) {
+/// Photos affichées sur chaque commande : une par article (copie prise à la
+/// commande, sinon la première photo du produit), 3 au plus, et le nombre
+/// total d'articles pour afficher « +2 ».
+Map<String, ({List<String> paths, int items})> pickOrderThumbs(
+  List groups,
+  List productImages,
+) {
   final byProduct = <String, String>{};
   for (final img in productImages) {
     if (img is! Map) continue;
@@ -100,26 +104,30 @@ Map<String, String> pickOrderThumbs(List groups, List productImages) {
     final path = img['storage_path']?.toString() ?? '';
     if (id != null && path.isNotEmpty) byProduct.putIfAbsent(id, () => path);
   }
-  final thumbs = <String, String>{};
+  final paths = <String, List<String>>{};
+  final counts = <String, int>{};
   for (final g in groups) {
     if (g is! Map) continue;
     final orderId = g['order_id']?.toString();
     final items = g['order_items'];
-    if (orderId == null || thumbs.containsKey(orderId) || items is! List) continue;
+    if (orderId == null || items is! List) continue;
     for (final it in items) {
       if (it is! Map) continue;
+      counts[orderId] = (counts[orderId] ?? 0) + 1;
       final own = it['product_image_path']?.toString() ?? '';
       final path = own.isNotEmpty ? own : byProduct[it['product_id']?.toString()];
-      if (path != null && path.isNotEmpty) {
-        thumbs[orderId] = path;
-        break;
-      }
+      final list = paths.putIfAbsent(orderId, () => []);
+      if (path != null && path.isNotEmpty && list.length < 3) list.add(path);
     }
   }
-  return thumbs;
+  return {
+    for (final e in counts.entries)
+      if ((paths[e.key] ?? const []).isNotEmpty)
+        e.key: (paths: paths[e.key]!, items: e.value),
+  };
 }
 
-/// Ajoute « thumb_path » aux commandes. Facultatif : sans photo, l'icône reste.
+/// Ajoute « thumb_paths » et « item_count » aux commandes. Facultatif : sans photo, l'icône reste.
 Future<List<Map<String, dynamic>>> attachOrderThumbs(
   SupabaseClient? client,
   List<Map<String, dynamic>> rows,
@@ -159,7 +167,11 @@ Future<List<Map<String, dynamic>>> attachOrderThumbs(
       for (final o in rows)
         thumbs[o['order_id']?.toString()] == null
             ? o
-            : {...o, 'thumb_path': thumbs[o['order_id'].toString()]},
+            : {
+                ...o,
+                'thumb_paths': thumbs[o['order_id'].toString()]!.paths,
+                'item_count': thumbs[o['order_id'].toString()]!.items,
+              },
     ];
   } catch (_) {
     return rows;
@@ -318,10 +330,16 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                 final rawStatus = order['status']?.toString() ?? '';
                 final status = orderStatusLabel(order);
                 final orderId = order['order_id']?.toString() ?? '';
+                final thumbPaths = [
+                  for (final p in (order['thumb_paths'] as List? ?? const [])) p.toString(),
+                ];
+                final itemCount = (order['item_count'] as num?)?.toInt() ?? thumbPaths.length;
 
                 return Card(
                   child: ListTile(
-                    leading: _OrderThumb(path: order['thumb_path']?.toString()),
+                    leading: thumbPaths.length > 1
+                        ? null
+                        : _OrderThumb(path: thumbPaths.isEmpty ? null : thumbPaths.first),
                     title: Text(order['order_ref']?.toString() ??
                         'Commande ${orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId}'),
                     subtitle: Column(
@@ -330,6 +348,14 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                         Text(
                           '$status • ${frDateTime(order['created_at'])}',
                         ),
+                        if (thumbPaths.length > 1)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: _OrderThumbStrip(
+                              paths: thumbPaths,
+                              more: itemCount - thumbPaths.length,
+                            ),
+                          ),
                         if (rawStatus.toUpperCase() == 'PENDING_PAYMENT' &&
                             DateTime.tryParse(
                                     order['created_at']?.toString() ?? '') !=
@@ -381,9 +407,10 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
 /// Photo du premier article de la commande, ou l'icône de commande.
 class _OrderThumb extends ConsumerWidget {
-  const _OrderThumb({required this.path});
+  const _OrderThumb({required this.path, this.size = 52});
 
   final String? path;
+  final double size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -400,15 +427,50 @@ class _OrderThumb extends ConsumerWidget {
           borderRadius: BorderRadius.circular(8),
           child: Image.network(
             url,
-            width: 52,
-            height: 52,
+            width: size,
+            height: size,
             fit: BoxFit.cover,
-            cacheWidth: 156,
+            cacheWidth: (size * 3).round(),
             semanticLabel: 'Photo de l’article commandé',
             errorBuilder: (_, _, _) => fallback,
           ),
         );
       },
+    );
+  }
+}
+
+/// Jusqu'à 3 photos d'articles côte à côte, puis « +2 » s'il y en a plus.
+class _OrderThumbStrip extends StatelessWidget {
+  const _OrderThumbStrip({required this.paths, required this.more});
+
+  final List<String> paths;
+  final int more;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final p in paths)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: _OrderThumb(path: p, size: 48),
+          ),
+        if (more > 0)
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F1F1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '+$more',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+      ],
     );
   }
 }
