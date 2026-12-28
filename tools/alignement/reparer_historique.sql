@@ -14,15 +14,14 @@
 --    car tout ce qu'elle contient existe déjà en ligne.
 --
 -- Tout se fait dans une seule transaction, avec une copie de l'historique dans
--- private.schema_migrations_avant_alignement. À la fin, l'historique doit
+-- supabase_migrations.schema_migrations_avant_alignement. À la fin, l'historique doit
 -- contenir exactement les 515 numéros des fichiers du dépôt, sinon tout est
 -- annulé.
 
 begin;
 
-create table private.schema_migrations_avant_alignement as
+create table supabase_migrations.schema_migrations_avant_alignement as
   select * from supabase_migrations.schema_migrations;
-revoke all on private.schema_migrations_avant_alignement from public, anon, authenticated;
 
 create temp table depot(version text primary key, name text not null) on commit drop;
 insert into depot(version, name) values

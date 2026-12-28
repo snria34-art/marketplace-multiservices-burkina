@@ -20,7 +20,7 @@ begin
   end if;
   select statements into s from supabase_migrations.schema_migrations where version = '20261209203837';
   if cardinality(s) <> 4 then raise exception 'app_safety mal regroupée : %', s; end if;
-  if (select count(*) from private.schema_migrations_avant_alignement) <> 528 then
+  if (select count(*) from supabase_migrations.schema_migrations_avant_alignement) <> 528 then
     raise exception 'copie de sauvegarde incomplète';
   end if;
   raise notice 'Réparation essayée : historique identique aux fichiers, morceaux regroupés dans l''ordre.';
