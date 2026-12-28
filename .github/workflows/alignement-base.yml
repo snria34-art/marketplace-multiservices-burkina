@@ -56,6 +56,11 @@ jobs:
           retention-days: 3
           path: empreinte-depot.tsv
 
+      - name: Essai de la réparation de l'historique (base locale)
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 \
+            -f tools/alignement/test_reparation.sql
+
       - name: Stop local Supabase
         if: always()
         run: supabase stop || true
