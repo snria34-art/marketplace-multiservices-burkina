@@ -12,6 +12,7 @@ import '../../../core/format/weight_text.dart';
 import '../../../core/widgets/app_error_view.dart';
 import 'widgets/favorite_heart.dart';
 import 'widgets/kilo_quantity_bar.dart';
+import '../../checkout/presentation/buy_now_sheet.dart';
 import 'widgets/quick_buy_panel.dart';
 import 'widgets/product_grid.dart';
 import 'widgets/rating_summary.dart';
@@ -501,6 +502,28 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// « Acheter maintenant » : fenêtre d'achat en une étape pour cet article
+  /// seul (adresse, taille, quantité, code promo, paiement). Le panier ne
+  /// change pas.
+  Future<void> _buyNow() async {
+    if (_busy || !_requireLogin()) return;
+    final data = _data;
+    if (data == null) return;
+    final p = data.product;
+    await showBuyNowSheet(
+      context,
+      productId: widget.productId,
+      productName: p['name']?.toString() ?? 'Produit',
+      basePrice: num.tryParse('${p['price']}') ?? 0,
+      buyOptions: data.buyOptions,
+      imageUrl: data.imageUrls.isEmpty ? null : data.imageUrls.first,
+      weightGrams: isSoldByWeight(p) ? int.tryParse('${p['weight_grams']}') : null,
+      handlingText: p['shops'] is Map
+          ? _handlingText((p['shops'] as Map)['handling_hours'])
+          : null,
+    );
   }
 
   /// Achat groupé : on passe toujours par le paiement.
@@ -1065,7 +1088,9 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                     : null,
             dishMode: _dish != null,
             joining: group != null,
-            onBuyAlone: () => _addToCart(thenOpenCart: true),
+            onBuyAlone: _dish != null
+                ? () => _addToCart(thenOpenCart: true)
+                : _buyNow,
             onAddToCart: () => _addToCart(thenOpenCart: false),
             onGroup: () => _joinGroup(group),
           ),
