@@ -173,6 +173,7 @@ begin
 end;
 $function$;
 
+revoke execute on function public.record_counter_sale_once(uuid, jsonb, text, numeric, text, text, text) from public, anon;
 grant execute on function public.record_counter_sale_once(uuid, jsonb, text, numeric, text, text, text) to authenticated, service_role;
 
 -- 3 ------------------------------------------------------------------------
