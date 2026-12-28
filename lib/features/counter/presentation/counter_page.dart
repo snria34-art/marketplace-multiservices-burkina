@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,6 +57,27 @@ String _message(Object e) {
   return friendlyError(e);
 }
 
+/// Contenu d'une vente, toujours écrit de la même façon : deux envois du même
+/// panier donnent le même texte, un panier modifié en donne un autre.
+String counterSaleSignature(
+  Iterable<({String productId, String? variantId, int qty})> lines,
+  String method,
+  num? received,
+  String phone,
+) {
+  final parts = [for (final l in lines) '${l.productId}|${l.variantId ?? ''}|${l.qty}']..sort();
+  return '${parts.join(';')}#$method#${received ?? ''}#${phone.trim()}';
+}
+
+/// Référence unique d'une tentative de vente, gardée tant que le panier ne
+/// change pas : si le réseau coupe après l'envoi, le renvoi ne compte pas la
+/// vente une seconde fois (le serveur rend le reçu déjà fait).
+String newCounterSaleRef([Random? random]) {
+  final r = random ?? Random();
+  return 'caisse-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
+      '${r.nextInt(1 << 30).toRadixString(36)}';
+}
+
 class _Line {
   _Line(this.productId, this.variantId, this.name, this.price, this.available,
       [this.weightGrams]);
@@ -91,6 +114,8 @@ class _CounterPageState extends ConsumerState<CounterPage> {
   final _phone = TextEditingController();
   Object? _error;
   bool _busy = false;
+  String? _saleRef;
+  String? _saleRefFor;
 
   @override
   void initState() {
@@ -415,9 +440,19 @@ class _CounterPageState extends ConsumerState<CounterPage> {
       _snack('Montant reçu invalide. Indiquez un montant en FCFA, ex. 5 000.');
       return;
     }
+    final signature = counterSaleSignature(
+      [for (final l in _cart.values) (productId: l.productId, variantId: l.variantId, qty: l.qty)],
+      _method,
+      _method == 'CASH' ? received : null,
+      _phone.text,
+    );
+    if (_saleRef == null || _saleRefFor != signature) {
+      _saleRef = newCounterSaleRef();
+      _saleRefFor = signature;
+    }
     setState(() => _busy = true);
     try {
-      final r = await _client.rpc('record_counter_sale', params: {
+      final r = await _client.rpc('record_counter_sale_once', params: {
         'p_shop_id': _shopId,
         'p_items': [
           for (final l in _cart.values)
@@ -426,14 +461,21 @@ class _CounterPageState extends ConsumerState<CounterPage> {
         'p_payment_method': _method,
         'p_amount_received': _method == 'CASH' ? received : null,
         'p_customer_phone': _phone.text.trim(),
+        'p_client_ref': _saleRef,
       });
+      _saleRef = null;
+      _saleRefFor = null;
       if (!mounted) return;
+      final receipt = Map<String, dynamic>.from(r as Map);
+      if (receipt['already_recorded'] == true) {
+        _snack('Cette vente était déjà enregistrée : voici son reçu.');
+      }
       setState(() {
         _cart.clear();
         _received.clear();
         _phone.clear();
       });
-      await _showReceipt(Map<String, dynamic>.from(r as Map));
+      await _showReceipt(receipt);
       await _reload();
     } catch (e) {
       if (mounted) _snack(_message(e));
