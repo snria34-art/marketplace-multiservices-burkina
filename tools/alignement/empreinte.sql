@@ -12,6 +12,11 @@ select kind || E'\t' || name || E'\t' || h from (
   from pg_proc p join sch n on n.oid = p.pronamespace
   where p.oid not in (select objid from ext) and p.prokind in ('f', 'p')
   union all
+  select 'function_norm', n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+         md5(lower(regexp_replace(regexp_replace(pg_get_functiondef(p.oid), '--[^\n]*', '', 'g'), '\s+', '', 'g')))
+  from pg_proc p join sch n on n.oid = p.pronamespace
+  where p.oid not in (select objid from ext) and p.prokind in ('f', 'p')
+  union all
   select 'function_acl', n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
          concat_ws(',', 'anon=' || has_function_privilege('anon', p.oid, 'EXECUTE'),
                         'auth=' || has_function_privilege('authenticated', p.oid, 'EXECUTE'))
