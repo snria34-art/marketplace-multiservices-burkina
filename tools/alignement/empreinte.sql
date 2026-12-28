@@ -38,6 +38,12 @@ select kind || E'\t' || name || E'\t' || h from (
   from pg_class c join sch n on n.oid = c.relnamespace
   where c.relkind in ('r', 'p', 'v', 'm') and c.oid not in (select objid from ext)
   union all
+  select 'column_acl', n.nspname || '.' || c.relname || '.' || a.attname,
+         concat_ws(',', 'anon=' || coalesce((select string_agg(pr, '') from unnest(array['SELECT','INSERT','UPDATE']) pr where has_column_privilege('anon', c.oid, a.attnum, pr) and not has_table_privilege('anon', c.oid, pr)), ''),
+                        'auth=' || coalesce((select string_agg(pr, '') from unnest(array['SELECT','INSERT','UPDATE']) pr where has_column_privilege('authenticated', c.oid, a.attnum, pr) and not has_table_privilege('authenticated', c.oid, pr)), ''))
+  from pg_class c join sch n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+  where c.relkind in ('r', 'p', 'v', 'm') and c.oid not in (select objid from ext)
+  union all
   select 'view', n.nspname || '.' || c.relname, md5(pg_get_viewdef(c.oid))
   from pg_class c join sch n on n.oid = c.relnamespace
   where c.relkind in ('v', 'm') and c.oid not in (select objid from ext)
