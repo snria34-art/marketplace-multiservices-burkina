@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(11);
 
 -- Structure : une seule règle de lecture par rôle, un seul index sur returns(order_item_id).
 select is((select count(*)::int from pg_policies p, unnest(p.roles) r
@@ -19,13 +19,20 @@ select is((select count(*)::int from pg_indexes where schemaname = 'public' and 
 update public.profiles set status = 'ACTIVE'::public.account_status
 where id in ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002');
 create temp table cible on commit drop as
-  select p.id as product_id
-  from public.products p join public.shops sh on sh.id = p.shop_id join public.sellers s on s.id = sh.seller_id
-  where s.user_id = '10000000-0000-4000-8000-000000000002' order by p.created_at limit 1;
+  select gen_random_uuid() as product_id,
+         (select sh.id from public.shops sh join public.sellers s on s.id = sh.seller_id
+           where s.user_id = '10000000-0000-4000-8000-000000000002' limit 1) as shop_id;
 grant select on cible to authenticated, anon;
-update public.products set status = 'DRAFT' where id = (select product_id from cible);
+update public.shops set status = 'ACTIVE', verification_status = 'VERIFIED' where id = (select shop_id from cible);
+alter table public.products disable trigger user;
+insert into public.products(id, shop_id, name, slug, price, status)
+select product_id, shop_id, 'Article brouillon test', 'article-brouillon-' || left(product_id::text, 8), 1500, 'DRAFT' from cible;
+alter table public.products enable trigger user;
+alter table public.product_images disable trigger user;
 insert into public.product_images (product_id, storage_path, sort_order)
 select product_id, 'test/doublons.jpg', 99 from cible;
+alter table public.product_images enable trigger user;
+select ok((select shop_id from cible) is not null, 'boutique de test trouvée');
 
 select set_config('request.jwt.claims', json_build_object('sub', '10000000-0000-4000-8000-000000000002', 'role', 'authenticated')::text, true);
 set local role authenticated;
