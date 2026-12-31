@@ -835,6 +835,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       final router = GoRouter.of(context);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(reorderMessage(added, skipped)),
+        // Disparaît seul : ne reste pas affiché sur les autres écrans.
+        persist: false,
         action: added > 0 ? SnackBarAction(label: 'Panier', onPressed: () => router.push('/cart')) : null,
       ));
     } catch (e) {

@@ -57,6 +57,8 @@ class _ReferralPageState extends ConsumerState<ReferralPage> {
         content: Text(coupon == null
             ? 'Parrain enregistré.'
             : 'Bienvenue ! Votre coupon $coupon est dans Mes coupons.'),
+        // Disparaît seul : ne reste pas affiché sur les autres écrans.
+        persist: false,
         action: SnackBarAction(label: 'Voir', onPressed: () => router.push('/mes-coupons')),
       ));
       setState(() => _future = _load());

@@ -335,6 +335,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       final router = GoRouter.of(context);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(before ? 'Retiré de vos favoris.' : 'Ajouté à vos favoris.'),
+        // Disparaît seul : ne reste pas affiché sur les autres écrans.
+        persist: false,
         action: before
             ? null
             : SnackBarAction(label: 'Voir', onPressed: () => router.push('/mes-suivis')),
@@ -437,6 +439,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Plat ajouté au panier.'),
+          // Disparaît seul : ne reste pas affiché sur les autres écrans.
+          persist: false,
           action: SnackBarAction(
             label: 'Commander',
             onPressed: () => router.push('/cart'),
@@ -462,6 +466,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Ajouté au panier.'),
+            // Disparaît seul : ne reste pas affiché sur les autres écrans.
+            persist: false,
             action: SnackBarAction(label: 'Voir', onPressed: () => router.push('/cart')),
           ),
         );
@@ -482,6 +488,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Produit ajouté au panier.'),
+            // Disparaît seul : ne reste pas affiché sur les autres écrans.
+            persist: false,
             action: SnackBarAction(
               label: 'Voir',
               onPressed: () => router.push('/cart'),

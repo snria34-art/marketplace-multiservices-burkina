@@ -10,6 +10,8 @@ import '../../../core/auth/auth_redirect.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/routing/route_access.dart';
 import '../../../core/format/error_text.dart';
+import '../../geo/geo_repository.dart';
+import 'customer_details.dart';
 
 class SignInPage extends ConsumerStatefulWidget {
   const SignInPage({super.key});
@@ -31,12 +33,23 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   final _code = TextEditingController();
   String? _codeSentTo;
 
+  // Inscription : prénom, nom et adresse du client.
+  final _first = TextEditingController();
+  final _last = TextEditingController();
+  final _deliveryPhone = TextEditingController();
+  final _addressLine = TextEditingController();
+  GeoSelection? _geo;
+
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
     _phone.dispose();
     _code.dispose();
+    _first.dispose();
+    _last.dispose();
+    _deliveryPhone.dispose();
+    _addressLine.dispose();
     super.dispose();
   }
 
@@ -57,6 +70,21 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       return;
     }
 
+    final details = CustomerDetails(
+      firstName: _first.text,
+      lastName: _last.text,
+      phone: _deliveryPhone.text,
+      addressLine: _addressLine.text,
+      geo: _geo,
+    );
+    if (_signUp) {
+      final missing = customerDetailsError(details);
+      if (missing != null) {
+        _show(missing);
+        return;
+      }
+    }
+
     if (_signUp && !_acceptTerms) {
       _show('Acceptez les conditions générales et la politique de confidentialité.');
       return;
@@ -74,6 +102,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             'terms_version': kTermsVersion,
             'rules_version': kRulesVersion,
             'terms_accepted_at': DateTime.now().toUtc().toIso8601String(),
+            ...signUpDetailsMetadata(details),
           },
         );
         // Supabase ne dit pas « email déjà utilisé » (protection) : il renvoie
@@ -94,12 +123,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           email: email,
           password: password,
         );
-        if (mounted) {
-          final returnTo = sanitizeInternalLocation(
-            GoRouterState.of(context).uri.queryParameters['from'],
-          );
-          openAfterSignIn(context, returnTo);
-        }
+        await _afterSignIn();
       }
     } catch (error) {
       _show(emailAuthError('$error'));
@@ -151,16 +175,53 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     setState(() => _loading = true);
     try {
       await client.auth.verifyOTP(phone: phone, token: code, type: OtpType.sms);
-      if (mounted) {
-        final returnTo = sanitizeInternalLocation(
-          GoRouterState.of(context).uri.queryParameters['from'],
-        );
-        openAfterSignIn(context, returnTo);
-      }
+      await _afterSignIn();
     } catch (error) {
       _show(phoneAuthError('$error'));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Après la connexion : nom ou adresse manquants → « Complétez votre
+  /// profil », puis la page demandée.
+  Future<void> _afterSignIn() async {
+    if (!mounted) return;
+    final returnTo = sanitizeInternalLocation(
+      GoRouterState.of(context).uri.queryParameters['from'],
+    );
+    var complete = true;
+    final client = ref.read(supabaseProvider);
+    final user = client?.auth.currentUser;
+    if (client != null && user != null) {
+      try {
+        final row = await client
+            .from('profiles')
+            .select('first_name,last_name')
+            .eq('id', user.id)
+            .maybeSingle();
+        final addresses = await client
+            .from('delivery_addresses')
+            .select('id')
+            .eq('customer_id', user.id)
+            .limit(1);
+        complete = !needsProfileCompletion(
+          firstName: row?['first_name']?.toString(),
+          lastName: row?['last_name']?.toString(),
+          addressCount: (addresses as List).length,
+        );
+      } catch (_) {
+        // Vérification de confort : jamais bloquante.
+      }
+    }
+    if (!mounted) return;
+    if (complete) {
+      openAfterSignIn(context, returnTo);
+    } else {
+      context.go(Uri(
+        path: '/profil/completer',
+        queryParameters: {'from': returnTo ?? '/'},
+      ).toString());
     }
   }
 
@@ -278,6 +339,16 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             ),
           ),
           if (_signUp) ...[
+            const SizedBox(height: 20),
+            Text('Vous', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            CustomerDetailsFields(
+              firstName: _first,
+              lastName: _last,
+              phone: _deliveryPhone,
+              addressLine: _addressLine,
+              onGeoChanged: (g) => setState(() => _geo = g),
+            ),
             const SizedBox(height: 8),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
