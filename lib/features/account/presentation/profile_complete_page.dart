@@ -60,12 +60,14 @@ class _ProfileCompletePageState extends ConsumerState<ProfileCompletePage> {
           .from('profiles')
           .select('first_name,last_name,phone')
           .eq('id', user.id)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(profileCheckTimeout);
       final addresses = await client
           .from('delivery_addresses')
           .select('id')
           .eq('customer_id', user.id)
-          .limit(1);
+          .limit(1)
+          .timeout(profileCheckTimeout);
       _first.text = row?['first_name']?.toString() ?? '';
       _last.text = row?['last_name']?.toString() ?? '';
       final phone = (row?['phone'] ?? user.phone ?? '').toString();

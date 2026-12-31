@@ -178,28 +178,10 @@ String? normalizeDeepLink(Uri uri) {
   return sanitizeInternalLocation('/${uri.host}$rest$query') ?? '/';
 }
 
-/// Prénom, nom ou adresse manquants (jamais bloquant si la lecture échoue).
-Future<bool> _profileIncomplete(SupabaseClient client, String userId) async {
-  try {
-    final row = await client
-        .from('profiles')
-        .select('first_name,last_name')
-        .eq('id', userId)
-        .maybeSingle();
-    final addresses = await client
-        .from('delivery_addresses')
-        .select('id')
-        .eq('customer_id', userId)
-        .limit(1);
-    return needsProfileCompletion(
-      firstName: row?['first_name']?.toString(),
-      lastName: row?['last_name']?.toString(),
-      addressCount: (addresses as List).length,
-    );
-  } catch (_) {
-    return false;
-  }
-}
+/// Prénom, nom ou adresse manquants (jamais bloquant : délai et erreurs
+/// laissent passer).
+Future<bool> _profileIncomplete(SupabaseClient client, String userId) =>
+    boundedProfileCheck(() => fetchProfileIncomplete(client, userId));
 
 Future<String?> _guardRoute(
   SupabaseClient? client,

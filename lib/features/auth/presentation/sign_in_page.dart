@@ -194,25 +194,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     final client = ref.read(supabaseProvider);
     final user = client?.auth.currentUser;
     if (client != null && user != null) {
-      try {
-        final row = await client
-            .from('profiles')
-            .select('first_name,last_name')
-            .eq('id', user.id)
-            .maybeSingle();
-        final addresses = await client
-            .from('delivery_addresses')
-            .select('id')
-            .eq('customer_id', user.id)
-            .limit(1);
-        complete = !needsProfileCompletion(
-          firstName: row?['first_name']?.toString(),
-          lastName: row?['last_name']?.toString(),
-          addressCount: (addresses as List).length,
-        );
-      } catch (_) {
-        // Vérification de confort : jamais bloquante.
-      }
+      // Borné dans le temps : une base lente ne bloque jamais la connexion.
+      complete = !await boundedProfileCheck(
+          () => fetchProfileIncomplete(client, user.id));
     }
     if (!mounted) return;
     if (complete) {
