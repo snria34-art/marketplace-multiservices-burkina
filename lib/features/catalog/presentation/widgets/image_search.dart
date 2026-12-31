@@ -21,6 +21,8 @@ Future<String?> searchByImage(
     messenger.showSnackBar(
       SnackBar(
         content: const Text('Connectez-vous pour chercher avec une photo.'),
+        // Disparaît seul : ne reste pas affiché sur les autres écrans.
+        persist: false,
         action: SnackBarAction(
           label: 'Se connecter',
           onPressed: () => context.push('/auth'),

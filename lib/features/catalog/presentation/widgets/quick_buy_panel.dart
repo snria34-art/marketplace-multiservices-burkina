@@ -242,6 +242,8 @@ class _QuickBuyPanelState extends ConsumerState<QuickBuyPanel> {
         content: Text(_count > 1
             ? '$_count articles ajoutés au panier.'
             : 'Ajouté au panier.'),
+        // Disparaît seul : ne reste pas affiché sur les autres écrans.
+        persist: false,
         action: SnackBarAction(
             label: 'Voir', onPressed: () => router.push('/cart')),
       ));

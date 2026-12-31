@@ -97,7 +97,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           .maybeSingle();
       _first.text = row?['first_name']?.toString() ?? '';
       _last.text = row?['last_name']?.toString() ?? '';
-      _display.text = row?['display_name']?.toString() ?? '';
+      _display.text = editableDisplayName(
+          row?['display_name']?.toString(), user.email);
       _phone.text = row?['phone']?.toString() ?? '';
       _avatar = row?['avatar_url']?.toString();
       _groupVisible = row?['group_buy_visible'] != false;
@@ -342,4 +343,15 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             ),
     );
   }
+}
+
+/// « Nom affiché » à proposer : vide quand c'est l'e-mail mis d'office à la
+/// création du compte (l'e-mail n'est pas un nom).
+String editableDisplayName(String? displayName, String? email) {
+  final value = (displayName ?? '').trim();
+  if (value.isEmpty) return '';
+  if (email != null && value.toLowerCase() == email.trim().toLowerCase()) {
+    return '';
+  }
+  return value;
 }

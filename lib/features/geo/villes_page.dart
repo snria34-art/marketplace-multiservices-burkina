@@ -4,251 +4,450 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'geo_repository.dart';
 import '../../core/theme/app_colors.dart';
 
-/// Annuaire des zones du Burkina : régions, provinces, communes, secteurs.
-class VillesPage extends ConsumerStatefulWidget {
+/// Toutes les villes du Burkina dans une seule liste, de A à Z, avec la
+/// recherche en haut et l'alphabet à droite (comme les grandes applis).
+/// Ouagadougou et Bobo-Dioulasso ouvrent leurs secteurs, de 1 à N.
+class VillesPage extends StatelessWidget {
   const VillesPage({super.key});
-
-  @override
-  ConsumerState<VillesPage> createState() => _VillesPageState();
-}
-
-class _VillesPageState extends ConsumerState<VillesPage> {
-  final _search = TextEditingController();
-  late final Future<List<GeoItem>> _regions;
-  Future<List<Map<String, dynamic>>>? _results;
-
-  @override
-  void initState() {
-    super.initState();
-    _regions = ref.read(geoRepositoryProvider)?.regions() ??
-        Future.value(const <GeoItem>[]);
-  }
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  void _onSearch(String text) {
-    final repo = ref.read(geoRepositoryProvider);
-    setState(() {
-      _results = text.trim().length < 2 || repo == null
-          ? null
-          : repo.searchCommunes(text);
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Villes et secteurs')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: _search,
-              onChanged: _onSearch,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Chercher une ville ou une commune',
+      body: const CityListView(),
+    );
+  }
+}
+
+/// Écran plein pour choisir sa ville (adresse, inscription) : renvoie la ville.
+class CityPickerPage extends StatelessWidget {
+  const CityPickerPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Choisir votre ville')),
+      body: CityListView(onPick: (city) => Navigator.pop(context, city)),
+    );
+  }
+}
+
+/// Ouvre la liste des villes et renvoie celle touchée (null si on revient).
+Future<CityEntry?> pickCity(BuildContext context) {
+  return Navigator.of(
+    context,
+  ).push<CityEntry>(MaterialPageRoute(builder: (_) => const CityPickerPage()));
+}
+
+/// Recherche + grandes villes + liste A à Z avec l'alphabet.
+/// Sans [onPick] : Ouagadougou et Bobo-Dioulasso montrent leurs secteurs.
+class CityListView extends ConsumerStatefulWidget {
+  const CityListView({super.key, this.onPick});
+
+  final ValueChanged<CityEntry>? onPick;
+
+  @override
+  ConsumerState<CityListView> createState() => _CityListViewState();
+}
+
+/// Hauteurs fixes : l'alphabet saute directement à la bonne lettre.
+const double kCityHeaderHeight = 36;
+const double kCityRowHeight = 64;
+
+/// Une ligne de la liste : une lettre ou une ville.
+class CityListEntry {
+  const CityListEntry.header(String this.letter) : city = null;
+  const CityListEntry.city(CityEntry this.city) : letter = null;
+
+  final String? letter;
+  final CityEntry? city;
+
+  double get height => letter != null ? kCityHeaderHeight : kCityRowHeight;
+}
+
+/// Villes rangées sous leur lettre : A, Arbinda…, B, Bama, Bobo-Dioulasso…
+List<CityListEntry> buildCityEntries(List<CityEntry> cities) {
+  final entries = <CityListEntry>[];
+  String? current;
+  for (final city in cities) {
+    final letter = city.letter;
+    if (letter != current) {
+      current = letter;
+      entries.add(CityListEntry.header(letter));
+    }
+    entries.add(CityListEntry.city(city));
+  }
+  return entries;
+}
+
+/// Position de la lettre dans la liste (pour l'alphabet à droite), -1 si absente.
+double offsetOfLetter(List<CityListEntry> entries, String letter) {
+  var offset = 0.0;
+  for (final e in entries) {
+    if (e.letter == letter) return offset;
+    offset += e.height;
+  }
+  return -1;
+}
+
+class _CityListViewState extends ConsumerState<CityListView> {
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+  late Future<List<CityEntry>> _cities;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _cities = _load();
+  }
+
+  Future<List<CityEntry>> _load() =>
+      ref.read(geoRepositoryProvider)?.allCities() ??
+      Future.value(const <CityEntry>[]);
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onSearch(String text) {
+    setState(() => _query = text);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _jumpTo(List<CityListEntry> entries, String letter) {
+    final offset = offsetOfLetter(entries, letter);
+    if (offset < 0 || !_scroll.hasClients) return;
+    _scroll.jumpTo(offset.clamp(0.0, _scroll.position.maxScrollExtent));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onPick = widget.onPick;
+    return FutureBuilder<List<CityEntry>>(
+      future: _cities,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final all = snapshot.data ?? const <CityEntry>[];
+        if (snapshot.hasError || all.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Liste des villes indisponible.'),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => setState(() => _cities = _load()),
+                  child: const Text('Réessayer'),
+                ),
+              ],
+            ),
+          );
+        }
+        final searching = _query.trim().isNotEmpty;
+        final cities = filterCities(all, _query);
+        final entries = buildCityEntries(cities);
+        final letters = [
+          for (final e in entries)
+            if (e.letter != null) e.letter!,
+        ];
+        final bigCities = [
+          for (final c in all)
+            if (c.isBigCity) c,
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: TextField(
+                controller: _search,
+                onChanged: _onSearch,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: 'Chercher une ville, une province…',
+                  suffixIcon: !searching
+                      ? null
+                      : IconButton(
+                          tooltip: 'Effacer',
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            _search.clear();
+                            _onSearch('');
+                          },
+                        ),
+                ),
               ),
             ),
+            if (!searching && bigCities.isNotEmpty)
+              _BigCities(cities: bigCities, onPick: onPick),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(
+                !searching
+                    ? 'Toutes les villes (${all.length})'
+                    : cities.isEmpty
+                    ? 'Aucune ville trouvée.'
+                    : '${cities.length} ville${cities.length > 1 ? 's' : ''}',
+                style: const TextStyle(color: AppColors.textMuted),
+              ),
+            ),
+            Expanded(
+              child: Stack(
+                children: [
+                  ListView.builder(
+                    controller: _scroll,
+                    padding: const EdgeInsets.only(right: 28),
+                    itemCount: entries.length,
+                    itemBuilder: (context, i) {
+                      final e = entries[i];
+                      if (e.letter != null) {
+                        return _LetterHeader(letter: e.letter!);
+                      }
+                      return _CityRow(city: e.city!, onPick: onPick);
+                    },
+                  ),
+                  if (letters.length > 1)
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      child: _AlphabetIndex(
+                        letters: letters,
+                        onLetter: (l) => _jumpTo(entries, l),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _BigCities extends StatelessWidget {
+  const _BigCities({required this.cities, this.onPick});
+
+  final List<CityEntry> cities;
+  final ValueChanged<CityEntry>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Grandes villes',
+            style: TextStyle(fontWeight: FontWeight.w600),
           ),
-          Expanded(
-            child: _results != null ? _searchResults() : _tree(),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final c in cities)
+                ActionChip(
+                  avatar: const Icon(Icons.location_city, size: 18),
+                  label: Text(c.commune.name),
+                  onPressed: () => onPick != null
+                      ? onPick!(c)
+                      : showSectorsSheet(context, c),
+                ),
+            ],
           ),
         ],
       ),
     );
   }
-
-  Widget _searchResults() {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _results,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final rows = snapshot.data ?? const [];
-        if (rows.isEmpty) {
-          return const Center(child: Text('Aucune commune trouvée.'));
-        }
-        return ListView(
-          children: [
-            for (final row in rows)
-              ListTile(
-                leading: const Icon(Icons.location_city_outlined),
-                title: Text(row['name']?.toString() ?? ''),
-                subtitle: Text(_where(row)),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  String _where(Map<String, dynamic> row) {
-    final province = row['bf_provinces'];
-    final provinceName = province is Map ? province['name'] : null;
-    final region = province is Map ? province['bf_regions'] : null;
-    final regionName = region is Map ? region['name'] : null;
-    return [
-      if (provinceName != null) 'Province $provinceName',
-      if (regionName != null) 'Région $regionName',
-    ].join(' · ');
-  }
-
-  Widget _tree() {
-    return FutureBuilder<List<GeoItem>>(
-      future: _regions,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final regions = snapshot.data ?? const [];
-        if (regions.isEmpty) {
-          return const Center(child: Text('Liste indisponible.'));
-        }
-        return ListView(
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                '13 régions · 45 provinces · 351 communes',
-                style: TextStyle(color: AppColors.textMuted),
-              ),
-            ),
-            for (final region in regions) _RegionTile(region: region),
-          ],
-        );
-      },
-    );
-  }
 }
 
-class _RegionTile extends ConsumerWidget {
-  const _RegionTile({required this.region});
+class _LetterHeader extends StatelessWidget {
+  const _LetterHeader({required this.letter});
 
-  final GeoItem region;
+  final String letter;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ExpansionTile(
-      leading: const Icon(Icons.map_outlined),
-      title: Text(region.name),
-      children: [
-        FutureBuilder<List<GeoItem>>(
-          future: ref.read(geoRepositoryProvider)!.provinces(region.id),
-          builder: (context, snapshot) {
-            final provinces = snapshot.data;
-            if (provinces == null) {
-              return const Padding(
-                padding: EdgeInsets.all(12),
-                child: LinearProgressIndicator(),
-              );
-            }
-            return Column(
-              children: [
-                for (final province in provinces)
-                  _ProvinceTile(province: province),
-              ],
-            );
-          },
+  Widget build(BuildContext context) {
+    return Container(
+      height: kCityHeaderHeight,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      color: AppColors.background,
+      child: Text(
+        letter,
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          color: AppColors.textMuted,
         ),
-      ],
+      ),
     );
   }
 }
 
-class _ProvinceTile extends ConsumerWidget {
-  const _ProvinceTile({required this.province});
+class _CityRow extends StatelessWidget {
+  const _CityRow({required this.city, this.onPick});
 
-  final GeoItem province;
+  final CityEntry city;
+  final ValueChanged<CityEntry>? onPick;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: ExpansionTile(
-        title: Text('Province ${province.name}'),
-        children: [
-          FutureBuilder<List<GeoItem>>(
-            future: ref.read(geoRepositoryProvider)!.communes(province.id),
-            builder: (context, snapshot) {
-              final communes = snapshot.data;
-              if (communes == null) {
-                return const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: LinearProgressIndicator(),
-                );
-              }
-              return Column(
+  Widget build(BuildContext context) {
+    final where = city.where;
+    return SizedBox(
+      height: kCityRowHeight,
+      child: ListTile(
+        leading: Icon(
+          city.isBigCity
+              ? Icons.location_city
+              : city.commune.isUrban
+              ? Icons.location_city_outlined
+              : Icons.holiday_village_outlined,
+          size: 22,
+        ),
+        title: Text(
+          city.commune.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: where.isEmpty
+            ? null
+            : Text(where, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: onPick == null && city.isBigCity
+            ? const Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final commune in communes)
-                    _CommuneTile(commune: commune),
+                  Text(
+                    'Secteurs',
+                    style: TextStyle(color: AppColors.textMuted),
+                  ),
+                  Icon(Icons.chevron_right),
+                ],
+              )
+            : null,
+        onTap: onPick != null
+            ? () => onPick!(city)
+            : city.isBigCity
+            ? () => showSectorsSheet(context, city)
+            : null,
+      ),
+    );
+  }
+}
+
+/// Alphabet à droite : toucher ou glisser sur une lettre y emmène.
+class _AlphabetIndex extends StatelessWidget {
+  const _AlphabetIndex({required this.letters, required this.onLetter});
+
+  final List<String> letters;
+  final ValueChanged<String> onLetter;
+
+  void _pick(BoxConstraints box, double dy) {
+    if (letters.isEmpty || box.maxHeight <= 0) return;
+    final i = (dy / box.maxHeight * letters.length).floor().clamp(
+      0,
+      letters.length - 1,
+    );
+    onLetter(letters[i]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (d) => _pick(box, d.localPosition.dy),
+        onVerticalDragUpdate: (d) => _pick(box, d.localPosition.dy),
+        child: SizedBox(
+          width: 28,
+          height: box.maxHeight,
+          child: Column(
+            children: [
+              for (final l in letters)
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      l,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.green,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Secteurs d'une grande ville, rangés de 1 à N.
+Future<void> showSectorsSheet(BuildContext context, CityEntry city) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (sheet) => Consumer(
+      builder: (context, ref, _) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: FutureBuilder<List<GeoItem>>(
+            future:
+                ref.read(geoRepositoryProvider)?.sectors(city.commune.id) ??
+                Future.value(const <GeoItem>[]),
+            builder: (context, snapshot) {
+              final sectors = snapshot.data;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    city.commune.name,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  if (city.where.isNotEmpty)
+                    Text(
+                      city.where,
+                      style: const TextStyle(color: AppColors.textMuted),
+                    ),
+                  const SizedBox(height: 12),
+                  if (sectors == null)
+                    const LinearProgressIndicator()
+                  else if (sectors.isEmpty)
+                    const Text('Secteurs indisponibles.')
+                  else ...[
+                    Text(
+                      '${sectors.length} secteurs',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final s in sortSectors(sectors))
+                          Chip(label: Text('${s.number ?? s.name}')),
+                      ],
+                    ),
+                  ],
                 ],
               );
             },
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CommuneTile extends ConsumerWidget {
-  const _CommuneTile({required this.commune});
-
-  final GeoItem commune;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (commune.kind != 'URBAINE_STATUT_PARTICULIER') {
-      return ListTile(
-        contentPadding: const EdgeInsets.only(left: 32, right: 16),
-        leading: Icon(
-          commune.isUrban
-              ? Icons.location_city_outlined
-              : Icons.holiday_village_outlined,
-          size: 20,
         ),
-        title: Text(commune.name),
-        subtitle: Text(commune.kindLabel),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: ExpansionTile(
-        leading: const Icon(Icons.location_city, size: 20),
-        title: Text(commune.name),
-        subtitle: Text(commune.kindLabel),
-        children: [
-          FutureBuilder<List<GeoItem>>(
-            future: ref.read(geoRepositoryProvider)!.sectors(commune.id),
-            builder: (context, snapshot) {
-              final sectors = snapshot.data;
-              if (sectors == null) {
-                return const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: LinearProgressIndicator(),
-                );
-              }
-              return Padding(
-                padding: const EdgeInsets.all(12),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final s in sectors) Chip(label: Text('${s.number}')),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
       ),
-    );
-  }
+    ),
+  );
 }

@@ -6,6 +6,8 @@ import '../../features/returns/presentation/returns_pages.dart';
 import '../../features/geo/villes_page.dart';
 import '../../features/account/presentation/addresses_page.dart';
 import '../../features/account/presentation/login_change_page.dart';
+import '../../features/account/presentation/profile_complete_page.dart';
+import '../../features/auth/presentation/customer_details.dart';
 import '../../features/account/presentation/profile_page.dart';
 import '../../features/account/presentation/wallet_page.dart';
 import '../../features/admin/presentation/admin_agents_page.dart';
@@ -176,6 +178,29 @@ String? normalizeDeepLink(Uri uri) {
   return sanitizeInternalLocation('/${uri.host}$rest$query') ?? '/';
 }
 
+/// Prénom, nom ou adresse manquants (jamais bloquant si la lecture échoue).
+Future<bool> _profileIncomplete(SupabaseClient client, String userId) async {
+  try {
+    final row = await client
+        .from('profiles')
+        .select('first_name,last_name')
+        .eq('id', userId)
+        .maybeSingle();
+    final addresses = await client
+        .from('delivery_addresses')
+        .select('id')
+        .eq('customer_id', userId)
+        .limit(1);
+    return needsProfileCompletion(
+      firstName: row?['first_name']?.toString(),
+      lastName: row?['last_name']?.toString(),
+      addressCount: (addresses as List).length,
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<String?> _guardRoute(
   SupabaseClient? client,
   GoRouterState state,
@@ -210,7 +235,14 @@ Future<String?> _guardRoute(
   final denied = accessRedirectFor(path, facts);
   if (denied != null) return denied;
   if (path == '/auth') {
-    return sanitizeInternalLocation(state.uri.queryParameters['from']) ?? '/';
+    final from =
+        sanitizeInternalLocation(state.uri.queryParameters['from']) ?? '/';
+    // Juste connecté sans nom ni adresse : « Complétez votre profil ».
+    if (await _profileIncomplete(client, user.id)) {
+      return Uri(path: '/profil/completer', queryParameters: {'from': from})
+          .toString();
+    }
+    return from;
   }
   return null;
 }
@@ -398,6 +430,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/mes-adresses', builder: (_, _) => const AddressesPage()),
       GoRoute(path: '/profil', builder: (_, _) => const ProfilePage()),
       GoRoute(path: '/profil/connexion', builder: (_, _) => const LoginChangePage()),
+      GoRoute(
+        path: '/profil/completer',
+        builder: (_, state) =>
+            ProfileCompletePage(returnTo: state.uri.queryParameters['from']),
+      ),
       GoRoute(
         path: '/boutique/:id',
         builder: (_, state) => ShopPage(shopId: state.pathParameters['id']!),

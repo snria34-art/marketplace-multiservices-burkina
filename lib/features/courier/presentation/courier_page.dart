@@ -246,6 +246,8 @@ class _CourierPageState extends ConsumerState<CourierPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Localisation indisponible. ${friendlyError(error)}'),
+          // Disparaît seul : ne reste pas affiché sur les autres écrans.
+          persist: false,
           action: SnackBarAction(
             label: 'Paramètres',
             onPressed: () async {

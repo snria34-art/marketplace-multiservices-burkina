@@ -894,9 +894,13 @@ class _AgentEntryState extends ConsumerState<_AgentEntry> {
 String profileDisplayName(Map<String, dynamic>? row) {
   if (row == null) return '';
   final display = (row['display_name'] ?? '').toString().trim();
-  if (display.isNotEmpty) return display;
-  return [row['first_name'], row['last_name']]
+  // Un e-mail n'est pas un nom : prénom et nom passent avant.
+  if (display.isNotEmpty && !display.contains('@')) return display;
+  final full = [row['first_name'], row['last_name']]
       .map((v) => (v ?? '').toString().trim())
       .where((v) => v.isNotEmpty)
       .join(' ');
+  if (full.isNotEmpty) return full;
+  if (display.isNotEmpty) return display;
+  return '';
 }
