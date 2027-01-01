@@ -14,6 +14,7 @@ import '../../features/admin/presentation/admin_agents_page.dart';
 import '../../features/admin/presentation/admin_delivery_companies_page.dart';
 import '../../features/delivery_company/delivery_company_page.dart';
 import '../../features/shop/presentation/shop_page.dart';
+import '../../features/suppliers/presentation/suppliers_page.dart';
 import '../../features/transport_agents/presentation/my_transport_page.dart';
 import '../../features/transport_agents/presentation/transport_agent_page.dart';
 import '../../features/market_agents/presentation/admin_market_page.dart';
@@ -420,6 +421,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/boutique/:id',
         builder: (_, state) => ShopPage(shopId: state.pathParameters['id']!),
+      ),
+      // Page Vendeurs façon 1688, puis la boutique d'un fournisseur avec ses
+      // conditions (délai, commande minimum, prix de gros).
+      GoRoute(path: '/vendeurs', builder: (_, _) => const SuppliersPage()),
+      GoRoute(
+        path: '/vendeurs/:id',
+        builder: (_, state) =>
+            ShopPage(shopId: state.pathParameters['id']!, supplier: true),
       ),
       GoRoute(path: '/discussions', builder: (_, _) => const ShopConversationsPage()),
       GoRoute(

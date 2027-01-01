@@ -12,6 +12,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/format/fcfa_text.dart';
 import '../../restaurants/presentation/dish_order_sheet.dart'
     show showDishOrderSheet;
+import '../../suppliers/data/suppliers_repository.dart'
+    show suppliersSourceProvider;
+import '../../suppliers/presentation/supplier_conditions.dart';
 import 'shop_showcase.dart';
 import 'shop_logo.dart';
 
@@ -19,9 +22,13 @@ import 'shop_logo.dart';
 /// Aucun numéro de téléphone n'est affiché : on écrit à la boutique par la
 /// messagerie de la plateforme.
 class ShopPage extends ConsumerStatefulWidget {
-  const ShopPage({super.key, required this.shopId});
+  const ShopPage({super.key, required this.shopId, this.supplier = false});
 
   final String shopId;
+
+  /// Ouverte depuis la page Vendeurs (/vendeurs/{id}) : ajoute les
+  /// conditions du fournisseur (délai, commande minimum, prix de gros).
+  final bool supplier;
 
   @override
   ConsumerState<ShopPage> createState() => _ShopPageState();
@@ -210,6 +217,7 @@ class _ShopData {
 
 class _ShopPageState extends ConsumerState<ShopPage> {
   late Future<_ShopData> _future;
+  Future<Map<String, dynamic>?>? _conditions;
   int _tab = 0;
   ShopSort _sort = ShopSort.byDefault;
   Future<List<Map<String, dynamic>>>? _reviews;
@@ -235,6 +243,15 @@ class _ShopPageState extends ConsumerState<ShopPage> {
     super.initState();
     _future = _load();
     _loadCart();
+    if (widget.supplier) _conditions = _loadConditions();
+  }
+
+  Future<Map<String, dynamic>?> _loadConditions() async {
+    try {
+      return await ref.read(suppliersSourceProvider)?.conditions(widget.shopId);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<_ShopData> _load() async {
@@ -463,7 +480,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
         }
         return Scaffold(
           bottomNavigationBar: _cartBar(),
-          appBar: AppBar(title: const Text('Boutique'), actions: [IconButton(tooltip: 'Rechercher', icon: const Icon(Icons.search), onPressed: () => context.go('/'))]),
+          appBar: AppBar(title: Text(widget.supplier ? 'Fournisseur' : 'Boutique'), actions: [IconButton(tooltip: 'Rechercher', icon: const Icon(Icons.search), onPressed: () => context.go('/'))]),
           body: FutureBuilder<_ShopData>(
         future: _future,
         builder: (context, snapshot) {
@@ -495,7 +512,11 @@ class _ShopPageState extends ConsumerState<ShopPage> {
               slivers: [
                 // Photo de couverture choisie par le vendeur.
                 if (cover.trim().isNotEmpty)
-                  SliverToBoxAdapter(child: ShopCoverBanner(raw: cover)),
+                  SliverToBoxAdapter(child: ShopCoverBanner(raw: cover))
+                // Fournisseur sans photo de couverture : bandeau aux couleurs
+                // de l'App.
+                else if (widget.supplier)
+                  const SliverToBoxAdapter(child: SupplierDefaultBanner()),
                 SliverToBoxAdapter(
                   child: _ShopHeader(
                     name: name,
@@ -521,6 +542,17 @@ class _ShopPageState extends ConsumerState<ShopPage> {
                     },
                   ),
                 ),
+                if (_conditions != null)
+                  SliverToBoxAdapter(
+                    child: SupplierConditionsCard(
+                      conditions: _conditions!,
+                      onContact: () {
+                        if (!_loggedIn()) return;
+                        contactShop(context, ref,
+                            shopId: widget.shopId, shopName: name);
+                      },
+                    ),
+                  ),
                 SliverToBoxAdapter(
                   child: _ShopTabs(
                     selected: _tab,
