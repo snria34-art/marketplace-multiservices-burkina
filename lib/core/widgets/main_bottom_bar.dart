@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
 
-/// Onglets de la barre principale : Accueil · Suivis · BONS · Messages · Moi.
-enum MainTab { home, follows, deals, messages, account }
+/// Onglets de la barre principale :
+/// Accueil · Suivis · BONS · Vendeurs · Messages · Moi.
+enum MainTab { home, follows, deals, vendors, messages, account }
 
 /// Barre de navigation basse partagée par l'accueil et la page « Moi ».
 class MainBottomBar extends StatelessWidget {
@@ -24,6 +25,8 @@ class MainBottomBar extends StatelessWidget {
         context.go('/follows');
       case MainTab.deals:
         context.go('/promotions');
+      case MainTab.vendors:
+        context.go('/vendeurs');
       // Messages n'a pas la barre d'onglets : on l'ouvre par-dessus (flèche retour).
       case MainTab.messages:
         context.push('/messages');
@@ -79,7 +82,11 @@ class MainBottomBar extends StatelessWidget {
               Expanded(
                 child: InkWell(
                   onTap: () => _go(context, MainTab.deals),
-                  child: const Column(
+                  // Six onglets : sur un petit écran, « BONS » rétrécit au
+                  // lieu de déborder.
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
@@ -102,8 +109,11 @@ class MainBottomBar extends StatelessWidget {
                       ),
                     ],
                   ),
+                  ),
                 ),
               ),
+              item(MainTab.vendors, Icons.storefront_outlined,
+                  Icons.storefront, 'Vendeurs'),
               item(MainTab.messages, Icons.chat_bubble_outline,
                   Icons.chat_bubble, 'Messages'),
               item(MainTab.account, Icons.person_outline, Icons.person,
