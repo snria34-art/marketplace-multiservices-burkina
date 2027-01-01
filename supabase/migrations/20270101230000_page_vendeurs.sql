@@ -168,10 +168,12 @@ as $function$
   ),
   page_rows as (
     select m.*
-    from matched m, params pr
+    from matched m
     order by m.verified desc, m.rating_avg desc nulls last, m.sold_total desc, m.name, m.id
-    offset (pr.page - 1) * pr.lim
-    limit pr.lim
+    -- OFFSET et LIMIT n'acceptent pas les colonnes d'une autre table :
+    -- mêmes bornes que params, écrites avec les arguments.
+    offset (greatest(coalesce(p_page, 1), 1) - 1) * least(greatest(coalesce(p_limit, 20), 1), 50)
+    limit least(greatest(coalesce(p_limit, 20), 1), 50)
   )
   select jsonb_build_object(
     'page', (select page from params),
