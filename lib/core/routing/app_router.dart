@@ -37,6 +37,8 @@ import '../../features/seller/presentation/seller_staff_page.dart';
 import '../../features/admin/presentation/admin_work_sessions_page.dart';
 import '../../features/account/presentation/settings_page.dart';
 import '../../features/catalog/presentation/product_page.dart';
+import '../../features/catalog/presentation/product_qr_poster_page.dart';
+import '../../features/catalog/presentation/product_scan_page.dart';
 import 'route_access.dart';
 import 'route_access_cache.dart';
 
@@ -523,6 +525,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const AdminWorkSessionsPage(),
       ),
       GoRoute(path: '/parametres', builder: (_, _) => const SettingsPage()),
+      GoRoute(
+        // Le client scanne le code QR d'un article (affiché par le vendeur).
+        path: '/scanner',
+        builder: (_, _) => const ProductScanPage(),
+      ),
+      GoRoute(
+        // Affiche à imprimer : code QR, nom et prix de l'article.
+        path: '/affiche/:productId',
+        builder: (_, state) => ProductQrPosterPage(
+          productId: state.pathParameters['productId'] ?? '',
+        ),
+      ),
       GoRoute(
         path: '/product/:productId',
         builder: (_, state) => ProductPage(

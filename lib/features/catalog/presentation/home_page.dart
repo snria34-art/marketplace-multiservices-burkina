@@ -787,6 +787,17 @@ class _SearchFieldState extends State<_SearchField> {
           suffixIcon: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Code QR d'un vendeur : ouvre la fiche de l'article.
+              IconButton(
+                key: const ValueKey('home-scan-product-qr'),
+                tooltip: 'Scanner le code QR d’un article',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => context.push('/scanner'),
+                icon: const Icon(
+                  Icons.qr_code_scanner,
+                  color: _Palette.textMuted,
+                ),
+              ),
               Consumer(
                 builder: (context, ref, _) => ref
                             .watch(imageSearchAvailableProvider)
