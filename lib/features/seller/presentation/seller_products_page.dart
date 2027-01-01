@@ -1,4 +1,5 @@
 import '../../catalog/presentation/widgets/product_grid.dart';
+import '../../catalog/presentation/product_qr_sheet.dart';
 import 'widgets/shop_categories_picker.dart';
 import 'widgets/stock_adjust_sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -977,6 +978,19 @@ class _SellerProductsPageState
                               ),
                             ]
                           : [
+                        IconButton(
+                          key: ValueKey('product-qr-${product['id']}'),
+                          onPressed: () => showProductQrSheet(
+                            context,
+                            productId: product['id'].toString(),
+                            name: product['name']?.toString(),
+                            price: product['price'],
+                            shopName: shop['name']?.toString(),
+                            status: product['status']?.toString(),
+                          ),
+                          icon: const Icon(Icons.qr_code_2),
+                          tooltip: 'Code QR de l’article',
+                        ),
                         if (product['status']?.toString() != 'ACTIVE')
                           IconButton(
                             onPressed: () => _addPhotosForProduct(product['id'].toString()),

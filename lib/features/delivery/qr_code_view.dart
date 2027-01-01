@@ -3,16 +3,24 @@ import 'package:qr/qr.dart';
 
 /// Dessine un code QR (noir sur blanc, marge blanche autour pour la lecture).
 class QrCodeView extends StatelessWidget {
-  const QrCodeView({super.key, required this.data, this.size = 220});
+  const QrCodeView({
+    super.key,
+    required this.data,
+    this.size = 220,
+    this.semanticLabel = 'Code QR de livraison',
+    this.paintKey = const ValueKey('delivery-qr-code'),
+  });
 
   final String data;
   final double size;
+  final String semanticLabel;
+  final Key paintKey;
 
   @override
   Widget build(BuildContext context) {
     final image = _imageFor(data);
     return Semantics(
-      label: 'Code QR de livraison',
+      label: semanticLabel,
       image: true,
       child: Container(
         width: size,
@@ -20,7 +28,7 @@ class QrCodeView extends StatelessWidget {
         color: Colors.white,
         padding: EdgeInsets.all(size * 0.06),
         child: CustomPaint(
-          key: const ValueKey('delivery-qr-code'),
+          key: paintKey,
           painter: _QrPainter(image),
         ),
       ),
