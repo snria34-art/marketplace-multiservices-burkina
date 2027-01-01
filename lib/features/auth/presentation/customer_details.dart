@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import '../../../core/format/input_parse.dart';
 import '../../geo/geo_picker.dart';
@@ -72,6 +73,42 @@ bool needsProfileCompletion({
   final hasName = (firstName ?? '').trim().isNotEmpty &&
       (lastName ?? '').trim().isNotEmpty;
   return !hasName || addressCount == 0;
+}
+
+/// Délai maximal de la vérification du profil juste après la connexion.
+const profileCheckTimeout = Duration(seconds: 5);
+
+/// Vérification bornée dans le temps : si la base tarde ou répond une
+/// erreur, on laisse passer (jamais bloqué après la connexion).
+Future<bool> boundedProfileCheck(
+  Future<bool> Function() check, {
+  Duration timeout = profileCheckTimeout,
+}) async {
+  try {
+    return await check().timeout(timeout);
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Prénom, nom ou adresse manquants, d'après la base (sans délai : à
+/// appeler à travers [boundedProfileCheck]).
+Future<bool> fetchProfileIncomplete(SupabaseClient client, String userId) async {
+  final row = await client
+      .from('profiles')
+      .select('first_name,last_name')
+      .eq('id', userId)
+      .maybeSingle();
+  final addresses = await client
+      .from('delivery_addresses')
+      .select('id')
+      .eq('customer_id', userId)
+      .limit(1);
+  return needsProfileCompletion(
+    firstName: row?['first_name']?.toString(),
+    lastName: row?['last_name']?.toString(),
+    addressCount: (addresses as List).length,
+  );
 }
 
 /// Champs prénom, nom, ville, adresse et téléphone (inscription et

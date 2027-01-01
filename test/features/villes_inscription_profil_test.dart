@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -224,6 +225,25 @@ void main() {
           'Awa Ouédraogo');
       expect(profileDisplayName({'display_name': 'awa@gmail.com'}),
           'awa@gmail.com');
+    });
+  });
+
+  group('Vérification après la connexion', () {
+    test('une base qui ne répond pas ne bloque pas : on laisse passer', () async {
+      final never = Completer<bool>().future;
+      final result = await boundedProfileCheck(() => never,
+          timeout: const Duration(milliseconds: 50));
+      expect(result, isFalse);
+    });
+
+    test('une erreur de lecture laisse passer', () async {
+      expect(await boundedProfileCheck(() async => throw Exception('réseau')),
+          isFalse);
+    });
+
+    test('la réponse de la base est gardée quand elle arrive à temps', () async {
+      expect(await boundedProfileCheck(() async => true), isTrue);
+      expect(await boundedProfileCheck(() async => false), isFalse);
     });
   });
 }

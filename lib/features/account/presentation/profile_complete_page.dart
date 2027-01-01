@@ -31,6 +31,9 @@ class _ProfileCompletePageState extends ConsumerState<ProfileCompletePage> {
   bool _loading = true;
   bool _busy = false;
   bool _hasAddress = false;
+  // Lecture impossible (réseau lent ou coupé) : on ne sait pas si une
+  // adresse existe déjà, donc pas de formulaire (pas de doublon possible).
+  bool _loadFailed = false;
   String? _error;
 
   @override
@@ -55,24 +58,33 @@ class _ProfileCompletePageState extends ConsumerState<ProfileCompletePage> {
       if (mounted) setState(() => _loading = false);
       return;
     }
+    if (mounted && !_loading) {
+      setState(() {
+        _loading = true;
+        _loadFailed = false;
+      });
+    }
     try {
       final row = await client
           .from('profiles')
           .select('first_name,last_name,phone')
           .eq('id', user.id)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(profileCheckTimeout);
       final addresses = await client
           .from('delivery_addresses')
           .select('id')
           .eq('customer_id', user.id)
-          .limit(1);
+          .limit(1)
+          .timeout(profileCheckTimeout);
       _first.text = row?['first_name']?.toString() ?? '';
       _last.text = row?['last_name']?.toString() ?? '';
       final phone = (row?['phone'] ?? user.phone ?? '').toString();
       _phone.text = phone.replaceFirst(RegExp(r'^\+?226'), '');
       _hasAddress = (addresses as List).isNotEmpty;
+      _loadFailed = false;
     } catch (_) {
-      // Le formulaire reste utilisable : rien n'est perdu.
+      _loadFailed = true;
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -82,6 +94,7 @@ class _ProfileCompletePageState extends ConsumerState<ProfileCompletePage> {
   }
 
   Future<void> _save() async {
+    if (_loadFailed) return;
     final details = CustomerDetails(
       firstName: _first.text,
       lastName: _last.text,
@@ -102,13 +115,18 @@ class _ProfileCompletePageState extends ConsumerState<ProfileCompletePage> {
       _error = null;
     });
     try {
-      await client.from('profiles').update({
-        'first_name': details.firstName.trim(),
-        'last_name': details.lastName.trim(),
-      }).eq('id', user.id);
+      await client
+          .from('profiles')
+          .update({
+            'first_name': details.firstName.trim(),
+            'last_name': details.lastName.trim(),
+          })
+          .eq('id', user.id);
       if (!_hasAddress) {
         final geo = details.geo!;
-        await ref.read(checkoutRepositoryProvider)?.createAddress(
+        await ref
+            .read(checkoutRepositoryProvider)
+            ?.createAddress(
               label: 'Maison',
               recipientName: details.fullName,
               phone: details.normalizedPhone,
@@ -121,9 +139,9 @@ class _ProfileCompletePageState extends ConsumerState<ProfileCompletePage> {
             );
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profil enregistré.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profil enregistré.')));
       _leave();
     } catch (e) {
       if (!mounted) return;
@@ -143,6 +161,30 @@ class _ProfileCompletePageState extends ConsumerState<ProfileCompletePage> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Votre profil n’a pas pu être vérifié. Vérifiez votre connexion.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: _load,
+                      child: const Text('Réessayer'),
+                    ),
+                    TextButton(
+                      onPressed: _leave,
+                      child: const Text('Plus tard'),
+                    ),
+                  ],
+                ),
+              ),
+            )
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
@@ -164,8 +206,10 @@ class _ProfileCompletePageState extends ConsumerState<ProfileCompletePage> {
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Text(_error!,
-                        style: const TextStyle(color: AppColors.red)),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: AppColors.red),
+                    ),
                   ),
                 const SizedBox(height: 20),
                 FilledButton(
